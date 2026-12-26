@@ -14,6 +14,7 @@ import { monthWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPil
 import { addDaysYmd, civilBirthdayIn, ymdInTz } from '@/lib/destiny/fullDate'
 import type { DayRange } from '@/lib/destiny/askedSpan'
 import { ageOn } from '@/lib/destiny/rawTables/saju'
+import { ziweiChartOf } from '@/lib/destiny/rawTables/ziwei'
 import { datesOf } from '@/lib/destiny/sheetExtras'
 import {
   loadSheetView,
@@ -25,6 +26,7 @@ import { needPlaces, SLOW_PLANETS, slowExactsIn, type ExactHit } from '@/lib/des
 import { logger } from '@/lib/logger'
 import { astroAnchorTime } from '@/lib/saju/birthTimeAnchor'
 import { parseHourMinute } from '@/lib/saju/timeParse'
+import type { ZiweiChart } from '@/lib/ziwei'
 
 /** 해마다 표의 끝 나이 — 이보다 나이가 많은 사람은 지금 나이의 몇 해 뒤까지. */
 export const LAST_AGE = 90
@@ -47,7 +49,14 @@ export interface RawPersonOptions extends SheetOptions {
   onlyNow?: boolean
   /** 달과 정확한 날을 세는 시간대. 없으면 태어난 곳 — 두 사람일 때만 한 시계로 맞춘다. */
   timeZone?: string
+  /** 자미두수도 싣나 — 사주와 점성을 함께 볼 때만 듣는다(withZiwei). */
+  ziwei?: boolean
 }
+/** 자미두수의 표가 있어야 하나 — 하나만 고른 사람에게는 없다. */
+export const withZiwei = ({
+  ziwei,
+  sources,
+}: Pick<RawPersonOptions, 'ziwei' | 'sources'>): boolean => !!ziwei && sources.saju && sources.astro
 
 /** 하루를 한 해로 센 자리. 태어난 시간을 모르면 달은 그날 0시와 23시 59분 사이의 범위다. */
 export interface ProgressedRow {
@@ -65,7 +74,11 @@ export interface RawBase {
   /** 오늘의 만 나이. */
   age: number
   months: PeriodWindow[]
+  /** 달의 줄이 끝나는 날 — 월운과 유월이 같은 날까지다. */
+  monthsEnd: string
   days: string[]
+  /** 자미두수 명반 — 싣지 않으면 없고(undefined), 세울 수 없거나 계산이 실패하면 null. */
+  ziwei?: ZiweiChart | null
 }
 export interface RawPerson extends RawBase {
   /** 태어난 날부터 다섯 해마다. */
@@ -216,7 +229,21 @@ export async function loadRawBase(person: SheetPerson, opts: RawPersonOptions): 
     timeZone,
     age: Math.max(0, ageOn(person.birthDate, today)),
     months: view.saju ? monthWindows({ start: months.from, end: months.through }, timeZone) : [],
+    monthsEnd: months.through,
     days: view.saju ? datesOf(days) : [],
+    ...(withZiwei(opts) ? { ziwei: chartOrNull(person) } : {}),
+  }
+}
+/** 셀 수 있는 사람인데 실패하면 표가 빠진 것이 된다(manifest) — 사주와 점성의 답은 나간다. */
+function chartOrNull(person: SheetPerson): ZiweiChart | null {
+  try {
+    return ziweiChartOf(person)
+  } catch (err) {
+    // 엔진의 글에는 받은 출생이 들어갈 수 있다 — 어떤 오류인지만 적는다.
+    logger.warn('[rawTables] Zi Wei chart unavailable', {
+      err: err instanceof Error ? err.name : 'unknown',
+    })
+    return null
   }
 }
 

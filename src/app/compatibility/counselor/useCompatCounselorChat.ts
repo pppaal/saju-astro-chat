@@ -53,6 +53,8 @@ const HEADER_TIMEOUT_MS = 30_000
 const CHUNK_IDLE_TIMEOUT_MS = 45_000
 const MAX_RETRY_ATTEMPTS = 2
 const RETRY_BASE_DELAY_MS = 1_000
+/** 답을 그리는 박자 — 운명 상담사(useChatApi)와 같다. */
+const DRAW_EVERY_MS = 120
 
 export interface UseCompatCounselorChatArgs {
   locale: 'ko' | 'en'
@@ -121,6 +123,31 @@ export function useCompatCounselorChat(
   useEffect(() => {
     if (!chatSessionId) metaSentRef.current = false
   }, [chatSessionId])
+
+  // 받은 글을 조각마다 그리지 않고 DRAW_EVERY_MS 에 한 번 그린다 — 긴 답은 한 번 그리는 값이 커서 느린
+  // 폰의 스크롤이 끊긴다. 끝나면 completeTurn 이 남은 글을 바로 그린다.
+  const undrawnRef = useRef<string | null>(null)
+  const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const drawNow = () => {
+    if (drawTimerRef.current) clearTimeout(drawTimerRef.current)
+    drawTimerRef.current = null
+    const text = undrawnRef.current
+    undrawnRef.current = null
+    if (text === null || !mountedRef.current) return
+    setMessages((prev) => {
+      const updated = [...prev]
+      if (updated.length > 0 && updated[updated.length - 1].role === 'assistant') {
+        updated[updated.length - 1] = { ...updated[updated.length - 1], content: text }
+      }
+      return updated
+    })
+  }
+  useEffect(
+    () => () => {
+      if (drawTimerRef.current) clearTimeout(drawTimerRef.current)
+    },
+    []
+  )
 
   return useCounselorChat<ChatMessage>({
     namespace: 'compat',
@@ -239,23 +266,19 @@ export function useCompatCounselorChat(
       })
     },
     chunkIdleTimeoutMs: CHUNK_IDLE_TIMEOUT_MS,
-    // compat 기존 동작 유지 — content chunk 에만 idle 타이머 재무장 (heartbeat
-    // 만 흐르는 동안엔 재무장하지 않음).
-    rearmIdleOnActivity: false,
+    // 살아 있다는 신호(heartbeat)에도 타이머를 다시 센다 — 긴 답은 첫 글자 전에 45초 넘게 생각할 수 있다.
+    // 한 사람 상담과 같다.
+    rearmIdleOnActivity: true,
     renderChunk: (cleaned) => {
       if (!mountedRef.current) return
-      setMessages((prev) => {
-        const updated = [...prev]
-        if (updated.length > 0 && updated[updated.length - 1].role === 'assistant') {
-          updated[updated.length - 1] = { ...updated[updated.length - 1], content: cleaned }
-        }
-        return updated
-      })
+      undrawnRef.current = cleaned
+      drawTimerRef.current ??= setTimeout(drawNow, DRAW_EVERY_MS)
     },
     onStreamError: (err) => {
       logger.warn('[CompatCounselor] stream error', { error: err })
     },
     completeTurn: ({ result, finalContent, response, turn }, helpers) => {
+      drawNow()
       // 스트림이 ||FOLLOWUP|| 마커 전에 끊겼다면(모바일 LTE drop / 서버 idle
       // abort / Claude disconnect) 메시지를 "다시 시도" 버튼이 붙는 incomplete
       // 상태로 마킹. 단, 서버가 X-Counselor-Fallback: 1 을 달아 보낸 응답
@@ -367,9 +390,12 @@ export function useCompatCounselorChat(
       if (errMsg === 'login_required') {
         setError(CHAT_WORDS[isKo ? 'ko' : 'en'].signInFirst)
       } else if (errMsg === 'payment_required') {
-        // 크레딧 소진 → 인라인 에러 대신 전역 크레딧 안내 모달을 띄운다
-        // (운명 상담사·타로와 동일한 UX).
+        // 크레딧 부족 → 전역 크레딧 안내 모달. 닫은 뒤에도 답이 왜 없는지 보이게
+        // 입력창 위에 한 줄을 남긴다(운명 상담사와 같다).
         showDepleted()
+        const lang = isKo ? 'ko' : 'en'
+        const noCredits = new Error('INSUFFICIENT_CREDITS')
+        setError(getCounselorErrorMessage(noCredits, lang, CHAT_I18N[lang].error))
       } else {
         // Use the shared counselor localizer — same 429/5xx/timeout
         // branches as 운명상담사. raw `[Failed (500): …]` 태그는 사용자에게
@@ -381,14 +407,17 @@ export function useCompatCounselorChat(
     haltOnUnmount: true,
     resultEndpoint: (turnId) =>
       `/api/compatibility/counselor/result?turnId=${encodeURIComponent(turnId)}`,
-    applyRecovered: ({ userText, cleanContent, followUps, earlierUserTexts }, recoverHelpers) => {
+    applyRecovered: (
+      { userText, cleanContent, followUps, incomplete, earlierUserTexts },
+      recoverHelpers
+    ) => {
       if (!mountedRef.current) return false
       setMessages((prev) => {
         const updated = [...prev]
-        // 마지막 assistant 메시지를 완성본으로 교체 + incomplete 해제.
+        // 마지막 assistant 메시지를 서버의 글로 교체. 서버도 끝내지 못했으면 끊긴 표시는 남는다.
         for (let idx = updated.length - 1; idx >= 0; idx--) {
           if (updated[idx].role === 'assistant') {
-            updated[idx] = { ...updated[idx], content: cleanContent, incomplete: false }
+            updated[idx] = { ...updated[idx], content: cleanContent, incomplete: !!incomplete }
             break
           }
         }
@@ -418,6 +447,8 @@ export function useCompatCounselorChat(
         assistantMessage: cleanContent,
         type: 'compat',
         create: true,
+        // 끊긴 답이라는 표시 — "다시 시도"로 쓴 답이 저장될 때 이 쌍이 그 답으로 바뀐다(질문이 두 번 남지 않는다).
+        ...(incomplete ? { cut: true } : {}),
       }
       if (includeMeta) {
         body.meta = { persons, person1Saju, person2Saju, person1Astro, person2Astro }

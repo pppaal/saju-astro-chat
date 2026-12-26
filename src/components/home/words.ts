@@ -4,11 +4,11 @@ import type { SiteLocale } from '@/components/site/links'
 import { BANDS } from '@/components/site/offers'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { CREDIT_PACKS, formatPrice } from '@/lib/config/pricing'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { signupQuestions } from '@/lib/config/signupBonus'
 
 const { counselorTurn, tarotReading } = CREDIT_COSTS
 const pack = CREDIT_PACKS.mini
-const freeQuestions = Math.floor(SIGNUP_BONUS_CREDITS / counselorTurn)
+const freeQuestions = signupQuestions(counselorTurn)
 const creditsEn = (n: number) => `${n} ${n === 1 ? 'credit' : 'credits'}`
 
 export const HOME_WORDS = {

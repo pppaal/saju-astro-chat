@@ -17,6 +17,7 @@
  * 안전장치:
  *   - maxContinuations: 무한 루프 방지 (기본 2 회)
  *   - maxTotalOutputChars: 누적 텍스트 absolute cap (기본 24,000자 ≈ 12k tokens)
+ *   - deadlineAt: 함수가 플랫폼에 죽기 전에 스스로 멈춘다 — 거기까지의 글이 잘린 답으로 남는다
  *   - 한 회차라도 throw 발생 시 partial 까지 보내고 종료 (현재 동작 보장)
  *   - 콜백 error 는 swallow (stream 안 깨지게)
  *
@@ -36,6 +37,11 @@ export interface ContinuationOptions extends CallClaudeOptions {
   /** 누적 출력 절대 cap (chars). 비용 폭주 방지. 기본 24000 (~12k tokens). */
   maxTotalOutputChars?: number
   /**
+   * 이 시각(ms)이 되면 쓰던 답을 멈춘다. 글이 있으면 잘린 답으로 닫고(onTruncated), 한 글자도 없으면
+   * 호출 실패와 같은 에러다. 라우트의 maxDuration 보다 앞서야 한다: 함수가 먼저 죽으면 아무것도 저장되지 않는다.
+   */
+  deadlineAt?: number
+  /**
    * 최종 출력이 *잘린 채* 종료됐을 때(이어쓰기 소진으로 stop_reason 이 여전히
    * max_tokens, 또는 maxTotalOutputChars cap 도달, 또는 이어쓰기 중 에러/abort)
    * 스트림 close 직전에 정확히 한 번 호출. 자연 종료(end_turn/stop_sequence)면
@@ -45,6 +51,20 @@ export interface ContinuationOptions extends CallClaudeOptions {
   onTruncated?: () => void
 }
 
+/** 이만큼도 남지 않았으면 이어쓰기를 새로 시작하지 않는다 — 다시 생각하느라 다 쓴다. */
+const MIN_CONTINUATION_MS = 60_000
+
+/** 부르는 쪽의 중단과 마감 시각을 한 신호로. */
+function stopSignal(deadlineAt: number | undefined, caller?: AbortSignal): AbortSignal | undefined {
+  if (deadlineAt === undefined) return caller
+  const stop = new AbortController()
+  if (caller?.aborted) stop.abort()
+  caller?.addEventListener('abort', () => stop.abort(), { once: true })
+  // 답이 먼저 끝나면 이 타이머는 할 일이 없다 — 프로세스를 붙잡지 않게만 한다.
+  setTimeout(() => stop.abort(), Math.max(0, deadlineAt - Date.now())).unref?.()
+  return stop.signal
+}
+
 export async function streamClaudeWithContinuation(
   opts: ContinuationOptions
 ): Promise<ReadableStream<string>> {
@@ -52,10 +72,14 @@ export async function streamClaudeWithContinuation(
     maxContinuations: explicitMaxContinuations,
     maxTotalOutputChars: explicitMaxTotalOutputChars,
     label = 'claude-stream',
-    abortSignal,
+    abortSignal: callerSignal,
+    deadlineAt,
     onTruncated,
     ...baseOpts
   } = opts
+  const abortSignal = stopSignal(deadlineAt, callerSignal)
+  const timeToContinue = () =>
+    deadlineAt === undefined || deadlineAt - Date.now() >= MIN_CONTINUATION_MS
 
   // 이어쓰기 횟수·누적 cap 도 비용 정책(SSOT)이 기본값을 정한다. 명시값이 있으면
   // 우선(호환), 없으면 feature 의 정책. feature 미지정이면 기본 정책(2회/24000자).
@@ -203,11 +227,12 @@ export async function streamClaudeWithContinuation(
 
         lastStopReason = stopReason
 
-        // 이어쓰기 결정: max_tokens 일 때만, 그리고 절대 cap 미만일 때.
+        // 이어쓰기 결정: max_tokens 일 때만, 그리고 절대 cap 미만이고 시간이 남았을 때.
         if (
           stopReason === 'max_tokens' &&
           attempt < maxContinuations &&
-          accumulated.length < maxTotalOutputChars
+          accumulated.length < maxTotalOutputChars &&
+          timeToContinue()
         ) {
           attempt++
           logger.info(`[${label}] max_tokens hit — continuation ${attempt} 시작`, {

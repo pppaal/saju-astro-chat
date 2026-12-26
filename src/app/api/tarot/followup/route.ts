@@ -235,9 +235,7 @@ export const POST = withApiMiddleware(
         return NextResponse.json({ answer: crisisMessage(language) })
       }
 
-      // follow-up 도 reading 호출과 동일하게 reading 크레딧 1회 차감. 가격
-      // 모델은 "질문 1개 = 1 credit" 으로 단순; 팩 크레딧 자체가 2배라서
-      // 사용자 가치는 동일.
+      // follow-up 도 reading 크레딧으로 1회 차감한다(CREDIT_COSTS.tarotFollowup).
       // 새로고침/탭 복제 등으로 같은 messageId 가 재진입하면 차감만 스킵.
       // owner 는 인증된 userId 로 스코프 — IP 로 스코프하면 같은 NAT(회사/CGNAT)
       // 뒤 서로 다른 사용자가 같은 idem-key + 동일 질문/카드로 한 명의 캐시 답변을

@@ -1,7 +1,8 @@
 /**
  * 두 사람 상담의 계산 원본 표 — 저장된 글을 꺼내거나 만들고(coupleRawTables), 이번 질문에 덧붙는 표를 만든다
- * (COUNSELOR_FORM=sheet). 저장하는 글에는 이름이 없다: 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
+ * (COUNSELOR_FORM=long · sheet). 저장하는 글에는 이름이 없다: 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
  */
+import { isLong } from '@/lib/config/counselorForm'
 import type { CoupleTurnInput } from '@/lib/compatibility/compatCounselorContext'
 import { coupleNeeds } from '@/lib/compatibility/coupleManifest'
 import { buildCoupleMustTell } from '@/lib/compatibility/coupleMustTell'
@@ -17,6 +18,7 @@ import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import type { TellQuestion } from '@/lib/destiny/mustTell'
 import { missingNote } from '@/lib/destiny/rawTables/check'
 import { NO_EXTRAS, type RawExtras } from '@/lib/destiny/rawTables/extras'
+import { knownOf } from '@/lib/destiny/rawTables/known'
 import type { SheetPerson, SheetSource } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { sheetFingerprint, sheetKeys, storedSheet } from '@/lib/destiny/sheetStore'
@@ -50,7 +52,14 @@ function materials(turn: Turn) {
     relation: relationOf(turn.relation),
   }
   const sources = { saju: turn.sources.saju, astro: turn.sources.astro && turn.withAstro }
-  return { input, opts: { now: turn.now, viewerTimeZone: turn.viewerTz, sources } }
+  const opts = { now: turn.now, viewerTimeZone: turn.viewerTz, sources, ziwei: isLong() }
+  return { input, opts }
+}
+
+/** 두 사람에게 무엇이 있고 없나 — 긴 부탁이 읽는다(knownOf). 날짜를 읽지 못하면 비어 있다. */
+export function coupleKnown(turn: Turn): Partial<ReturnType<typeof knownOf>> {
+  const m = materials(turn)
+  return m ? knownOf([m.input.a, m.input.b], { now: turn.now, viewerTimeZone: turn.viewerTz }) : {}
 }
 
 const named = (text: string, { names, lang }: Turn) => {
@@ -72,12 +81,17 @@ export async function ensureCoupleSheet(
     turn.viewerTz,
     coupleRawBirthStamp(input, opts),
   ]
-  const keys = sheetKeys('two', turn.lang, opts.sources, {
-    birth: who,
-    today: [...who, ymdInTz(turn.now, turn.viewerTz)],
-  })
+  const { sources, ziwei } = opts
+  const keys = sheetKeys(
+    'two',
+    turn.lang,
+    { ...sources, ziwei },
+    {
+      birth: who,
+      today: [...who, ymdInTz(turn.now, turn.viewerTz)],
+    }
+  )
   const { lang } = turn
-  const { sources } = opts
   const {
     birth,
     today,
@@ -117,9 +131,17 @@ export async function buildCoupleSheetNotes(
 ): Promise<string> {
   const m = materials(turn)
   if (!m || (!m.opts.sources.saju && !m.opts.sources.astro)) return ''
-  const { question, earlier, lang, fresh, names } = turn
-  const own = { ...m.opts, names }
-  const list = await buildCoupleMustTell(m.input, { ...own, question, earlier, lang, fresh })
+  const { question, earlier, lang, fresh, names, long, ziwei } = turn
+  const list = await buildCoupleMustTell(m.input, {
+    ...m.opts,
+    names,
+    question,
+    earlier,
+    lang,
+    fresh,
+    long,
+    ziwei,
+  })
   const place = lang === 'ko' ? askersPlace(turn) : null
   return named(place ? list.replaceAll(place, '묻는 사람') : list, turn)
 }

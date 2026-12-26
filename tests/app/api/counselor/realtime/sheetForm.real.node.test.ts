@@ -1,8 +1,9 @@
 /**
- * The whole request of the counselor for one person in the short form (COUNSELOR_FORM=sheet, the
- * default), with the real planet tables: the instruction, the raw tables, the rows a question adds, and
- * what goes with the question. Money is the same code as in route.test.ts; here it is read again because the
- * data in front of it is new. The old form is covered in route.test.ts.
+ * The whole request of the counselor for one person in the short form (COUNSELOR_FORM=sheet, the way
+ * back from the long form), with the real planet tables: the instruction, the raw tables, the rows a question
+ * adds, and what goes with the question. Money is the same code as in route.test.ts; here it is read again
+ * because the data in front of it is new. The old form is covered in route.test.ts, the long one in
+ * longForm.real.node.test.ts.
  *
  * @vitest-environment node
  */
@@ -138,6 +139,7 @@ describeRealEphemeris('the short form of the counselor for one person', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T18:00:00Z') })
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
     store.clear()
     h.can.mockResolvedValue({ allowed: true })
     h.consume.mockResolvedValue({ success: true })
@@ -146,6 +148,7 @@ describeRealEphemeris('the short form of the counselor for one person', () => {
     h.stream.mockImplementation(async () => new NextResponse('ok'))
     return () => {
       vi.useRealTimers()
+      vi.unstubAllEnvs()
       Object.assign(h, { noPlanets: false, noList: false, noExactDays: false, noAddedRows: false })
     }
   })

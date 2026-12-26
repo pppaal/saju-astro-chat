@@ -120,13 +120,13 @@ describe('what a question costs', () => {
   it('stands below the box before anything is sent, and belongs to the box', () => {
     composer()
     const cost = document.getElementById(box().getAttribute('aria-describedby') as string)
-    expect(cost?.textContent).toBe('1 credit per question.')
+    expect(cost?.textContent).toBe('3 credits per question.')
   })
 
   it('tells a guest about the free start', () => {
     session('unauthenticated')
     composer()
-    expect(screen.getByText(/^1 credit per question\. First \d+ free\.$/)).toBeTruthy()
+    expect(screen.getByText('3 credits per question. First 2 free.')).toBeTruthy()
   })
 
   it('the note after the last free question has a place of its own above the box', () => {
@@ -144,7 +144,7 @@ describe('what a question costs', () => {
       notice: 'Something went wrong. Please ask again.',
     })
     expect(screen.getByRole('alert').textContent).toMatch(/^We lost the connection\./)
-    expect(screen.getByText(/^1 credit per question\./)).toBeTruthy()
+    expect(screen.getByText(/^3 credits per question\./)).toBeTruthy()
     unmount()
     composer({ offline: true, busy: true })
     expect(screen.queryByRole('alert')).toBeNull()
@@ -222,6 +222,30 @@ describe('what an answer is read from', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('names Zi Wei when a birth time is known: it is read when the other two are', () => {
+    const { rerender, ...props } = composer({ timeKnown: true })
+    fireEvent.click(button('What we read from: Saju, birth chart and Zi Wei'))
+    const sheet = within(screen.getByRole('dialog', { name: 'What we read from' }))
+    expect(
+      sheet.getByText('We recommend all three. When they say the same, you can trust it more.')
+    ).toBeTruthy()
+    expect(sheet.getAllByRole('radio', { name: /Zi Wei/ })).toHaveLength(1)
+    expect(sheet.getByRole('radio', { name: /only read with the other two/ })).toBeTruthy()
+    rerender(<Composer {...props} timeKnown sources={{ saju: true, astro: false }} />)
+    expect(button('What we read from: Saju only')).toBeTruthy()
+    rerender(<Composer {...props} timeKnown={false} />)
+    expect(screen.queryByText(/Zi Wei|all three|Three/)).toBeNull()
+  })
+
+  it('names it in Korean too', () => {
+    composer({ locale: 'ko', timeKnown: true })
+    fireEvent.click(button('무엇으로 읽을까요: 사주, 점성, 자미두수'))
+    expect(screen.getByRole('radio', { name: /^사주, 점성, 자미두수/ })).toBeTruthy()
+    expect(
+      screen.getByText('셋 다 보는 걸 추천해요. 셋이 같은 말을 하면 더 믿을 만해요.')
+    ).toBeTruthy()
+  })
+
   it('stands still while an answer comes in', () => {
     composer({ busy: true, sources: { saju: true, astro: false } })
     expect((button('What we read from: Saju only') as HTMLButtonElement).disabled).toBe(true)
@@ -232,5 +256,5 @@ it('speaks Korean', () => {
   composer({ locale: 'ko', value: '이직해도 될까요?' })
   expect(screen.getByRole('textbox', { name: '질문을 적어 주세요' })).toBeTruthy()
   expect(button('보내기')).toBeTruthy()
-  expect(screen.getByText('질문 1개에 1 크레딧이에요.')).toBeTruthy()
+  expect(screen.getByText('질문 1개에 3 크레딧이에요.')).toBeTruthy()
 })

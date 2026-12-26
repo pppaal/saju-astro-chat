@@ -490,7 +490,7 @@ export function mentionedYears(
 }
 
 /** 앞 대화가 짚은 해에서 센 해 — '그다음 해', 'the year after'. */
-const YEARS_FROM_LAST: ReadonlyArray<readonly [RegExp, number]> = [
+export const YEARS_FROM_LAST: ReadonlyArray<readonly [RegExp, number]> = [
   [
     /그\s*다음\s*해|이듬해|\bthe\s+(?:following\s+year\b|year\s+after(?=\s*(?:that\b|[?.!,]|$)))/gi,
     1,
@@ -515,9 +515,9 @@ export interface AnsweredQuestion {
 /** 때를 찾아 읽을 글 — 이번 질문이 먼저, 그다음 앞선 질문들(최근 것부터). */
 export type TimeText = string | AnsweredQuestion
 
-/** 때를 묻는 말 — 'When will …', 'which month', '언제', '몇 월'. '언제나'·'몇 년째'는 아니다. */
+/** 때를 묻는 말 — 'When will …', 'ok when', 'which month', '언제', '몇 월'. '언제나'·'몇 년째'는 아니다. */
 export const ASKS_WHEN =
-  /\bwhen(?:['’]s|\s+(?:will|would|should|shall|can|could|might|may|is|are|am|do|does|did|was|were|exactly|else|then))\b|\bwhen\s*\?|\bhow\s+soon\b|\b(?:which|what)\s+(?:year|month|age|season)s?\b|\b(?:best|good|right|ideal|better|strongest|luckiest)\s+(?:year|month|time|season|moment)s?\b|언제(?!나|든)|몇\s*(?:월|살|년(?!\s*(?:째|동안|간|전|뒤|후|씩|이나)))|(?:어느|무슨)\s*(?:해|달|때|시기|계절)|(?:좋은|맞는|적당한|알맞은)\s*(?:해|달|때|시기|시점)/i
+  /\bwhen(?:['’]s|\s+(?:will|would|should|shall|can|could|might|may|is|are|am|do|does|did|was|were|exactly|else|then|tho(?:ugh)?|pls|plz|please|about|roughly))\b|\bwhen(?=\s*(?:[?.!,~…]|$))|\bhow\s+soon\b|\b(?:which|what)\s+(?:year|month|age|season)s?\b|\b(?:best|good|right|ideal|better|strongest|luckiest)\s+(?:year|month|time|season|moment)s?\b|언제(?!나|든)|몇\s*(?:월|살|년(?!\s*(?:째|동안|간|전|뒤|후|씩|이나)))|(?:어느|무슨)\s*(?:해|달|때|시기|계절)|(?:좋은|맞는|적당한|알맞은)\s*(?:해|달|때|시기|시점)/i
 
 /**
  * 이번 질문과 앞선 질문들(최근 것부터 넷). 앞 질문이 때를 묻고 끝났거나 여러 해를 견줬으면 그 답도 함께
@@ -1306,12 +1306,15 @@ export const askingPart = (text: string): string => {
   const asking = text.split(/(?<=[.!?。？！\n])\s+/).filter((s) => /[?？]/.test(s))
   return asking.length ? asking.join(' ') : text
 }
-/** 이 글이 묻는 해 — 묻는 문장의 '올해'까지. 때를 고를 때 그 해 안에서만 고르는 곳이 읽는다(mustTell). */
-export function yearsAskedFor(text: string, opts: YearOptions): number[] {
-  const { birthYear, currentYear, ages } = opts
+/**
+ * 이 글이 묻는 해 — 묻는 문장의 '올해'까지. 때를 고를 때 그 해 안에서만 고르는 곳이 읽는다(mustTell). last 는 바로 앞의
+ * 질문이 짚은 해('그 다음 해는?').
+ */
+export function yearsAskedFor(text: string, opts: YearOptions & { last?: number }): number[] {
+  const { birthYear, currentYear, ages, last } = opts
   const said = timeWords(text, currentYear)
   const now = askedRelativeYears(askingPart(said)).some((y) => y.offset === 0)
-  const named = mentionedYears(said, birthYear, currentYear, undefined, ages)
+  const named = mentionedYears(said, birthYear, currentYear, last, ages)
   return [...new Set([...named, ...(now ? [currentYear] : [])])].sort((a, b) => a - b)
 }
 /** 올해가 이만큼도 남지 않았으면 다가올 열두 달로 본다. */

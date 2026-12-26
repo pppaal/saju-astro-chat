@@ -20,13 +20,16 @@ import {
   progressedAges,
   solarReturnYears,
   wholeLife,
+  withZiwei,
   type RawPersonOptions,
 } from '@/lib/destiny/rawTables/load'
 import { ageOn } from '@/lib/destiny/rawTables/saju'
 import { bodyName, elementName, L, pillarName } from '@/lib/destiny/rawTables/words'
-import type { SheetPerson, SheetSource } from '@/lib/destiny/sheetRows'
+import { palaceName, ZIWEI_YEARS, ziweiOff } from '@/lib/destiny/rawTables/ziwei'
+import { sheetYoung, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
 import { SHEET_ELEMENTS, SHEET_PILLARS, type SheetLang } from '@/lib/destiny/sheetWords'
 import { FAST_BODIES, SLOW_PLANETS } from '@/lib/destiny/skyScan'
+import { PALACES } from '@/lib/ziwei/data/palaces'
 
 export type Who = 'A' | 'B'
 
@@ -47,11 +50,15 @@ export const TITLES = {
   months: title('MONTHS', '월운'),
   days: title('DAYS', '일진'),
   'progressions now': title('PROGRESSIONS AROUND NOW', '지금 앞뒤의 프로그레션', ','),
-  'yearly house': title('YEARLY HOUSE (PROFECTION)', '연주(프로펙션)'),
+  'yearly house': title('YEARLY HOUSE (PROFECTION)', '프로펙션'),
   'solar return': title('SOLAR RETURN', '솔라 리턴'),
   transits: title('TRANSITS', '트랜짓', ','),
   'fast planets': title('TRANSITS OF THE FAST PLANETS', '빠른 행성의 트랜짓', ','),
   eclipses: title('ECLIPSES', '일식과 월식', ','),
+  'ziwei birth': title('ZI WEI BIRTH CHART', '자미두수 명반'),
+  'ziwei periods': title('ZI WEI TEN-YEAR PERIODS', '자미두수 대한(10년)'),
+  'ziwei years': title('ZI WEI YEARS', '자미두수 유년(한 해)'),
+  'ziwei months': title('ZI WEI MONTHS', '자미두수 유월(한 달)'),
   'between saju': title('BETWEEN THE TWO, SAJU', '두 사람 사이, 사주'),
   'between sky': title('BETWEEN THE TWO, WESTERN ASTROLOGY', '두 사람 사이, 서양 점성술'),
 } as const
@@ -98,6 +105,8 @@ export interface TableNeed {
   rows: RowNeed[]
   span?: SpanNeed
   cycles?: CycleNeed
+  /** 줄이 적어도 몇 개 — 첫 줄과 끝 줄이 무엇인지 계산해야 아는 표(자미두수의 때). */
+  least?: number
   /** 누구의 표인가 — 태어난 날. 줄이 다 있어도 다른 사람의 것이면 없는 표다(owner.ts). */
   born?: string
 }
@@ -231,19 +240,20 @@ const contactNeed = (
   })
 
 /** 태어난 시간, 곳, 성별을 모른다고 적은 줄 — 없으면 상담이 없는 표를 있는 줄 안다. */
-export function unknownRows(
-  p: SheetPerson,
-  { saju, astro }: { saju: boolean; astro: boolean },
-  lang: SheetLang,
-  who?: Who
-): RowNeed[] {
+export function unknownRows(p: SheetPerson, opts: NeedOptions, who?: Who): RowNeed[] {
+  const { lang } = opts
+  const { saju, astro } = opts.sources
   const of = who ? `${placeOf(who)}: ` : ''
   const noTime = p.birthTimeUnknown && (saju || astro)
   const noPlace = !p.birthTimeUnknown && p.birthCityUnknown && astro
+  const noChart = withZiwei(opts) && !!ziweiOff(p)
   return [
     ...(noTime ? [line(`${of}${L(lang, 'Birth time unknown: ', '태어난 시간 모름: ')}`)] : []),
     ...(noPlace ? [line(`${of}${L(lang, 'Birth place unknown: ', '태어난 곳 모름: ')}`)] : []),
     ...(saju && !p.sex ? [line(`${of}${L(lang, 'Sex not given: ', '성별 모름: ')}`)] : []),
+    ...(noChart
+      ? [line(`${of}${L(lang, 'No Zi Wei Dou Shu chart: ', '자미두수 명반 없음: ')}`)]
+      : []),
   ]
 }
 
@@ -270,6 +280,56 @@ export const bornRow = (p: SheetPerson, lang: SheetLang, starts = ''): RowNeed =
   label: TITLES.head[lang],
   core: true,
 })
+
+/** 만 100세 전에 시작하는 10년은 늘 열 개다 — 첫 10년은 만 0세에서 5세 사이에 시작한다. */
+const ZIWEI_PERIODS = 10
+const ZIWEI_CELLS = { birth: 4, periods: 5, years: 6, months: 5 }
+/** 사주와 점성을 함께 볼 때의 자미두수 — 태어난 시간을 모르면 없고, 성별을 모르면 10년이 없다. */
+function ziweiNeeds(p: SheetPerson, opts: NeedOptions, today: string, who?: Who): TableNeed[] {
+  if (!withZiwei(opts) || ziweiOff(p)) return []
+  const { lang } = opts
+  const add = listed(lang, who)
+  const love = opts.love !== false && !sheetYoung(p, opts)
+  const [born, thisYear] = [p.birthDate, today].map((d) => Number(d.slice(0, 4)))
+  /** 그 음력 해가 든 10년 — 열 가지 가운데 하나다. */
+  const holding = (y: number): RowNeed => {
+    const spans = between(y - 9, y).map((from) => `${from}~${from + 9}`)
+    return {
+      starts: new RegExp(`^\\d+~\\d+ \\| (?:${spans.join('|')}) \\| `),
+      cells: ZIWEI_CELLS.periods,
+      label: `${y}`,
+    }
+  }
+  return [
+    add('birth', null, 'ziwei birth', {
+      rows: [
+        ...PALACES.map((x) => line(`${palaceName(x, lang, love)}: `, { cells: ZIWEI_CELLS.birth })),
+        line(L(lang, 'Brightness, ', '밝기('), { label: L(lang, 'brightness', '밝기') }),
+        line(L(lang, 'Body palace: ', '신궁(身宮): ')),
+      ],
+    }),
+    ...(p.sex
+      ? [
+          add('birth', null, 'ziwei periods', {
+            rows: between(1, ZIWEI_PERIODS - 1).map((i) => holding(born + 10 * i)),
+            least: ZIWEI_PERIODS,
+          }),
+        ]
+      : []),
+    // 설 앞에는 지난 음력 해부터다 — 두 경우에 다 있는 해만 부르고, 나머지는 줄의 수로 안다.
+    add('today', null, 'ziwei years', {
+      rows: between(thisYear, thisYear + ZIWEI_YEARS - 2).map((y) => ({
+        starts: `${y} ${L(lang, `age ${y - born}`, `${y - born}세`)} | `,
+        cells: ZIWEI_CELLS.years,
+        label: `${y}`,
+      })),
+      least: ZIWEI_YEARS,
+    }),
+    add('today', null, 'ziwei months', {
+      span: { at: 0, cells: ZIWEI_CELLS.months, ...calendarSpans(today, opts).months },
+    }),
+  ]
+}
 
 // ─── 목록 ─────────────────────────────────────────────────────────────────────────────
 
@@ -336,6 +396,7 @@ export function ownNeeds(p: SheetPerson, opts: NeedOptions, who?: Who): TableNee
           }),
         ]
       : []),
+    ...ziweiNeeds(p, opts, today, who),
   ]
   return ownedBy(p, needs)
 }
@@ -350,7 +411,7 @@ export function personNeeds(p: SheetPerson, opts: NeedOptions): TableNeed[] {
     listed(lang)('birth', null, 'head', {
       base: true,
       opens: '',
-      rows: [bornRow(p, lang), ...unknownRows(p, sources, lang)],
+      rows: [bornRow(p, lang), ...unknownRows(p, opts)],
     }),
     ...(sources.saju ? legendNeed(lang) : []),
     ...ownNeeds(p, opts),

@@ -24,9 +24,12 @@ const EN = {
   asked: 'You asked',
   answer: 'Answer',
   reading: { destiny: 'Reading your chart', compat: 'Reading both charts' },
+  readingTime: 'A full reading takes a minute or two. You can read along while it’s being written.',
   tryingAgain: (n: number, of: number) => `Still working on it (try ${n} of ${of})`,
+  /** The connection broke while the server writes on: the browser asks for the finished answer. */
+  pickingUp: 'The connection dropped. The rest is still being written and will show up here.',
   /** Trying again sends the same question with the same key, which is never charged twice. */
-  cutOff: 'This answer stopped early. You won’t pay for it twice.',
+  cutOff: 'This answer stopped early. You can try again without paying more.',
   tryAgain: 'Try again',
   onlySaju: 'From your saju only',
   onlyAstro: 'From your birth chart only',
@@ -37,6 +40,7 @@ const EN = {
   oneMoreCard: 'Draw one more card',
   cardDrawn: (card: string) => `One more card: ${card}`,
   table: 'Table',
+  parts: 'In this answer',
   newTab: '(opens in a new tab)',
 
   // The box to write in
@@ -77,6 +81,12 @@ const EN = {
     saju: ['Saju only', 'The Korean reading: who you are and how your years change.'],
     astro: ['Birth chart only', 'Western astrology: how you feel, love and live now.'],
   },
+  // With both and a birth time, the Zi Wei chart is read too.
+  sourceTextZiwei: 'We recommend all three. When they say the same, you can trust it more.',
+  withZiwei: [
+    'Saju, birth chart and Zi Wei',
+    'Three old ways of reading a birthday, checked against each other. Zi Wei comes from China and is only read with the other two.',
+  ],
   done: 'Done',
 
   // What we know about you
@@ -188,8 +198,10 @@ const KO: Words = {
   asked: '내 질문',
   answer: '답변',
   reading: { destiny: '차트를 읽고 있어요', compat: '두 사람의 차트를 읽고 있어요' },
+  readingTime: '긴 답이라 다 나오기까지 2~3분 걸려요. 나오는 대로 바로 읽을 수 있어요.',
   tryingAgain: (n, of) => `다시 연결하고 있어요 (${of}번 중 ${n}번째)`,
-  cutOff: '답이 중간에 끊겼어요. 크레딧은 두 번 들지 않아요.',
+  pickingUp: '연결이 끊겼어요. 나머지는 계속 쓰고 있고, 다 되면 여기에 나와요.',
+  cutOff: '답이 중간에 끊겼어요. 다시 시도해도 크레딧은 더 들지 않아요.',
   tryAgain: '다시 시도',
   onlySaju: '사주만으로 본 답',
   onlyAstro: '점성만으로 본 답',
@@ -200,6 +212,7 @@ const KO: Words = {
   oneMoreCard: '카드 한 장 더 뽑기',
   cardDrawn: (card) => `한 장 더: ${card}`,
   table: '표',
+  parts: '이 답의 차례',
   newTab: '(새 탭에서 열려요)',
 
   box: '질문을 적어 주세요',
@@ -235,6 +248,11 @@ const KO: Words = {
     saju: ['사주만', '한국의 방식이에요. 어떤 사람인지, 해마다 어떻게 달라지는지 봐요.'],
     astro: ['점성만', '서양 점성술이에요. 지금 어떻게 느끼고 사랑하고 지내는지 봐요.'],
   },
+  sourceTextZiwei: '셋 다 보는 걸 추천해요. 셋이 같은 말을 하면 더 믿을 만해요.',
+  withZiwei: [
+    '사주, 점성, 자미두수',
+    '생일을 읽는 세 가지 오래된 방법을 서로 견주어 봐요. 중국에서 온 자미두수는 사주와 점성을 둘 다 볼 때만 함께 봐요.',
+  ],
   done: '완료',
 
   about: { destiny: '우리가 알고 있는 내 정보', compat: '이 대화의 두 사람' },

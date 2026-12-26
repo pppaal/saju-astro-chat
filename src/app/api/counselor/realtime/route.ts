@@ -35,9 +35,11 @@ import { canUseCredits, consumeCredits } from '@/lib/credits/creditService'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import {
-  streamCachedAnswer,
-  REPLAY_RESULT_TTL_SEC,
+  isCutOff,
+  keepAnswer,
   makeReplayCacheKeys,
+  savedText,
+  streamCachedAnswer,
 } from '@/lib/api/counselorReplayCache'
 import { counselorRealtimeRequestSchema } from '@/lib/api/zodValidation'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
@@ -51,7 +53,9 @@ const idemStore = createIdempotencyStore('counselor-realtime')
 
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
-import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import { rememberAnswers } from '@/lib/counselor/priorAnswer'
+import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
+import { cacheGet } from '@/lib/cache/redis-cache'
 import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -60,12 +64,13 @@ import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
+import { knownOf } from '@/lib/destiny/rawTables/known'
 import { sheetAge, sheetPersonOf } from '@/lib/destiny/sheetContext'
 import type { MissingTable } from '@/lib/destiny/counselorSheet'
-import { ASKED_ROWS, missingNote } from '@/lib/destiny/rawTables/check'
+import { ASKED_ROWS, missingNote, readableFor } from '@/lib/destiny/rawTables/check'
 import { buildRawExtras } from '@/lib/destiny/rawTables/extras'
 import { answeredQuestions, buildMustTell, failedAt } from '@/lib/destiny/mustTell'
-import { counselorForm } from '@/lib/config/counselorForm'
+import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -80,8 +85,9 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
-export const maxDuration = 180
+// 긴 답 하나가 4분을 넘을 수 있다. 답은 285초에 스스로 멈추고 저장된다(counselor/streamLimits). 플랫폼이 허락하는
+// 것보다 큰 값은 배포 전체를 막으니, 확인하기 전에는 더 올리지 않는다.
+export const maxDuration = 300
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -134,8 +140,11 @@ interface RealtimeBody {
 // 과금만 건너뛰고 Claude(Sonnet)를 통째로 재생성해 1회 결제로 6h claim 창 동안
 // 매번 다른 유료 답변을 무제한 재생성하던 수익 누수였다. 이제 저장본을 돌려준다.
 // 키 포맷·streamCachedAnswer·TTL 은 compat-counselor 와 공유(counselorReplayCache).
-const { turnResultKey: counselorTurnResultKey, replayResultKey: counselorReplayResultKey } =
-  makeReplayCacheKeys('counselor')
+const {
+  turnResultKey: counselorTurnResultKey,
+  replayResultKey: counselorReplayResultKey,
+  cutOffKey: counselorCutOffKey,
+} = makeReplayCacheKeys('counselor')
 export { counselorTurnResultKey }
 
 // 돌아와서 받아갈 시간을 충분히 (30분) — 크레딧 충전하러 갔다 오는 왕복도
@@ -148,8 +157,7 @@ const MAX_ATTACHMENT_CHARS = 12000
 
 const RATE_LIMIT_PER_MIN = 12
 
-// Billing: 매 메시지 1 credit 차감. 팩 크레딧 자체가 2배라서 사용자 입장
-// 가치는 동일하면서 "질문 1개 = 1 credit" 단순 모델 유지. 옛 30분/20턴
+// Billing: 질문 하나에 정해진 크레딧을 한 번 뺀다(CREDIT_COSTS.counselorTurn). 옛 30분/20턴
 // 세션 모델은 worst case 적자라 제거됨.
 
 // DestinyPal warm-counselor system prompts.
@@ -176,6 +184,7 @@ export async function POST(req: NextRequest) {
   // 이 요청의 시계 — 한 번만 읽어 컨텍스트('오늘'·세운·트랜짓)와 [Age today] 가 같은 순간을
   // 본다. 예전엔 두 곳이 따로 new Date() 를 읽어 자정·생일 경계에서 나이와 날짜가 갈릴 수 있었다.
   const now = new Date()
+  const startedAt = now.getTime()
   // 0) CSRF — this route bypasses withApiMiddleware, so guard the origin
   // explicitly. Without it, any third-party page could POST in a logged-in
   // user's browser (cookie auth) and burn their session credits.
@@ -320,8 +329,22 @@ export async function POST(req: NextRequest) {
   const bodyName = sanitizeDisplayName(body.name)
   const displayNameP = bodyName ? null : getUserDisplayName(userId).catch(() => null)
 
+  // contentTag 로 "같은 키 + 같은 질문"만 replay 로 인정 → 키를 재사용한
+  // free-replay 차단. 진짜 새로고침/탭 복제는 같은 마지막 질문이라 그대로 dedupe.
+  // 아래의 선점·환불(refundKey)·재생이 모두 이 키를 쓴다.
+  const scopedIdemKey = idemStore.keyFor(req, `user:${userId}`, idemContentTag(userMessage))
+  const turnId = typeof body.turnId === 'string' ? body.turnId.slice(0, 80) : ''
+
   const credit = await canUseCredits(userId, 'reading', CREDIT_COSTS.counselorTurn)
-  if (!credit.allowed) {
+  // 이미 값을 치른 질문이면 잔액이 없어도 "다시 시도"할 수 있다. 여기서는 들여보내기만 한다:
+  // 차감은 아래 선점이 정하고, 선점이 이미 풀렸으면 consumeCredits 가 잔액 부족으로 막는다.
+  const paidBefore = async () =>
+    !!scopedIdemKey &&
+    !!(
+      (await cacheGet<boolean>(counselorCutOffKey(scopedIdemKey))) ||
+      (await cacheGet<string>(counselorReplayResultKey(scopedIdemKey)))
+    )
+  if (!credit.allowed && !(await paidBefore())) {
     // 드는 크레딧과 방금 읽은 잔액을 함께 — 화면이 짐작하지 않고 그대로 말한다.
     return NextResponse.json(
       {
@@ -336,8 +359,9 @@ export async function POST(req: NextRequest) {
 
   let stableContext: string
   let dailyContext: string
-  // 보내는 글의 모양 — 계산 원본 표(sheet)나 옛 표(rules). 이 요청 안에서는 하나다.
-  const sheet = counselorForm() === 'sheet'
+  // 보내는 글의 모양 — 이 요청 안에서는 하나다. 계산 원본 표는 긴 답과 짧은 답이 같이 쓴다.
+  const form = counselorForm()
+  const sheet = usesSheet(form)
   // 이번 질문이 부른 표들 — 질문마다 달라 캐시 밖, 질문 바로 앞에 싣는다.
   const turnTables: string[] = []
   let dayTables: string | undefined
@@ -414,9 +438,10 @@ export async function POST(req: NextRequest) {
     }
   }
   // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 질문 바로 앞에 싣는다. 못 만들어도 답은
-  // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다.
+  // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
   let notes = ''
-  if (sheet && !missingTables.length) {
+  const readable = readableFor(missingTables)
+  if (sheet && readable.tell) {
     const before = body.messages.slice(0, -1)
     try {
       notes = await buildMustTell(sheetPersonOf(body), {
@@ -427,6 +452,8 @@ export async function POST(req: NextRequest) {
         viewerTimeZone: resolveUserTz(body),
         lang,
         sources: turnSources,
+        long: isLong(form),
+        ziwei: readable.ziwei,
       })
     } catch (err) {
       logger.warn('[counselor/realtime] must-tell list failed', { err: failedAt(err) })
@@ -437,10 +464,6 @@ export async function POST(req: NextRequest) {
   // race(다른 탭) 등으로 실패해도 block 보다 observability 우선.
   // 새로고침/탭 복제 등 idempotent replay 면 차감 스킵 (스트림은 정상 진행).
   let chargedThisTurn = false
-  // contentTag 로 "같은 키 + 같은 질문"만 replay 로 인정 → 키를 재사용한
-  // free-replay 차단. 진짜 새로고침/탭 복제는 같은 마지막 질문이라 그대로 dedupe.
-  // 블록 밖에 선언 — 아래 refundKey 가 차감 멱등키와 정렬되도록 재사용한다.
-  const scopedIdemKey = idemStore.keyFor(req, `user:${userId}`, idemContentTag(userMessage))
   {
     // 원자적 선점 — 동시 요청(더블클릭/탭 복제) 중 하나만 첫 진입으로 차감.
     // 선점 실패(replay)면 차감 스킵, 스트림은 정상 진행. 키 없으면 차감 진행.
@@ -454,6 +477,14 @@ export async function POST(req: NextRequest) {
       const cachedAnswer = await cacheGet<string>(counselorReplayResultKey(scopedIdemKey))
       if (cachedAnswer && cachedAnswer.trim() !== '') {
         logger.info('[counselor/realtime] idempotent replay, serving cached answer', { userId })
+        // "다시 시도"는 새 turnId 로 온다 — 또 끊기면 그 값으로 찾는다.
+        if (turnId) {
+          await keepAnswer({
+            text: cachedAnswer,
+            turnKey: counselorTurnResultKey(userId, turnId),
+            turnTtlSec: TURN_RESULT_TTL_SEC,
+          })
+        }
         return streamCachedAnswer(cachedAnswer, { 'X-Counselor-Replay': '1' })
       }
       logger.info('[counselor/realtime] idempotent replay, no cache — regenerating uncharged', {
@@ -506,7 +537,6 @@ export async function POST(req: NextRequest) {
   // throw 하면 onFailure(스트림 실패 콜백)는 안 불린다 — 차감만 되고 결과는 없다.
   // compat/counselor 처럼 outer-catch 로 잡아 환불한다. refundKey 는 스트림
   // onFailure 와 공유해 이중 환불 없음(refundCreditsOnce 가 dedupe).
-  const turnId = typeof body.turnId === 'string' ? body.turnId.slice(0, 80) : ''
   // 클라가 자동 저장(useChatAutoSave → session/save)에 쓰는 정본 세션 id 와
   // 동일한 값이 여기 x-session-id 로 온다. 답변이 완료되면(=과금 확정) 이 id 로
   // 세션 행을 없으면 생성해, 클라 자동 저장이 끝내 도착하지 않아도 "차감됐는데
@@ -542,6 +572,9 @@ export async function POST(req: NextRequest) {
     const systemPrompt = buildDestinyCounselorPrompt(lang === 'en' ? 'en' : 'ko', sources, {
       mirrorUserLanguage: reply.mirrorUserLanguage,
       birthTimeKnown: !isBirthTimeUnknown(body.birthTime, body.birthTimeUnknown),
+      ...(isLong(form)
+        ? knownOf([sheetPersonOf(body)], { now, viewerTimeZone: resolveUserTz(body) })
+        : {}),
     })
     // 하루치 자료(오늘 · 타이밍 · 달마다 · 고른 때)는 하루 안에서 같은 바이트라 본명 자료 뒤에 이어 함께
     // 캐시한다 — 이어 묻는 턴은 그 값을 캐시에서 읽는다. 질문마다 다른 표만 현재 턴에 싣는다.
@@ -565,7 +598,10 @@ export async function POST(req: NextRequest) {
     // 턴마다 박힌 sources 태그로 판정하고, 태그 없는 옛 턴은 '둘 다'로 본다(보수적).
     const inScope = scopePriorTurns(dialogTurns.slice(0, -1), sources, lang === 'en' ? 'en' : 'ko')
     // 연락처·ID 번호는 모델에 보내기 전에 가린다(H9) — 질문·첨부·이전 턴 모두.
-    const priorTurns = redactPersonalDataInTurns(sanitizePriorTurns(inScope))
+    // 긴 답은 짧은 기억으로 바꿔 싣는다(counselor/priorAnswer) — 8,000자에서 자르면 뒤쪽을 잊는다.
+    const priorTurns = redactPersonalDataInTurns(
+      sanitizePriorTurns(rememberAnswers(inScope, { long: isLong(form) }))
+    )
     const rawUserPromptRaw = dialogTurns[dialogTurns.length - 1]?.content ?? ''
     if (!rawUserPromptRaw.trim()) {
       return NextResponse.json({ error: 'empty_message' }, { status: 400 })
@@ -697,33 +733,17 @@ export async function POST(req: NextRequest) {
       //   2) 세션 행 안전망 — 클라 자동 저장이 끝내 안 와도 활동 기록이 남도록
       //      같은 세션 id 로 행을 없으면 생성(차감-기록 불일치 방지).
       onComplete: async (full, meta) => {
-        // 도중에 끊긴 부분 답이면 끊김 마커를 붙여 영속한다 — 복원 시 사용자가
-        // 잘린 답을 완성본으로 오인(+과금)하지 않고 이어가기/재시도를 알 수 있게.
-        const persisted = meta?.incomplete
-          ? `${full}\n\n${lang === 'ko' ? '⚠️ 답변이 도중에 끊겼어요. 이어가려면 다시 시도해 주세요.' : '⚠️ This answer was cut off. Please retry to continue.'}`
-          : full
-        if (turnId) {
-          try {
-            await cacheSet(counselorTurnResultKey(userId, turnId), persisted, TURN_RESULT_TTL_SEC)
-          } catch {
-            /* 캐시 실패는 무시 — 단순히 복원이 안 될 뿐, 스트림엔 영향 없음 */
-          }
-        }
-        // replay 캐시 저장 — 같은 질문의 재진입(새로고침/탭 복제)이 이 "이미
-        // 결제한 답변" 을 그대로 받아, Claude 재호출로 다른 답변을 무과금
-        // 재생성하던 re-roll 누수를 막는다. scopedIdemKey 는 replay 판정과 같은
-        // 키라 turnId 유무·불일치와 무관하게 매칭된다.
-        if (scopedIdemKey) {
-          try {
-            await cacheSet(
-              counselorReplayResultKey(scopedIdemKey),
-              persisted,
-              REPLAY_RESULT_TTL_SEC
-            )
-          } catch {
-            /* 캐시 실패 무시 — replay 시 재생성으로 폴백 */
-          }
-        }
+        // 끊긴 답은 그렇다는 표시와 함께 남고, 같은 질문의 재생본은 되지 않는다("다시 시도"가 새로 쓴다).
+        const cutOff = isCutOff(full, meta)
+        await keepAnswer({
+          text: full,
+          cutOff,
+          turnKey: turnId ? counselorTurnResultKey(userId, turnId) : null,
+          turnTtlSec: TURN_RESULT_TTL_SEC,
+          // scopedIdemKey 는 replay 판정과 같은 키라 turnId 유무·불일치와 무관하게 매칭된다.
+          replayKey: scopedIdemKey ? counselorReplayResultKey(scopedIdemKey) : null,
+          cutOffKey: scopedIdemKey ? counselorCutOffKey(scopedIdemKey) : null,
+        })
         // body.messages 는 마지막 user 질문까지의 대화. 거기에 방금 생성한
         // assistant 답변을 더해 이 턴까지의 기록으로 만든다. 행이 이미 있으면
         // (클라 저장 성공) 헬퍼가 건드리지 않는다.
@@ -739,7 +759,10 @@ export async function POST(req: NextRequest) {
           await ensureCounselorSessionRecord({
             sessionId: clientSessionId,
             userId,
-            messages: [...priorDialog, { role: 'assistant', content: persisted, sources }],
+            messages: [
+              ...priorDialog,
+              { role: 'assistant', content: savedText(full, cutOff, lang), sources },
+            ],
             locale: lang,
             type: 'destiny',
           })
@@ -753,12 +776,10 @@ export async function POST(req: NextRequest) {
       priorTurns,
       // 모델·effort·thinking 은 비용 정책(SSOT, llm-policy 의 counselor.realtime)이
       // 정한다 — 여기서 모델을 고르지 않는다. 사주+점성 통합 reasoning 과 자연스러운
-      // 톤이 핵심. cap 은 2500→3500→6000(정책 cap 도 6000) — 풍부한 풀이판의 전체 풀이(EN 약
-      // 1,300단어 · KO 약 4,000자)가 이어쓰기 없이 한 요청에 끝나게. 짧은 질문은 그만큼 짧게 끝난다.
+      // 톤이 핵심. 길이와 멈추는 시각은 두 상담 라우트가 함께 쓴다(counselor/streamLimits).
       feature: 'counselor.realtime',
-      maxTokens: 10000,
+      ...counselorStreamLimits('counselor.realtime', form, startedAt),
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
-      // 운명상담사도 본문 깊게 답할 때 종종 cap 도달.
       enableContinuation: true,
       // 0.5 → 0.7 — 비유·스토리텔링이 핵심인 채널이라 약간 풀어준다.
       // (타로 interpret-stream 도 0.7 사용 중) 샘플링 파라미터를 거부하는 모델이면

@@ -290,24 +290,23 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 8000,
   },
   // 궁합 상담사 — 두 사람의 계산 원본 표를 읽어 주는 채널이라 운명 상담사와 같은 COUNSELOR_MODEL.
-  // effort 'medium' = 짧은 부탁이 이긴 비교에서 쓴 값. cap 10000: 생각 토큰도 이 안에서 나가므로 답(최대
-  // 6500)에 생각 3500 을 더했다. 라우트도 maxTokens 10000 을 요청한다.
+  // 길이와 시간은 아래 운명 상담사와 같다.
   'compatibility.counselor': {
     model: COUNSELOR_MODEL,
-    maxOutputTokens: 10000,
-    maxContinuations: 2,
-    maxTotalOutputChars: 24000,
+    maxOutputTokens: 32000,
+    maxContinuations: 1,
+    maxTotalOutputChars: 60000,
     effort: 'medium',
   },
   // 운명 실시간 상담사 — 사주+점성 통합 추론이 핵심인 간판 채널. COUNSELOR_MODEL.
-  // 생각은 끌 수 없다. effort 'medium' = 짧은 부탁이 이긴 비교에서 쓴 값.
-  // cap 10000: 전체 풀이(KO 약 4,000자 + 이어지는 질문 버튼 줄)에 생각 몫을 더해 한 요청에 잘리지
-  // 않게. 라우트도 10000 을 요청한다.
+  // 생각은 끌 수 없다. effort 'medium' = 짧은 부탁이 이긴 비교에서 쓴 값 — 첫 글자가 나오는 때가 여기에 달려 있다.
+  // cap 32000: 생각 토큰도 이 안에서 나간다. 가장 긴 인생 전체 풀이(KO 약 18,000자)에 생각 몫을 더해도 한
+  // 요청에 끝난다. 두 라우트가 요청하는 값과 짧은 모양(COUNSELOR_FORM)의 값은 lib/counselor/streamLimits.ts.
   'counselor.realtime': {
     model: COUNSELOR_MODEL,
-    maxOutputTokens: 10000,
-    maxContinuations: 2,
-    maxTotalOutputChars: 24000,
+    maxOutputTokens: 32000,
+    maxContinuations: 1,
+    maxTotalOutputChars: 60000,
     effort: 'medium',
   },
   // 신년 리포트(2027 丁未, /api/year-report) — 1회 결제 장문(분량은 yearReport/config 의

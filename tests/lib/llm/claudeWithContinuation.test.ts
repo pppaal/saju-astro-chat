@@ -338,6 +338,111 @@ describe('streamClaudeWithContinuation', () => {
 // prefill, so claude.ts sends continuation as a user turn and the model restarts by
 // repeating the last few words. The wrapper must hold the start of that round and
 // cut the overlap.
+describe('streamClaudeWithContinuation — stopping at the deadline', () => {
+  beforeEach(() => {
+    vi.mocked(callClaudeStream).mockReset()
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  /** One word a second, until the caller aborts — as the real client does. */
+  const endless = (words: number) => async (opts: CallClaudeOptions) =>
+    new ReadableStream<string>({
+      async start(controller) {
+        for (let i = 0; i < words; i++) {
+          await new Promise((r) => setTimeout(r, 1_000))
+          if (opts.abortSignal?.aborted) {
+            controller.error(new DOMException('aborted', 'AbortError'))
+            return
+          }
+          controller.enqueue(`w${i} `)
+        }
+        opts.onStreamComplete?.({ stopReason: 'end_turn' })
+        controller.close()
+      },
+    })
+
+  it('keeps what is written and marks it as cut off', async () => {
+    vi.mocked(callClaudeStream).mockImplementation(endless(100))
+    const onTruncated = vi.fn()
+    const read = drain(
+      await streamClaudeWithContinuation({
+        ...baseOpts,
+        onTruncated,
+        deadlineAt: Date.now() + 5_500,
+      })
+    )
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect((await read).text).toBe('w0 w1 w2 w3 w4 ')
+    expect(onTruncated).toHaveBeenCalledTimes(1)
+    expect(callClaudeStream).toHaveBeenCalledTimes(1)
+  })
+
+  it('an answer that ends in time is whole, also when the deadline passes afterwards', async () => {
+    vi.mocked(callClaudeStream).mockImplementation(endless(3))
+    const onTruncated = vi.fn()
+    const read = drain(
+      await streamClaudeWithContinuation({
+        ...baseOpts,
+        onTruncated,
+        deadlineAt: Date.now() + 5_500,
+      })
+    )
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect((await read).text).toBe('w0 w1 w2 ')
+    expect(onTruncated).not.toHaveBeenCalled()
+  })
+
+  it('without a single word it fails like any other call that gave nothing', async () => {
+    vi.mocked(callClaudeStream).mockImplementation(endless(100))
+    const read = drain(
+      await streamClaudeWithContinuation({ ...baseOpts, deadlineAt: Date.now() + 500 })
+    )
+    const failed = expect(read).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(2_000)
+    await failed
+  })
+
+  it('starts no new round when less than a minute is left', async () => {
+    for (const [left, rounds] of [
+      [59_000, 1],
+      [61_000, 2],
+    ]) {
+      vi.mocked(callClaudeStream).mockReset()
+      vi.mocked(callClaudeStream)
+        .mockImplementationOnce(makeRound(['first '], 'max_tokens'))
+        .mockImplementationOnce(makeRound(['second'], 'end_turn'))
+      const onTruncated = vi.fn()
+      await drain(
+        await streamClaudeWithContinuation({
+          ...baseOpts,
+          onTruncated,
+          deadlineAt: Date.now() + left,
+        })
+      )
+      expect(callClaudeStream).toHaveBeenCalledTimes(rounds)
+      expect(onTruncated).toHaveBeenCalledTimes(rounds === 1 ? 1 : 0)
+    }
+  })
+
+  it('the caller can still stop it before the deadline', async () => {
+    vi.mocked(callClaudeStream).mockImplementation(endless(100))
+    const caller = new AbortController()
+    const read = drain(
+      await streamClaudeWithContinuation({
+        ...baseOpts,
+        abortSignal: caller.signal,
+        deadlineAt: Date.now() + 90_000,
+      })
+    )
+    await vi.advanceTimersByTimeAsync(2_500)
+    caller.abort()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect((await read).text).toBe('w0 w1 ')
+  })
+})
+
 describe('streamClaudeWithContinuation — user-turn continuation seams (no-prefill model)', () => {
   beforeEach(() => {
     vi.mocked(callClaudeStream).mockReset()

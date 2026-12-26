@@ -1,6 +1,6 @@
 /**
  * '무료 질문 1개 남음' 안내 — 판정 조건과 문구. 숫자(크레딧·가격)는 pricing.ts 의
- * 스타터팩(서버가 내려주는 값)에서만 오고, 1크레딧=1질문일 때만 '질문 1개'라고 말한다.
+ * 스타터팩(서버가 내려주는 값)에서만 오고, 남은 크레딧으로 할 수 있는 질문이 딱 1개일 때만 말한다.
  */
 
 import { describe, it, expect } from 'vitest'
@@ -21,18 +21,23 @@ const starter = {
 }
 
 describe('shouldShowLastFreeQuestion', () => {
-  it('shows only with exactly 1 credit left, a starter offer and a 1-credit question', () => {
-    expect(shouldShowLastFreeQuestion(1, starter, CREDIT_COSTS.counselorTurn)).toBe(true)
-    expect(shouldShowLastFreeQuestion(1, starter, CREDIT_COSTS.compatibilityTurn)).toBe(true)
+  it.each([
+    ['the counselor', CREDIT_COSTS.counselorTurn],
+    ['the couple counselor', CREDIT_COSTS.compatibilityTurn],
+  ])('%s: shows while the credits pay for exactly one more question', (_label, cost) => {
+    const shown = [0, 1, 2, 3, 4, 5, 6, 7].filter((n) =>
+      shouldShowLastFreeQuestion(n, starter, cost)
+    )
+    expect(shown).toEqual([3, 4, 5])
   })
 
   it.each([
-    ['no credits left', 0, starter, 1],
-    ['two credits left', 2, starter, 1],
-    ['unknown balance', null, starter, 1],
-    ['not eligible (already purchased or starter not on sale)', 1, null, 1],
-    ['a question costs more than 1 credit', 1, starter, 2],
-    ['an empty pack', 1, { ...starter, credits: 0 }, 1],
+    ['no credits left', 0, starter, 3],
+    ['the credits do not pay for a question', 2, starter, 3],
+    ['the credits pay for two questions', 6, starter, 3],
+    ['unknown balance', null, starter, 3],
+    ['not eligible (already purchased or starter not on sale)', 3, null, 3],
+    ['an empty pack', 3, { ...starter, credits: 0 }, 3],
   ])('hides when %s', (_label, remaining, offer, cost) => {
     expect(shouldShowLastFreeQuestion(remaining as number | null, offer, cost)).toBe(false)
   })

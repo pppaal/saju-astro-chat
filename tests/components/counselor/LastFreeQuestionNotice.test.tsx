@@ -23,6 +23,7 @@ vi.mock('@/lib/metrics/trackFunnelEvent', () => ({
 }))
 
 import LastFreeQuestionNotice from '@/components/counselor/LastFreeQuestionNotice'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 
 const STARTER = { id: 'starter', credits: 8, usd: 1.99, krw: 2900 }
 
@@ -42,7 +43,7 @@ function mockApi(remaining: number, eligible: boolean) {
   return fetchMock
 }
 
-const props = { lang: 'en' as const, questionCost: 1 }
+const props = { lang: 'en' as const, questionCost: CREDIT_COSTS.counselorTurn }
 const tick = () => new Promise((r) => setTimeout(r, 10))
 
 beforeEach(() => {
@@ -52,8 +53,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('LastFreeQuestionNotice', () => {
-  it('shows after an answer when 1 credit is left and the user never purchased', async () => {
-    mockApi(1, true)
+  it('shows after an answer when one question is left and the user never purchased', async () => {
+    mockApi(4, true)
     const { rerender } = render(<LastFreeQuestionNotice {...props} busy answerCount={0} />)
     rerender(<LastFreeQuestionNotice {...props} busy={false} answerCount={1} />)
     const notice = await screen.findByTestId('last-free-question-notice')
@@ -64,7 +65,7 @@ describe('LastFreeQuestionNotice', () => {
     })
 
     fireEvent.click(notice)
-    expect(showLowCredits).toHaveBeenCalledWith(1)
+    expect(showLowCredits).toHaveBeenCalledWith(4)
     expect(trackFunnelEvent).toHaveBeenCalledWith('last_free_notice_clicked', {
       source: 'low_notice',
       pack: 'starter',
@@ -77,15 +78,15 @@ describe('LastFreeQuestionNotice', () => {
   })
 
   it('hides while the next answer is being written', async () => {
-    mockApi(1, true)
+    mockApi(3, true)
     const { rerender } = render(<LastFreeQuestionNotice {...props} busy={false} answerCount={1} />)
     await screen.findByTestId('last-free-question-notice')
     rerender(<LastFreeQuestionNotice {...props} busy answerCount={1} />)
     expect(screen.queryByTestId('last-free-question-notice')).toBeNull()
   })
 
-  it('does not ask for starter eligibility unless exactly 1 credit is left', async () => {
-    const fetchMock = mockApi(3, true)
+  it('does not ask for starter eligibility while two questions are left', async () => {
+    const fetchMock = mockApi(6, true)
     render(<LastFreeQuestionNotice {...props} busy={false} answerCount={1} />)
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/api/me/credits', expect.anything())
@@ -96,7 +97,7 @@ describe('LastFreeQuestionNotice', () => {
   })
 
   it('stays hidden for a past buyer (not starter-eligible)', async () => {
-    const fetchMock = mockApi(1, false)
+    const fetchMock = mockApi(3, false)
     render(<LastFreeQuestionNotice {...props} busy={false} answerCount={1} />)
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/api/me/starter-eligibility', expect.anything())
@@ -107,15 +108,15 @@ describe('LastFreeQuestionNotice', () => {
 
   it('does nothing for guests', async () => {
     session.status = 'unauthenticated'
-    const fetchMock = mockApi(1, true)
+    const fetchMock = mockApi(3, true)
     render(<LastFreeQuestionNotice {...props} busy={false} answerCount={2} />)
     await tick()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('does not claim "1 question" when a question costs 2 credits', async () => {
-    mockApi(1, true)
-    render(<LastFreeQuestionNotice {...props} questionCost={2} busy={false} answerCount={1} />)
+  it('does not claim "1 question" when the credits left do not pay for one', async () => {
+    mockApi(2, true)
+    render(<LastFreeQuestionNotice {...props} busy={false} answerCount={1} />)
     await tick()
     expect(screen.queryByTestId('last-free-question-notice')).toBeNull()
   })

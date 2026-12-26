@@ -48,6 +48,15 @@ export interface UseChatAutoSaveOptions {
   extra?: Record<string, unknown>
 }
 
+/**
+ * 페이지를 떠나며 보내는 요청(keepalive, sendBeacon)은 본문이 64 KB 를 넘으면 브라우저가 아예 보내지 않는다.
+ * 긴 답이 든 대화는 보통 요청으로 보낸다 — 앱 안에서 옮겨 갈 때는 그대로 끝까지 간다.
+ */
+const KEEPALIVE_BYTES = 60_000
+const fitsKeepalive = (payload: string): boolean =>
+  payload.length <= KEEPALIVE_BYTES &&
+  new TextEncoder().encode(payload).byteLength <= KEEPALIVE_BYTES
+
 function resolveSessionId(s: string | RefObject<string>): string {
   return typeof s === 'string' ? s : s.current
 }
@@ -133,7 +142,7 @@ export function useChatAutoSave(options: UseChatAutoSaveOptions): void {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: payload,
-          keepalive: true,
+          keepalive: fitsKeepalive(payload),
         })
       } catch {
         /* best-effort flush — 실패해도 다음 진입의 auto-save 가 메운다 */
@@ -147,9 +156,17 @@ export function useChatAutoSave(options: UseChatAutoSaveOptions): void {
     if (!enabled) return
     const handler = () => {
       const payload = latestPayloadRef.current
-      if (payload && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      if (!payload || typeof navigator === 'undefined') return
+      if (fitsKeepalive(payload) && navigator.sendBeacon) {
         navigator.sendBeacon(endpoint, payload)
+        return
       }
+      // 긴 대화는 beacon 에 실리지 않는다(브라우저가 거절) — 보통 요청이라도 보내 본다.
+      void fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      }).catch(() => {})
     }
     window.addEventListener('beforeunload', handler)
     return () => window.removeEventListener('beforeunload', handler)

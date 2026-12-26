@@ -5,7 +5,11 @@ import {
   loginRequiredNotice,
 } from '@/lib/auth/loginPrompt'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
+import {
+  SIGNUP_BONUS_CREDITS,
+  SIGNUP_BONUS_VALID_DAYS,
+  signupQuestions,
+} from '@/lib/config/signupBonus'
 import { tarotThemes } from '@/lib/tarot/tarot-spreads-data'
 
 describe('loginContextForApiPath', () => {
@@ -24,28 +28,35 @@ describe('loginContextForApiPath', () => {
 })
 
 describe('loginPromptCopy', () => {
-  // '질문 N개'는 1 크레딧 = 상담 질문 1개일 때만 참이다.
-  it('relies on 1 credit = 1 counselor / compatibility question', () => {
-    expect(CREDIT_COSTS.counselorTurn).toBe(1)
-    expect(CREDIT_COSTS.compatibilityTurn).toBe(1)
+  it('the gift pays for whole questions: two of either counselor, with nothing left over', () => {
+    for (const cost of [CREDIT_COSTS.counselorTurn, CREDIT_COSTS.compatibilityTurn]) {
+      expect(signupQuestions(cost)).toBe(2)
+      expect(SIGNUP_BONUS_CREDITS % cost).toBe(0)
+    }
   })
 
   it('counselor: question saved, bonus as questions for new accounts, question sent after sign-in', () => {
     const en = loginPromptCopy('counselor', 'en')
     expect(en.title).toBe('Your question is saved')
-    expect(en.body).toContain(`${SIGNUP_BONUS_CREDITS} questions`)
+    expect(en.body).toContain(
+      `get ${SIGNUP_BONUS_CREDITS} free credits, enough for ${signupQuestions(CREDIT_COSTS.counselorTurn)} questions.`
+    )
     expect(en.body).toContain('we’ll send your question for you')
     expect(en.note).toContain(`${SIGNUP_BONUS_VALID_DAYS} days`)
     const ko = loginPromptCopy('counselor', 'ko')
     expect(ko.title).toBe('질문은 저장해 뒀어요')
-    expect(ko.body).toContain(`질문 ${SIGNUP_BONUS_CREDITS}개`)
+    expect(ko.body).toContain(
+      `${SIGNUP_BONUS_CREDITS} 크레딧을 받아요(질문 ${signupQuestions(CREDIT_COSTS.counselorTurn)}개)`
+    )
     expect(ko.note).toContain(`${SIGNUP_BONUS_VALID_DAYS}일`)
   })
 
   it('compatibility: keeps both people', () => {
     const en = loginPromptCopy('compatibility', 'en')
     expect(en.title).toBe('Your question is saved')
-    expect(en.body).toContain(`${SIGNUP_BONUS_CREDITS} questions`)
+    expect(en.body).toContain(
+      `enough for ${signupQuestions(CREDIT_COSTS.compatibilityTurn)} questions.`
+    )
     expect(en.body).toContain('both people')
     expect(loginPromptCopy('compatibility', 'ko').body).toContain('두 사람')
   })
@@ -68,7 +79,7 @@ describe('loginPromptCopy', () => {
     const en = loginPromptCopy('generic', 'en')
     expect(en.title).toBe('Sign in — it’s free')
     expect(en.body).toBe(
-      `New accounts get ${SIGNUP_BONUS_CREDITS} free credits. 1 credit = 1 counselor question.`
+      `New accounts get ${SIGNUP_BONUS_CREDITS} free credits. A question to a counselor uses ${CREDIT_COSTS.counselorTurn}.`
     )
     expect(en.body).not.toMatch(/saved|right after/i)
   })

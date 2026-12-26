@@ -136,7 +136,7 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
 
 ## 6. Context builders
 
-### Counselor tables (default, `COUNSELOR_FORM=sheet`)
+### Counselor tables (default, `COUNSELOR_FORM=long`)
 
 - `src/lib/destiny/rawTables/person.ts` -> `buildRawTables(person, opts)`: what
   the engine calculated, as tables, in two parts. `birth` = the birth pillars,
@@ -146,6 +146,23 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   `load.ts` calculates once, the text is written per language.
   `src/lib/compatibility/coupleRawTables.ts` does the same for two people and adds
   the tables between them.
+- `src/lib/destiny/rawTables/ziwei.ts` writes the Zi Wei Dou Shu tables (birth
+  chart, ten-year periods, years, months) from `src/lib/ziwei`; the months run as
+  far as the saju months. They go along when
+  saju and astrology are both on and the birth time is known; without the sex the
+  ten-year periods are left out. They are never a base table: if they cannot be
+  made, saju and astrology answer alone.
+- `COUNSELOR_FORM=sheet` sends the same tables without Zi Wei and asks for a short
+  answer.
+- `src/lib/destiny/mustTell/` picks what the answer must not leave out and puts it
+  right before the question. In the long form it also gives, for every named good
+  or careful time, all its months and all exact contacts, for and against. A season
+  the question names comes first; a question about something of now gets the next
+  two or three months; a follow-up gets no time that was given before. Every fact
+  is written as what it means in daily life, with the chart name in brackets
+  (`plain.ts`). Months and days to choose from go along only when the question
+  asks for a time; a small step (a reply, a call) gets one day of the next ten
+  (`smallStep.ts`).
 - The tables hold values and names, no advice. What they mean for the person is
   left to the model.
 - `src/lib/destiny/sheetContext.ts` and `src/lib/compatibility/coupleSheetStore.ts`
@@ -214,9 +231,12 @@ astro, lang)` builds the deterministic chart summary text.
   `buildDestinyCounselorPrompt(lang)`.
 - `src/lib/prompts/compatibilityCounselorPrompt.ts` ->
   `buildCompatibilityCounselorPrompt(lang)`.
-- Both speak by one short instruction, `src/lib/prompts/counselorFree.ts`: three free
-  paragraphs, the sentences for the case (two people, one system, no birth time), and
-  the safety list. `tests/lib/prompts/counselorFree.test.ts` locks its size.
+- Both speak by one instruction, `src/lib/prompts/counselorLong.ts`: what a long
+  answer is made of, the sentences for the case (two people, one system, no birth
+  time), and the safety list, which is the same text in every form.
+  `tests/lib/prompts/counselorLong.test.ts` locks its text.
+- With `COUNSELOR_FORM=sheet` both speak by the short instruction,
+  `src/lib/prompts/counselorFree.ts`.
 - With `COUNSELOR_FORM=rules` both speak by the longer rule text,
   `src/lib/prompts/counselorRules.ts` (at most
   2,250 characters in Korean, 4,400 in English). How to answer a follow-up is
@@ -229,10 +249,10 @@ astro, lang)` builds the deterministic chart summary text.
 
 ### Destiny counselor
 
-- `src/app/api/counselor/realtime/route.ts` (POST, SSE). Billed 1 credit per
+- `src/app/api/counselor/realtime/route.ts` (POST, SSE). Billed 3 credits per
   message. Flow: auth + rate-limit + credit pre-check ->
   `ensureCounselorContext()` -> `buildDestinyCounselorPrompt()` ->
-  `streamClaudeAsSSE()`. The credit is consumed just before the stream starts
+  `streamClaudeAsSSE()`. The credits are consumed just before the stream starts
   and refunded once on failure.
 - `src/app/api/counselor/warm/route.ts` pre-warms the context cache under the
   same key when the user enters the chat.

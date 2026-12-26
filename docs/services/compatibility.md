@@ -19,21 +19,27 @@ status: living
 - 라우트: [`src/app/api/compatibility/counselor/route.ts`](../../src/app/api/compatibility/counselor/route.ts)
 - **누가 무엇을 하나**: 코드가 두 사람의 글자와 별자리 위치, 모든 때, 두 사람 사이를 계산해 표로 적고, AI는 그것이 묻는
   사람에게 무슨 뜻인지를 읽는다
-- 계산 원본 표(기본, `COUNSELOR_FORM=sheet`):
+- 계산 원본 표(긴 답과 짧은 답이 함께 쓴다, 긴 답에는 두 사람의 자미두수 표도):
   [`coupleRawTables.ts`](../../src/lib/compatibility/coupleRawTables.ts)가 두 사람의 표와 둘 사이의 표를 쓰고
   [`coupleSheetStore.ts`](../../src/lib/compatibility/coupleSheetStore.ts)가 이름 없이 저장한다(이름은 꺼낸 뒤에 채운다).
   다른 때를 물으면 두 사람의 그때 줄만 덧붙인다([[destiny-counselor|운명 상담사]]의 '질문이 더하는 것'). 나이는 그 나이가
   되는 사람의 태어난 해로 센다: '제가', '남친이', 'when he turns 45', 상대의 이름. 있어야 하는 표가 다 들어갔는지는
   [`coupleManifest.ts`](../../src/lib/compatibility/coupleManifest.ts)의 목록과 매번 맞춰 본다([[destiny-counselor|운명
-상담사]]의 '늘 들어가는 것'). 먼저 적힌 사람이 묻는 사람이다. 친구 · 가족 · 동료 사이면 결혼 이야기가
+상담사]]의 '늘 들어가는 것'). 먼저 적힌 사람이 묻는 사람이고, 어떻게 부르는지는
+  [`coupleCaller.ts`](../../src/lib/compatibility/coupleCaller.ts)의 한 줄이 말한다. 친구 · 가족 · 동료 사이면 결혼 이야기가
   없고, 만 18세 미만이 있으면 연애와 결혼의 별이 두 사람 모두에게 없으며, 만 18세 미만인 사람은 생일 줄에 그렇게 적힌다.
-  부탁은 [[destiny-counselor|운명 상담사]]와 같은 글이고, 상대가 무서운 경우와 헤어짐에 대한 한 줄이 더 있다. 아래
+  부탁과 답의 길이, 이어지는 질문의 짧은 기억은 [[destiny-counselor|운명 상담사]]와 같고, 상대가 무서운 경우와 헤어짐에 대한 한 줄이 더 있다. 아래
   커플 표와 '계산이 고른 때' 블록은 되돌리는 길(`rules`)의 것이다
 - 메모: [`coupleMustTell.ts`](../../src/lib/compatibility/coupleMustTell.ts)가 두 사람 이야기에서 빠지면 안 되는 사실과,
   언제인지 물었을 때 결혼하기 좋은 때와 조심할 때를 골라 질문 바로 앞에 붙인다. 왜 자꾸 싸우는지를 물으면 부딪치는 자리만
   모은 짧은 목록이 따로 있다. 읽는 법과 메모가 없는 물음은 [[destiny-counselor|운명 상담사]]의 메모와 같다. 헤어질 때는
   고르지 않는다. 연인이나 부부가 아니면 끌리는 점과 때가 없고, 한 사람이라도 만 18세 미만이면 메모가 없다. 답마다 어느
-  시스템으로 답했는지 기록해서(`sources`), 대화 도중에 시스템을 바꾸면 메모를 처음부터 다시 쓴다
+  시스템으로 답했는지 기록해서(`sources`), 대화 도중에 시스템을 바꾸면 메모를 처음부터 다시 쓴다. 긴 답이면 두 사람의
+  자미두수와, 말할 때마다 그 안의 두 사람의 달과 정확히 닿는 날이 함께 붙고, 질문이 짚은 철('this summer')이 맨 앞에 온다.
+  결혼하고 서명하고 이사할 동안마다 어느 한쪽이라도 일진이 일지와 부딪히는 날을 누구의 날인지와 함께 빼고, 두 사람의 달력이
+  다 힘들다고 하지 않는 날 둘셋을 준다. '저희', '남편', '여자친구', 상대의 이름으로 묻는 말도 두 사람의 물음으로 읽고,
+  돈과 집, 아이를 물으면 그 주제가 맨 앞에 온다. 두 사람의 인생 전체를 물으면 좋은 때 둘과 그 뒤의 해들, 다음 10년들까지
+  준다
 - 사주 cross 포맷: `sajuSynastryFormatter` · 점성: `synastry.ts` / `compositeChartFormatter`
 - 개인 사주 facts 재사용: `collectSajuFacts` ([[destiny-counselor|운명 상담사]]와 SSOT 공유)
 - 커플 표(해마다 · 연애의 해 · 달마다): `coupleTimeline.ts` — 사실만 적고 판정은 없다
@@ -50,7 +56,7 @@ status: living
 ## 게이팅 & 비용
 
 - **로그인 필수** (authed guard, 비로그인 401)
-- 메시지당 1 크레딧 — [[credits|크레딧 & 비용]]
+- 메시지당 3 크레딧 — [[credits|크레딧 & 비용]]
 
 ## 관련
 

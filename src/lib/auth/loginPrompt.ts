@@ -18,20 +18,24 @@
 //      리딩이 이어진다(useTarotGame 이 picks 를 복원해 바로 뽑기를 다시 부른다).
 //  - 인앱 브라우저(인스타·스레드 등)에서는 구글 로그인이 외부 브라우저로 넘어가며
 //    localStorage·쿼리가 따라가지 않으므로 '저장됨/바로 이어짐'을 약속하지 않는다.
-//  - 보너스 액수·기한은 signupBonus.ts(creditService 거울), '질문 N개'는 1 크레딧 = 상담
-//    질문 1개일 때만 쓴다(creditCosts.ts).
+//  - 보너스 액수·기한은 signupBonus.ts(creditService 거울), '질문 N개'는 그 보너스를 질문
+//    하나에 드는 크레딧(creditCosts.ts)으로 나눈 수(signupQuestions).
 //  - 보너스는 새 계정에만(creditService.initializeUserCredits — UserCredits 행이 없을 때 1회).
 //    모달은 세션이 만료된 기존 사용자에게도 뜨므로 '가입하면'으로만 말하고, '로그인하면 바로
 //    답'도 약속하지 않는다(크레딧 0 인 기존 사용자는 답 대신 크레딧 안내를 본다) — 로그인하면
 //    저장한 질문을 대신 보내 준다는 것까지만.
-//  - year_report(/2027 '열기' 버튼, 성장 계획 #1): 상담 크레딧 이야기('1 credit = 1 counselor
-//    question') 대신 그 리포트 이야기 — 가격(크레딧)은 CREDIT_COSTS.yearReport(yearReport/config),
+//  - year_report(/2027 '열기' 버튼, 성장 계획 #1): 상담 크레딧 이야기 대신 그 리포트 이야기 —
+//    가격(크레딧)은 CREDIT_COSTS.yearReport(yearReport/config),
 //    덮는 팩 값은 packCover.ts(pricing.ts)에서만 읽는다(숫자를 여기 쓰지 않는다). '무료 미리보기는
 //    그대로' — 미리보기는 출생 정보가 주소에 있어 로그인(구글·이메일 코드) 뒤에도 같은 주소로 돌아오고,
 //    로그인·구매가 미리보기를 없애지 않는다. 가입 보너스는 리포트 가격에 못 미쳐 말하지 않는다.
 
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
+import {
+  SIGNUP_BONUS_CREDITS,
+  SIGNUP_BONUS_VALID_DAYS,
+  signupQuestions,
+} from '@/lib/config/signupBonus'
 import { YEAR_REPORT_PRICE_CREDITS, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import { smallestGridPackCovering } from '@/app/2027/packCover'
 
@@ -106,23 +110,17 @@ export function loginPromptCopy(
   const note = ko
     ? `가입 크레딧은 ${SIGNUP_BONUS_VALID_DAYS}일간 유효해요.`
     : `Free sign-up credits are valid for ${SIGNUP_BONUS_VALID_DAYS} days.`
-  // 상담 질문 1개 = 1 크레딧일 때만 '질문 N개'라고 말한다.
-  const counselorQuestionIsOneCredit = CREDIT_COSTS.counselorTurn === 1
   // 새 계정 한정 — '처음이면 / New here?' 로 기존 사용자에게 약속하지 않는다.
   const bonusFor = (perQuestion: number) =>
-    perQuestion === 1
-      ? ko
-        ? `질문 ${n}개를 받아요`
-        : `get ${n} questions on us`
-      : ko
-        ? `${n} 크레딧을 받아요`
-        : `get ${n} free credits`
+    ko
+      ? `${n} 크레딧을 받아요(질문 ${signupQuestions(perQuestion)}개)`
+      : `get ${n} free credits, enough for ${signupQuestions(perQuestion)} questions`
 
   const generic: LoginPromptCopy = {
     title: ko ? '로그인은 무료예요' : 'Sign in — it’s free',
     body: ko
-      ? `새로 가입하면 ${n} 크레딧을 드려요.${counselorQuestionIsOneCredit ? ' 1 크레딧 = 상담 질문 1개.' : ''}`
-      : `New accounts get ${n} free credits.${counselorQuestionIsOneCredit ? ' 1 credit = 1 counselor question.' : ''}`,
+      ? `새로 가입하면 ${n} 크레딧을 드려요. 상담은 질문마다 ${CREDIT_COSTS.counselorTurn} 크레딧이에요.`
+      : `New accounts get ${n} free credits. A question to a counselor uses ${CREDIT_COSTS.counselorTurn}.`,
     note,
   }
   // /2027 — 리포트 가격과 그걸 덮는 팩. 저장·이어짐 약속이 없어 인앱에서도 같은 글.

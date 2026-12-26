@@ -196,6 +196,26 @@ describe('useChatAutoSave', () => {
     expect(keepaliveCall?.[0]).toBe('/api/test/save')
   })
 
+  it('sends a chat with long answers as an ordinary request on unmount (browsers refuse keepalive above 64 KB)', () => {
+    const long = assistantTurn('가'.repeat(25_000))
+    const { unmount } = renderHook(() =>
+      useChatAutoSave(baseOptions({ messages: [userTurn(), long] }))
+    )
+    unmount()
+    expect(mockedFetch).toHaveBeenCalledTimes(1)
+    expect(mockedFetch.mock.calls[0][1]?.keepalive).toBe(false)
+    expect(parseBody().messages[1].content).toHaveLength(25_000)
+  })
+
+  it('does not hand a chat with long answers to sendBeacon when the tab closes', () => {
+    renderHook(() =>
+      useChatAutoSave(baseOptions({ messages: [userTurn(), assistantTurn('a'.repeat(70_000))] }))
+    )
+    window.dispatchEvent(new Event('beforeunload'))
+    expect(navigator.sendBeacon).not.toHaveBeenCalled()
+    expect(mockedFetch).toHaveBeenCalledTimes(1)
+  })
+
   it('does not flush on unmount once the payload has already been saved', () => {
     const { unmount } = renderHook(() => useChatAutoSave(baseOptions()))
 

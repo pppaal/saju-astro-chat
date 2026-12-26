@@ -749,12 +749,12 @@ describe('counselor model switch — request bodies and SSE handling', () => {
     expect(init.body.match(/"cache_control"/g)).toHaveLength(3)
   })
 
-  it('compat counselor: same shape, output cap 10000 (route value passes through, larger is clamped)', async () => {
+  it('compat counselor: same shape, output cap 32000 (route value passes through, larger is clamped)', async () => {
     const fetchMock = vi.fn().mockImplementation(async () => sseResponse([]))
     global.fetch = fetchMock as unknown as typeof fetch
 
     const { callClaudeStream } = await import('@/lib/llm/claude')
-    for (const maxTokens of [5000, 10000, 20000]) {
+    for (const maxTokens of [10000, 32000, 40000]) {
       await collectStream(
         await callClaudeStream({
           systemPrompt: 'SYS',
@@ -768,7 +768,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
       )
     }
     const bodies = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))
-    expect(bodies.map((b) => b.max_tokens)).toEqual([5000, 10000, 10000])
+    expect(bodies.map((b) => b.max_tokens)).toEqual([10000, 32000, 32000])
     for (const b of bodies) {
       expect(b.model).toBe('claude-opus-5-6')
       expect(b.output_config).toEqual({ effort: 'medium' })
@@ -778,7 +778,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
     }
   })
 
-  it('destiny counselor: an output request above the policy cap is clamped to 10000', async () => {
+  it('destiny counselor: an output request above the policy cap is clamped to 32000', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
     global.fetch = fetchMock as unknown as typeof fetch
 
@@ -788,10 +788,10 @@ describe('counselor model switch — request bodies and SSE handling', () => {
         systemPrompt: 's',
         userPrompt: 'u',
         feature: 'counselor.realtime',
-        maxTokens: 19999,
+        maxTokens: 39999,
       })
     )
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(10000)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(32000)
   })
 
   it('an explicit legacy-model override keeps the pre-switch body byte-for-byte', async () => {
@@ -1069,7 +1069,7 @@ describe('cost metrics (claude.cost.usd_micro)', () => {
     const { logger } = await import('@/lib/logger')
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const { callClaudeStream } = await import('@/lib/llm/claude')
-    const run = async (written: number) => {
+    const run = async (written: number, output: number) => {
       warn.mockClear()
       global.fetch = vi.fn().mockResolvedValue(
         sseResponse([
@@ -1079,7 +1079,7 @@ describe('cost metrics (claude.cost.usd_micro)', () => {
           },
           {
             type: 'message_delta',
-            usage: { output_tokens: 5000 },
+            usage: { output_tokens: output },
             delta: { stop_reason: 'end_turn' },
           },
         ])
@@ -1093,7 +1093,7 @@ describe('cost metrics (claude.cost.usd_micro)', () => {
       )
       return warn.mock.calls.some((c) => String(c[0]).includes('high-cost'))
     }
-    expect(await run(27_000)).toBe(false) // $0.32
-    expect(await run(60_000)).toBe(true) // $0.58
+    expect(await run(27_000, 18_000)).toBe(false) // a long first answer
+    expect(await run(60_000, 32_000)).toBe(true) // twice the context and the whole output cap
   })
 })

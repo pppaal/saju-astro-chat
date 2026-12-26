@@ -18,13 +18,16 @@ import { consumeCredits } from '@/lib/credits/creditService'
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
+import { rememberAnswers } from '@/lib/counselor/priorAnswer'
+import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import {
-  streamCachedAnswer,
-  REPLAY_RESULT_TTL_SEC,
+  isCutOff,
+  keepAnswer,
   makeReplayCacheKeys,
+  streamCachedAnswer,
 } from '@/lib/api/counselorReplayCache'
-import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import { cacheGet } from '@/lib/cache/redis-cache'
 
 // 끊긴 턴 복원용 캐시 키 — userId 를 포함해 ownership 검증 (다른 사용자가
 // turnId 알아도 조회 불가). replay 키는 scopedIdemKey(=차감 멱등키) 로 완성
@@ -36,9 +39,6 @@ export { compatTurnResultKey }
 
 // 30분 — 크레딧 충전하러 갔다 오는 왕복도 복구되게 (10→30분).
 export const COMPAT_TURN_RESULT_TTL_SEC = 1800
-
-// replay 캐시 TTL — 공유 상수(6h) 를 라우트 로컬 이름으로 별칭.
-const COMPAT_REPLAY_RESULT_TTL_SEC = REPLAY_RESULT_TTL_SEC
 
 // 새로고침/뒤로가기/다른 탭 등으로 같은 user turn 이 재진입할 때 크레딧
 // 중복 차감 방지. 클라이언트가 매 메시지에 UUID 를 x-idempotency-key 헤더로
@@ -61,6 +61,7 @@ import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { buildRelationToneBlock, mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
 import { anyUnder18 } from '@/lib/compatibility/minors'
+import { coupleCallerLine } from '@/lib/compatibility/coupleCaller'
 import {
   buildCompatCounselorContext,
   buildCompatCoupleMonthDays,
@@ -72,14 +73,15 @@ import {
 import {
   buildCoupleSheetExtras,
   buildCoupleSheetNotes,
+  coupleKnown,
   coupleMissingNote,
   ensureCoupleSheet,
 } from '@/lib/compatibility/coupleSheetStore'
 import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import { answeredQuestions, failedAt } from '@/lib/destiny/mustTell'
-import { ASKED_ROWS } from '@/lib/destiny/rawTables/check'
+import { ASKED_ROWS, readableFor } from '@/lib/destiny/rawTables/check'
 import { without } from '@/lib/destiny/rawTables/whole'
-import { counselorForm } from '@/lib/config/counselorForm'
+import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
   BIRTH_TIMEZONE_REQUIRED_MESSAGE,
@@ -88,12 +90,13 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
-export const maxDuration = 180
+// 긴 답 하나가 4분을 넘을 수 있다 — 운명 상담사 라우트와 같은 까닭, 같은 값.
+export const maxDuration = 300
 
 import { clampMessages, buildPersonSeed } from './routeSupport'
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now()
   // Hoisted to function scope so the outer catch can refund a credit that was
   // charged before a failure (e.g. a throw during chart building, which the
   // stream's own onFailure/claudeErr refunds never reach). refundKey is the
@@ -280,6 +283,14 @@ export async function POST(req: NextRequest) {
           logger.info('[compat/counselor] idempotent replay, serving cached answer', {
             userId: context.userId,
           })
+          // "다시 시도"는 새 turnId 로 온다 — 또 끊기면 그 값으로 찾는다.
+          if (turnId) {
+            await keepAnswer({
+              text: cachedAnswer,
+              turnKey: compatTurnResultKey(context.userId, turnId),
+              turnTtlSec: COMPAT_TURN_RESULT_TTL_SEC,
+            })
+          }
           return streamCachedAnswer(cachedAnswer, { 'X-Counselor-Replay': '1' })
         }
         logger.info('[compat/counselor] idempotent replay, no cache — regenerating uncharged', {
@@ -350,7 +361,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Claude 호출 실패 시 차감된 1 크레딧 환불 (인증 사용자 + 이번 turn 에
+    // Claude 호출 실패 시 차감된 크레딧 환불 (인증 사용자 + 이번 turn 에
     // 실제 차감한 경우만). idempotent replay 일 땐 chargedUserId === null
     // 이므로 no-op. 환불 불변식(creditType='reading' + refundKey dedupe)은
     // 공유 헬퍼가 고정한다 — 전엔 이 클로저와 outer-catch 에 각각 복붙돼 있었다.
@@ -409,9 +420,16 @@ export async function POST(req: NextRequest) {
     // is for the user's new question (containsForbidden above), not for replays.
     // Contact details / ID numbers are masked before anything reaches the model (H9) — the
     // question, the attachment and the replayed turns alike.
+    const form = counselorForm()
     const priorTurns =
       lastUserIdxInDialog >= 0
-        ? redactPersonalDataInTurns(sanitizePriorTurns(dialogTurns.slice(0, lastUserIdxInDialog)))
+        ? redactPersonalDataInTurns(
+            sanitizePriorTurns(
+              // Long answers go back as a short memory (counselor/priorAnswer): cut at 8000 they
+              // would lose their later parts.
+              rememberAnswers(dialogTurns.slice(0, lastUserIdxInDialog), { long: isLong(form) })
+            )
+          )
         : []
     // sanitizeForXmlTagBoundary replaces `<`/`>` with full-width chars so
     // attacker text in the question can't break out of the adjacent
@@ -464,13 +482,6 @@ export async function POST(req: NextRequest) {
       counterpart?.relationNote,
       minor
     )
-    const systemPrompt =
-      buildCompatibilityCounselorPrompt(counselorLang, sources, {
-        mirrorUserLanguage: reply.mirrorUserLanguage,
-        birthTimeKnown: persons.every((p) => !isBirthTimeUnknown(p.time, p.timeUnknown)),
-        couple: !minor && mayBeACouple(counterpart?.relation),
-      }) + relationToneBlock
-
     // User prompt를 두 블록으로 분할 — multi-turn caching:
     //  - cachedUserContext: 두 사람의 차트와 분석 (테마·세션 무관, 진짜 안정)
     //  - userPrompt: 테마·시기 흐름·가이드·이력·질문 (테마 바뀌면 변동)
@@ -484,8 +495,8 @@ export async function POST(req: NextRequest) {
     // 참여자·[Meta]·사주/점성 synastry·composite·== Timing == 은 buildCompatCounselorContext
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
-    // 계산 원본 표(COUNSELOR_FORM=sheet)는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore).
-    const sheet = counselorForm() === 'sheet'
+    // 계산 원본 표는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore). 긴 답과 짧은 답이 같이 쓴다.
+    const sheet = usesSheet(form)
     const turnTexts = timeTexts(rawUserQuestion, priorTurns)
     const turnInput = {
       seeds: [person1Seed, person2Seed],
@@ -499,6 +510,14 @@ export async function POST(req: NextRequest) {
       texts: turnTexts,
       names: persons.map((p) => p.name),
     } satisfies CoupleTurnInput
+    const systemPrompt =
+      buildCompatibilityCounselorPrompt(counselorLang, sources, {
+        mirrorUserLanguage: reply.mirrorUserLanguage,
+        birthTimeKnown: persons.every((p) => !isBirthTimeUnknown(p.time, p.timeUnknown)),
+        couple: !minor && mayBeACouple(counterpart?.relation),
+        ...(isLong(form) ? coupleKnown(turnInput) : {}),
+      }) + relationToneBlock
+
     // 두 번 세어도 없는 표 — 덧붙는 표 뒤에서 이름을 말한다(원본 표에서만).
     const missingTables: MissingTable[] = []
     const { cachedUserContext, skyDetail, unavailable } = sheet
@@ -523,16 +542,9 @@ export async function POST(req: NextRequest) {
     // 이 cached prefix 안에 들어가서 (a) 유저 간 prompt-cache 공유 불가,
     // (b) 이름 변경시 다음 세션 캐시 무효화. 이제 휘발성 userPrompt
     // prefix 라 차트 데이터만으로 캐시 안정.
-    // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다). 인사로 열라는 줄은
-    // 두지 않는다 — 예전에 매 턴 같은 인사로 열게 했다.
-    // 표에는 묻는 사람도 "소연 님"으로 적혀 있어서, 이름 없이 말하라고 예까지 들지 않으면 답마다 이름이
-    // 스무 번 넘게 나왔다.
+    // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다).
     const callerName = await getUserDisplayName(context.userId)
-    const callerLine = callerName
-      ? lang === 'ko'
-        ? `[호출자(질문자)] ${callerName} — 묻는 사람이고, 지금 마주 앉아 있는 사람이에요. 둘 중 한 사람이면 "${callerName} 님"은 처음 한 번만 부르고, 그다음부터는 앞에 있는 사람에게 말할 때처럼 이름 없이 말해요("${callerName} 님은 먼저 말하는 편"이 아니라 "먼저 말하는 편이시죠"). 표에 적힌 "${callerName} 님"은 모두 이 사람이에요. 상대는 이름에 "님"을 붙이되, 누구 이야기인지 알 수 있으면 자꾸 되풀이하지 않아요. 인사로 열지 않아요.\n\n`
-        : `[Caller] ${callerName} — the asker. Talk only to them. If they are one of the two, they are always "you"; the other always goes by name and is never spoken to. Never open with "Hi".\n\n`
-      : ''
+    const callerLine = callerName ? `${coupleCallerLine(callerName, lang, isLong(form))}\n\n` : ''
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
     const dataNote = buildDataNote(sources, unavailable, lang)
@@ -576,9 +588,10 @@ export async function POST(req: NextRequest) {
     const scopeLine =
       sheet && sources.saju !== sources.astro && switched ? buildScopeLine(sources, lang) : ''
     // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 못 만들어도 답은 간다. 빠진
-    // 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다.
+    // 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
     let notes = ''
-    if (sheet && !missingTables.length) {
+    const readable = readableFor(missingTables)
+    if (sheet && readable.tell) {
       try {
         notes = await buildCoupleSheetNotes({
           ...turnInput,
@@ -587,6 +600,8 @@ export async function POST(req: NextRequest) {
           fresh: switched,
           sources: without(sources, unavailable ?? []),
           asker: callerName,
+          long: isLong(form),
+          ziwei: readable.ziwei,
         })
       } catch (err) {
         logger.warn('[compat counselor] must-tell list failed', { err: failedAt(err) })
@@ -617,36 +632,15 @@ export async function POST(req: NextRequest) {
         //      에서 뽑는다.
         onComplete: recoverUserId
           ? async (full, meta) => {
-              // 도중에 끊긴 부분 답이면 끊김 마커를 붙여 저장 — 복원 시 잘린 답을
-              // 완성본으로 오인(+과금)하지 않게.
-              const persisted = meta?.incomplete
-                ? `${full}\n\n${lang === 'ko' ? '⚠️ 답변이 도중에 끊겼어요. 이어가려면 다시 시도해 주세요.' : '⚠️ This answer was cut off. Please retry to continue.'}`
-                : full
-              if (turnId) {
-                try {
-                  await cacheSet(
-                    compatTurnResultKey(recoverUserId, turnId),
-                    persisted,
-                    COMPAT_TURN_RESULT_TTL_SEC
-                  )
-                } catch {
-                  /* 캐시 실패는 무시 — 단순히 복원이 안 될 뿐, 스트림엔 영향 없음 */
-                }
-              }
-              // replay 캐시 저장 — 같은 질문의 재진입이 이 "이미 결제한 답변" 을
-              // 그대로 받아, Claude 재호출로 다른 답변을 무과금 재생성하던 re-roll
-              // 누수를 막는다. scopedIdemKey 는 replay 판정과 같은 키.
-              if (scopedIdemKey) {
-                try {
-                  await cacheSet(
-                    compatReplayResultKey(scopedIdemKey),
-                    persisted,
-                    COMPAT_REPLAY_RESULT_TTL_SEC
-                  )
-                } catch {
-                  /* 캐시 실패 무시 — replay 시 재생성으로 폴백 */
-                }
-              }
+              // 끊긴 답은 그렇다는 표시와 함께 남고, 같은 질문의 재생본은 되지 않는다("다시 시도"가 새로 쓴다).
+              await keepAnswer({
+                text: full,
+                cutOff: isCutOff(full, meta),
+                turnKey: turnId ? compatTurnResultKey(recoverUserId, turnId) : null,
+                turnTtlSec: COMPAT_TURN_RESULT_TTL_SEC,
+                // scopedIdemKey 는 replay 판정과 같은 키.
+                replayKey: scopedIdemKey ? compatReplayResultKey(scopedIdemKey) : null,
+              })
               try {
                 await ensureCounselorSessionRecord({
                   sessionId: persistSessionId,
@@ -669,10 +663,9 @@ export async function POST(req: NextRequest) {
         // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — feature 라벨만 넘긴다.
         // 운명 상담사와 같은 깊이·톤. 캐싱(1h)으로 컨텍스트 비용 회수.
         feature: 'compatibility.counselor',
-        // maxTokens 10000(생각 포함) + continuation hook — 도달해도 자동으로 이어
-        // 써서 답이 절대 중간에 안 잘림 (최대 2회 continuation, 누적 24000
-        // chars 절대 cap). claudeWithContinuation 참고.
-        maxTokens: 10000,
+        // 길이와 멈추는 시각은 두 상담 라우트가 함께 쓴다(counselor/streamLimits). maxTokens 에 닿아도
+        // 자동으로 이어 쓴다(claudeWithContinuation).
+        ...counselorStreamLimits('compatibility.counselor', form, startedAt),
         enableContinuation: true,
         temperature: 0.7,
         timeoutMs: 80000,

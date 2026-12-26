@@ -125,11 +125,12 @@ external.anthropic.tokens    { model, type: 'input' | 'output' }
 크레딧 시스템은 LLM 토큰 비용과 **분리되어** 있다 (`src/lib/credits/`,
 `src/lib/config/pricing.ts`).
 
-- 과금 단위: **질문 1개 = 크레딧 1개**. reading / compatibility / followUp 구분 없이
-  모두 일반 크레딧 1개씩 소비 (`consumeCredits`). 구독 플랜·기능 게이트는 폐지됨.
+- 과금 단위: **질문 1개 = 정해진 크레딧**. 몇 개인지는 `src/lib/config/creditCosts.ts` 가 정한다
+  (상담 질문 3, 타로 후속질문 1). 모두 일반 크레딧에서 빠진다 (`consumeCredits`). 구독 플랜·기능
+  게이트는 폐지됨.
 - 크레딧 가격은 `CREDIT_PACKS` (`src/lib/config/pricing.ts`) 에 고정 — 팩별 KRW/USD.
 - 즉, 한 질문이 내부적으로 Claude 를 몇 번 호출하든(예: 멀티 스텝), 또 input/output
-  토큰이 얼마든, 사용자에게는 크레딧 1개로 일정하게 청구된다. 크레딧 차감 로직은
+  토큰이 얼마든, 사용자에게는 같은 크레딧으로 일정하게 청구된다. 크레딧 차감 로직은
   실제 토큰 비용(`claude.cost.usd_micro`)을 참조하지 않는다.
 - 따라서 "크레딧 매출"과 "Claude 비용"은 별개의 두 수치이며, 마진은 위 두 가지를
   각각 집계해 비교해야 한다 (자동 대조 기능은 미구현).

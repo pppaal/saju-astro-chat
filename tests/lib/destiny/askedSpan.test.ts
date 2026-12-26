@@ -29,6 +29,12 @@ describe('a stretch or a season', () => {
     ['is spring 2028 better?', '2028-3~2028-5 3'],
     // The winter we are in has not ended.
     ['should i move this winter?', '2026-12~2027-2 3'],
+    // Said at the end of December, the summer of "this year" is the one that comes.
+    ['올여름에 가게를 열까요?', '2027-6~2027-8 3'],
+    ['올 여름에 이사해도 돼요?', '2027-6~2027-8 3'],
+    ['올겨울에 옮겨도 될까요?', '2026-12~2027-2 3'],
+    ['그럼 여름은 어때요?', '2027-6~2027-8 3'],
+    ['내년 여름에 제 가게를 열어도 될까요?', '2027-6~2027-8 3'],
   ])('%s', (text, months) => expect(span(text)).toBe(months))
 
   it.each([
@@ -40,10 +46,15 @@ describe('a stretch or a season', () => {
     '3월이랑 6월 중에요',
     '9월에 옮겨도 돼요?',
     'I work nine to five',
+    '올봄에 헤어졌어요.',
+    '여름 날씨가 좋네요',
     // Longer than a year is a question about years.
     'from spring 2027 to winter 2029',
   ])('not one: %s', (text) => expect(span(text)).toBe(''))
 })
+
+it('올여름 in spring is the summer of the same year', () =>
+  expect(span('올여름에 여행 가도 돼요?', '2026-04-10')).toBe('2026-6~2026-8 3'))
 
 describe('a weekday they wish for', () => {
   it.each([

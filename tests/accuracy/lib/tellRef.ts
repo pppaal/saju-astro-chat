@@ -44,20 +44,35 @@ export const linesOf = (list: string): TellLine[] =>
       return { topic, text }
     })
 export const isTime = ({ topic }: TellLine) =>
-  /^(?:좋은 때|조심할 때|Good time|Time to be)/.test(topic)
+  /^(?:(?:또 다른 )?좋은 때|(?:또 )?조심할 때|(?:Another )?good time|(?:Another )?time to be)/i.test(
+    topic
+  )
 
-/** First and last month of the season a line names. */
-export function seasonOf({ text }: TellLine, today: string): [string, string] {
+/** '2028년 5월 4일' / 'May 4, 2028' as a day; a month without a day is its first or its last day. */
+function dayOf(text: string, year: string, last: boolean): string {
+  const ko = /(?:(\d{4})년 )?(\d+)월(?: (\d+)일)?/.exec(text)
+  const en = /([A-Z][a-z]+)(?: (\d{1,2})(?!\d))?(?:,? (\d{4}))?/.exec(text)
+  const [y, m, d] = ko
+    ? [ko[1] ?? year, Number(ko[2]), ko[3]]
+    : [en?.[3] ?? year, MONTHS.indexOf(en?.[1] ?? '') + 1, en?.[2]]
+  const day = Number(d ?? (last ? new Date(Date.UTC(Number(y), m, 0)).getUTCDate() : 1))
+  return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+/** First and last day of the time a line names. */
+export function seasonDays({ text }: TellLine, today: string): [string, string] {
   const said = text.split(' / ')[0]
-  if (/^now to |지금부터/.test(said))
-    return [today.slice(0, 7), stamp(said.replace(/^.*(?:지금부터 |now to )/, ''))]
-  const spring = /^(\d{4})년 .*\((\d+)월~(\d+)월\)$/.exec(said)
-  if (spring) return [`${spring[1]}-0${spring[2]}`, `${spring[1]}-${spring[3].padStart(2, '0')}`]
-  const winter = /\((.+)~(.+)\)$/.exec(said)
-  if (winter) return [stamp(winter[1]), stamp(winter[2])]
-  const [from, to] = said.split(' to ')
-  const end = stamp(to)
-  return [stamp(/\d/.test(from) ? from : `${from} ${end.slice(0, 4)}`), end]
+  const inner = /\((.+)\)$/.exec(said)?.[1] ?? said
+  const [from, to] = inner.split(/~| to /)
+  // '2027년 봄(3월~5월)' has its year before the months, 'March to May 2027' after them.
+  const year = (/[가-힣]/.test(said) ? /\d{4}/.exec(said) : /\d{4}/.exec(to ?? ''))?.[0] ?? '?'
+  return /^now to |지금부터/.test(said)
+    ? [today, dayOf(to ?? inner, year, true)]
+    : [dayOf(from, year, false), dayOf(to, year, true)]
+}
+/** First and last month of it. */
+export const seasonOf = (line: TellLine, today: string): [string, string] => {
+  const [from, to] = seasonDays(line, today)
+  return [from.slice(0, 7), to.slice(0, 7)]
 }
 
 type Owner = '' | '{A}' | '{B}'
@@ -65,8 +80,11 @@ type Owner = '' | '{A}' | '{B}'
 /** The facts of a list that the tables do not hold. */
 export function notInTables(list: string, tables: string, today: string): string[] {
   const blocks = tables.split(/\n\n+/)
+  // '수 0(월·일지 안에 숨어 있음)': the count is the fact, the long list has the words beside it.
+  const counted = (s: string) =>
+    s.replace(/\([연월일시·]+지 안에 숨어 있음\)| \(hidden inside the [a-z·]+ branch(?:es)?\)/g, '')
   const ownText = (who: Owner) =>
-    who ? blocks.filter((b) => b.startsWith(`[${who}: `)).join('\n\n') : tables
+    counted(who ? blocks.filter((b) => b.startsWith(`[${who}: `)).join('\n\n') : tables)
   const cache = new Map<Owner, string>()
   const own = (who: Owner) => cache.get(who) ?? (cache.set(who, ownText(who)), cache.get(who)!)
   const row = (who: Owner, pattern: string) => new RegExp(`^(?:${pattern})`, 'm').exec(own(who))
@@ -242,7 +260,7 @@ export function notInTables(list: string, tables: string, today: string): string
       },
     ],
     [
-      /^(?:연주\(프로펙션\) (\d+)세 (\S+) (\S+) (\S+)|yearly house \(profection\) at age (\d+) (house \d+) (\w+) ruled by (\w+))$/,
+      /^(?:프로펙션 (\d+)세 (\S+) (\S+) (\S+)|yearly house \(profection\) at age (\d+) (house \d+) (\w+) ruled by (\w+))$/,
       (m, w) => {
         const [age, n, sign, ruler] = m[1] ? m.slice(1, 5) : m.slice(5, 9)
         return row(w, `${age}세? \\| ${n} \\| ${sign} \\| ${ruler}$`)

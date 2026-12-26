@@ -9,7 +9,11 @@
 // 바꾸면 그 테스트가 깨져 카피도 같이 고치게 된다.
 
 /** 신규 가입 시 1회 지급되는 크레딧. */
-export const SIGNUP_BONUS_CREDITS = 5
+export const SIGNUP_BONUS_CREDITS = 6
 
 /** 가입 보너스 크레딧의 유효 기간(일) — 지급 시점부터. */
 export const SIGNUP_BONUS_VALID_DAYS = 90
+
+/** 가입 보너스로 상담 질문을 몇 번 할 수 있는지 — 질문 하나에 드는 크레딧(creditCosts.ts)을 넘긴다. */
+export const signupQuestions = (questionCost: number): number =>
+  Math.floor(SIGNUP_BONUS_CREDITS / questionCost)

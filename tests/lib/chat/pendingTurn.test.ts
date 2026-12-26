@@ -3,7 +3,7 @@ import {
   readPendingTurn,
   writePendingTurn,
   clearPendingTurn,
-  PENDING_TURN_TTL_MS,
+  isPendingTurnOver,
   type PendingTurn,
 } from '@/lib/chat/pendingTurn'
 
@@ -81,8 +81,18 @@ describe('pendingTurn (끊긴 턴 복원 영속 식별자)', () => {
     expect(readPendingTurn('compat')).toBeNull()
   })
 
-  it('TTL 상수는 10분', () => {
-    expect(PENDING_TURN_TTL_MS).toBe(10 * 60 * 1000)
+  it('30분 뒤에는 쓸모없다 — 서버의 result 캐시와 같다', () => {
+    const minutes = (n: number) => 1_000_000 + n * 60 * 1000
+    const turn = makeTurn({ ts: 1_000_000 })
+    expect(isPendingTurnOver(turn, minutes(30))).toBe(false)
+    expect(isPendingTurnOver(turn, minutes(31))).toBe(true)
+  })
+
+  it('끊긴 답의 단서는 더 오래 간다 — 서버가 질문의 키를 기억하는 6시간 안에서', () => {
+    const minutes = (n: number) => 1_000_000 + n * 60 * 1000
+    const turn = makeTurn({ ts: 1_000_000, key: 'k', cut: true })
+    expect(isPendingTurnOver(turn, minutes(4 * 60))).toBe(false)
+    expect(isPendingTurnOver(turn, minutes(6 * 60))).toBe(true)
   })
 
   it('덮어쓰기 — 마지막 write 가 이긴다', () => {

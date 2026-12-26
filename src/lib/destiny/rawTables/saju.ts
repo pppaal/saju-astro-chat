@@ -35,6 +35,7 @@ import {
   mainStem,
   SHEET_ELEMENTS,
   SHEET_PILLARS,
+  type SheetElement,
   type SheetLang,
   type SheetPillar,
 } from '@/lib/destiny/sheetWords'
@@ -174,6 +175,24 @@ function voidLine(v: SheetView, lang: SheetLang): string {
   return `${L(lang, 'Void letters', '공망')}: ${gongmang.join('')}${inside}`
 }
 
+/**
+ * 겉의 글자에는 하나도 없는데 지지 안에 숨어 있는 오행 — '금 0'만 적으면 답이 '금이 없다'고 한다. 숨어 있지도 않으면 ''.
+ */
+export function hiddenElement(v: SheetView, element: SheetElement, lang: SheetLang): string {
+  const { pillars, fiveElements } = factsOf(v)
+  if (fiveElements[element]) return ''
+  const at = present(pillars)
+    .filter((x) => x.hidden.some((stem) => elementOf(stem) === element))
+    .map((x) => x.k)
+  return at.length
+    ? L(
+        lang,
+        ` (hidden inside the ${joined(at, lang)} branch)`,
+        `(${joined(at, lang)}지 안에 숨어 있음)`
+      )
+    : ''
+}
+
 /** 원국 — 기둥 넷과 그 아래 몇 줄. */
 export function natalTable(v: SheetView, lang: SheetLang): string[] {
   const { pillars, dayMaster, strengthLevel5, geokguk, fiveElements } = factsOf(v)
@@ -221,7 +240,7 @@ export function natalTable(v: SheetView, lang: SheetLang): string[] {
         geokguk ? `${L(lang, 'structure', '격국')}: ${structureName(geokguk, lang)}` : ''
       ),
     ].join(' | '),
-    `${L(lang, 'Elements counted', '오행')}: ${SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} ${fiveElements[e]}`).join(', ')}`,
+    `${L(lang, 'Elements counted', '오행')}: ${SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} ${fiveElements[e]}${hiddenElement(v, e, lang)}`).join(', ')}`,
     ...sheetLine('helpful element', () => usefulLine(v, lang)),
     ...sheetLine('void letters', () => voidLine(v, lang)),
     ...sheetLine(

@@ -1,15 +1,17 @@
 /**
  * Destiny (saju + astrology) counselor — system prompt for one person's chart.
  *
- * Two forms (COUNSELOR_FORM): by default the short instruction in counselorFree.ts; with 'rules' the text
- * described below. Callers do not choose, they only pass the language, the sources and the options.
+ * Three forms (COUNSELOR_FORM): by default the long reading in counselorLong.ts, with 'sheet' the short
+ * instruction in counselorFree.ts, with 'rules' the text described below. Callers do not choose, they only
+ * pass the language, the sources and the options.
  *
  * The rules are the short shared text in counselorRules.ts; only who speaks differs here. What the
  * rows mean (roles, ten gods, relations, love years, today) is explained by the data's own legend,
  * and which system this answer may use is written into every message (buildScopeLine).
  */
-import { counselorForm } from '@/lib/config/counselorForm'
+import { isLong, usesSheet } from '@/lib/config/counselorForm'
 import { buildCounselorFree } from './counselorFree'
+import { buildCounselorLong, type CounselorLongOptions } from './counselorLong'
 import {
   ALL_SOURCES,
   bi,
@@ -17,14 +19,13 @@ import {
   modeOf,
   onePerson,
   type CounselorPart,
-  type CounselorPromptOptions,
   type DestinySources,
   type PromptLang,
 } from './counselorRules'
 import { ONE_PERSON_EXAMPLE } from './counselorExample'
 
 export type { DestinySources, PromptLang } from './counselorRules'
-export type DestinyPromptOptions = CounselorPromptOptions
+export type DestinyPromptOptions = CounselorLongOptions
 
 const DESTINY: CounselorPart = {
   who: {
@@ -44,6 +45,7 @@ export function buildDestinyCounselorPrompt(
   sources: DestinySources = ALL_SOURCES,
   opts: DestinyPromptOptions = {}
 ): string {
-  if (counselorForm() === 'sheet') return buildCounselorFree('one', lang, sources, opts)
+  if (isLong()) return buildCounselorLong('one', lang, sources, opts)
+  if (usesSheet()) return buildCounselorFree('one', lang, sources, opts)
   return `${buildCounselorRules(DESTINY, lang, sources, opts)}\n\n${ONE_PERSON_EXAMPLE[modeOf(sources)][lang]}`
 }

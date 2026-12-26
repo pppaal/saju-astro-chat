@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * '무료 질문 1개 남음 · 첫 구매: N크레딧 $X' — 상담 답이 끝난 직후, 남은 크레딧이 정확히 1
- * 이고 첫구매 스타터 자격(결제 이력 없음 + 스타터 판매 중)이 있을 때만 입력창 위에 조용히
- * 한 줄. 카운트다운·타이머 없음. 누르면 기존 크레딧 모달('부족' 모드 — 스타터 제안 포함)을
+ * '무료 질문 1개 남음 · 첫 구매: N크레딧 $X' — 상담 답이 끝난 직후, 남은 크레딧으로 할 수 있는
+ * 질문이 딱 1개이고 첫구매 스타터 자격(결제 이력 없음 + 스타터 판매 중)이 있을 때만 입력창 위에
+ * 조용히 한 줄. 카운트다운·타이머 없음. 누르면 기존 크레딧 모달('부족' 모드 — 스타터 제안 포함)을
  * 연다. 결제·모달의 구매 로직은 건드리지 않는다.
  *
  * 판정·문구는 lib/funnel/lastFreeQuestion.ts, 숫자(크레딧·가격)는 서버가 pricing.ts 에서
@@ -16,6 +16,7 @@ import { ChatButton } from '@/components/counselor/chat/ChatButton'
 import { useOptionalCreditModal } from '@/contexts/CreditModalContext'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import {
+  isLastQuestion,
   lastFreeQuestionCopy,
   readRemainingCredits,
   readStarterOffer,
@@ -29,7 +30,7 @@ interface LastFreeQuestionNoticeProps {
   busy: boolean
   /** 지금까지 받은 상담 답 개수 — 늘어날 때(새 답이 끝났을 때)만 다시 확인한다. */
   answerCount: number
-  /** 이 상담의 질문 1턴 크레딧(creditCosts). 1 이 아니면 안내하지 않는다. */
+  /** 이 상담의 질문 1턴 크레딧(creditCosts). */
   questionCost: number
 }
 
@@ -46,7 +47,7 @@ export default function LastFreeQuestionNotice({
 }: LastFreeQuestionNoticeProps) {
   const { status } = useSession()
   const creditModal = useOptionalCreditModal()
-  const [offer, setOffer] = useState<StarterOfferInfo | null>(null)
+  const [offer, setOffer] = useState<{ starter: StarterOfferInfo; remaining: number } | null>(null)
   const checkedCountRef = useRef(0)
   // 한 번 '자격 없음'(이미 구매함·스타터 미판매)이면 이 화면에선 더 묻지 않는다.
   const ineligibleRef = useRef(false)
@@ -64,15 +65,15 @@ export default function LastFreeQuestionNotice({
     void (async () => {
       try {
         const remaining = readRemainingCredits(await getJson('/api/me/credits'))
-        if (remaining !== 1) {
+        if (remaining === null || !isLastQuestion(remaining, questionCost)) {
           if (!cancelled) setOffer(null)
           return
         }
         const starter = readStarterOffer(await getJson('/api/me/starter-eligibility'))
         if (!starter) ineligibleRef.current = true
         if (cancelled) return
-        if (shouldShowLastFreeQuestion(remaining, starter, questionCost)) {
-          setOffer(starter)
+        if (starter && shouldShowLastFreeQuestion(remaining, starter, questionCost)) {
+          setOffer({ starter, remaining })
           if (!shownTrackedRef.current) {
             shownTrackedRef.current = true
             // 안내 자체는 별도 유형 — 눌러서 열린 모달이 starter_offer_* 를 다시 세므로,
@@ -93,11 +94,11 @@ export default function LastFreeQuestionNotice({
 
   const onClick = useCallback(() => {
     trackFunnelEvent('last_free_notice_clicked', { source: 'low_notice', pack: 'starter' })
-    creditModal?.showLowCredits(1)
-  }, [creditModal])
+    if (offer) creditModal?.showLowCredits(offer.remaining)
+  }, [creditModal, offer])
 
   if (!offer || busy || !creditModal) return null
-  const copy = lastFreeQuestionCopy(offer, lang)
+  const copy = lastFreeQuestionCopy(offer.starter, lang)
 
   return (
     <ChatButton look="line" data-testid="last-free-question-notice" onClick={onClick}>

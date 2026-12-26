@@ -1,0 +1,214 @@
+/**
+ * The whole request of the counselor for two people in the long form, the one that goes out when nothing is
+ * set, with the real planet tables. What it shares with the short form is covered in
+ * sheetForm.real.node.test.ts.
+ *
+ * @vitest-environment node
+ */
+import { beforeEach, expect, it, vi } from 'vitest'
+import { NextRequest } from 'next/server'
+
+vi.unmock('swisseph')
+vi.unmock('@/lib/astrology/foundation/ephe')
+// The Korean side is written too, although the site shows English only today.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
+
+const store = vi.hoisted(() => new Map<string, unknown>())
+const h = vi.hoisted(() => ({
+  stream: vi.fn(),
+  consume: vi.fn(),
+  refund: vi.fn(),
+  claim: vi.fn(),
+  release: vi.fn(),
+  noZiwei: false,
+  asker: null as string | null,
+}))
+vi.mock('@/lib/llm/claudeSSE', () => ({ streamClaudeAsSSE: h.stream }))
+vi.mock('@/lib/api/middleware', () => ({
+  initializeApiContext: async () => ({ context: { userId: 'user-1', locale: 'en' } }),
+  createAuthenticatedGuard: () => ({}),
+}))
+vi.mock('@/lib/cache/redis-cache', async (original) => ({
+  ...(await original<typeof import('@/lib/cache/redis-cache')>()),
+  cacheGet: async (key: string) => store.get(key) ?? null,
+  cacheSet: async (key: string, value: unknown) => (store.set(key, value), true),
+  cacheOrCalculate: async (_key: string, calculate: () => Promise<unknown>) => calculate(),
+}))
+vi.mock('@/lib/ziwei', async (original) => {
+  const real = await original<typeof import('@/lib/ziwei')>()
+  const calculateZiweiChart: typeof real.calculateZiweiChart = (...args) => {
+    if (h.noZiwei) throw new Error('no chart for 1984-08-17')
+    return real.calculateZiweiChart(...args)
+  }
+  return { ...real, calculateZiweiChart }
+})
+vi.mock('@/lib/credits/creditService', () => ({ consumeCredits: h.consume }))
+vi.mock('@/lib/credits/creditRefund', () => ({ refundCredits: h.refund }))
+vi.mock('@/lib/api/idempotency', () => ({
+  createIdempotencyStore: () => ({ keyFor: () => 'idem', claim: h.claim, release: h.release }),
+  idemContentTag: (t: string) => `tag:${t.length}`,
+}))
+vi.mock('@/lib/user/displayName', () => ({ getUserDisplayName: async () => h.asker }))
+vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn() }))
+vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))
+
+const { describeRealEphemeris } = await import('../../../../helpers/realEphemeris')
+const { POST } = await import('@/app/api/compatibility/counselor/route')
+const { CREDIT_COSTS } = await import('@/lib/config/creditCosts')
+const { rememberAnswer } = await import('@/lib/counselor/priorAnswer')
+const { SOFT_STOP_MS } = await import('@/lib/counselor/streamLimits')
+
+type Sources = { saju: boolean; astro: boolean }
+interface Sent {
+  systemPrompt: string
+  cachedUserContext: string
+  priorTurns: Array<{ role: string; content: string }>
+  userPrompt: string
+  maxTokens: number
+  maxContinuations: number
+  maxTotalOutputChars: number
+  deadlineAt: number
+  onFailure?: () => Promise<unknown>
+}
+// Made-up births.
+const PLACE = { timeZone: 'America/Chicago', latitude: 41.8781, longitude: -87.6298 }
+const LEO = { name: 'Leo', date: '1984-08-17', time: '09:15', gender: 'male', ...PLACE }
+const JUNE = { name: 'June', date: '1986-05-02', time: '21:40', gender: 'female', ...PLACE }
+const BOTH = { saju: true, astro: true }
+const post = (turns: string[], over: object = {}) =>
+  POST(
+    new NextRequest('http://localhost/api/compatibility/counselor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        persons: [LEO, { ...JUNE, relation: 'lover' }],
+        lang: 'en',
+        sources: BOTH,
+        userTimezone: 'America/Chicago',
+        turnId: 'turn-1',
+        messages: turns.map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content })),
+        ...over,
+      }),
+    })
+  )
+const send = async (turns: string | string[], over: object = {}): Promise<Sent> => {
+  const res = await post([turns].flat(), over)
+  expect(res.status).toBe(200)
+  return h.stream.mock.calls.at(-1)![0] as Sent
+}
+const whole = (s: Sent) => `${s.systemPrompt}\n${s.cachedUserContext}\n${s.userPrompt}`
+const count = (text: string, part: string) => text.split(part).length - 1
+
+describeRealEphemeris('the long form of the counselor for two people', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T18:00:00Z') })
+    // The route leaves the planets out in the test environment.
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('COUNSELOR_FORM', '')
+    store.clear()
+    h.consume.mockResolvedValue({ success: true, remaining: 9 })
+    h.refund.mockResolvedValue({ success: true })
+    h.claim.mockResolvedValue(true)
+    h.stream.mockImplementation(async () => new Response('ok'))
+    return () => {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+      Object.assign(h, { noZiwei: false, asker: null })
+    }
+  })
+
+  it('goes out by default: long instruction, Zi Wei of both, room for a long answer', async () => {
+    const sent = await send('Should we get married next year?')
+    expect(sent.systemPrompt).toContain('Zi Wei')
+    expect(count(sent.cachedUserContext, 'ZI WEI BIRTH CHART]')).toBe(2)
+    expect(sent).toMatchObject({
+      maxTokens: 32_000,
+      maxContinuations: 1,
+      maxTotalOutputChars: 60_000,
+      deadlineAt: Date.now() + SOFT_STOP_MS,
+    })
+    expect(sent.userPrompt).toContain('[MONTHS AND DAYS TO CHOOSE FROM]')
+    // Both people, month by month, inside every named time.
+    for (const name of ['Leo', 'June'])
+      for (const row of ['saju months', 'Zi Wei months'])
+        expect(sent.userPrompt, `${name} ${row}`).toContain(`\n${name} ${row}: `)
+    expect(sent.userPrompt).toMatch(
+      /\n- How each of them treats a partner: Zi Wei Leo Spouse Palace/
+    )
+    expect(sent.userPrompt.trimEnd().endsWith('Should we get married next year?')).toBe(true)
+    expect(whole(sent)).not.toMatch(/[가-힣]|\{[AB]\}/)
+    expect(h.consume).toHaveBeenCalledTimes(1)
+    expect(h.consume.mock.calls[0]).toContain(CREDIT_COSTS.compatibilityTurn)
+    expect(h.refund).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('moving in this summer: the summer first, and the Property Palace of both', async () => {
+    const sent = await send('Should we move in together this summer?')
+    expect(sent.userPrompt).toMatch(
+      /\[Must not be left out\][^\n]*\n- The time they ask about: June to August 2027/
+    )
+    expect(sent.userPrompt).toMatch(
+      /\n- Home and money together: [^\n]*Zi Wei Leo Property Palace: [^\n]*June Property Palace: /
+    )
+  }, 30_000)
+
+  it('the way back sends no Zi Wei and the old length', async () => {
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
+    const sent = await send('Should we get married next year?')
+    expect(whole(sent)).not.toMatch(/Zi Wei|ZI WEI/)
+    expect(sent).toMatchObject({ maxTokens: 10_000, maxContinuations: 2 })
+  }, 30_000)
+
+  // A long answer compares the two on every line: without a name nobody knows whose line it is.
+  it('in Korean both are called by name where they are compared; the short form keeps its own line', async () => {
+    h.asker = 'June'
+    const first = async () =>
+      (await send('우리 내년에 결혼해도 돼?', { lang: 'ko' })).userPrompt.split('\n\n')[0]
+    expect(await first()).toBe(
+      `[호출자(질문자)] June — 묻는 사람이고, 지금 마주 앉아 있는 사람이에요. 표에 적힌 "June 님"은 모두 이 사람이에요. 둘 중 한 사람이면, 이 사람에게만 하는 말에서는 이름을 빼고("먼저 말하는 편이시죠"), 두 사람을 견주거나 누구 이야기인지 헷갈릴 수 있을 때는 둘 다 이름에 "님"을 붙여 말해요("June 님은 먼저 말하는 편이고 …"). 이름 대신 다른 말로 부르지 않고, 높임말은 사람에게만 써요. 상대는 이름에 "님"을 붙여요. 인사로 열지 않아요.`
+    )
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
+    expect(await first()).toBe(
+      `[호출자(질문자)] June — 묻는 사람이고, 지금 마주 앉아 있는 사람이에요. 둘 중 한 사람이면 "June 님"은 처음 한 번만 부르고, 그다음부터는 앞에 있는 사람에게 말할 때처럼 이름 없이 말해요("June 님은 먼저 말하는 편"이 아니라 "먼저 말하는 편이시죠"). 표에 적힌 "June 님"은 모두 이 사람이에요. 상대는 이름에 "님"을 붙이되, 누구 이야기인지 알 수 있으면 자꾸 되풀이하지 않아요. 인사로 열지 않아요.`
+    )
+  }, 30_000)
+
+  it('one birth time unknown: the chart of the other one only', async () => {
+    const sent = await send('Should we get married next year?', {
+      persons: [LEO, { ...JUNE, time: '', timeUnknown: true, relation: 'lover' }],
+    })
+    expect(count(sent.cachedUserContext, 'ZI WEI BIRTH CHART]')).toBe(1)
+    expect(sent.userPrompt).toContain('\nLeo Zi Wei months: ')
+    expect(sent.userPrompt).not.toContain('\nJune Zi Wei months: ')
+  }, 30_000)
+
+  it('a question without a time gets the points alone, no months and days to choose from', async () => {
+    const sent = await send('Why do we keep fighting?')
+    expect(sent.userPrompt).toContain('[Must not be left out]')
+    expect(sent.userPrompt).not.toContain('[MONTHS AND DAYS TO CHOOSE FROM')
+  }, 30_000)
+
+  it('without the Zi Wei tables the rest answers as before', async () => {
+    h.noZiwei = true
+    const sent = await send('Should we get married next year?')
+    expect(sent.cachedUserContext).not.toContain('ZI WEI BIRTH CHART]')
+    expect(sent.userPrompt).toContain('[Must not be left out]')
+    expect(sent.userPrompt).not.toMatch(/Zi Wei (?:Leo|June|months)/)
+  }, 30_000)
+
+  it('a follow-up gets the short memory of a long answer, and new facts', async () => {
+    const answer = `# Yes\n\nMarry in spring 2028.\n\n## You two\n\nYou talk late. ${'This one only fills the room. '.repeat(500)}\n\n## The end\n\nTalk it over in May 2027.`
+    const next = await send(['Should we get married next year?', answer, 'Why do we fight?'])
+    expect(next.priorTurns).toEqual([
+      { role: 'user', content: 'Should we get married next year?' },
+      { role: 'assistant', content: rememberAnswer(answer) },
+    ])
+    expect(next.priorTurns[1].content.length).toBeLessThan(500)
+    expect(next.userPrompt).toMatch(/\n- Where the arguments start: /)
+    expect(next.userPrompt).not.toMatch(/\n- What each of them is like: /)
+  }, 60_000)
+})

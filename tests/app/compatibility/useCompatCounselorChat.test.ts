@@ -135,7 +135,7 @@ describe('useCompatCounselorChat — wiring', () => {
     const { config } = setup()
     expect(config.namespace).toBe('compat')
     expect(config.chunkIdleTimeoutMs).toBe(45_000)
-    expect(config.rearmIdleOnActivity).toBe(false)
+    expect(config.rearmIdleOnActivity).toBe(true)
     expect(config.haltOnUnmount).toBe(true)
     expect(config.retryUsesHistoryOverride).toBe(true)
     expect(typeof config.resultEndpoint).toBe('function')
@@ -369,6 +369,41 @@ describe('renderChunk', () => {
     const { config } = setup()
     expect(() => config.renderChunk('streamed content')).not.toThrow()
   })
+
+  it('draws what came in at most every 120 ms, and all of it at once when the answer is complete', () => {
+    vi.useFakeTimers()
+    try {
+      renderHook(() => useCompatCounselorChat(makeArgs()))
+      const drawn = () => capturedConfig.messagesState[0].map((m: ChatMessage) => m.content)
+      act(() => capturedConfig.messagesState[1]([{ role: 'assistant', content: '' }]))
+      act(() => {
+        capturedConfig.renderChunk('Yes')
+        capturedConfig.renderChunk('Yes, in')
+        vi.advanceTimersByTime(100)
+        capturedConfig.renderChunk('Yes, in spring')
+      })
+      expect(drawn()).toEqual([''])
+      act(() => vi.advanceTimersByTime(20))
+      expect(drawn()).toEqual(['Yes, in spring'])
+      act(() => {
+        capturedConfig.renderChunk('Yes, in spring. Go.')
+        capturedConfig.completeTurn(
+          {
+            result: { success: true, truncated: false, followUps: [] },
+            finalContent: 'Yes, in spring. Go.',
+            response: makeResponse(),
+            turn: { text: 'When?', turnId: 't', idempotencyKey: 't', isRetry: false },
+          },
+          makeHelpers()
+        )
+      })
+      expect(drawn()).toEqual(['Yes, in spring. Go.'])
+      act(() => vi.advanceTimersByTime(500))
+      expect(drawn()).toEqual(['Yes, in spring. Go.'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('completeTurn', () => {
@@ -486,11 +521,16 @@ describe('onSendFailure', () => {
     expect(args.setError).toHaveBeenCalledWith('Please sign in to ask a question.')
   })
 
-  it('opens the credit modal on payment_required', () => {
+  it('opens the credit modal on payment_required, and leaves a line for when it is closed', () => {
     const { args, config } = setup()
     config.onSendFailure(new Error('payment_required'))
     expect(mockShowDepleted).toHaveBeenCalled()
-    expect(args.setError).not.toHaveBeenCalled()
+    expect(mockGetErrorMessage).toHaveBeenLastCalledWith(
+      new Error('INSUFFICIENT_CREDITS'),
+      expect.any(String),
+      expect.anything()
+    )
+    expect(args.setError).toHaveBeenCalledWith('localized-error')
   })
 
   it('uses the shared localizer for generic errors', () => {

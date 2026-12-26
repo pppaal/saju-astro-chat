@@ -9,7 +9,7 @@
  *   - TarotReading                              : spreadId, spreadTitle, createdAt
  *   - CreditTransaction (CONSUME / REFUND)      : metadata.apiRoute 별 실제 소비 크레딧
  *
- * 이용 건수(세션·리딩 수)와 소비 크레딧은 다르다. 상담은 대화 1턴마다 1크레딧,
+ * 이용 건수(세션·리딩 수)와 소비 크레딧은 다르다. 상담은 대화 1턴마다(creditCosts.ts),
  * 타로는 스프레드·후속 질문마다 차감되고 데일리·커플 타로는 무료다. 그래서
  * 크레딧은 원장(CONSUME − 오류 환급 REFUND)에서 서비스별로 따로 센다.
  *

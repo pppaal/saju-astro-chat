@@ -4,7 +4,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import { guestIntroCopy } from '@/lib/counselor/guestIntro'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { signupQuestions } from '@/lib/config/signupBonus'
 
 describe('guestIntroCopy', () => {
   it.each(['destiny', 'compat'] as const)('%s: en and ko have the same shape', (kind) => {
@@ -21,9 +22,11 @@ describe('guestIntroCopy', () => {
 
   it('states the real sign-up bonus, for new accounts only', () => {
     expect(guestIntroCopy('destiny', 'en').note).toContain(
-      `New accounts get ${SIGNUP_BONUS_CREDITS}`
+      `New accounts get ${signupQuestions(CREDIT_COSTS.counselorTurn)} questions free`
     )
-    expect(guestIntroCopy('compat', 'ko').note).toContain(`${SIGNUP_BONUS_CREDITS}`)
+    expect(guestIntroCopy('compat', 'ko').note).toContain(
+      `새로 가입하면 질문 ${signupQuestions(CREDIT_COSTS.compatibilityTurn)}개가 무료`
+    )
   })
 
   it('only the compatibility intro offers the "add two people" action', () => {

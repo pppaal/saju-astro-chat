@@ -6,6 +6,8 @@ export type ChatMessage = {
   content: string
   /** Stream cut mid-response → bubble shows a "다시 시도" retry button. */
   incomplete?: boolean
+  /** The same, in a chat that was saved. */
+  cut?: boolean
   /** Message about hurting oneself and its answer with the help lines (see CounselorChatMessageBase). */
   help?: 'local' | 'sent'
   /** What this answer was read from (saju and/or astrology). No mark: may be both. */

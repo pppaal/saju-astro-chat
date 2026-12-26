@@ -53,6 +53,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
+import { Prisma } from '@prisma/client'
 import { POST } from '@/app/api/counselor/chat-history/route'
 
 function jsonRequest(method: string, body: unknown) {
@@ -159,6 +160,36 @@ describe('POST /api/counselor/chat-history — compat type', () => {
     expect(mockExecuteRaw).toHaveBeenCalled()
     expect(mockUpdate).not.toHaveBeenCalled()
     expect(mockPersonaUpsert).not.toHaveBeenCalled()
+  })
+
+  /** The UPDATE as the database gets it. */
+  const statement = () => {
+    const [strings, ...values] = mockExecuteRaw.mock.calls[0] as [string[], ...unknown[]]
+    return Prisma.sql(strings, ...(values as Prisma.RawValue[]))
+  }
+
+  it('marks an answer that stopped early, and a whole answer to the same question takes its place', async () => {
+    mockExecuteRaw.mockResolvedValue(1)
+    const part = {
+      sessionId: 'cm_compat_existing',
+      locale: 'en',
+      userMessage: 'Should we move?',
+      assistantMessage: 'The next years',
+      type: 'compat',
+      cut: true,
+    }
+    expect((await POST(jsonRequest('POST', part))).status).toBe(200)
+    const written = JSON.parse(String(statement().values.find((v) => String(v).startsWith('['))))
+    expect(written).toMatchObject([{ role: 'user' }, { role: 'assistant', cut: true }])
+
+    mockExecuteRaw.mockClear()
+    const { cut: _, ...whole } = part
+    await POST(jsonRequest('POST', { ...whole, assistantMessage: 'The next years. All of them.' }))
+    const { sql, values } = statement()
+    expect(sql).toContain(`"messages" #>> '{-1,cut}' = 'true'`)
+    expect(sql).toContain(`"messages" #>> '{-2,content}' = ?`)
+    expect(sql).toContain('THEN "messages" - (-1) - (-1)')
+    expect(values.some((v) => String(v).includes('"cut"'))).toBe(false)
   })
 
   it('rejects request with no message body', async () => {

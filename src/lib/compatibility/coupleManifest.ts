@@ -58,7 +58,7 @@ export function coupleNeeds(
       opens: A,
       rows: [
         ...people.map(([who, p]) => bornRow(p, lang, NAME[who])),
-        ...people.flatMap(([who, p]) => unknownRows(p, sources, lang, who)),
+        ...people.flatMap(([who, p]) => unknownRows(p, own, who)),
       ],
     }),
     ...(sources.saju

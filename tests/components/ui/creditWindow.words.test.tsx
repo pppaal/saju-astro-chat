@@ -194,7 +194,7 @@ describe('every refusal of a route', () => {
   )
 })
 
-describe('the 2027 report with the five credits of a new member', () => {
+describe('the 2027 report for a member with five credits', () => {
   it('says 25 and 5, and offers no pack that would not open it', async () => {
     await refuse(await site(), CREDIT_REFUSALS.yearReportChecked)
     const text = words()
@@ -230,7 +230,9 @@ describe('a refusal that is told twice', () => {
       await doors.request('/api/counselor/realtime').then(() => doors.depleted())
     })
     await opened()
-    expect(words()).toContain('This takes 1 credit. You have 0.')
+    expect(words()).toContain(
+      `This takes ${credits(CREDIT_REFUSALS.counselorChecked.required)}. You have 0.`
+    )
   })
 
   it('takes newer numbers', async () => {

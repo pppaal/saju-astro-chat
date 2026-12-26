@@ -33,7 +33,7 @@ import { sexUnknownLine } from './sexUnknown'
 import { needsSingleDays } from './turnNeeds'
 import type { MissingTable } from './counselorSheet'
 import { ensureSheetContext } from './sheetContext'
-import { counselorForm } from '@/lib/config/counselorForm'
+import { usesSheet } from '@/lib/config/counselorForm'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -467,7 +467,7 @@ export async function ensureCounselorContext(
   // 테스트·덤프·라우트가 한 번 읽은 시계를 그대로 넘길 수 있게 주입한다.
   now: Date = new Date()
 ): Promise<CounselorContextResult> {
-  if (counselorForm() === 'sheet') return ensureSheetContext(body, userId, lang, sources, now)
+  if (usesSheet()) return ensureSheetContext(body, userId, lang, sources, now)
 
   // 시간 모름 → 정오 앵커(SSOT: birthTimeAnchor). 예전 '00:00' 앵커는 진태양시
   // 보정(-32분)으로 일주가 전날로 밀려, 상담사 LLM 이 통합리포트와 다른 사주를

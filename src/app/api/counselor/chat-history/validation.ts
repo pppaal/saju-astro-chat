@@ -10,6 +10,8 @@ export const ChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string(),
   timestamp: z.string(),
+  /** 도중에 끊긴 답. 같은 질문의 새 답이 저장되면 이 답과 그 질문은 빠진다. */
+  cut: z.literal(true).optional(),
 })
 
 /**
@@ -42,6 +44,8 @@ export const PostChatHistorySchema = z
     // charge-time safety-net hasn't run. Without this flag the route keeps its
     // original "unknown id → 404" guard against arbitrary id injection.
     create: z.boolean().optional(),
+    // 이 답은 도중에 끊긴 글이다.
+    cut: z.boolean().optional(),
     // Type-specific persisted context. Compat sends a couple snapshot
     // (persons + person*Saju + person*Astro) on the *first* save so the
     // past-chat link can restore the chart without re-fetching.

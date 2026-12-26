@@ -306,9 +306,10 @@ const CACHE_CONTROL_1H = { type: 'ephemeral' as const, ttl: '1h' as const }
 
 /**
  * 스트림 한 번이 이 값(USD)을 넘으면 경고. 항상 생각하는 세대는 첫 턴(캐시 쓰기)이 평소에도
- * $0.1 을 넘으므로 문턱을 올린다 — 매 첫 턴 울리는 경고는 아무도 안 본다.
+ * $0.1 을 넘으므로 문턱을 올린다 — 매 첫 턴 울리는 경고는 아무도 안 본다. 상담의 긴 답도 평소에는 넘지 않는
+ * 자리다.
  */
-const highCostStreamUsd = (model: string): number => (modelAlwaysThinks(model) ? 0.4 : 0.1)
+const highCostStreamUsd = (model: string): number => (modelAlwaysThinks(model) ? 1 : 0.1)
 
 // 모델별 최소 캐시 prefix (토큰). 이보다 짧은 prefix 는 cache_control 을 달아도
 // "조용히" 캐시되지 않는다(에러 없음). Haiku 4.5 는 4096 이라, 1024~4095 토큰

@@ -23,7 +23,7 @@ import {
   type Who,
 } from '@/lib/compatibility/coupleSheet'
 import { ymdInTz } from '@/lib/destiny/fullDate'
-import { writeList, type TellPlan, type TellQuestion } from '@/lib/destiny/mustTell'
+import { asksInOrder, writeList, type TellPlan, type TellQuestion } from '@/lib/destiny/mustTell'
 import {
   godsOf,
   isHard,
@@ -41,8 +41,11 @@ import {
   type Fact,
   type TellPerson,
 } from '@/lib/destiny/mustTell/facts'
-import { readAsks, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { readAsks, type CoupleTopic, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { isViolent } from '@/lib/destiny/mustTell/notOurs'
+import { writeLongList } from '@/lib/destiny/mustTell/long'
 import type { Point } from '@/lib/destiny/mustTell/points'
+import { ziweiFacts } from '@/lib/destiny/mustTell/ziwei'
 import { both, halves, type TopicKey } from '@/lib/destiny/mustTell/text'
 import {
   bodyName,
@@ -67,12 +70,22 @@ const CLASHES = 4
 
 type Maybe = Fact | null
 
-function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLang) {
+function couplePoints(
+  a: TellPerson,
+  b: TellPerson,
+  { love, long, lang }: { love: boolean; long?: boolean; lang: SheetLang }
+) {
   const two = [a, b] as const
   const f = { A: tellFacts(a, lang), B: tellFacts(b, lang) }
   type Facts = typeof f.A
   const saju = a.view.saju && b.view.saju ? [a.view.saju, b.view.saju] : null
   const between = skyBetween({ a, b })
+  /** 주제의 궁이나 때(자미두수) — 두 사람에게서. 명반이 없으면(짧은 메모에는 늘) 비어 있다. */
+  const palaces = [a, b].map((p) => ziweiFacts(p, lang))
+  const ofBoth = (book: Book, topic: TopicKey): string[] =>
+    palaces.flatMap((x, i) =>
+      book.take(x.of(topic, []), topic === 'cycle' ? 1 : 2).map((text) => `${two[i].name} ${text}`)
+    )
   /** 두 사람에게서 하나씩 — '{A} 일간 …'. */
   const each = (book: Book, of: (x: Facts) => Maybe[], n = 1): string[] =>
     (['A', 'B'] as const).flatMap((who) =>
@@ -82,7 +95,7 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
     topic: TopicKey,
     mine: (book: Book) => string[],
     sky: (book: Book) => string[]
-  ): Point => [topic, (book) => halves(mine(book), sky(book), lang)]
+  ): Point => [topic, (book) => halves(mine(book), sky(book), lang, ofBoth(book, topic))]
   const none = () => []
 
   /** 상대의 일간이 나에게 무슨 십신인가. */
@@ -223,6 +236,79 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
   const filling = point('fills', (book) => book.take([fills(0), fills(1)]), none)
   const home = point('shared', (book) => each(book, (x) => [x.seat()]), shared)
 
+  const cycle = point(
+    'cycle',
+    (book) => each(book, (x) => [x.cycleNow()]),
+    (book) => each(book, (x) => x.returnsSoon())
+  )
+  // 긴 메모에는 짝을 대하는 방식(부부궁 — 짝으로 읽는 사이만)과 저마다 지금 지나는 10년도 있다.
+  // 두 사람 말고의 생활도: 돕는 사람들, 혼자 쉬는 자리, 짝이면 저마다의 돈.
+  const helpers = point(
+    'helpers',
+    (book) => each(book, (x) => [x.group('companion')]),
+    (book) => each(book, (x) => [x.house(11, book)])
+  )
+  const resting = point('resting', none, (book) => each(book, (x) => [x.house(12, book, ['Moon'])]))
+  const money = point(
+    'money',
+    (book) => each(book, (x) => [x.group('wealth')]),
+    (book) => each(book, (x) => [x.house(2, book)])
+  )
+  /** 저마다의 이야기 — 이어 물어도 새 사실이 남게 넉넉히 대고 둘씩 고른다. */
+  const own = (
+    topic: TopicKey,
+    saju: (x: Facts) => Maybe[],
+    sky: (x: Facts, book: Book) => Maybe[]
+  ): Point =>
+    point(
+      topic,
+      (book) => each(book, saju, 2),
+      (book) => each(book, (x) => sky(x, book), 2)
+    )
+  const purses = own(
+    'money',
+    (x) => [x.group('wealth'), x.group('output'), x.group('companion'), x.helpful()],
+    (x, book) => [x.house(2, book), x.house(8, book), x.planet('Venus'), x.planet('Jupiter')]
+  )
+  const where = own(
+    'place',
+    (x) => [x.month(), x.year(), x.group('resource')],
+    (x, book) => [x.house(4, book), x.planet('Moon'), x.house(9, book)]
+  )
+  const working = own(
+    'talent',
+    (x) => [x.structure(), x.month(), x.group('officer')],
+    (x, book) => [x.angle('MC'), x.inHouse(10), x.planet('Mercury'), x.house(6, book)]
+  )
+  /** 집과 돈, 일, 가족을 물으면 그 이야기가 두 사람 이야기의 앞에 선다. */
+  const about: Readonly<Record<CoupleTopic, Point[]>> = {
+    moving: [...(love ? [home] : []), where, purses],
+    money: [purses, ...(love ? [home] : [])],
+    work: [working, purses, helpers],
+    study: [
+      own(
+        'learning',
+        (x) => [x.group('resource'), x.group('output'), x.structure()],
+        (x, book) => [x.planet('Mercury'), x.house(3, book), x.house(9, book)]
+      ),
+    ],
+    family: [
+      own(
+        'home',
+        (x) => [x.year(), x.group('resource')],
+        (x, book) => [x.house(4, book), x.planet('Moon')]
+      ),
+      own(
+        'giving',
+        (x) => [x.group('companion'), x.group('output')],
+        (x) => [x.planet('Venus'), ...x.contacts(['Moon']).slice(0, 1)]
+      ),
+    ],
+  }
+  const more: Point[] = long
+    ? [...(love ? [point('partnerSeat', none, none), money] : []), helpers, resting, cycle]
+    : []
+
   const couple: Point[] = [
     natures,
     meant,
@@ -231,8 +317,9 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
     lasting,
     filling,
     ...(love ? [home] : []),
+    ...more,
   ]
-  const quarrel: Point[] = [natures, meant, arguing('clash', CLASHES), lasting, filling]
+  const quarrel: Point[] = [natures, meant, arguing('clash', CLASHES), lasting, filling, ...more]
 
   const group = (x: Facts, p: TellPerson) => {
     const partner = partnerGroup(p)
@@ -258,13 +345,9 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
           ),
         ]
       : []),
-    point(
-      'cycle',
-      (book) => each(book, (x) => [x.cycleNow()]),
-      (book) => each(book, (x) => x.returnsSoon())
-    ),
+    cycle,
   ]
-  return { couple, quarrel, wedding }
+  return { couple, quarrel, wedding, about, working }
 }
 
 /** 결혼 날을 잡는 사이가 아니면 지금 지나는 계절부터 센다 — 부부, 헤어진 사이, 짝사랑. */
@@ -275,23 +358,20 @@ export async function buildCoupleMustTell(
   input: CoupleInput,
   opts: CoupleOptions & TellQuestion & { names?: ReadonlyArray<string | null | undefined> }
 ): Promise<string> {
-  const { now, question, earlier, lang, fresh, names } = opts
+  const { now, question, earlier, lang, fresh, names, long, ziwei } = opts
   const viewerTimeZone = zoneOf(input, opts)
   if ([input.a, input.b].some((p) => sheetYoung(p, { now, viewerTimeZone }))) return ''
-  const asks = readAsks(question, earlier, {
-    pair: true,
-    ...coupleBirths(input, names),
-    today: ymdInTz(now, viewerTimeZone),
-  })
+  const at = { ...coupleBirths(input, names), today: ymdInTz(now, viewerTimeZone) }
+  const asks = readAsks(question, earlier, { pair: true, ...at, long })
   if (!asks.now) return ''
   const own = personOptions(input, opts)
-  const years = [...asks.now.years, ...(asks.before?.years ?? [])]
+  const years = [asks.now, asks.before, ...(long ? asks.all : [])].flatMap((x) => x?.years ?? [])
   const [a, b] = await Promise.all([
-    loadTellPerson(input.a, { ...own, years, name: NAME.A }),
-    loadTellPerson(input.b, { ...own, years, name: NAME.B }),
+    loadTellPerson(input.a, { ...own, years, name: NAME.A, long, ziwei }),
+    loadTellPerson(input.b, { ...own, years, name: NAME.B, long, ziwei }),
   ])
   const love = readsAsCouple(input, opts)
-  const points = couplePoints(a, b, love, lang)
+  const points = couplePoints(a, b, { love, long, lang })
   const wed = !NOT_TO_BE_WED.includes(input.relation ?? '')
   const plan = (ask: TellAsk): TellPlan => {
     const times = love && !ask.noTimes
@@ -302,6 +382,47 @@ export async function buildCoupleMustTell(
       points: love && wed && ask.kind === 'wedding' ? points.wedding(times) : points.couple,
       topic: !times ? null : wed ? 'wedding' : 'love',
     }
+  }
+  if (long) {
+    // 긴 답은 왜 싸우는지 묻는 말에도 때를 말한다. 짝으로 읽지 않는 어른에게는 결혼이나 사랑이 아니라 두루의 때다.
+    const topicOf = (ask: TellAsk) => {
+      if (ask.noTimes) return null
+      if (ask.about && ask.about !== 'family') return ask.about
+      return !love ? 'general' : wed && ask.kind !== 'quarrel' ? 'wedding' : 'love'
+    }
+    // 결혼할 때를 물어도, 집이나 돈을 물어도 두 사람의 이야기가 다 있다 — 물은 것이 앞에 설 뿐이다.
+    const pointsOf = (ask: TellAsk): Point[] =>
+      ask.kind === 'quarrel'
+        ? points.quarrel
+        : [
+            ...(ask.about ? points.about[ask.about] : []),
+            ...(ask.kind === 'wedding' && love && wed
+              ? points.wedding(!ask.noTimes).filter(([topic]) => topic !== 'cycle')
+              : []),
+            ...points.couple,
+            // 인생 전체를 물었으면 저마다의 일도 — 둘 사이만 말하면 하루의 절반이 빠진다.
+            ...(ask.whole ? [points.working] : []),
+          ]
+    const hurt = [question, ...earlier].some(isViolent)
+    // 돈이나 집을 이어 물으면 끌리는 점보다 살림의 다른 이야기가 먼저다.
+    const living = (['money', 'moving', 'work'] as const).flatMap((x) => points.about[x])
+    const next = ({ noTimes, about }: TellAsk): Point[] => {
+      if (hurt) return []
+      const between = [
+        ...points.couple,
+        ...points.quarrel,
+        ...(love && wed && !noTimes ? points.wedding(true) : []),
+      ]
+      return about && about !== 'family'
+        ? [...living, ...between]
+        : [...between, ...living, ...points.about.family]
+    }
+    return writeLongList(
+      [a, b],
+      asksInOrder(opts, asks, { ...at, names }),
+      (ask) => ({ points: pointsOf(ask), topic: topicOf(ask), next: next(ask) }),
+      lang
+    )
   }
   return writeList([a, b], { now: asks.now, before: fresh ? null : asks.before }, plan, lang)
 }

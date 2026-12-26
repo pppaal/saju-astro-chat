@@ -1,5 +1,5 @@
 /**
- * How the raw tables are stored (COUNSELOR_FORM=sheet): the birth part for 30 days, the part of the day
+ * How the raw tables are stored (COUNSELOR_FORM=long and sheet): the birth part for 30 days, the part of the day
  * for one, a text with something missing for 60 seconds; what tells one stored text from another; that a
  * store that does not answer never costs an answer; and what happens when a table is not there: one more
  * calculation, a damaged copy thrown away, the missing table said, the alarm once an hour.
@@ -97,7 +97,7 @@ describe('the stored tables of one person', () => {
     expect(ttls()).toEqual([2592000, 86400])
     const [birth, today] = keys()
     for (const key of [birth, today]) {
-      expect(key).toContain(`:${SHEET_STORE_VERSION}:${ENGINE_VERSION_TAG}:en:s11:user-1:`)
+      expect(key).toContain(`:${SHEET_STORE_VERSION}:${ENGINE_VERSION_TAG}:en:s11z1:user-1:`)
       expect(key.length).toBeLessThan(512)
       expect(key).not.toMatch(/\s/)
     }
@@ -156,6 +156,25 @@ describe('the stored tables of one person', () => {
     await ensureCounselorContext(BODY, 'user-2', 'en', BOTH, NOW)
     // The fifth is the same person as the fourth: without a birth time it is noon.
     expect(h.build).toHaveBeenCalledTimes(5)
+  })
+
+  it('the long form has the Zi Wei tables, with both systems; the short form keeps texts of its own', async () => {
+    const asked = () => h.build.mock.calls.map(([, on]) => (on as { ziwei?: boolean }).ziwei)
+    await ensure()
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
+    await ensure()
+    vi.unstubAllEnvs()
+    expect(asked()).toEqual([true, false])
+    expect(keys().map((k) => /:s11(z\d+)?:/.exec(k)?.[1])).toEqual([
+      'z1',
+      'z1',
+      undefined,
+      undefined,
+    ])
+    // One system alone has no Zi Wei: both forms read the same stored text.
+    h.set.mockClear()
+    await ensure({}, NOW, 'en', { saju: true, astro: false })
+    expect(keys()[0]).toContain(':s10:')
   })
 
   it('a store that throws costs no answer', async () => {

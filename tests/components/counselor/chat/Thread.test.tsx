@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Thread, type ThreadMessage, type ThreadProps } from '@/components/counselor/chat/Thread'
 import { buildClarifierUserMessage } from '@/lib/tarot/clarifierMessage'
@@ -96,6 +96,8 @@ describe('Thread', () => {
     const { again } = thread({ messages: [ask('Will I move?'), say('')], loading: true })
     expect(log().getAttribute('aria-busy')).toBe('true')
     await screen.findByText('Reading your chart')
+    // How long it takes, for whoever would otherwise close the page.
+    expect(screen.getByText(/^A full reading takes a minute or two\./)).toBeTruthy()
     again({ messages: [ask('Will I move?'), say('')], loading: true, retryCount: 1 })
     await screen.findByText('Still working on it (try 2 of 3)')
   })
@@ -106,7 +108,7 @@ describe('Thread', () => {
     expect(screen.queryByText('Ask next')).toBeNull()
     again({ messages, loading: false, next: ['Where to?', 'When?'] })
     expect(screen.getByRole('heading', { name: 'Ask next' })).toBeTruthy()
-    expect(screen.getByText('1 credit each')).toBeTruthy()
+    expect(screen.getByText('3 credits each')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Where to?' }))
     expect(onNext).toHaveBeenCalledWith('Where to?')
   })
@@ -115,9 +117,33 @@ describe('Thread', () => {
     const { onTryAgain } = thread({
       messages: [ask('Will I move?'), say('Spring fi', { incomplete: true })],
     })
-    expect(screen.getByText('This answer stopped early. You won’t pay for it twice.')).toBeTruthy()
+    expect(
+      screen.getByText('This answer stopped early. You can try again without paying more.')
+    ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onTryAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the row that broke off, now and when the saved chat is opened again', () => {
+    const table = '| When | Do |\n| --- | --- |\n| Spring | Sign |\n| Summer | Mo'
+    for (const broken of [{ incomplete: true }, { cut: true }]) {
+      const { again } = thread({ messages: [ask('When?'), say(table, broken)] })
+      expect(screen.getAllByRole('rowheader').map((one) => one.textContent)).toEqual(['Spring'])
+      again({ messages: [ask('When?'), say(`${table}ve |`)] })
+      expect(screen.getAllByRole('rowheader')).toHaveLength(2)
+      cleanup()
+    }
+  })
+
+  it('offers that only when the rest is no longer on its way', () => {
+    const messages = [ask('Will I move?'), say('Spring fi', { incomplete: true })]
+    const { again } = thread({ messages, pickingUp: true })
+    expect(
+      screen.getByText(/^The connection dropped\. The rest is still being written/)
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    again({ messages, pickingUp: false })
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
   it('offers one more card right after the cards were read, and says what it costs', () => {
@@ -126,7 +152,7 @@ describe('Thread', () => {
     const { unmount } = thread({ messages: [ask('Will I move?'), cards], onOneMoreCard })
     fireEvent.click(screen.getByRole('button', { name: 'Draw one more card' }))
     expect(onOneMoreCard).toHaveBeenCalledTimes(1)
-    expect(log().textContent).toContain('Draw one more card1 credit')
+    expect(log().textContent).toContain('Draw one more card3 credits')
     unmount()
     thread({ messages: [cards, ask('And then?'), say('Rest.')], onOneMoreCard })
     expect(screen.queryByRole('button', { name: 'Draw one more card' })).toBeNull()

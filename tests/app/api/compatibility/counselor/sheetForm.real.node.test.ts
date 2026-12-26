@@ -1,8 +1,9 @@
 /**
- * The whole request of the counselor for two people in the short form (COUNSELOR_FORM=sheet, the
- * default), with the real planet tables: the instruction, the raw tables of both people, the rows a
- * question adds, and what goes with the question. Money is the same code as in route.test.ts; here it is read
- * again because the data in front of it is new. The old form is covered in the other files of this folder.
+ * The whole request of the counselor for two people in the short form (COUNSELOR_FORM=sheet, the way
+ * back from the long form), with the real planet tables: the instruction, the raw tables of both people, the
+ * rows a question adds, and what goes with the question. Money is the same code as in route.test.ts; here it
+ * is read again because the data in front of it is new. The old form is covered in the other files of this
+ * folder, the long one in longForm.real.node.test.ts.
  *
  * @vitest-environment node
  */
@@ -131,6 +132,7 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T18:00:00Z') })
     // The route leaves the planets out in the test environment.
     vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
     store.clear()
     h.consume.mockResolvedValue({ success: true, remaining: 9 })
     h.refund.mockResolvedValue({ success: true })

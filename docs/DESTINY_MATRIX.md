@@ -90,17 +90,17 @@ locale, displayTz?): Promise<{ stable, daily }>` assembles the natal
 
 - `src/lib/prompts/destinyCounselorPrompt.ts` -> `buildDestinyCounselorPrompt(lang)`.
 - `src/lib/prompts/compatibilityCounselorPrompt.ts` -> `buildCompatibilityCounselorPrompt(lang)`.
-- `src/lib/prompts/counselorFree.ts` -> the short instruction both counselors speak by
-  (`counselorRules.ts` with `COUNSELOR_FORM=rules`).
+- `src/lib/prompts/counselorLong.ts` -> the instruction both counselors speak by, for a long answer
+  (`counselorFree.ts` with `COUNSELOR_FORM=sheet`, `counselorRules.ts` with `COUNSELOR_FORM=rules`).
 
 ## Service Wiring
 
 ### Counselor
 
 - Route: `src/app/api/counselor/realtime/route.ts` (POST, SSE). Billed
-  1 credit per message. Flow: auth + rate-limit + credit pre-check ->
+  3 credits per message. Flow: auth + rate-limit + credit pre-check ->
   `ensureCounselorContext()` -> `buildDestinyCounselorPrompt()` ->
-  `streamClaudeAsSSE()`. Credit is consumed just before the stream starts and
+  `streamClaudeAsSSE()`. Credits are consumed just before the stream starts and
   refunded once on failure.
 - `src/app/api/counselor/warm/route.ts` pre-warms the context cache under the
   same key when the user enters the chat.

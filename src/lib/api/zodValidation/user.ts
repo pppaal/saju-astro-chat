@@ -12,6 +12,7 @@ import {
   chatMessageSchema,
   paginationQuerySchema,
 } from './common'
+import { COUNSELOR_MESSAGE_LIMITS } from '@/lib/constants/api-limits'
 import { isAllowedPhotoHost } from '../photoHostAllowlist'
 
 // Avatar / profile-image URL. Uses the shared photo-host allowlist —
@@ -95,11 +96,20 @@ export const chatHistorySaveRequestSchema = z.object({
  * 운명상담사 저장 메시지 — 공용 chatMessageSchema 에 턴별 데이터 소스 태그(sources)를 더한다.
  * 예전엔 공용 스키마가 모르는 키를 떼어 내 저장본에서 sources 가 사라졌고, 재개한 대화의 모든 턴이
  * '둘 다'로 읽혀 사주만/점성만 답변이 과거 대화를 통째로 잃었다. 다른 채팅(타로 등)은 그대로.
+ *
+ * 상담사의 긴 답은 공용 한도(10,000자)를 넘는다 — 답만 더 길게 받고, 묻는 사람의 글은 그대로 둔다.
  */
-export const counselorChatMessageSchema = chatMessageSchema.extend({
-  // 모양이 어긋난 태그(구버전·변조)는 저장 전체를 422 로 막지 않고 태그만 버린다(→ '둘 다'로 읽힘).
-  sources: z.object({ saju: z.boolean(), astro: z.boolean() }).optional().catch(undefined),
-})
+export const counselorChatMessageSchema = chatMessageSchema
+  .extend({
+    content: z.string().min(1).max(COUNSELOR_MESSAGE_LIMITS.ANSWER),
+    // 모양이 어긋난 태그(구버전·변조)는 저장 전체를 422 로 막지 않고 태그만 버린다(→ '둘 다'로 읽힘).
+    sources: z.object({ saju: z.boolean(), astro: z.boolean() }).optional().catch(undefined),
+  })
+  .refine(
+    ({ role, content }) =>
+      role === 'assistant' || content.length <= COUNSELOR_MESSAGE_LIMITS.QUESTION,
+    { path: ['content'], message: 'Message is too long' }
+  )
 
 export const counselorSessionSaveRequestSchema = z.object({
   sessionId: z.string().min(1).max(100).trim(),

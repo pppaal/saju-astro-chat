@@ -86,7 +86,7 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: 'What is the Destiny Counselor?',
           answer: [
-            `It’s a chat about your own life. Ask in your own words, and the answer is built on your saju and your birth chart, or on just one of the two if you prefer. Each question uses ${credits(counselorTurn)}. [Ask a question](/destiny-counselor)`,
+            `It’s a chat about your own life. Ask in your own words and get a full reading, built on your saju and your birth chart, or on just one of the two if you prefer. With both of them and your birth time, it reads your Zi Wei chart too, a third way that comes from China. Each question uses ${credits(counselorTurn)}. [Ask a question](/destiny-counselor)`,
           ],
         },
         {
@@ -189,10 +189,10 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
           ],
         },
         {
-          title: 'What happens to my credit if a reading fails?',
+          title: 'What happens to my credits if a reading fails?',
           answer: [
-            'If no answer comes because something went wrong on our side, the credit comes back by itself. Refresh the page and try again.',
-            'If an answer stops halfway, [write to us](/contact) and tell us when it happened. A finished reading that you don’t like isn’t refunded.',
+            'If no answer comes because something went wrong on our side, your credits come back by themselves. Refresh the page and try again.',
+            'If a counselor’s answer stops halfway, press Try again under it within a few hours. The answer is written again from the start, and you don’t pay more. If that doesn’t help, or if a tarot reading stops halfway, [write to us](/contact) and tell us when it happened. A finished reading that you don’t like isn’t refunded.',
           ],
         },
       ],
@@ -343,7 +343,7 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: '운명 상담사가 무엇인가요?',
           answer: [
-            `내 인생에 대해 나누는 채팅이에요. 궁금한 걸 그대로 물어보면 사주와 출생 차트를 바탕으로 답해요. 둘 중 하나만 고를 수도 있어요. 질문 하나에 ${counselorTurn}크레딧이에요. [질문하기](/destiny-counselor)`,
+            `내 인생에 대해 나누는 채팅이에요. 궁금한 걸 그대로 물어보면 사주와 출생 차트를 바탕으로 길고 자세하게 답해요. 둘 중 하나만 고를 수도 있어요. 둘 다 보고 태어난 시간도 알면 자미두수까지 함께 봐요. 질문 하나에 ${counselorTurn}크레딧이에요. [질문하기](/destiny-counselor)`,
           ],
         },
         {
@@ -447,7 +447,7 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
           title: '리딩이 실패하면 크레딧은 어떻게 되나요?',
           answer: [
             '저희 쪽 문제로 답이 나오지 않았다면 크레딧이 저절로 돌아와요. 새로 고침하고 다시 해 보세요.',
-            '답이 중간에 끊겼다면 언제 그랬는지 적어서 [문의해 주세요](/contact). 끝까지 나온 리딩은 마음에 들지 않아도 환불되지 않아요.',
+            '상담사의 답이 중간에 끊겼다면 몇 시간 안에 그 아래 ‘다시 시도’를 눌러 주세요. 답을 처음부터 다시 쓰고, 크레딧은 더 들지 않아요. 그래도 안 되거나 타로 리딩이 끊겼다면 언제 그랬는지 적어서 [문의해 주세요](/contact). 끝까지 나온 리딩은 마음에 들지 않아도 환불되지 않아요.',
           ],
         },
       ],

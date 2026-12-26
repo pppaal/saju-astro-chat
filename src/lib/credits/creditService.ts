@@ -4,7 +4,7 @@ import { runWithConcurrency } from '@/lib/utils/concurrency'
 import type { Prisma } from '@prisma/client'
 
 // 크레딧 전용 모델 — 구독 플랜은 폐지됨. 신규 유저는 월간 무료 0,
-// 한도 없음(궁합·후속질문도 일반 크레딧 1개씩 소비), 기록 보관 기본값만 둔다.
+// 한도 없음(궁합·후속질문도 일반 크레딧을 쓴다 — 드는 수는 config/creditCosts), 기록 보관 기본값만 둔다.
 const DEFAULT_HISTORY_RETENTION_DAYS = 365
 
 // 기능 게이트도 플랜과 함께 폐지 — 크레딧만 있으면 모든 기능 사용 가능.
@@ -38,11 +38,11 @@ function getNextPeriodEnd(): Date {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1)
 }
 
-// 유저 크레딧 초기화 (신규 가입 시) — 가입 시 5 크레딧 일회성 보너스.
-// 8 에서 5 로 축소: 어뷰징(여러 구글 계정 만들기로 가입 보너스 파밍)
-// 인센티브 줄이기 위해. 신규 사용자 진입은 referral 보너스 (친구 첫
-// 결제 시 +5) 로 보완.
-const SIGNUP_BONUS = 5
+// 유저 크레딧 초기화 (신규 가입 시) — 가입 시 6 크레딧 일회성 보너스.
+// 상담 질문 2번 값이다(질문 하나에 3, creditCosts.ts). 8 에서 5 로 줄인 적이 있다:
+// 어뷰징(여러 구글 계정 만들기로 가입 보너스 파밍) 인센티브를 줄이려고. 신규 사용자
+// 진입은 referral 보너스 (친구 첫 결제 시 +5) 로 보완. 이미 받은 사람에게 더 주지 않는다.
+const SIGNUP_BONUS = 6
 
 export async function initializeUserCredits(userId: string) {
   const now = new Date()
@@ -248,7 +248,7 @@ export async function consumeCredits(
       // 2. 사용 가능 여부 — 이 제품은 "크레딧 사서 쓴 만큼 차감" (구매/보너스
       //    풀 단일). 월간 충전 모델은 없다(legacy monthlyCredits/usedCredits 는
       //    schema 에 deprecated 로만 남음). reading·compatibility·followUp 구분
-      //    없이 크레딧 1개씩 소비.
+      //    없이 같은 풀에서 amount 만큼 소비.
       void type
       if (credits.bonusCredits < amount) {
         throw new CreditBusinessError('크레딧이 부족합니다')

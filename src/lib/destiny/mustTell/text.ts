@@ -14,6 +14,12 @@ const HEAD: Pair = {
   en: "[Notes I made before the session] These are the things this answer must not leave out. The person asking can't see the notes. Don't use the labels as headings or go through them in order. Weave them into three or four parts of one story so that all of them come up.",
 }
 
+/** 긴 메모의 첫 줄 — 긴 풀이는 제목과 표로 나뉘므로 묶는 법은 맡긴다. */
+export const LONG_HEAD: Pair = {
+  ko: '[빠지면 안 되는 것] 아래 이야기는 답에 다 나와야 해요. 차트 이름은 이야기마다 하나면 되고, 차례와 묶음은 자유예요. 묻는 사람은 이 목록을 못 봐요.',
+  en: "[Must not be left out] Every point below has to come up in the answer; one chart name per point is enough. Order and grouping are up to you. The person asking can't see this list.",
+}
+
 const TOPIC = {
   nature: p('Core nature', '타고난 나'),
   inner: p('Inner self', '속마음'),
@@ -49,6 +55,19 @@ const TOPIC = {
   lasting: p('What lasts', '오래 함께하는 점'),
   fills: p('What they give each other', '서로 채워 주는 점'),
   shared: p('Home and money together', '함께 사는 집과 돈'),
+  // 긴 메모에만 있는 주제 — 자미두수의 부부궁, 화록과 화기.
+  partnerSeat: p('How each of them treats a partner', '짝을 대하는 방식'),
+  changes: p('What comes easily and what keeps going wrong', '쉽게 되는 일과 자꾸 막히는 일'),
+  cyclesAhead: p('The ten-year periods ahead', '앞으로의 10년들'),
+  laterCycles: p('The ten-year periods after those', '그 뒤의 10년들'),
+  // 긴 메모: 그 일을 하는 동안의 나머지 생활.
+  helpers: p('People who help them and work with them', '돕는 사람과 같이 일하는 사람'),
+  backing: p('Home, loved ones and rest meanwhile', '그동안의 집과 가까운 사람, 쉬는 시간'),
+  keeping: p('Where money stays and where it leaks out', '돈이 남는 곳과 새는 곳'),
+  customers: p('Who buys and why they come back', '손님과 다시 오는 까닭'),
+  suits: p('What kind of partner suits them', '어떤 사람이 잘 맞나'),
+  firstYear: p('The first year after they start', '시작하고 나서 첫해'),
+  smallStep: p('A small step, like a reply, a call or an apology', '답장, 전화, 사과 같은 작은 일'),
 } satisfies Record<string, Pair>
 /** 주제 — 해마다의 주제는 그 해('2027')다. 사람의 이름은 주제가 되지 않는다: 적어 넣은 말이 항목 이름으로 보인다. */
 export type TopicKey = keyof typeof TOPIC | `${number}`
@@ -99,15 +118,43 @@ export function monthText(ymd: string, lang: SheetLang): string {
 }
 const SEASON: Readonly<Record<number, string>> = { 3: '봄', 6: '여름', 9: '가을', 12: '겨울' }
 
+/** 'June 6' / '6월 6일'. */
+export function dayText(ymd: string, lang: SheetLang): string {
+  const [, m, d] = ymd.split('-').map(Number)
+  return L(lang, `${MONTHS[m - 1]} ${d}`, `${m}월 ${d}일`)
+}
+
 export interface Season {
   /** 시작하는 해와 달(3, 6, 9, 12). */
   year: number
   month: number
   from: string
   through: string
+  /** 일주와 부딪히는 앞뒤의 달을 뺀 계절인가 — 그러면 달이 아니라 날까지 적는다. */
+  cut?: boolean
+  /** 계절이 아닌 동안이면 그 가운데 날 — 어느 해의 세운인지는 이날로 정한다. */
+  middle?: string
 }
 /** 'March to May 2027' / '2027년 봄(3월~5월)' · 지금 지나는 계절은 끝나는 달까지. */
-export function seasonText({ year, month, from, through }: Season, today: string, lang: SheetLang) {
+export function seasonText(season: Season, today: string, lang: SheetLang) {
+  const { year, month, from, through, cut } = season
+  if (cut) {
+    const yearOf = (ymd: string) => ymd.slice(0, 4)
+    const day = (ymd: string) =>
+      L(lang, `${dayText(ymd, lang)}, ${yearOf(ymd)}`, `${yearOf(ymd)}년 ${dayText(ymd, lang)}`)
+    // 겨울은 앞 해의 12월에 시작한다 — 앞을 잘라 1월부터면 그 해의 이름이 날짜와 어긋난다.
+    const late = month === 12 && Number(yearOf(from)) > year
+    const name = late ? `${year + 1}년 초` : `${year}년 ${SEASON[month]}`
+    if (from <= today)
+      return L(lang, `now to ${day(through)}`, `${name}(지금부터 ${day(through)}까지)`)
+    return yearOf(from) === yearOf(through) && (month !== 12 || late)
+      ? L(
+          lang,
+          `${dayText(from, lang)} to ${day(through)}`,
+          `${name}(${dayText(from, lang)}~${dayText(through, lang)})`
+        )
+      : L(lang, `${day(from)} to ${day(through)}`, `${name}(${day(from)}~${day(through)})`)
+  }
   const end = monthText(through, lang)
   if (from <= today)
     return L(lang, `now to ${end}`, `${year}년 ${SEASON[month]}(지금부터 ${end}까지)`)
@@ -127,19 +174,36 @@ export function seasonText({ year, month, from, through }: Season, today: string
 // ─── 줄 ──────────────────────────────────────────────────────────────────────────────
 
 /** '사주 …, … / 점성 …, …' — 사실이 없는 쪽은 빠진다. */
-export const halves = (saju: readonly string[], sky: readonly string[], lang: SheetLang): string =>
+export const halves = (
+  saju: readonly string[],
+  sky: readonly string[],
+  lang: SheetLang,
+  ziwei: readonly string[] = []
+): string =>
   [
     saju.length ? `${L(lang, 'Saju', '사주')} ${saju.join(', ')}` : '',
+    ziwei.length ? `${L(lang, 'Zi Wei', '자미두수')} ${ziwei.join(', ')}` : '',
     sky.length ? `${L(lang, 'Astrology', '점성')} ${sky.join(', ')}` : '',
   ]
     .filter(Boolean)
     .join(' / ')
 
-/** 좋은 때 둘과 조심할 때 하나 — 판단하는 말은 이것뿐이다. */
-export const timeLabel = (n: 1 | 2 | 'care', lang: SheetLang) =>
+/**
+ * 좋은 때 둘과 조심할 때 하나 — 판단하는 말은 이것과, 물은 때가 그 가운데 무엇인지뿐이다. another = 앞의 답이 다른 때를
+ * 이미 말했다: 새로 꺼내는 때가 앞의 것보다 좋다고 읽히지 않게 한다.
+ */
+export const timeLabel = (n: 1 | 2 | 'care', lang: SheetLang, another = false) =>
   n === 'care'
-    ? L(lang, 'Time to be careful', '조심할 때')
-    : L(lang, `Good time ${n}`, `좋은 때 ${n}`)
+    ? another
+      ? L(lang, 'Another time to be careful', '또 조심할 때')
+      : L(lang, 'Time to be careful', '조심할 때')
+    : another
+      ? L(lang, `Another good time ${n}`, `또 다른 좋은 때 ${n}`)
+      : L(lang, `Good time ${n}`, `좋은 때 ${n}`)
 
-export const listText = (lines: ReadonlyArray<readonly [string, string]>, lang: SheetLang) =>
-  lines.length ? [HEAD[lang], ...lines.map(([name, text]) => `- ${name}: ${text}`)].join('\n') : ''
+export const listText = (
+  lines: ReadonlyArray<readonly [string, string]>,
+  lang: SheetLang,
+  head: Pair = HEAD
+) =>
+  lines.length ? [head[lang], ...lines.map(([name, text]) => `- ${name}: ${text}`)].join('\n') : ''

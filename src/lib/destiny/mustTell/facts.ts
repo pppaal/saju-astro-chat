@@ -9,6 +9,7 @@ import type { ProfectionResult } from '@/lib/astrology/foundation/profections'
 import { formatLongitude } from '@/lib/astrology/foundation/utils'
 import { civilBirthdayIn } from '@/lib/destiny/fullDate'
 import { milestoneName, type LifeCycle, type LifeMilestone } from '@/lib/destiny/lifeMap'
+import { LiveDays } from '@/lib/destiny/mustTell/liveDays'
 import { both, groupName, GROUPS, monthText, type Group } from '@/lib/destiny/mustTell/text'
 import { natalBalanceStability, natalPillarStability } from '@/lib/destiny/natalStability'
 import {
@@ -18,14 +19,17 @@ import {
   lordAges,
   lordsAt,
   wholeLife,
+  withZiwei,
 } from '@/lib/destiny/rawTables/load'
 import {
   ageOn,
+  hiddenElement,
   natalMeetings,
   natalMeetingText,
   starsByPillar,
   type NatalMeeting,
 } from '@/lib/destiny/rawTables/saju'
+import { ziweiChartOf } from '@/lib/destiny/rawTables/ziwei'
 import {
   aspectName,
   bodyName,
@@ -59,11 +63,14 @@ import {
   type SheetPillar,
 } from '@/lib/destiny/sheetWords'
 import type { ExactHit } from '@/lib/destiny/skyScan'
+import type { ZiweiChart } from '@/lib/ziwei'
 
 // ─── 한 사람의 재료 ──────────────────────────────────────────────────────────────────────
 
 export interface TellPerson {
   view: SheetView
+  /** 달과 날을 세는 시간대 — 표와 같다. */
+  timeZone: string
   /** 두 사람일 때의 이름 자리('{A}'), 한 사람이면 ''. */
   name: string
   /** 오늘의 만 나이. */
@@ -75,10 +82,22 @@ export interface TellPerson {
   shaky: SheetPillar[]
   /** 용신이 태어난 시간에 기대지 않는가. */
   helpfulKnown: boolean
+  /** 오늘부터 세 해 동안 느린 행성 다섯이 정확히 닿는 날 — 긴 메모만 쓴다. 짧은 메모면 비어 있다. */
+  exact: ExactHit[]
+  /** 자미두수 명반 — 긴 메모에서, 표에 실렸을 때만. */
+  ziwei: ZiweiChart | null
+  /** 긴 메모인가. */
+  long: boolean
+  /** 이 사람의 달력이 하루하루를 부르는 말 — 긴 메모만, 고를 날을 적을 때 쓴다(singleDays.ts). */
+  live: LiveDays | null
 }
 
 /** 짝을 뜻하는 글자가 오는 해를 이만큼 앞까지 본다. */
 const PARTNER_YEARS = 5
+/** 긴 메모가 해마다 적는 앞날(longYears.ts). */
+export const YEARS_AHEAD = 10
+/** 올해의 오행이 몇 해째인지 셀 만큼 — 한 오행은 많아야 네 해를 잇는다. */
+const YEARS_BACK = 3
 
 /** 메모에 드는 것만 계산한다 — 프로그레션과 솔라 리턴은 없다. years 는 질문이 짚은 해. */
 export async function loadTellPerson(
@@ -87,6 +106,10 @@ export async function loadTellPerson(
     timeZone?: string
     years?: readonly number[]
     name?: string
+    /** 긴 메모인가(long.ts). */
+    long?: boolean
+    /** 자미두수 표가 실렸나 — 긴 메모에서만 읽는다. */
+    ziwei?: boolean
   }
 ): Promise<TellPerson> {
   const thisYear = opts.now.getUTCFullYear()
@@ -94,23 +117,34 @@ export async function loadTellPerson(
   const view = await loadSheetView(person, {
     ...opts,
     years: {
-      back: Math.max(1, ...named.map((y) => thisYear - y + 1)),
-      ahead: Math.max(PARTNER_YEARS + 1, ...named.map((y) => y - thisYear + 1)),
+      back: Math.max(opts.long ? YEARS_BACK : 1, ...named.map((y) => thisYear - y + 1)),
+      ahead: Math.max(
+        (opts.long ? YEARS_AHEAD : PARTNER_YEARS) + 1,
+        ...named.map((y) => y - thisYear + 1)
+      ),
     },
   })
   const { today } = view
   const age = Math.max(0, ageOn(person.birthDate, today))
   const { birthDate, longitude, birthTimeUnknown } = person
   const birth = { birthDate, longitude, timeZone: person.timeZone, gender: person.sex ?? 'male' }
+  const timeZone = opts.timeZone ?? person.timeZone
+  const exact = contactsIn({ view, timeZone }, contactSpan(today)).filter((h) =>
+    isRawAspect(h.aspect)
+  )
   return {
     view,
+    timeZone,
     name: opts.name ?? '',
     age,
     lords: lordsAt(view, lordAges(age)),
-    contacts: contactsIn(
-      { view, timeZone: opts.timeZone ?? person.timeZone },
-      contactSpan(today)
-    ).filter((h) => (h.body === 'Jupiter' || h.body === 'Saturn') && isRawAspect(h.aspect)),
+    contacts: exact.filter((h) => h.body === 'Jupiter' || h.body === 'Saturn'),
+    exact: opts.long ? exact : [],
+    ziwei: opts.long && withZiwei(opts) ? ziweiChartOf(person) : null,
+    long: !!opts.long,
+    live: opts.long
+      ? new LiveDays(person, { now: opts.now, dayZone: opts.viewerTimeZone ?? person.timeZone })
+      : null,
     shaky:
       birthTimeUnknown && view.saju
         ? natalPillarStability(birth).pillars.flatMap((x) => (x.pillar === 'day' ? [] : [x.pillar]))
@@ -120,7 +154,7 @@ export async function loadTellPerson(
 }
 
 /** 대운 표에 있는 대운 — 표는 만 90세쯤에서 끝난다. 월주나 연주가 그날 바뀌면 대운도 달라서 없다. */
-const cyclesOf = ({ view, shaky }: TellPerson): LifeCycle[] => {
+export const cyclesOf = ({ view, shaky }: TellPerson): LifeCycle[] => {
   if (shaky.length) return []
   const last = Number(view.today.slice(0, 4)) + wholeLife(view.person, view.today).ahead
   return view.saju && view.person.sex
@@ -467,7 +501,7 @@ export function tellFacts(p: TellPerson, lang: SheetLang) {
       L(
         lang,
         `yearly house (profection) at age ${age} ${n} ${sign} ruled by ${ruler}`,
-        `연주(프로펙션) ${age}세 ${n} ${sign} ${ruler}`
+        `프로펙션 ${age}세 ${n} ${sign} ${ruler}`
       )
     )
   }
@@ -545,7 +579,10 @@ export function tellFacts(p: TellPerson, lang: SheetLang) {
         ? fact(
             SAJU.helpful,
             'elements',
-            `${L(lang, 'elements', '오행')} ${SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} ${saju.facts.fiveElements[e]}`).join(' ')}`
+            `${L(lang, 'elements', '오행')} ${SHEET_ELEMENTS.map(
+              (e) =>
+                `${elementName(e, lang)} ${saju.facts.fiveElements[e]}${p.long ? hiddenElement(view, e, lang) : ''}`
+            ).join(' ')}`
           )
         : null,
     cycleNow: () => cycle(current, 'now'),

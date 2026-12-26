@@ -81,7 +81,7 @@ describe('Credit Service', () => {
         plan: 'free',
         monthlyCredits: 0,
         usedCredits: 0,
-        bonusCredits: 5,
+        bonusCredits: 6,
       }
 
       ;(prisma.userCredits.create as ReturnType<typeof vi.fn>).mockResolvedValue(mockCredits)
@@ -96,7 +96,7 @@ describe('Credit Service', () => {
             monthlyCredits: 0,
             usedCredits: 0,
             // signup bonus
-            bonusCredits: 5,
+            bonusCredits: 6,
           }),
         })
       )

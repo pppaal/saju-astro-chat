@@ -6,6 +6,7 @@ import { PRICING_WORDS } from '@/app/pricing/words'
 import enMisc from '@/i18n/locales/en/misc.json'
 import koMisc from '@/i18n/locales/ko/misc.json'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import { questionsOnPage, showPage } from '../../helpers/sitePage'
 
 vi.mock('next/headers', () => ({
@@ -35,17 +36,27 @@ describe('/pricing', () => {
     const { faqs } = enMisc.pricing
     const expected = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
       question: faqs[`q${n}` as keyof typeof faqs],
-      answer: faqs[`a${n}` as keyof typeof faqs],
+      answer: faqs[`a${n}` as keyof typeof faqs]
+        .replace('{perQuestion}', String(CREDIT_COSTS.counselorTurn))
+        .replace('{signupCredits}', String(SIGNUP_BONUS_CREDITS))
+        .replace('{signupDays}', String(SIGNUP_BONUS_VALID_DAYS)),
     }))
     expected[0].answer += ` ${PRICING_WORDS.en.credits.year}`
     expect(questionsOnPage(page)).toEqual(expected)
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
   })
 
+  it('says what a question costs and how big the free start is, and leaves no number open', async () => {
+    const page = await show()
+    expect(page.textContent).toContain('uses 3 credits, for a full, detailed answer.')
+    expect(page.textContent).toContain('The 6 free sign-up credits are valid for 90 days')
+    expect(page.textContent).not.toMatch(/[{}]/)
+  })
+
   it('names the 25 credits of the 2027 calendar, and only while it is on sale', async () => {
     const { counselorTurn, tarotReading, yearReport } = CREDIT_COSTS
     const [first] = questionsOnPage(await show())
-    expect(first.answer).toContain(`uses ${counselorTurn} credit.`)
+    expect(first.answer).toContain(`uses ${counselorTurn} credits, for`)
     expect(first.answer).toContain(`${tarotReading.small} credit (1–3 cards)`)
     expect(first.answer).toContain(`${tarotReading.large} credits (5–7 cards)`)
     expect(first.answer).toContain(`2027 calendar costs ${yearReport} credits`)

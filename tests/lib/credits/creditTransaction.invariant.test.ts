@@ -408,7 +408,7 @@ describe('CreditTransaction sum-invariant', () => {
       await import('@/lib/credits/creditService')
     const { refundCredits } = await import('@/lib/credits/creditRefund')
 
-    // 1) signup → +5 BONUS (ctx 에 SIGNUP_BONUS 한 줄)
+    // 1) signup → +6 BONUS (ctx 에 SIGNUP_BONUS 한 줄)
     await initializeUserCredits(userId)
     // monthly credit 직접 부여 (production 에서는 별도 경로) — 잔액 invariant
     // 검증용으로 monthlyCredits 도 한번 채워서 두 풀 모두 흘러가게 한다.
@@ -421,12 +421,12 @@ describe('CreditTransaction sum-invariant', () => {
     // 2) addBonusCredits +10 (purchase, stripe paymentId)
     await addBonusCredits(userId, 10, 'purchase', 'pi_test_1')
 
-    // 3) consumeCredits 4 → 5 bonus (signup) 의 5 + 10 purchase 중 일부 + monthly
-    //    consume 순서: bonus 먼저. bonus 15 중 4 차감 → bonus 11, monthly 그대로.
+    // 3) consumeCredits 4 → 6 bonus (signup) 의 6 + 10 purchase 중 일부 + monthly
+    //    consume 순서: bonus 먼저. bonus 16 중 4 차감 → bonus 12, monthly 그대로.
     await consumeCredits(userId, 'reading', 4)
 
-    // 4) consumeCredits 12 → bonus 11 다 쓰고 monthly 1 까지 차감
-    await consumeCredits(userId, 'reading', 12)
+    // 4) consumeCredits 13 → bonus 12 다 쓰고 monthly 1 까지 차감
+    await consumeCredits(userId, 'reading', 13)
 
     // 5) refundCredits 2 (reading) → 최근 차감된 purchase 부터 보너스 복원
     await refundCredits({
@@ -450,12 +450,12 @@ describe('CreditTransaction sum-invariant', () => {
     const { initializeUserCredits, addBonusCredits, consumeCredits } =
       await import('@/lib/credits/creditService')
 
-    await initializeUserCredits(userId) // +5 BONUS, ctx(SIGNUP_BONUS/BONUS +5)
+    await initializeUserCredits(userId) // +6 BONUS, ctx(SIGNUP_BONUS/BONUS +6)
     await addBonusCredits(userId, 7, 'purchase', 'pi_pool_1') // +7 BONUS, ctx +7
     await consumeCredits(userId, 'reading', 3) // -3 BONUS, ctx CONSUME/BONUS -3
 
     const sums = txnSums(userId)
-    expect(sums.byPool.BONUS).toBe(5 + 7 - 3)
+    expect(sums.byPool.BONUS).toBe(6 + 7 - 3)
     expect(sums.byPool.MONTHLY).toBe(0)
   })
 

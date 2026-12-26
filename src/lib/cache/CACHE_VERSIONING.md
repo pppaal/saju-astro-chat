@@ -109,10 +109,10 @@ every value in the table.
 
 ### Counselor sheet versions (`SHEET_STORE_VERSION`)
 
-With `COUNSELOR_FORM=sheet` (the default) both counselors read the calculated tables instead of the
+With `COUNSELOR_FORM=long` (the default) or `sheet` both counselors read the calculated tables instead of the
 blocks above. They are kept in a store of their own, so neither form ever reads the text of the other one:
-`counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}:…`
-(`src/lib/destiny/sheetStore.ts`). The birth part (30 days) also carries the last year of the year table
+`counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}[z{ZIWEI_ENGINE_VERSION}]:…`
+(`src/lib/destiny/sheetStore.ts`); the `z` is there when the Zi Wei tables are (form `long` with both systems). The birth part (30 days) also carries the last year of the year table
 and an under-18 mark (`rawBirthStamp`, for two people `coupleRawBirthStamp` with the relation), the part of
 the day (1 day) the viewer's date and what is missing; tables that miss a side or one table are kept 60
 seconds. A copy that does not hold what `rawTables/manifest.ts` lists is thrown away on reading. Bump `vN`
@@ -122,6 +122,7 @@ when a line of any table changes for the same engine output.
 | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | v1      | First version, for one person and for two: a short sheet in plain words.                                                       |
 | v2      | The calculated tables themselves (`src/lib/destiny/rawTables/`, `src/lib/compatibility/coupleRawTables.ts`) replace the sheet. |
+| v3      | Korean name of the yearly-house table changed; Zi Wei tables (`src/lib/destiny/rawTables/ziwei.ts`) in the form `long`.        |
 
 ### Compat block format versions (`COMPAT_TIMING_FORMAT_VERSION`, `COMPAT_YEARS_FORMAT_VERSION`)
 

@@ -60,13 +60,15 @@ const ONE_SEASON = [
     `^\\s*(?:(?:and|or|so|then|what\\s+about|how\\s+about)\\s+)*(?:the\\s+)?(?<WORD1>${EN_SEASON})\\s*(?:(?:or|and|vs\\.?)\\s+(?:the\\s+)?(?<WORD2>${EN_SEASON})\\s*)?[?.!]*\\s*$`,
     'gi'
   ),
+  // '그럼 여름은 어때요?' — 한국어도 같다.
+  /^\s*(?:(?:그럼|그러면|그리고|근데|혹시|아니면)\s*)?(?<WORD1>봄|여름|가을|겨울)(?:은|엔|에는?|이면|이라면)?\s*(?:요|어때요?|어떤가요|어떨까요?|좋[가-힣]+|괜찮[가-힣]+)?\s*[?？.!]*\s*$/g,
   // 'a summer wedding, which saturday?' — 전치사 없이 일에 붙은 철.
   new RegExp(`\\b(?<WORD1>${EN_SEASON})\\s+(?:wedding|move|trip|vacation|launch)\\b`, 'gi'),
   // 'last summer', '지난 여름' — 지난 일을 물을 때만 읽는다.
   new RegExp(`\\b(?<CUE1>last)\\s+(?<WORD1>${EN_SEASON})\\b`, 'gi'),
-  /(?:(?<YEAR_BEFORE1>(?:19|20|21)\d{2})\s*년|(?<CUE1>내후년|후년|내년|올해|다가오는|오는|이번|지난))\s*(?<WORD1>봄|여름|가을|겨울)/g,
+  /(?:(?<YEAR_BEFORE1>(?:19|20|21)\d{2})\s*년|(?<CUE1>내후년|후년|내년|올해|다가오는|오는|이번|지난|(?<![가-힣])올))\s*(?<WORD1>봄|여름|가을|겨울)/g,
   // 해 없이 말한 철 — '가을에 결혼하려는데', '봄 토요일'. '봄날', '가을 타나' 는 아니다.
-  /(?<![가-힣\d])(?<!(?:년|해|전|는|은|번|난|올)\s*)(?<WORD1>봄|여름|가을|겨울)(?=(?:에|엔|에는|쯤|즈음|까지|이나)(?![가-힣])|(?:이|가)\s*(?:나[을은아]|낫|좋)|\s+(?:[월화수목금토일]요일|주말|평일|결혼|이사|여행|휴가)|휴가)/g,
+  /(?<![가-힣\d])(?<!(?:년|해|전|는|은|번|난|올)\s*)(?<WORD1>봄|여름|가을|겨울)(?=(?:에|엔|에는|쯤|즈음|까지|이나)(?![가-힣])|(?:이|가)\s*(?:나[을은아]|낫|좋)|\s+(?:[월화수목금토일]요일|주말|평일|결혼|이사|여행|휴가)|휴가|\s*운세)/g,
 ]
 
 interface Point {
@@ -74,7 +76,7 @@ interface Point {
   season: boolean
   year?: number
 }
-const RELATIVE: Readonly<Record<string, number>> = { 내후년: 2, 후년: 2, 내년: 1, 올해: 0 }
+const RELATIVE: Readonly<Record<string, number>> = { 내후년: 2, 후년: 2, 내년: 1, 올해: 0, 올: 0 }
 
 /** 'next' 와 '오는'은 해가 아니라 다음에 오는 그때다. 지난 때를 말하면 null — 지난 일을 물을 때(over)만 받는다. */
 function pointOf(
@@ -167,7 +169,8 @@ export function askedSpan(text: string, today: string, talk: SpanTalk = {}): Nam
       const from = k > now || (/last|지난/.test(cue) && k + lastOf(p) >= now) ? k - 12 : k
       return monthsFrom(from, from + lastOf(p), now, true)
     }
-    const lateYear = cue === '올해' && at(ty, p.month) + lastOf(p) < now
+    // 12월에 말한 '올여름'은 오는 여름이다.
+    const lateYear = /^올/.test(cue) && at(ty, p.month) + lastOf(p) < now
     const from =
       p.year === undefined && talk.year !== undefined && !/next|this|오는|이번/.test(cue)
         ? at(talk.year, p.month)

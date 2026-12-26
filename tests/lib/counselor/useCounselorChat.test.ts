@@ -41,7 +41,8 @@ vi.mock('@/lib/chat/pendingTurn', () => ({
   writePendingTurn: (kind: string, t: { turnId: string; userText: string; ts: number }) =>
     writePendingTurn(kind, t),
   clearPendingTurn: (kind: string) => clearPendingTurn(kind),
-  PENDING_TURN_TTL_MS: 10 * 60 * 1000,
+  isPendingTurnOver: (t: { ts: number }) => Date.now() - t.ts > 30 * 60 * 1000,
+  isPaidKeyOver: () => false,
 }))
 
 const savePendingChat = vi.fn()
@@ -57,9 +58,11 @@ import {
   mergeCounselorFollowUps,
   userTextsBefore,
   dropFailedTurn,
+  RECOVER_WAITS_MS,
   type UseCounselorChatConfig,
   type CounselorChatMessageBase,
 } from '@/lib/counselor/useCounselorChat'
+import { SOFT_STOP_MS } from '@/lib/counselor/streamLimits'
 import { useSession } from 'next-auth/react'
 import { crisisMessage } from '@/lib/safety/crisis'
 import { HELP_EN, HELP_KO, ORDINARY } from '../safety/helpFirst.fixtures'
@@ -1199,6 +1202,47 @@ describe('useCounselorChat', () => {
         await result.current.attemptRecover()
       })
       expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('keeps asking for five minutes: a long answer may need four', async () => {
+      expect(RECOVER_WAITS_MS.reduce((sum, ms) => sum + ms, 0)).toBe(300_000)
+      expect(300_000).toBeGreaterThan(SOFT_STOP_MS)
+      vi.useFakeTimers()
+      try {
+        turnStore['destiny'] = { turnId: 't-late', userText: 'u', ts: Date.now() }
+        const askedAt = Date.now()
+        const fetchMock = vi.fn(async () => ({
+          ok: true,
+          json: async () =>
+            Date.now() - askedAt < 240_000
+              ? { ready: false }
+              : { ready: true, content: 'all of it' },
+        }))
+        ;(global as unknown as { fetch: unknown }).fetch = fetchMock
+        const spies = makeSpies()
+        spies.isRecoverableLastMessage = vi.fn(() => true)
+        const { result } = renderChat({
+          spies,
+          initialMessages: [
+            { role: 'user', content: 'u' },
+            { role: 'assistant', content: 'half', id: 'a1', incomplete: true },
+          ],
+        })
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(235_000)
+        })
+        expect(spies.applyRecovered).not.toHaveBeenCalled()
+        expect(result.current.pickingUp).toBe(true)
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(10_000)
+        })
+        expect(spies.applyRecovered).toHaveBeenCalledTimes(1)
+        expect(result.current.pickingUp).toBe(false)
+        // Two seconds apart in the first minute, five after it.
+        expect(fetchMock.mock.calls.length).toBeLessThan(75)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('no-ops when document is not visible', async () => {

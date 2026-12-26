@@ -83,8 +83,8 @@ describe('/faq', () => {
     const { counselorTurn, compatibilityTurn, tarotReading, tarotFollowup, yearReport } =
       CREDIT_COSTS
 
-    expect(say['What is the Destiny Counselor?']).toContain(`uses ${counselorTurn} credit.`)
-    expect(say['How does compatibility work?']).toContain(`for ${compatibilityTurn} credit each`)
+    expect(say['What is the Destiny Counselor?']).toContain(`uses ${counselorTurn} credits.`)
+    expect(say['How does compatibility work?']).toContain(`for ${compatibilityTurn} credits each`)
     expect(say['How does a tarot reading work?']).toContain(
       `for ${tarotFollowup} credit a question`
     )
@@ -92,7 +92,7 @@ describe('/faq', () => {
     expect(say['How do credits work?']).toBe(
       [
         'Credits pay for these:',
-        `A question to a counselor: ${counselorTurn} credit;`,
+        `A question to a counselor: ${counselorTurn} credits;`,
         `A tarot reading: ${tarotReading.small} or ${tarotReading.large} credits;`,
         `A question about that reading: ${tarotFollowup} credit;`,
         `Your whole 2027 calendar: ${yearReport} credits.`,

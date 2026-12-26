@@ -12,7 +12,7 @@ import {
   parseMonthDay,
   MAX_COUNSELOR_SUGGESTIONS,
 } from '@/lib/funnel/counselorSuggestions'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { signupQuestions } from '@/lib/config/signupBonus'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { pillarsForLocalDate } from '@/lib/calendar-engine/periodPillars'
 import { ganjiToKorean, ganjiToRoman } from '@/lib/saju/ganjiKo'
@@ -243,14 +243,12 @@ describe('parseMonthDay', () => {
 })
 
 describe('firstQuestionsFreeLine', () => {
-  it('states exactly the signup bonus when one counselor question costs one credit', () => {
-    expect(CREDIT_COSTS.counselorTurn).toBe(1)
+  it('states exactly how many counselor questions the signup bonus pays for', () => {
+    const n = signupQuestions(CREDIT_COSTS.counselorTurn)
     expect(firstQuestionsFreeLine('en')).toBe(
-      `Your first ${SIGNUP_BONUS_CREDITS} questions are free when you sign up.`
+      `Your first ${n} questions are free when you sign up.`
     )
-    expect(firstQuestionsFreeLine('ko')).toBe(
-      `가입하면 첫 질문 ${SIGNUP_BONUS_CREDITS}개는 무료예요.`
-    )
+    expect(firstQuestionsFreeLine('ko')).toBe(`가입하면 첫 질문 ${n}개는 무료예요.`)
   })
 })
 
