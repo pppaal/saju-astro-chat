@@ -6,8 +6,8 @@
  * 그리지 않는다 — 아직 모르는 것을 아는 것처럼 보이지 않게, 자리만 비워 둔다.
  *
  * 크기: 진짜 달력(FortuneCalendar)과 같은 CSS 모듈의 같은 상자를 쓴다. 달력이 오면 자리가 그대로다.
- * 오늘 카드만 글 길이에 따라 달라서 가장 흔한 모양(한 줄 · 이유 두 줄 · 'Next good day' — 휴대폰에서
- * 이유의 94 %, 다음 좋은 날 66 %)으로 잡는다. 다른 모양이면 아래 달 카드가 한두 줄만큼만 움직인다.
+ * 오늘 카드만 날에 따라 다르다: 가장 흔한 모양(작은 그림 · 이름 · 'Next good day' 66 %)으로 잡는다. 오늘이
+ * 좋은 날이면 마지막 줄이 없어 아래 달 카드가 한 줄만큼만 움직인다.
  *
  * 서버에서만 그린다('use client' 없음) — 자바스크립트를 기다리지 않는다. data-iso · data-k · 버튼이
  * 없어 진짜 달력으로 오해할 것이 없다. 순수(시계를 읽지 않는다 — todayIso 를 받는다). 선 그림은 쓰는
@@ -15,11 +15,12 @@
  */
 import type { CSSProperties } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
-import { dowHeads, monthName, say, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { dowHeads, say, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { Icon, IconSprite } from './icons'
 import { markInk } from './markInk'
 import { KeyLine } from './KeyLine'
-import { cx, whoParts } from './calendarView'
+import { MonthTitle } from './MonthTitle'
+import { cx, whoParts, wholeTimes } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 import frame from './calendarFrame.module.css'
 
@@ -86,34 +87,31 @@ export default function CalendarFrame({
             <b>{ui('yourChart', L)}</b>
             {chart
               ? chart.city
-                ? say.bornLine(chart.city, chart.date, chart.time, L)
+                ? wholeTimes(say.bornLine(chart.city, chart.date, chart.time, L))
                 : [chart.date, chart.time].filter(Boolean).join(' · ')
               : NBSP}
           </p>
-          <p className={styles.lede}>{ui(timeUnknown ? 'ledeNoTime' : 'lede', L)}</p>
+          {/* 진짜 첫 줄은 사람마다 다르다('… born on a Fire day …') — 길이가 거의 같은 이 문장이 자리만
+              잡고, 글자는 보이지 않는다(문장이 바뀌어 보이지 않게). */}
+          <p className={styles.lede} aria-hidden="true">
+            <span className={frame.ghost}>{ui(timeUnknown ? 'ledeNoTime' : 'lede', L)}</span>
+          </p>
         </div>
 
         <div className={styles.main}>
           <div className={styles.col}>
             <section className={cx(styles.card, styles.todayCard)} aria-hidden="true">
               <div className={cx(styles.press, styles.tbtn)}>
-                <span className={styles.thead}>
-                  <span className={styles.chip}>
-                    <span className={styles.cb}>{ui('today', L)}</span>
-                    <span className={styles.cn}>{month?.today ?? NBSP}</span>
-                  </span>
-                  <span className={styles.vline}>
-                    <span className={cx(styles.verdict, frame.verdict)}>
-                      <Bar width="100%" />
+                <span className={cx(styles.thead, styles.theadPic)}>
+                  <span className={frame.pic} />
+                  <span>
+                    <span className={styles.tday}>{ui('today', L)}</span>
+                    <span className={styles.vline}>
+                      <span className={cx(styles.verdict, frame.verdict)}>
+                        <Bar width="100%" />
+                      </span>
                     </span>
                   </span>
-                </span>
-                <span className={styles.say}>
-                  <Bar width="78%" />
-                </span>
-                <span className={styles.why}>
-                  <Bar width="92%" />
-                  <Bar width="48%" />
                 </span>
               </div>
               <div className={cx(styles.press, styles.ng)}>
@@ -134,14 +132,7 @@ export default function CalendarFrame({
             <section className={cx(styles.card, styles.monthCard)}>
               <div className={styles.mhead}>
                 <p className={styles.mtitle}>
-                  {month ? (
-                    <>
-                      <span>{monthName(month.m, L)}</span>{' '}
-                      <span className={styles.yr}>{month.y}</span>
-                    </>
-                  ) : (
-                    NBSP
-                  )}
+                  {month ? <MonthTitle y={month.y} m={month.m} locale={L} /> : NBSP}
                 </p>
                 <div className={cx(styles.arrows, frame.off)} aria-hidden="true">
                   {ARROWS.map((id) => (
@@ -175,7 +166,9 @@ export default function CalendarFrame({
                   </span>
                 ))}
               </div>
-              <p className={styles.mnote}>{ui('tapWhy', L)}</p>
+              <p className={cx(styles.mnote, styles.brief)} aria-hidden="true">
+                <span className={frame.ghost}>{ui('tapWhy', L)}</span>
+              </p>
             </section>
           </div>
         </div>

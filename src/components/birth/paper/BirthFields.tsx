@@ -44,6 +44,8 @@ export interface BirthFieldsProps {
   genderNote?: string
   /** What stands in the empty city field, when it knows better than an example. */
   cityExample?: string
+  /** Names the time field, for a form that sends somebody straight there. */
+  timeId?: string
 }
 
 /**
@@ -58,6 +60,7 @@ export function BirthFields({
   required = false,
   genderNote,
   cityExample,
+  timeId,
 }: BirthFieldsProps) {
   const w = BIRTH_WORDS[locale]
   const { birthDate, birthTime, timeUnknown, gender, city, latitude } = value
@@ -73,6 +76,7 @@ export function BirthFields({
       <div>
         <div className={styles.time}>
           <TextField
+            id={timeId}
             type="time"
             label={w.time}
             value={birthTime}

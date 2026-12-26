@@ -15,7 +15,9 @@
  * 순수 함수.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
+import type { FiveElement } from '@/lib/saju/types'
 import type { ActiveSignal } from '../types'
+import { STEM_ELEMENT } from './dayCrossWords'
 
 interface HourDetail {
   hourStem?: string
@@ -40,10 +42,15 @@ export function roundedClock(hhmm: string, locale: AppLocale): string {
     : `${h12}:${m} ${h < 12 ? 'am' : 'pm'}`
 }
 
-/** 그날 + 시진 구간(합친 뒤) — [시작, 끝] 'HH:MM'. 2칸 미만이면 []. */
-export function smootherHourBlocks(signals: readonly ActiveSignal[]): Array<[string, string]> {
+interface HourStretch {
+  span: [string, string]
+  /** Elements of its two-hour parts. A part counts because its element helps the birth chart. */
+  elements: FiveElement[]
+}
+
+function hourStretches(signals: readonly ActiveSignal[]): HourStretch[] {
   const seen = new Set<string>()
-  const blocks: Array<[string, string]> = []
+  const blocks: HourStretch[] = []
   const hourly = signals
     .filter((s) => s.kind === 'pillar-sibsin' && s.layer === 'hourly')
     .slice()
@@ -60,18 +67,35 @@ export function smootherHourBlocks(signals: readonly ActiveSignal[]): Array<[str
     const b = det.segment && det.pieceEnd ? det.pieceEnd : det.clockEnd
     if (!a || !b) continue
     if (mins(a) < 7 * 60 || mins(a) >= 22 * 60) continue
-    blocks.push([a, b])
+    const e = det.hourStem ? STEM_ELEMENT[det.hourStem] : undefined
+    blocks.push({ span: [a, b], elements: e ? [e] : [] })
   }
   if (blocks.length < 2) return []
-  blocks.sort((x, y) => mins(x[0]) - mins(y[0]))
-  const merged: Array<[string, string]> = []
-  for (const [a, b] of blocks) {
+  blocks.sort((x, y) => mins(x.span[0]) - mins(y.span[0]))
+  const merged: HourStretch[] = []
+  for (const x of blocks) {
     const last = merged[merged.length - 1]
-    if (last && last[1] === a) last[1] = b
-    else merged.push([a, b])
+    if (last && last.span[1] === x.span[0]) {
+      last.span[1] = x.span[1]
+      last.elements.push(...x.elements.filter((e) => !last.elements.includes(e)))
+    } else merged.push(x)
   }
   return merged.slice(0, 2)
 }
+
+/** 그날 + 시진 구간(합친 뒤) — [시작, 끝] 'HH:MM'. 2칸 미만이면 []. */
+export const smootherHourBlocks = (signals: readonly ActiveSignal[]): Array<[string, string]> =>
+  hourStretches(signals).map((x) => x.span)
+
+/**
+ * Why these hours: like the days, every two hours of saju have an element, and these have one that helps the
+ * birth chart. One list for each stretch of smootherHours, in the same order.
+ */
+export const smootherHourElements = (
+  signals: readonly ActiveSignal[],
+  mode: SmootherHoursMode
+): FiveElement[][] =>
+  mode === 'dependsOnHour' ? [] : hourStretches(signals).map((x) => x.elements)
 
 /** 'show' — 보인다 · 'dependsOnHour' — 출생시각 미상이고 도움 되는 오행이 시각에 기댄다. */
 export type SmootherHoursMode = 'show' | 'dependsOnHour'

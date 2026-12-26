@@ -10,6 +10,7 @@ import { drawnState, drawnTitle } from '@/lib/calendar-engine/plain/plainWords'
 import { buildCurveSvg, curveSvgDataUri } from '@/lib/share/curveSvg'
 import { decodeMarks } from '@/lib/share/dayMarks'
 import { MarkPicture, MonthPicture, monthPictureWords } from '@/lib/share/monthPicture'
+import { kindArt } from '@/lib/share/kindArt'
 import { loadOgFonts } from '@/lib/share/ogFont'
 import { deckCard, oneDeckCard } from '@/lib/share/deckCardArt'
 import { pillarsInWheel, twoRings, type CardArt } from '@/lib/share/pageCardArt'
@@ -168,17 +169,20 @@ async function cardOf(reading: ShareLinkPayload, locale: Locale): Promise<Card> 
   const words = SHARED_WORDS[locale]
 
   if (isDayShare(reading)) {
-    const { mark, score, dateLabel, headline, subline, markerIndex } = reading
+    const { mark, act, score, dateLabel, headline, subline, markerIndex } = reading
     const drawn = mark ? drawnState(mark) : 'none'
+    const kind = mark && act ? await kindArt(act, drawn, 'half') : null
     const line = mark ? null : curve(reading.curve, markerIndex)
     return {
       over: clamp(dateLabel, 34),
-      headline: clamp(headline, 60),
-      sub: clamp(subline, 90),
+      headline: clamp(act?.title ?? headline, 60),
+      sub: clamp(act ? headline : subline, 90),
       price: words.kinds.day.own.button,
-      picture: mark ? (
+      picture: kind ? (
+        kind
+      ) : mark ? (
         <Big art={drawn === 'none' ? undefined : <MarkPicture mark={drawn} side={210} />}>
-          {drawnTitle(mark, locale)}
+          {act ? undefined : drawnTitle(mark, locale)}
         </Big>
       ) : (
         <Big under={words.day.score(score)} art={line ? <CurvePicture src={line} /> : undefined}>

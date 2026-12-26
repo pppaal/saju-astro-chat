@@ -174,21 +174,59 @@
   font-weight: 600;
 }
 
-/* Somebody we know: today's mark, and up to three rows of the calendar's own sentence. The room for them
-   is there before the answer comes, so nothing moves. */
+/* Somebody we know: the name of today, one or two rows of things to do, and its picture on the right. The
+   room for them is there before the answer comes, so nothing moves. */
 
-.water .words[data-f='back'] h2 {
+.water .words[data-f='back'] {
+  flex: 1 1 12.5rem;
+}
+
+.answer {
+  min-height: 7.25rem;
+  /* A Korean word is never cut in two. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.water .answer > h2 {
   max-width: 100%;
-  font-size: 2.3125rem;
+  font-size: 1.75rem;
+  line-height: 1.06;
 }
 
-.water .words[data-f='back'] > .line {
+.water .answer > .line {
   max-width: 11.5rem;
-  min-height: 3.96rem;
+  margin-top: 8px;
 }
 
-.water .words[data-f='back'] > .lineLong {
+.water .answer > .lineLong {
   font-size: 1rem;
+}
+
+.water .answer > .things {
+  max-width: none;
+  font-size: 1rem;
+}
+
+/* One thing stays on one row. Its dot stands in the room on its left. Where a row begins, that room lies
+   outside and is cut off, so no row starts or ends with a loose dot. */
+.water .answer > .things {
+  margin-left: -0.8em;
+  clip-path: inset(0 0 0 0.8em);
+}
+
+.things > span {
+  position: relative;
+  display: inline-block;
+  padding-left: 0.8em;
+}
+
+.things i {
+  position: absolute;
+  left: 0;
+  width: 0.8em;
+  text-align: center;
+  font-style: normal;
 }
 
 /* On a phone the date does not press against the edge of the block. */
@@ -281,6 +319,29 @@
   right: 5px;
   bottom: 9px;
   height: min(77.5%, 45vw, 196px); /* the red edge stays under the label and beside the sentence */
+}
+
+/* Today's picture for somebody we know. The empty circle waits in its place. */
+.art[data-art='today'] {
+  --kind-size: 104px;
+
+  flex-basis: 118px;
+}
+
+.art[data-art='today']::before,
+.art[data-art='today'] > * {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: var(--kind-size);
+  height: var(--kind-size);
+  margin-top: calc(var(--kind-size) / -2);
+}
+
+.art[data-art='today']::before {
+  border-radius: 50%;
+  background: var(--site-day-none);
+  content: '';
 }
 
 .art[data-art='teapot'] > img {
@@ -436,9 +497,20 @@
     margin-bottom: 3px;
   }
 
-  .water .words[data-f='back'] > .line,
-  .water .words[data-f='back'] > .go {
+  .answer {
+    min-height: 6.5rem;
+  }
+
+  .water .answer > h2 {
+    font-size: 1.625rem;
+  }
+
+  .water .answer > .line {
     margin-top: 6px;
+  }
+
+  .water .words[data-f='back'] > .go {
+    margin-top: 4px;
   }
 
   .say {
@@ -456,16 +528,15 @@
     font-size: 2.3125rem;
   }
 
-  .water .words[data-f='back'] h2 {
-    font-size: 2.0625rem;
+  .water .answer > h2 {
+    font-size: 1.625rem;
   }
 
   .tag {
     padding-inline: 8px;
   }
 
-  .water .words > .line,
-  .water .words[data-f='back'] > .line {
+  .water .words > .line {
     max-width: 11.125rem;
   }
 
@@ -517,12 +588,22 @@
   }
 
   .water .words > .line,
-  .water .words[data-f='back'] > .line {
+  .water .answer > .line {
     max-width: min(26rem, calc(100vw - 16rem)); /* never as far as the drawing */
   }
 
-  .water .words[data-f='back'] > .line {
-    min-height: 2.7rem;
+  .water .answer > h2 {
+    font-size: 2.125rem;
+  }
+
+  .answer {
+    min-height: 5.75rem;
+  }
+
+  .art[data-art='today'] {
+    --kind-size: 8.5rem;
+
+    flex-basis: 10rem;
   }
 }
 
@@ -599,8 +680,16 @@
     font-size: clamp(3.5rem, 5.4vw, 4.5rem);
   }
 
-  .water .words[data-f='back'] h2 {
-    font-size: clamp(3.25rem, 4.8vw, 4rem);
+  .water .words[data-f='back'] {
+    flex: 0 0 auto;
+  }
+
+  .answer {
+    min-height: 11rem;
+  }
+
+  .water .answer > h2 {
+    font-size: clamp(2.75rem, 3.7vw, 3.25rem);
   }
 
   .water .words > .day {
@@ -613,10 +702,10 @@
     font-size: 1.4375rem;
   }
 
-  .water .words[data-f='back'] > .line,
-  .water .words[data-f='back'] > .lineLong {
+  .water .answer > .line,
+  .water .answer > .things {
     max-width: 26.25rem;
-    min-height: 3.5rem;
+    margin-top: 16px;
     font-size: 1.3125rem;
   }
 
@@ -663,6 +752,18 @@
     right: 30px;
     bottom: 26px;
     height: min(calc(100% - 26px), 400px);
+  }
+
+  .art[data-art='today'] {
+    --kind-size: min(15rem, 38vh);
+  }
+
+  .art[data-art='today']::before,
+  .art[data-art='today'] > * {
+    top: auto;
+    right: 48px;
+    bottom: 40px;
+    margin-top: 0;
   }
 
   .art[data-art='teapot'] > img {

@@ -116,6 +116,8 @@ interface Built {
       mark: string
       topKey: string | undefined
       cross: DayCrossT | null
+      /** The day's own piece of every two-hour window that counted, straight from the engine's signals. */
+      windows: Record<'hours+' | 'hours-', Array<[string, string]>>
     }
   >
 }
@@ -185,10 +187,23 @@ async function build(birth: Birth, ym = '2026-12', viewZone?: string): Promise<B
       natal: en,
       mark: day.k,
       locale: 'en' as const,
-      timeZone,
       hoursMode,
     }
     const r = buildDayEvidence(input)
+    const windows: Record<'hours+' | 'hours-', Array<[string, string]>> = {
+      'hours+': [],
+      'hours-': [],
+    }
+    for (const d of c.drivers ?? []) {
+      const w = (ec?.signals.find((s) => s.id === d.id)?.evidence?.detail ?? {}) as Record<
+        string,
+        string
+      >
+      if (w.clockStart)
+        windows[d.polarity > 0 ? 'hours+' : 'hours-'].push(
+          w.segment ? [w.pieceStart, w.pieceEnd] : [w.clockStart, w.clockEnd]
+        )
+    }
     // 1위 신호가 어느 묶음 키로 가는지 — 그 신호 하나만 넣어 본다(묶는 규칙은 신호마다 정해진다).
     const topKey = drivers.length
       ? buildDayEvidence({ ...input, drivers: (c.drivers ?? []).slice(0, 1) }).ev.groups[0]?.key
@@ -199,6 +214,7 @@ async function build(birth: Birth, ym = '2026-12', viewZone?: string): Promise<B
       mark: day.k,
       topKey,
       cross: (c.cross ?? null) as DayCrossT | null,
+      windows,
     })
   }
   return { plain, byIso }
@@ -208,17 +224,6 @@ let sample: Built
 let la: Built
 const day = (b: Built, iso: string) => b.plain.days.find((d) => d.iso === iso)!
 const evOf = (b: Built, iso: string) => day(b, iso).ev!
-
-const SAMPLE_DAYS = [
-  '2026-12-20',
-  '2026-12-10',
-  '2026-12-21',
-  '2026-12-08',
-  '2026-12-09',
-  '2026-12-30',
-  '2026-12-22',
-]
-const LA_DAYS = ['2026-12-15', '2026-12-21']
 
 describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec 2026)", () => {
   beforeAll(async () => {
@@ -351,7 +356,7 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
     )
   })
 
-  it('plain words only: no Hangul, Hanja, engine star names or off-limits topics, almanac fold included', () => {
+  it('plain words only: no Hangul, Hanja, engine star names or off-limits topics', () => {
     for (const b of [sample, la]) {
       for (const d of b.plain.days) {
         const ev = d.ev!
@@ -359,7 +364,6 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
         const texts = [
           ...reasons.flatMap((r) => [r.text, r.long, r.when, r.mean, r.ways]),
           ev.share.text,
-          ev.astroMore,
           ev.astroNone,
           ...ev.agree,
           ...ev.also,
@@ -373,20 +377,10 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
         }
       }
     }
-    // The almanac fold (EN) is plain words too: no Hanja, Hangul or romanized names.
-    for (const b of [sample, la])
-      for (const d of b.plain.days)
-        for (const r of d.why.details) {
-          const t = `${r.label} ${r.head ?? ''} ${r.text}`
-          expect(HANGUL.test(t), `${d.iso}: ${t}`).toBe(false)
-          expect(HANJA.test(t), `${d.iso}: ${t}`).toBe(false)
-          expect(t, `${d.iso}: ${t}`).not.toMatch(/gwiin|cheoneul|pyeongwan|jiji-|banhap|lift \d/i)
-        }
-    const d10 = day(sample, '2026-12-10')
-    expect(
-      d10.why.details.find((r) => r.key === 'marker:천을귀인')?.text,
-      'Helper day keeps a plain almanac row'
-    ).toBe('A saju marker for help from others')
+    // 'Helper day' is explained by the day's animal, not by the word again.
+    const helper = day(sample, '2026-12-10').ev!.groups.find((r) => r.key === 'marker:천을귀인')!
+    expect(helper.long).toMatch(/^Helper day \(.*\)$/)
+    expect(helper.long).not.toMatch(/\bhelp from others\b|\bmarker\b/)
   })
 
   it('the 4-in-10 base rate stays in the fold (Do they agree?), never on the card', () => {
@@ -406,13 +400,11 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
 const hm = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5))
 
 /**
- * 'For checking against an almanac' 줄의 'HH:MM–HH:MM' 칸들(그날 안 구간 — 자정에서 나뉜 조각은 '00:00–01:53' ·
- * '23:53–24:00') → 맞닿은 칸끼리 이은 구간(30분 반올림 시계). 분으로 정렬한다.
+ * 엔진의 두 시간 칸들(그날 안 구간 — 자정에서 나뉜 조각은 '00:00–01:53' · '23:53–24:00') → 맞닿은 칸끼리
+ * 이은 구간(30분 반올림 시계). 분으로 정렬한다.
  */
-function hourRuns(details: string): string[] {
-  const ws = [...details.matchAll(/(\d\d:\d\d)–(\d\d:\d\d)/g)]
-    .map((m) => [m[1], m[2]] as [string, string])
-    .sort((a, b) => hm(a[0]) - hm(b[0]))
+function hourRuns(windows: ReadonlyArray<[string, string]>): string[] {
+  const ws = windows.map((w) => [...w] as [string, string]).sort((a, b) => hm(a[0]) - hm(b[0]))
   const runs: Array<[string, string]> = []
   for (const [a, b] of ws) {
     const last = runs[runs.length - 1]
@@ -541,7 +533,9 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     const d1 = day(chi, '2026-12-01')
     expect(d1.line).toMatch(/^Your saju and astrology both bring up ideas and creative work/)
     expect(d1.ev!.astro!.text).toBe('Moon in step with your birth Jupiter')
-    expect(d1.ev!.astroMore).toBe('A sky event that everyone shares also lifted the day.')
+    // The star is named once, in its own row: no second line says that something shared also counted.
+    expect(d1.ev!.groups.filter((r) => SKY.test(r.text))).toHaveLength(1)
+    expect(d1.ev).not.toHaveProperty('astroMore')
     expect(d1.ev!.agree[0]).toMatch(/^Both land on ideas and creative work\. /)
   })
 
@@ -572,7 +566,9 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     expect(skyRows).toBeGreaterThan(0)
     // Sample person seen from Los Angeles, Dec 24 2026: Sirius is the only astrology that counted.
     const la24 = evOf(months.find(([n]) => n === 'sample Dec 2026 (Los Angeles)')![1], '2026-12-24')
-    expect(la24.astro!.text).toBe('Sky event for everyone: the Moon passes the star Sirius')
+    expect(la24.astro!.text).toBe(
+      'Sky event for everyone: the Moon is at the same degree of the zodiac as the star Sirius'
+    )
     expect(la24.agree[0]).toBe(
       'Saju lands on work. The astrology that counted is a sky event for everyone, so it doesn’t point at one part of your life.'
     )
@@ -583,20 +579,20 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
       const depends = name.startsWith('Chicago')
       for (const d of b.plain.days) {
         for (const g of d.ev?.groups ?? []) {
-          if (!g.key.startsWith('hours')) continue
-          const det = d.why.details.find((x) => x.key === g.key)!.text
+          if (g.key !== 'hours+' && g.key !== 'hours-') continue
           if (depends) {
-            expect(`${g.text} ${g.long} ${det}`, `${name} ${d.iso}`).not.toMatch(/\d:\d\d/)
+            expect(`${g.text} ${g.long}`, `${name} ${d.iso}`).not.toMatch(/\d:\d\d/)
             expect(g.when, `${name} ${d.iso}`).toBe('the hours depend on your birth time')
             continue
           }
           const ranges = [...g.text.matchAll(/(\d{1,2}:\d\d [ap]m) – (\d{1,2}:\d\d [ap]m)/g)].map(
             (m) => `${m[1]} – ${m[2]}`
           )
-          // 접힘 줄의 칸은 그날 안 구간이다 — 자정을 넘는 칸(끝 < 시작)이 없다.
-          for (const m of det.matchAll(/(\d\d:\d\d)–(\d\d:\d\d)/g))
-            expect(hm(m[2]), `${name} ${d.iso} ${det}`).toBeGreaterThan(hm(m[1]))
-          const runs = hourRuns(det)
+          // 칸은 그날 안 구간이다 — 자정을 넘는 칸(끝 < 시작)이 없다.
+          const windows = b.byIso.get(d.iso)!.windows[g.key]
+          for (const [from, to] of windows)
+            expect(hm(to), `${name} ${d.iso} ${from}–${to}`).toBeGreaterThan(hm(from))
+          const runs = hourRuns(windows)
           expect(ranges.length, `${name} ${d.iso} ${g.text}`).toBeGreaterThan(0)
           for (const r of ranges) expect(runs, `${name} ${d.iso} ${g.text}`).toContain(r)
         }
@@ -612,8 +608,13 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
         'Smoother two-hour windows, around 12:00 am – 4:00 am and 8:00 pm – 12:00 am'
       )
       expect(j18.hours, name).toBe('8:00 pm – 12:00 am')
-      const det = j18.why.details.find((x) => x.key === 'hours+')!.text
-      expect(det, name).toMatch(/^Rat hour 00:00–01:5\d · Ox hour 01:5\d–03:5\d · /)
+      expect(
+        b.byIso
+          .get('2027-06-18')!
+          .windows['hours+'].map((w) => w[0])
+          .sort()[0],
+        name
+      ).toBe('00:00')
     }
     // The preview sample on Dec 23 (Seoul): two runs, not one span over the gap.
     const s23 = evOf(sample, '2026-12-23').groups.find((g) => g.key === 'hours+')!
@@ -622,29 +623,27 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     )
   })
 
-  it('no birth time: Moon contacts to the Sun, Mercury, Venus or Mars carry no minutes, even in the almanac fold', () => {
+  it('no birth time: Moon contacts to the Sun, Mercury, Venus or Mars carry no minutes', () => {
+    let seen = 0
     for (const [name, b] of months) {
       if (!/^(LA|Chicago)/.test(name)) continue // birth time unknown only
-      for (const d of b.plain.days) {
-        for (const row of d.why.details)
-          expect(row.text, `${name} ${d.iso}`).not.toMatch(
-            /^Moon \w+ your birth (Sun|Mercury|Venus|Mars) · exact/
-          )
-      }
+      for (const d of b.plain.days)
+        for (const r of d.ev?.groups ?? []) {
+          if (!/^Moon .* your birth (Sun|Mercury|Venus|Mars)\b/.test(r.text)) continue
+          seen++
+          expect(`${r.text} ${r.long} ${r.when ?? ''}`, `${name} ${d.iso}`).not.toMatch(/\d:\d\d/)
+        }
     }
-    const la5 = day(la, '2026-12-05').why.details.find((r) =>
-      /^Moon \w+ your birth Sun/.test(r.text)
-    )
-    if (la5) expect(la5.text).toMatch(/the exact minute depends on your birth time/)
+    expect(seen).toBeGreaterThan(0)
   })
 
-  it('second saju rows say whether the element helps or is harder for the chart', () => {
+  it('second saju rows say with one word whether the element is best, good or hard for the reader', () => {
     for (const [name, b] of months) {
       for (const d of b.plain.days) {
         for (const r of d.ev?.saju.slice(1) ?? []) {
           if (r.key !== 'stem' && r.key !== 'branchFlow') continue
           expect(r.text, `${name} ${d.iso}`).toMatch(
-            /helps your chart|harder for your chart|day pairs with/
+            /(?:is|are) (?:best|good|hard|neither good nor hard) for you|day pairs with/
           )
         }
       }

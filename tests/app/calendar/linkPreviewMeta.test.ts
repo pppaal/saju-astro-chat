@@ -1,7 +1,7 @@
 /**
  * 링크 미리보기 · 메타(성장 계획 #5).
  *
- *  - /calendar(출생 쿼리가 있어도) · /calendar/preview · /calendar/how 는 예시 달 그림
+ *  - /calendar(출생 쿼리가 있어도) · /calendar/preview · /calendar/how 는 같은 그림
  *    (/calendar/opengraph-image — 개인 데이터 없음)을 쓴다. 파일 OG 는 이 단계 메타가 images 를 주면
  *    붙지 않아서(Next 메타 병합) 경로를 직접 넘긴다.
  *  - /calendar/how: 제 경로 canonical(예전엔 루트 '/'), 제목은 검색 결과에서 읽히는 말

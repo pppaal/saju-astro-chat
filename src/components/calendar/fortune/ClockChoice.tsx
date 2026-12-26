@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainDayBasis } from '@/lib/calendar-engine/plain/plainTypes'
-import { say, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { say, ui, zoneLabel } from '@/lib/calendar-engine/plain/plainWords'
 import type { DayBasis } from '@/lib/datetime/dayBasisShared'
 import { Button } from '@/components/site/Button'
 import styles from './FortuneCalendar.module.css'
@@ -83,7 +83,7 @@ export function ClockChoice({
               disabled={applying}
               onChange={() => setChoice('here')}
             />
-            <span>{say.clockOptHere(basis.hereCity, L)}</span>
+            <span>{say.clockOptHere(zoneLabel(basis.hereCity, L), L)}</span>
           </label>
           <label className={styles.opt}>
             <input
@@ -94,10 +94,10 @@ export function ClockChoice({
               disabled={applying}
               onChange={() => setChoice('birth')}
             />
-            <span>{say.clockOptBirth(basis.birthCity, L)}</span>
+            <span>{say.clockOptBirth(zoneLabel(basis.birthCity, L), L)}</span>
           </label>
         </div>
-        <p className={styles.popn}>{say.clockNote(basis.birthCity, L)}</p>
+        <p className={styles.popn}>{say.clockNote(zoneLabel(basis.birthCity, L), L)}</p>
         {applying && (
           <p className={styles.popn} role="status">
             {ui('clockUpdating', L)}

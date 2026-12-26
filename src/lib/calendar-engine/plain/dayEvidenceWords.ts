@@ -3,9 +3,10 @@
  *
  * 원칙(dayCrossWords 와 같다):
  *  - 쉬운 말만. 사주 신살은 쉬운 이름('Helper day')으로 — 엔진 영어 이름(건강 · 사고 · 계약 같은
- *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자는 KO 접힘('만세력과 맞춰 보기')에만 — EN 접힘도 쉬운 말.
+ *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자는 쓰지 않는다 — EN 접힘도 쉬운 말.
  *  - 12운성은 죽음 · 병 · 무덤 같은 글자 그대로의 이름을 쓰지 않는다('winding down').
- *  - 돈 · 건강 · 법 · 안전 · 여행을 말하지 않는다.
+ *  - 돈 · 건강 · 법 · 안전 · 여행을 말하지 않는다. (여행은 열세 종류 중 하나로 dayKinds.ts 에만 있다: 거기서도
+ *    안전이나 돈은 말하지 않는다.)
  *  - 4-in-10 기준율(BASE)은 'Where each one lands' 에만.
  *
  * 로케일은 호출부가 enabledLocale() 로 정한 값을 넘긴다 — 이 모듈은 고르지 않는다.
@@ -40,7 +41,11 @@ const mk = (label: Pair, gloss: Pair, tend: Pair, hanja: string, roman: string):
 export const MARKER: Readonly<Record<string, MarkerWords>> = {
   천을귀인: mk(
     p('Helper day', '도움 받는 날'),
-    p('a saju marker for help from others', '남의 도움을 뜻하는 사주 표시'),
+    // The rule itself, by the birth-day stem (CHEONEUL_GWIIN_MAP): 'help' alone would explain the word with the word.
+    p(
+      'the day’s animal is one of your two helper animals',
+      '그날의 동물이 나를 돕는 동물 둘 가운데 하나예요'
+    ),
     p('help from others tends to show up when you ask', '청하면 도움이 오는 편이에요'),
     '天乙貴人',
     'cheoneul gwiin'
@@ -243,14 +248,14 @@ export const MARKER: Readonly<Record<string, MarkerWords>> = {
   ),
   양인: mk(
     p('Intense day', '센 날'),
-    p('a saju marker for intensity', '센 기운을 뜻하는 사주 표시'),
+    p('a saju marker for intensity', '센 성미를 뜻하는 사주 표시'),
     p('feelings can run hot', '마음이 뜨거워지기 쉬워요'),
     '羊刃',
     'yangin'
   ),
   백호: mk(
     p('Bumpy day', '덜컹이는 날'),
-    p('a saju marker for a bumpy stretch', '덜컹이는 흐름을 뜻하는 사주 표시'),
+    p('a saju marker for a bumpy stretch', '고르지 않은 하루를 뜻하는 사주 표시'),
     p('the day can feel bumpy', '하루가 덜컹일 수 있어요'),
     '白虎',
     'baekho'
@@ -348,7 +353,7 @@ export const STAGE: Readonly<Record<string, StageWords>> = {
     hanja: '衰',
   },
   병: {
-    name: p('running low', '기운이 낮은'),
+    name: p('running low', '힘이 빠진'),
     gloss: p('a time to pace yourself', '속도를 조절할 때'),
     hanja: '病',
   },
@@ -441,25 +446,6 @@ export const ASPECT_VERB: Readonly<Record<string, Pair>> = {
   '☍': p('opposite', '마주 보는'),
   '☌': p('meeting', '만나는'),
 }
-/**
- * 'For checking against an almanac' 접힘(EN) — 기호(☌ □ …) 대신 천문력 · 점성 달력이 쓰는 영어
- * 이름. 한국어 접힘은 원래 기호를 그대로 쓴다.
- */
-export const ASPECT_TECH_EN: Readonly<Record<string, string>> = {
-  '☌': 'conjunct',
-  '☍': 'opposite',
-  '□': 'square',
-  '△': 'trine',
-  '✶': 'sextile',
-}
-/** 본명 점의 영어 이름(EN 접힘) — 없으면 엔진 이름(행성은 이미 영어). */
-export const POINT_TECH_EN: Readonly<Record<string, string>> = {
-  'True Node': 'North Node',
-  'Mean Node': 'North Node',
-  Lilith: 'Black Moon Lilith',
-  Ascendant: 'Ascendant (rising point)',
-  MC: 'Midheaven',
-}
 export const BODY: Readonly<Record<string, Pair>> = {
   Sun: p('Sun', '태양'),
   Moon: p('Moon', '달'),
@@ -494,7 +480,7 @@ export interface PointWords {
 }
 const pt = (name: Pair, stands: Pair): PointWords => ({ name, stands })
 export const POINT: Readonly<Record<string, PointWords>> = {
-  Sun: pt(p('your birth Sun', '내 본명 태양'), p('you and your energy', '나와 내 기운')),
+  Sun: pt(p('your birth Sun', '내 본명 태양'), p('who you are', '나라는 사람')),
   Moon: pt(p('your birth Moon', '내 본명 달'), p('home and feelings', '집과 마음')),
   Mercury: pt(p('your birth Mercury', '내 본명 수성'), p('thinking and talk', '생각과 말')),
   Venus: pt(
@@ -513,7 +499,7 @@ export const POINT: Readonly<Record<string, PointWords>> = {
     p('the direction you are growing in', '내가 자라 가는 방향')
   ),
   Lilith: pt(
-    p('your Lilith point', '내 릴리스 점'),
+    p('your birth Lilith (the Moon’s far point)', '내 본명 릴리스(달의 가장 먼 점)'),
     p('the parts of you that you keep to yourself', '혼자 간직하는 나의 면')
   ),
   Ascendant: pt(p('your rising sign', '내 상승점'), p('how you come across', '내가 드러나는 모습')),
@@ -593,61 +579,10 @@ export const BASE: Pair = p(
   '사주와 점성은 열흘에 네 번쯤 같은 쪽을 가리켜요. 우연과 비슷한 정도라서, 이건 그날을 묘사하는 말이지 증거가 아니에요.'
 )
 
-const NUM_EN = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight']
-/** 'N 개' 앞의 관형 수사 — '한 개' · '두 개'. */
-const NUM_KO = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟']
-
-/** 'Two more Moon contacts also pulled the day down.' */
-export function astroMoreWords(
-  n: number,
-  moonAll: boolean,
-  dir: 'pull' | 'lift' | 'both',
-  L: AppLocale
-): string {
-  if (L === 'ko') {
-    const what = moonAll ? '달 접촉' : '행성 접촉'
-    const how =
-      dir === 'pull'
-        ? '하루를 끌어내렸어요'
-        : dir === 'lift'
-          ? '하루를 끌어올렸어요'
-          : '점수에 들었어요 — 올린 것도 내린 것도 있어요'
-    return `${what} ${NUM_KO[n] ?? n} 개가 더 ${how}.`
-  }
-  const what = `${moonAll ? 'Moon contact' : 'planet contact'}${n > 1 ? 's' : ''}`
-  if (dir === 'both')
-    return `${NUM_EN[n] ?? String(n)} more ${what} also counted: ${n === 2 ? 'one lifted the day and one pulled it down' : 'some lifted the day and some pulled it down'}.`
-  const how = dir === 'pull' ? 'pulled the day down' : 'lifted the day'
-  return `${NUM_EN[n] ?? String(n)} more ${what} also ${how}.`
-}
-
-/**
- * 누구에게나 같은 하늘의 일(밝은 별과 만남 · 빈 달 · 택일 하늘) — 카드 점성 줄 뒤 한 줄. 내 차트와의
- * 접촉이 아니라서 'Moon contact' 로 세지 않는다(cal6 P9).
- */
-export function astroSkyMoreWords(n: number, dir: 'pull' | 'lift' | 'both', L: AppLocale): string {
-  if (L === 'ko') {
-    const how =
-      dir === 'pull'
-        ? '하루를 끌어내렸어요'
-        : dir === 'lift'
-          ? '하루를 끌어올렸어요'
-          : '점수에 들었어요 — 올린 것도 내린 것도 있어요'
-    return `누구에게나 같은 하늘의 일 ${NUM_KO[n] ?? n} 개도 ${how}.`
-  }
-  const what =
-    n === 1
-      ? 'A sky event that everyone shares'
-      : `${NUM_EN[n] ?? String(n)} sky events that everyone shares`
-  if (dir === 'both')
-    return `${what} also counted: ${n === 2 ? 'one lifted the day and one pulled it down' : 'some lifted the day and some pulled it down'}.`
-  return `${what} also ${dir === 'pull' ? 'pulled the day down' : 'lifted the day'}.`
-}
-
-/** 누구에게나 같은 하늘의 일 — 카드 · 접힘 · almanac 접힘 머리의 앞말과 뜻 한 줄. */
+/** 누구에게나 같은 하늘의 일 — 카드 · 접힘 머리의 앞말과 뜻 한 줄. */
 export const SKY_EVENT = {
   // 'the sky' 는 날씨로 읽혀 내용 문장에 쓰지 않는다(HONESTY_BANNED_EN).
-  prefix: p('Sky event for everyone: ', '모두의 하늘: '),
+  prefix: p('Sky event for everyone: ', '누구에게나 같은 일: '),
   starMean: p(
     'Astrologers read a bright star as a note on the day itself: the same sky for everyone, not a contact with your own chart.',
     '점성가들은 밝은 별을 그날 자체에 붙는 덧말로 읽어요. 누구에게나 같은 하늘이고, 내 차트와 닿는 접촉은 아니에요.'
@@ -668,12 +603,12 @@ export const SKY_EVENT = {
 } as const
 
 /**
- * 'About 9 of 10 parts saju, 1 part astrology.' (+ 방향 덧말). midMark — 들쭉날쭉 · 보통 날은 점성이
+ * 'About 9 of 10 parts saju, 1 part astrology.' (+ 점성이 표시를 정했을 때만 덧말). midMark — 들쭉날쭉 · 보통 날은 점성이
  * 표시를 '정한' 게 아니라 기울였을 뿐이라 'tipped the balance'.
  */
 export function shareWords(
   sajuParts: number,
-  clause: 'cancelPulls' | 'cancelLifts' | 'astroPulled' | 'astroLifted' | null,
+  clause: 'cancelPulls' | 'cancelLifts' | null,
   L: AppLocale,
   midMark = false
 ): string {
@@ -682,8 +617,6 @@ export function shareWords(
     let t = `10 가운데 사주 ${sajuParts}, 점성 ${10 - sajuParts} 정도예요.`
     if (clause === 'cancelPulls' || clause === 'cancelLifts')
       t += ` 사주의 올림과 내림이 거의 상쇄돼서, 점성의 ${clause === 'cancelPulls' ? '내림' : '올림'}이 ${midMark ? '균형을 기울였어요' : '이 표시를 정했어요'}.`
-    else if (clause === 'astroPulled') t += ' 점성 쪽은 하루를 조금 끌어내렸어요.'
-    else if (clause === 'astroLifted') t += ' 점성 쪽은 하루를 조금 끌어올렸어요.'
     return t
   }
   if (sajuParts >= 10) return 'All 10 parts from saju.'
@@ -691,8 +624,6 @@ export function shareWords(
   let t = `About ${sajuParts} of 10 parts saju, ${a} ${a === 1 ? 'part' : 'parts'} astrology.`
   if (clause === 'cancelPulls' || clause === 'cancelLifts')
     t += ` Saju's lifts and pulls nearly cancel, so astrology's ${clause === 'cancelPulls' ? 'pulls' : 'lifts'} ${midMark ? 'tipped the balance' : 'set this mark'}.`
-  else if (clause === 'astroPulled') t += ' The astrology part pulled the day down a little.'
-  else if (clause === 'astroLifted') t += ' The astrology part lifted the day a little.'
   return t
 }
 
@@ -736,7 +667,7 @@ export interface BecausePhrase {
   /** 주어가 여럿('slower two-hour windows') — EN 동사 'are'. */
   plural?: boolean
   /**
-   * full 이 이유를 말한다(오행의 역할 — 'which your chart finds hard,') — 길면 점성 이름을 먼저
+   * full 이 이유를 말한다(오행의 역할 — 'which is hard for you,') — 길면 점성 이름을 먼저
    * 줄이고 이것은 지킨다.
    */
   keep?: boolean

@@ -27,11 +27,10 @@ import {
   drawnState,
   drawnTitle,
   tagWords,
-  verdictWords,
   ui,
   say,
 } from '@/lib/calendar-engine/plain/plainWords'
-import type { DayKind, PlainEvidence, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
+import type { DayKind, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
 import {
   dayActionPoolEntries,
   deriveDayActionRefs,
@@ -39,6 +38,8 @@ import {
   dayActionText,
 } from '@/lib/calendar-engine/derivers/dayActions'
 import { enabledLocale } from '@/i18n/localeSwitch'
+import { HALF_DAY, KIND_IDS, KIND_PLANET, MORNING } from '@/lib/calendar-engine/plain/dayKindRules'
+import { kindName } from '@/lib/calendar-engine/plain/dayKinds'
 
 const HANGUL = /[ㄱ-ㆎ가-힣]/
 const BANNED_KO =
@@ -236,27 +237,24 @@ describe('plain wording is honest and paired', () => {
       expect(v.title.en).not.toMatch(/mixed/i)
     }
     expect(ui('tryNot', 'en')).toBe('Try not to')
-    expect(ui('chartDetails', 'en')).toBe('For checking against an almanac')
   })
 
   it('screen chrome (UI table) has both languages and passes the honesty check, every key', () => {
-    expect(UI_KEYS.length).toBeGreaterThan(80)
+    expect(UI_KEYS.length).toBeGreaterThan(70)
     for (const k of UI_KEYS) {
       cleanEn(`ui ${k}`, ui(k, 'en'))
       expect(ui(k, 'ko').trim(), `ui ${k} ko`).not.toBe('')
     }
     expect(ui('promise', 'en')).toBe('A reading is a tendency, not a promise.')
-    expect(ui('evNoAstro', 'en')).toBe('Nothing from Western astrology counted')
-    expect(ui('tuNoteTitle', 'en')).toBe('No birth time? Your calendar still works.')
   })
 
   it('compact calendar labels: the owner-approved words, in ko/en pairs (T3, T5)', () => {
     expect(ui('moreAbout', 'en')).toBe('More about this day')
-    expect(ui('moreAbout', 'ko')).toBe('이 날 더 보기')
+    expect(ui('moreAbout', 'ko')).toBe('이날 더 보기')
     expect(ui('sampleTag', 'en')).toBe('Example: a sample birthday')
     expect(ui('sampleTag', 'ko')).toBe('예시: 샘플 생일')
     expect(ui('makeYours', 'en')).toBe('Make yours')
-    expect(ui('everyReason', 'en')).toBe('Every reason')
+    expect(ui('everyReason', 'en')).toBe('Reasons in detail')
     expect(ui('keyNone', 'en')).toBe('No mark: in-between')
     expect(ui('inBetween', 'en')).toBe('In-between day')
   })
@@ -281,14 +279,13 @@ describe('plain wording is honest and paired', () => {
       'moreAbout',
       'everyReason',
       'howCalendar',
-      'tuMore',
       'shareDay',
-      'shareMonth',
       'backToday',
       'makeYours',
     ] as const) {
       expect(words(ui(k, 'en')), k).toBeLessThanOrEqual(5)
     }
+    expect(words(say.shareMonth('December', 'en'))).toBeLessThanOrEqual(3)
     // 달 카드 밑 안내 한 줄.
     expect(words(ui('tapWhy', 'en'))).toBeLessThanOrEqual(6)
     expect(words(say.nextGoodLead('en'))).toBeLessThanOrEqual(3)
@@ -296,10 +293,17 @@ describe('plain wording is honest and paired', () => {
 
   it('the example names whose clock it is: here, or its own birth city (never "where you are now" for the birth clock)', () => {
     expect(say.zoneLine('US Pacific', 'here', 'Seoul', true, 'en')).toBe(
-      "Days follow US Pacific time, where you are now. The example's birth chart uses Seoul, its birth city."
+      'Days and hours are in your local time (US Pacific). The example’s birth chart uses the clock at the birthplace (Seoul time).'
+    )
+    // Born where they are: the second clock would be the same one.
+    expect(say.zoneLine('US Central', 'same', 'US Central', false, 'en')).toBe(
+      'Days and hours are in your local time (US Central).'
+    )
+    expect(say.zoneLine('미국 중부', 'same', '미국 중부', false, 'ko')).toBe(
+      '날짜와 시간은 지금 있는 곳(미국 중부) 기준이에요.'
     )
     expect(say.zoneLine('Seoul', 'born', 'Seoul', true, 'en')).toBe(
-      "Days follow Seoul time, the example's birth city."
+      'Days follow Seoul time, where the example person was born.'
     )
     expect(say.zoneLine('Seoul', 'born', 'Seoul', true, 'ko')).toBe(
       '날짜는 예시가 태어난 곳인 Seoul 시간을 따라요.'
@@ -307,6 +311,13 @@ describe('plain wording is honest and paired', () => {
     expect(say.zoneLine('Seoul', 'born', 'Seoul', false, 'en')).toBe(
       'Days follow Seoul time, where you were born.'
     )
+  })
+
+  it('a birthplace is named by its time only: somebody from Atlanta was not born in New York', () => {
+    expect(say.zoneTime('New York', 'en')).toBe('US Eastern time')
+    expect(say.zoneTime('뉴욕', 'ko')).toBe('미국 동부 시간')
+    expect(say.zoneTime('Los Angeles', 'en')).toBe('US Pacific time')
+    expect(say.zoneTime('시카고', 'ko')).toBe('미국 중부 시간')
   })
 
   it('no screen word says the two systems agree or confirm each other, and none baits a return', () => {
@@ -320,7 +331,23 @@ describe('plain wording is honest and paired', () => {
       say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
       say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
       say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
-      say.gradeBetween('December', 'en'),
+      say.bestHours('9 am–3 pm', 'en'),
+      say.hoursAround('9:00 am – 3:00 pm', 'US Central', 'en'),
+      say.hoursWhy(['Water', 'Wood'], 'en'),
+      say.monthPlan(
+        {
+          best: { iso: '2027-01-04', title: 'Best day for love', top: true, today: false },
+          rest: ['2027-01-13', '2027-01-15'],
+        },
+        null,
+        'en'
+      ),
+      say.shareMonth('January', 'en'),
+      say.dayTurn('11:30 pm', false, 'en'),
+      say.westSigns('Sun in Taurus', 'en'),
+      say.shareNote('My best day is Monday the 4th.', 'en'),
+      ...[1, 2, 3, 4].map((n) => say.signsTitle(n, 'en')),
+      say.helperAnimals(['Pig', 'Rooster'], 'en'),
       say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
       say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
       say.todayAria('2026-12-18', 'In-between day', 'en'),
@@ -329,7 +356,7 @@ describe('plain wording is honest and paired', () => {
     }
   })
 
-  it('evidence tags and verdicts are clean pairs', () => {
+  it('evidence tags are clean pairs', () => {
     const tags: ReasonTag[] = [
       { size: 'big', dir: 'lift' },
       { size: 'medium', dir: 'lift' },
@@ -345,28 +372,12 @@ describe('plain wording is honest and paired', () => {
     }
     expect(tagWords({ size: 'big', dir: 'pull' }, 'en')).toBe('Big pull')
     expect(tagWords({ size: null, dir: 'mix' }, 'en')).toBe('Lift and pull')
-    const verdicts: Array<Pick<PlainEvidence, 'verdict' | 'verdictSub'>> = [
-      { verdict: 'lifts' },
-      { verdict: 'pulls' },
-      { verdict: 'even', verdictSub: 'pullsBigger' },
-      { verdict: 'even', verdictSub: 'liftsBigger' },
-      { verdict: 'swing' },
-      { verdict: 'swingSmall', verdictSub: 'pullsBigger' },
-      { verdict: 'liftsMid' },
-      { verdict: 'pullsMid' },
-    ]
-    for (const v of verdicts) {
-      for (const locale of ['en', 'ko'] as const) {
-        const w = verdictWords(v, locale)
-        const check = locale === 'en' ? cleanEn : cleanKo
-        check(`verdict ${v.verdict}`, w.text)
-        if (v.verdictSub) check(`verdict ${v.verdict} sub`, w.sub ?? '')
-      }
-    }
   })
 
   it('the How the calendar decides page is clean and paired (its last section names the limits)', () => {
     const last = HOW_DECIDES.sections[HOW_DECIDES.sections.length - 1]
+    const kinds = HOW_DECIDES.sections.find((s) => s.title.en === 'What each day is good for')
+    expect(kinds).toBeDefined()
     expect(last.title.en).toBe('What it never does')
     expect(HOW_DECIDES.sections.length).toBeGreaterThanOrEqual(4)
     for (const locale of ['en', 'ko'] as const) {
@@ -381,7 +392,8 @@ describe('plain wording is honest and paired', () => {
           // 'What it never does' has to name money, health, legal matters and safety.
           if (sec === last) continue
           if (locale === 'en') cleanEn(`how ${sec.title.en}`, p.en)
-          else cleanKo(`how ${sec.title.en}`, p.ko)
+          // A trip is one of the thirteen kinds: here, and nowhere else on this page, the word is a name.
+          else cleanKo(`how ${sec.title.en}`, sec === kinds ? p.ko.replaceAll('여행', '') : p.ko)
         }
       }
       for (const p of [HOW_DECIDES.title, HOW_DECIDES.intro, HOW_DECIDES.back]) {
@@ -408,13 +420,144 @@ describe('plain wording is honest and paired', () => {
     expect(ui('keyNone', 'en')).toBe('No mark: in-between')
   })
 
+  it('the short pieces of the day window read right in both languages', () => {
+    expect(say.bestHours('오후 3–11시', 'ko')).toBe('오후 3–11시가 가장 좋아요')
+    expect(say.bestHours('오전 7시 반–11시 반', 'ko')).toBe('오전 7시 반–11시 반이 가장 좋아요')
+    expect(say.bestHours('3–11 pm', 'en')).toBe('best 3–11 pm')
+    // The same clock hours carry another element on another day, so the sentence says that they do.
+    expect(say.hoursWhy(['Water'], undefined, 'en')).toBe(
+      'On this day these are Water hours, good for you.'
+    )
+    // The words of the line under the birthday, the best one first.
+    expect(say.hoursWhy(['Water', 'Wood'], 'Wood', 'en')).toBe(
+      'On this day these are Wood hours, best for you, and Water hours, good for you.'
+    )
+    expect(say.hoursWhy(['물', '나무'], '나무', 'ko')).toBe(
+      '이날 이때는 나무 · 물의 시간이에요. 나무는 나에게 가장 좋고, 물은 좋아요.'
+    )
+    expect(say.signsTitle(3, 'en')).toBe('Your three signs')
+    expect(say.signsTitle(4, 'ko')).toBe('내 네 자리')
+    expect(say.helperAnimals(['돼지', '닭'], 'ko')).toContain('돼지 · 닭이에요.')
+    expect(say.helperAnimals(['닭', '돼지'], 'ko')).toContain('닭 · 돼지예요.')
+  })
+
+  it('the month in two sentences: the best day by its own name and line, then the slow days', () => {
+    const rest = ['2027-01-13', '2027-01-14', '2027-01-22']
+    const day = { iso: '2027-01-23', top: true, today: false }
+    const en = {
+      ...day,
+      title: 'Best day for love',
+      line: 'Tell one person what they mean to you.',
+    }
+    const ko = {
+      ...day,
+      title: '사랑하는 사람과 보내기 가장 좋은 날',
+      line: '한 사람에게 얼마나 소중한지 말해 주세요.',
+    }
+    expect(say.monthPlan({ best: en, rest }, null, 'en')).toBe(
+      'Saturday the 23rd is your best day for love: tell one person what they mean to you. 3 days to take it easy, the first on the 13th.'
+    )
+    expect(say.monthPlan({ best: ko, rest }, null, 'ko')).toBe(
+      '23일 토요일은 사랑하는 사람과 보내기 가장 좋은 날이에요. 한 사람에게 얼마나 소중한지 말해 주세요. 쉬어 갈 날이 3번 있고, 첫 번째는 13일이에요.'
+    )
+    // The best day is over: the next one is a good day.
+    expect(
+      say.monthPlan({ best: { ...en, title: 'Good day for family', top: false } }, null, 'en')
+    ).toBe('Saturday the 23rd is a good day for family: tell one person what they mean to you.')
+    expect(say.monthPlan({ best: { ...en, today: true } }, null, 'en')).toMatch(
+      /^Today is your best day for love: /
+    )
+    expect(say.monthPlan({ best: { ...ko, today: true } }, null, 'ko')).toMatch(/^오늘은 /)
+    // The month after the one on the page is called by its name, once.
+    expect(say.monthPlan({ best: en, rest }, 'January', 'en')).toMatch(
+      /^In January, Saturday the 23rd is .+ 3 days to take it easy, the first on the 13th\.$/
+    )
+    expect(say.monthPlan({ best: ko }, '1월', 'ko')).toMatch(/^1월 23일 토요일은 /)
+    expect(say.monthPlan({ rest }, 'January', 'en')).toBe(
+      'In January, 3 days to take it easy, the first on the 13th.'
+    )
+    // The month has begun: some of the clouds in the grid may be over.
+    expect(say.monthPlan({ rest, begun: true }, null, 'en')).toBe(
+      '3 more days to take it easy, the first on the 13th.'
+    )
+    expect(say.monthPlan({ rest: ['2027-01-21', '2027-01-22'] }, null, 'en')).toBe(
+      'Take it easy on the 21st and the 22nd.'
+    )
+    expect(say.monthPlan({ rest: ['2027-01-21'] }, 'January', 'en')).toBe(
+      'In January, take it easy on the 21st.'
+    )
+    // A day that is good for no one thing in particular.
+    const any = (title: string, top: boolean) =>
+      say.monthPlan({ best: { ...day, title, top } }, null, 'en')
+    expect(any('Best day of the month', true)).toBe(
+      'Saturday the 23rd is your best day of the month.'
+    )
+    expect(any('A good day', false)).toBe('Saturday the 23rd is a good day.')
+    // An older saved month has no name and no line.
+    expect(say.monthPlan({ best: day }, null, 'en')).toBe('Saturday the 23rd is your best day.')
+    expect(say.monthPlan({ best: day }, null, 'ko')).toBe('23일 토요일은 가장 좋은 날이에요.')
+    expect(say.monthPlan({}, null, 'en')).toBe('')
+  })
+
+  it('one or two good days left are named on the button, never "December’s good days"', () => {
+    expect(say.addDays(['2026-12-28'], 'en')).toBe('Add December 28 to my calendar')
+    expect(say.addDays(['2026-12-25', '2026-12-28'], 'en')).toBe(
+      'Add December 25 and 28 to my calendar'
+    )
+    expect(say.addDays(['2026-12-28'], 'ko')).toBe('12월 28일을 내 캘린더에')
+    expect(say.addDays(['2026-12-25', '2026-12-28'], 'ko')).toBe('12월 25일, 28일을 내 캘린더에')
+  })
+
+  it('birth time unknown: the other end of the birth date is said in one sentence', () => {
+    expect(say.dayTurn('11:30 pm', false, 'en')).toBe(
+      'Born after 11:30 pm? In Korean astrology that already counts as the next day. Add your birth time.'
+    )
+    expect(say.dayTurn('12:20 am', true, 'en')).toBe(
+      'Born before 12:20 am? In Korean astrology that still counts as the day before. Add your birth time.'
+    )
+    expect(say.dayTurn('오전 12:20', true, 'ko')).toContain('오전 12:20 전에 태어났다면')
+  })
+
+  it('the help page says which part is a rule and which part is our example', () => {
+    const text = JSON.stringify(HOW_DECIDES)
+    expect(text).toContain('are examples we wrote')
+    expect(text).toContain('우리가 써 둔 예')
+    // Words that no longer stand on the page are not explained either.
+    expect(text).not.toMatch(/can swing|counted 4 ways|Big, Medium|What set/)
+  })
+
+  it('the help page says how a day gets its one thing, and says only what the rules do', () => {
+    const sec = HOW_DECIDES.sections.find((s) => s.title.en === 'What each day is good for')!
+    const en = sec.paras.map((p) => p.en).join(' ')
+    const ko = sec.paras.map((p) => p.ko).join(' ')
+    // The thirteen stand above the text, each with its picture and its name (tests/app/calendar/howKinds.test.tsx).
+    expect(KIND_IDS).toHaveLength(13)
+    expect(en).toContain('out of these thirteen')
+    expect(ko).toContain('이 열세 가지 가운데 하나')
+    // The two examples of a planet of its own, and the half day, are the ones of the rules.
+    expect([KIND_PLANET.date, KIND_PLANET.talk]).toEqual(['Venus', 'Mercury'])
+    expect(en).toContain('Venus for dates, Mercury for talks')
+    expect(HALF_DAY * 2).toBe((24 - Number(MORNING.slice(0, 2))) * 60)
+    expect(en).toContain('at least half the day')
+    expect(en).toContain('60 and 120 degrees')
+    expect(en).toContain('90 and 180')
+    // Neither one proves the other, and what is our own is called our own.
+    expect(en).toContain('That doesn’t mean one proves the other')
+    expect(ko).toContain('둘이 서로를 증명하는 건 아니에요')
+    expect(en).toContain('rules of our own')
+    expect(ko).toContain('우리가 정한 규칙')
+    expect(en).toContain('our own light version')
+    expect(`${en} ${ko}`).not.toMatch(/agree|confirm|같은 말|별자리|기운|흐름|에너지/)
+    // Each paragraph is short enough to be read.
+    for (const p of sec.paras) expect(p.en.split(' ').length, p.en).toBeLessThanOrEqual(75)
+  })
+
   it('sentence helpers are clean and grammatical in English', () => {
     const lines = [
       say.addMonth('December', 'en'),
       say.monthSaved(1, 'en'),
       say.todayAria('2026-12-18', 'In-between day', 'en'),
       say.nextGoodLead('en'),
-      say.gradeBetween('December', 'en'),
       say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
       say.bornLine('Chicago', 'Mar 14, 1992', null, 'en'),
       say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
@@ -422,7 +565,7 @@ describe('plain wording is honest and paired', () => {
       say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
       say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
       say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
-      say.hoursAround('7:30 am – 11:30 am', 'US Central', 'en'),
+      say.hoursAround('7:30 am – 11:30 am', 'US Central', true, 'en'),
       say.askCaption(1, 'en'),
       gradeLine('positive', 'December', 'en'),
       gradeLine('mixed', 'December', 'en'),
@@ -442,9 +585,6 @@ describe('plain wording is honest and paired', () => {
       'Born Austin · Mar 14, 1992 · 8:30 AM'
     )
     expect(say.bornLine('Chicago', 'Mar 14, 1992', null, 'en')).toBe('Born Chicago · Mar 14, 1992')
-    expect(say.gradeBetween('December', 'en')).toBe(
-      'Between your good and take-it-easy days in December.'
-    )
     expect(say.monthSaved(1, 'en')).toBe('Saved 1 good day as a calendar file.')
     expect(say.askCaption(1, 'en')).toContain('Each question uses 1 credit.')
     expect(say.askCaption(2, 'en')).toContain('Each question uses 2 credits.')

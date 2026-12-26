@@ -121,12 +121,13 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => {
 })
 const LOCALES = ['en', 'ko'] as const
 
-/** 모델의 모든 문자열(경로와 함께) — `key` 는 내부 id 라 뺀다. */
+/** 모델의 모든 문자열(경로와 함께) — `key` · `keys` 는 내부 id 라 뺀다. */
 function strings(v: unknown, path: string, out: Array<[string, string]>): void {
   if (typeof v === 'string') out.push([path, v])
   else if (Array.isArray(v)) v.forEach((x, i) => strings(x, `${path}[${i}]`, out))
   else if (v && typeof v === 'object')
-    for (const [k, x] of Object.entries(v)) if (k !== 'key') strings(x, `${path}.${k}`, out)
+    for (const [k, x] of Object.entries(v))
+      if (k !== 'key' && k !== 'keys') strings(x, `${path}.${k}`, out)
 }
 
 /** 판정 필드 — 말이 아닌 것만(표시 · 점수 · 최고의 날 · 고른 이유 · 크기 · 몫 · 시간 유무). */
@@ -135,8 +136,10 @@ function verdictOf(pm: Plain) {
     best: pm.best,
     counts: pm.counts,
     segs: pm.segs.map((s) => [s.from, s.to]),
-    // 공휴일은 로케일마다 다른 달력(미국 · 한국)이라 판정이 아니다 — 달 위상 · 절기만 비교한다.
-    events: pm.events.filter((e) => e.kind !== 'holiday').map((e) => [e.d, e.kind]),
+    // 공휴일 · 누구나 아는 날은 로케일마다 다른 달력(미국 · 한국)이라 판정이 아니다 — 달 위상 · 절기만 비교한다.
+    events: pm.events
+      .filter((e) => e.kind !== 'holiday' && e.kind !== 'day')
+      .map((e) => [e.d, e.kind]),
     days: pm.days.map((d) => ({
       iso: d.iso,
       k: d.k,
@@ -196,28 +199,6 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
     expect(hits.slice(0, 20), `${hits.length} hits`).toEqual([])
   })
 
-  it("EN: the almanac fold reads like an almanac ('Day pillar: Yang Wood Rat'), in plain words", () => {
-    for (const { id } of BIRTHS)
-      for (const ym of MONTHS) {
-        const pm = built.get(`${id}|en|${ym}`)!
-        for (const d of pm.days) {
-          const pillar = d.why.details.find((r) => r.label === 'Day pillar')
-          expect(pillar?.text, `${id} ${d.iso}`).toMatch(
-            /^(Yang|Yin) (Wood|Fire|Earth|Metal|Water) (Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)$/
-          )
-          const labels = d.why.details.map((r) => r.label)
-          expect(labels, `${id} ${d.iso}`).toContain('Your core element')
-          expect(labels, `${id} ${d.iso}`).toContain('Saju month')
-          expect(labels, `${id} ${d.iso}`).not.toContain('Signals in the mark')
-          expect(labels, `${id} ${d.iso}`).not.toContain('Month score')
-          // Every reason on the card still has its own row to open.
-          const keys = new Set(d.why.details.map((r) => r.key).filter(Boolean))
-          for (const r of [...(d.ev?.saju ?? []), ...(d.ev?.astro ? [d.ev.astro] : [])])
-            expect(keys.has(r.key), `${id} ${d.iso} ${r.key}`).toBe(true)
-        }
-      }
-  })
-
   it('EN: .ics notes and screen chrome are plain too', () => {
     const hits: string[] = []
     for (const { id } of BIRTHS)
@@ -273,8 +254,12 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
               if (/\b(agree\w*|confirm\w*|today|because|why|both)\b/i.test(t))
                 bad.push(`${id} ${d.iso} claim: ${t}`)
             } else if (/맞아|같은 쪽|확인/.test(t)) bad.push(`${id} ${d.iso} claim: ${t}`)
-            // The calendar note carries the same sentence.
-            if (!d.note.lines.some((l) => l.endsWith(t))) bad.push(`${id} ${d.iso} note`)
+            // The calendar note says the same as the day window: the lines of `acts`, or this sentence.
+            const note = d.note.lines.join('\n')
+            const said = d.acts
+              ? [d.acts.mark, d.acts.do?.text, d.acts.leave?.text].filter((x) => x != null)
+              : [t]
+            for (const x of said) if (!note.includes(x)) bad.push(`${id} ${d.iso} note`)
           }
     expect(n).toBe(BIRTHS.length * LOCALES.length * 365)
     expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])

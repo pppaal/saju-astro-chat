@@ -24,7 +24,8 @@ export interface PlainGood {
   band: boolean
 }
 
-export type PlainEventKind = 'new' | 'full' | 'season' | 'holiday'
+/** `day`: a date everybody knows that is no day off ('Christmas Eve'). Never called a public holiday. */
+export type PlainEventKind = 'new' | 'full' | 'season' | 'holiday' | 'day'
 
 export interface PlainEvent {
   /** 그 달 날짜 1..31. */
@@ -39,12 +40,6 @@ export interface PlainEvent {
 export interface PlainRow {
   label: string
   text: string
-  /** almanac 접힘 — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
-  key?: string
-  /** 굵게 앞에 붙는 쉬운 이름(almanac 접힘의 이유 줄). */
-  head?: string
-  /** 줄 끝 링크 — 'Add your birth time'. */
-  link?: 'addTime'
 }
 
 /** 크기 띠(고정 — Big ≥ 4 · Medium ≥ 2.5 · Small) + 방향. 섞인 묶음(push-pull)은 size null. */
@@ -52,10 +47,10 @@ export type ReasonTag = { size: 'big' | 'medium' | 'small' | null; dir: 'lift' |
 
 /**
  * 그날 점수 상위 8 신호를 같은 뜻끼리 묶은 이유 하나(cal4 plan §3 · rules.mjs).
- * 쉬운 말만 — 한자 · 한글 용어는 details 에만.
+ * 쉬운 말만 — 한자 · 한글 용어는 싣지 않는다.
  */
 export interface PlainReason {
-  /** 안정 키 — almanac 접힘 줄의 키이기도 하다. */
+  /** 안정 키 — 화면이 같은 이유를 두 번 그리지 않게. */
   key: string
   system: 'saju' | 'astrology'
   /** 카드 글(첫 줄 · 점성 줄은 짧은 이름, 둘째 줄은 이름 + 영역). */
@@ -64,6 +59,8 @@ export interface PlainReason {
   long: string
   /** 'around 1:20 pm' · 'late morning' · 'all day'. */
   when?: string
+  /** 누구에게나 같은 하늘의 일(밝은 별 · 빈 달 · 택일 하늘) — 내 차트와의 접촉이 아니다. */
+  everyone?: true
   /** 한 줄 뜻 — 카드 첫 사주 줄 · 점성 줄에만. */
   mean?: string
   /** 'Counted 5 ways: …' — 둘 이상 묶였을 때만(접힘). */
@@ -100,8 +97,6 @@ export interface PlainEvidence {
   saju: PlainReason[]
   /** 카드 '점성에서' — 위 8 안의 가장 높은 점성 항목. 없으면 null. */
   astro: PlainReason | null
-  /** 'Two more Moon contacts also pulled the day down.' */
-  astroMore?: string
   /** astro 가 null 일 때 — 그날 접촉이 작아서인지(small), 접촉이 아예 없어서인지(none). */
   astroNone?: 'small' | 'none'
   /**
@@ -144,8 +139,200 @@ export interface PlainWhy {
   background: PlainRow[]
   /** 달 · 절기 · 식(蝕) 메모. */
   notes: string[]
-  /** 'For checking against an almanac' 접힘 — 만세력과 맞춰 볼 줄. EN 은 쉬운 말(한자 · 로마자 · 점수 없음), KO 는 한자 · 용어 그대로. */
-  details: PlainRow[]
+  /**
+   * Always empty. The page before the thirteen kinds reads its length on every day, and a tab that was open
+   * during the release asks this server for months. It can go once no such tab is left.
+   */
+  details: []
+}
+
+/**
+ * What a day is about: one of thirteen kinds, the same for everybody (dayKindRules.ts). Not DayKind, that is
+ * the mark of a day (best, good, easy …).
+ */
+export type KindId =
+  | 'date'
+  | 'family'
+  | 'friends'
+  | 'work'
+  | 'project'
+  | 'favor'
+  | 'talk'
+  | 'chores'
+  | 'paper'
+  | 'study'
+  | 'sport'
+  | 'travel'
+  | 'rest'
+/**
+ * What Western astrology says about one kind on one date.
+ * help, against: an angle that counts. mixed: a good and a hard one, nothing counts. place: the Moon is in the
+ * house, without an angle that counts. short: it is there for less than half of the day. touch: an angle that
+ * is named and not counted. night: only before 6 am. unknown: it depends on the unknown birth time or place.
+ * none: nothing at all.
+ */
+export type SkyWord =
+  | 'help'
+  | 'against'
+  | 'mixed'
+  | 'place'
+  | 'short'
+  | 'touch'
+  | 'night'
+  | 'unknown'
+  | 'none'
+
+/** One line of a day with its own because (dayActs.ts). */
+export interface DayAct {
+  /** 'Ask for the favor …' — an order, never a forecast. */
+  text: string
+  /**
+   * What it means and why, the day's name in it: 'Family needs more patience: it’s a Rat day, …'. A small
+   * thing has no reason of its own and takes the one of the mark. '': there is none with a name.
+   */
+  why: string
+  /**
+   * The same because for the day window, where `mark` stands above the rows and has named the day. null:
+   * `mark` says it already, so the row stands alone. Missing: the window shows `why`.
+   */
+  short?: string | null
+  /** The kind of thing the line belongs to. Links and rows stored before the thirteen kinds have none. */
+  kind?: KindId | 'any'
+}
+/** What to do and what to leave. The row on the side of the mark leads. */
+export interface DayActs {
+  lead: 'do' | 'leave'
+  do: DayAct | null
+  leave: DayAct | null
+  /**
+   * Why the day has its mark, or on a day without one what evens out. null: a day without a mark about which
+   * nothing sure can be said (birth time unknown).
+   */
+  mark: string | null
+  /**
+   * PlainEvidence.groups[].key of the reasons named above, so that the fold shows the same ones first and
+   * never seems to know nothing about them.
+   */
+  keys?: string[]
+  /**
+   * What the day is called, by its kind: 'Good day for family' · 'Best day for a date' · 'Family plans:
+   * another day'. Rows stored before the thirteen kinds have none on a day to take it easy.
+   */
+  title?: string
+  /** Under the title of a day to take it easy that is called 'Good day for rest': 'Big plans: another day'. */
+  under?: string
+  /**
+   * The one kind of the day (dayKindPick.ts). `any`: a sun day on which no kind has a reason. Everything from
+   * here to `words` is missing in rows and links stored before the thirteen kinds: then the page shows the day
+   * without a picture and never guesses a kind.
+   */
+  kind?: KindId | 'any'
+  /**
+   * The side of the kind: `leave` crosses the picture out. Rest is never crossed out: on a day to take it easy
+   * it stays `do`, while `lead` is `leave`.
+   */
+  side?: 'do' | 'leave'
+  /** Under 19: `date` is a close friend and `work` is school, with other pictures. */
+  young?: true
+  /** Why this kind, from Korean astrology, or that there is nothing on it. */
+  sajuWhy?: string
+  /** The same from Western astrology. It names the planet and the minute the picker used. */
+  skyWhy?: string
+  skyState?: SkyWord
+  /** Another kind Western astrology speaks about that day, when it has no reason for this one. */
+  skyExtra?: string
+  /** Which of the two has a reason for the kind: 'Based on: Korean astrology · Western astrology'. */
+  basis?: 'both' | 'saju' | 'sky' | 'none'
+  /** One small line under the two reasons: a rule of our own, or that neither one names a thing. */
+  note?: string
+  /** Three things that belong to the kind: 'golf' · 'the gym' · 'a hike'. */
+  words?: string[]
+  /**
+   * The best day only: the day to take when it can't be this one ('Can’t make it that day? Take Sunday the
+   * 24th.'). The page shows it only while both days are still to come.
+   */
+  next?: { iso: string; text: string }
+}
+/** One of 'Your four signs': 'Work' · 'Rabbit' · 'birth month'. */
+export interface SignRow {
+  part: string
+  animal: string
+  from: string
+  /** Name of the drawing ('rabbit'), the same in both languages. */
+  art: string
+}
+/** Who the reader is: the same in every month, but for the age. */
+export interface MonthKey {
+  /** The line under the birthday. null: the birth element depends on the unknown hour. */
+  who: { text: string } | null
+  signs: SignRow[]
+  /** The name of the element that is best for the reader ('Water'). Missing when the unknown hour decides it. */
+  best?: string
+  /** Birth time unknown: when the saju day turns on the birth date, and what to do about it. */
+  turn?: string
+  /** Born near the start of a year: why the animal of the birth year is not the one the reader may know. */
+  year?: string
+  /** The two helper animals; empty when the unknown hour could change them. */
+  helpers: string[]
+  /** 'Sun in Taurus, Moon in Aquarius and Cancer rising'. Without a birth time only what is sure. */
+  west?: string
+}
+
+/**
+ * The kind of a day that was sent to somebody (shareCalendar.ts, kept in the link). The picture is chosen by
+ * `kind`, `side` and `young`, `title` is its name in the language of the sender.
+ */
+export interface SharedAct {
+  /** 'any': a sun without one kind. */
+  kind: KindId | 'any'
+  /** 'leave': the day is a better one to leave this out. */
+  side: 'do' | 'leave'
+  /** 'Good day for a date' */
+  title: string
+  /** Only where people under 19 have another picture and name: a close friend, school. */
+  young?: true
+}
+
+/** What somebody can need a day for (dayPurpose.ts). `friend` and `school`: under 19. */
+export type PurposeId =
+  | 'date'
+  | 'friend'
+  | 'talk'
+  | 'ask'
+  | 'interview'
+  | 'school'
+  | 'family'
+  | 'start'
+  | 'sport'
+  | 'travel'
+/** One date of the list, with its reason. */
+export interface PurposeDay {
+  d: number
+  /** 'It’s the day of the Rat, a close match for your birth-day Ox (love).' */
+  why: string
+  /**
+   * The start of a short sentence for a date whose reason stands in the list already ('Also a Rat day'). The
+   * page adds what is different about this one (calendarView.purposeAnswer).
+   */
+  again?: string
+  /** A second reason, from the other system: 'In Western astrology: …'. */
+  more?: string
+  /** The calendar itself calls the day by this thing ('Good day for family'). */
+  own?: true
+}
+/** 'A first date': the days that suit it, the best first, and the days that speak against it. */
+export interface DayPurpose {
+  id: PurposeId
+  /** Which of the thirteen pictures it has. */
+  kind: KindId
+  /** 'Exercise' */
+  label: string
+  /** 'golf · gym · hiking': more words for the same thing, under the label. */
+  hint?: string
+  /** Said when no date of the month is left and more about the birth would help: 'Add your birth time …'. */
+  empty?: string
+  days: PurposeDay[]
+  not: PurposeDay[]
 }
 
 export interface PlainDay {
@@ -162,6 +349,12 @@ export interface PlainDay {
    * 테마 대체 줄)은 없다. 없으면 화면이 line 을 정규식으로 자른다(옛 캐시 행).
    */
   lineParts?: { area: string; rest: string }
+  /**
+   * 할 일 하나 · 그만둘 일 하나, 저마다의 이유(dayActs.ts) — 화면 · 공유 · 달력 메모가 이것을 먼저 쓴다
+   * (dayAnswer). 없으면(옛 캐시 행, 근거가 없는 날, 출생시각 미상이라 확실한 이유가 없는 날) 화면이
+   * lineParts · ev.because 로 되돌아간다.
+   */
+  acts?: DayActs
   /** 'Why this mark' 카드 — 한 줄 바로 아래(캡션을 대신한다). 셀에 근거가 없으면 null. */
   ev: PlainEvidence | null
   good: PlainGood[]
@@ -174,6 +367,8 @@ export interface PlainDay {
    * hour' 를 쓴다).
    */
   hours: string | null
+  /** The elements of each stretch in `hours`, in the same order: [['Water', 'Wood']]. */
+  hoursOf?: string[][]
   why: PlainWhy
   /** 달력에 넣을 종일 메모(.ics · Google) — 출생 정보는 들어가지 않는다. */
   note: { title: string; lines: string[] }
@@ -210,13 +405,18 @@ export interface PlainMonth {
   days: PlainDay[]
   /** 리포트 '왜' — 배경 줄(10년 · 올해 · 이달). */
   background: PlainRow[]
-  /** 리포트의 'For checking against an almanac' 줄. */
-  details: PlainRow[]
   /**
    * 'Your chart in plain words' — 본명이라 날마다 같다(그래서 하루가 아니라 달에 한 번).
    * 본명 입력이 없으면 null.
    */
   chart: { rows: PlainRow[]; note: string } | null
+  /** 나는 누구고 이 달의 좋은 날은 무엇이 같은가(dayActs.monthKey). 본명 입력이 없으면 없다. */
+  key?: MonthKey
+  /**
+   * 'What do you need a day for?' — 이 달의 날짜 가운데 그 일에 맞는 날(dayPurpose.ts). 오늘과 무관하게 다
+   * 담고, 화면이 지난 날을 빼고 앞에서 셋까지 고른다. 본명 입력이 없으면 없다.
+   */
+  purposes?: DayPurpose[]
 }
 
 /**

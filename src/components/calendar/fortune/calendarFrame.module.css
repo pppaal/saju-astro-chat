@@ -29,12 +29,28 @@
   width: 7em;
 }
 
+/* Where today's small picture comes. */
+.pic {
+  flex: none;
+  width: var(--kind-size);
+  height: var(--kind-size);
+  border-radius: var(--site-corner);
+  background: var(--site-paper-deep);
+}
+
 .off {
   opacity: 0.35;
 }
 
 .panel {
   min-height: 358px;
+}
+
+/* Words that only hold the place: a thick line through each line of text stands for the words. */
+.ghost {
+  color: transparent;
+  text-decoration: line-through 0.7em var(--site-paper-deep);
+  user-select: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

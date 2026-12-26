@@ -455,6 +455,23 @@ export const HOLIDAY_WORDS: Readonly<Record<string, { full: Pair; short: Pair }>
     short: p(`Foun${SHY}da${SHY}tion`, '개천절'),
   },
   krHangul: { full: p('Hangul Day', '한글날'), short: p('Hangul Day', '한글날') },
+  // 쉬는 날은 아니지만 누구나 아는 날(publicHolidays.knownDays).
+  valentine: {
+    full: p("Valentine's Day", '밸런타인데이'),
+    short: p("Valentine's Day", '밸런타인데이'),
+  },
+  mothersDay: { full: p("Mother's Day", '어머니날'), short: p("Mother's Day", '어머니날') },
+  fathersDay: { full: p("Father's Day", '아버지날'), short: p("Father's Day", '아버지날') },
+  halloween: { full: p('Halloween', '핼러윈'), short: p(`Hallow${SHY}een`, '핼러윈') },
+  christmasEve: {
+    full: p('Christmas Eve', '크리스마스이브'),
+    short: p('Christmas Eve', '크리스마스이브'),
+  },
+  newYearsEve: {
+    full: p("New Year's Eve", '한 해의 마지막 날'),
+    short: p("New Year's Eve", '한 해의 마지막 날'),
+  },
+  krParents: { full: p("Parents' Day (Korea)", '어버이날'), short: p("Parents' Day", '어버이날') },
 }
 
 /** 이 모듈의 로케일 입구 — 어떤 입력이 와도 지금 서빙하는 로케일로(EN-only 면 'en'). */

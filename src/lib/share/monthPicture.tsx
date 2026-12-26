@@ -36,17 +36,15 @@ export const monthPictureWords = (locale: 'en' | 'ko'): string[] => [
 
 interface MonthPictureProps {
   locale: 'en' | 'ko'
-  title?: string
   kinds: readonly DayKind[]
   /** The weekday of the first, 0 is Sunday. */
   firstDow: number
 }
 
 /** A month as the calendar page draws it: three marks, and the best day clearly deeper than a good one. */
-export function MonthPicture({ locale, title, kinds, firstDow }: MonthPictureProps) {
+export function MonthPicture({ locale, kinds, firstDow }: MonthPictureProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {title && <div style={{ display: 'flex', fontSize: 24, color: INK_3 }}>{title}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         <div style={{ display: 'flex', gap: 5 }}>
           {heads(locale).map((h, i) => (

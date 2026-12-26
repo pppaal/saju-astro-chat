@@ -14,6 +14,7 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { KIND_ART_FOLDER } from '@/components/site/kindArtFiles'
 import { INK_FOLDER } from '@/lib/tarot/cardPicture'
 import nextConfig, { ENGINE_TRACE_ROUTES, SWISS_EPHEMERIS_TRACE_FILES } from '../../next.config'
 
@@ -172,8 +173,11 @@ describe('engine output tracing (Swiss Ephemeris in every engine function)', () 
 
   it('every key ships the native addon and the ephemeris files', () => {
     const { '/opengraph-image': pictures, ...engine } = includes
-    // 엔진과 상관없는 하나: 공유 링크의 미리보기가 요청 때 읽는 잉크 카드 그림.
-    expect(pictures).toEqual([`./public${INK_FOLDER}/small/*.webp`])
+    // 엔진과 상관없는 둘: 공유 링크의 미리보기가 요청 때 읽는 잉크 카드 그림과 날의 종류 그림.
+    expect(pictures).toEqual([
+      `./public${INK_FOLDER}/small/*.webp`,
+      `./public${KIND_ART_FOLDER}/*-small.webp`,
+    ])
     expect(Object.keys(engine)).toEqual([...ENGINE_TRACE_ROUTES])
     for (const [key, files] of Object.entries(engine)) {
       expect(files, key).toEqual([...SWISS_EPHEMERIS_TRACE_FILES])

@@ -1,0 +1,96 @@
+/* The pictures of the kinds of days. They are printed without a ground: it comes from the mark. */
+.picture {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.ground {
+  display: block;
+  overflow: hidden;
+  background-color: var(--site-day-none);
+}
+
+.picture[data-state='good'] > .ground {
+  background-color: var(--site-day-good);
+}
+
+.picture[data-state='best'] > .ground {
+  background-color: var(--site-day-best);
+}
+
+.picture[data-state='easy'] > .ground {
+  background-color: var(--site-day-easy);
+}
+
+.ground > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A thing that is better another day: its picture is faded, so nobody takes it for today's plan. */
+.picture[data-sign='cross'] > .ground > * {
+  filter: saturate(0.35);
+  opacity: 0.5;
+}
+
+.large > .ground {
+  aspect-ratio: 828 / 421;
+}
+
+.small,
+.round {
+  width: var(--kind-size, 4.5rem);
+  height: var(--kind-size, 4.5rem);
+}
+
+.small > .ground,
+.round > .ground {
+  height: 100%;
+}
+
+.small > .ground {
+  border-radius: var(--site-corner);
+}
+
+.round > .ground {
+  border-radius: 50%;
+}
+
+.sign {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--site-sheet);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.cross {
+  stroke: var(--site-ink);
+}
+
+.tick {
+  stroke: var(--site-seal);
+}
+
+.sun,
+.star {
+  stroke: var(--site-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sun {
+  fill: var(--site-el-earth);
+}
+
+.star {
+  fill: var(--site-seal);
+}

@@ -11,9 +11,9 @@
  *
  * 그리는 곳(UI)이 풀이에 넣는 글 — TodayCard · DayRead · EvidenceCard · SamplePeek:
  *  하루 한 줄(lineParts.rest, 없으면 line · 지난 날은 'that day'), 'Why:'(because.short),
- *  등급 첫 문장, 판정 문장(verdictWords), 근거 줄(saju · astro 의 long)과 뜻 줄(mean),
+ *  등급 첫 문장, 근거 줄(saju · astro 의 long)과 뜻 줄(mean),
  *  몫 문장(share.text), Good for · Try not to · Tip, 그날의 달력 메모(events), 'For checking against an
- *  almanac' 접힘의 줄(why.details 의 label · head · text).
+ *  almanac' 접힘의 줄(why.details 의 label · text).
  *
  * 표를 새로 쓰려면(검토 뒤에만): UPDATE_GLOSS_PAIRS=1 로 이 파일을 돌린다.
  *
@@ -51,7 +51,7 @@ vi.mock('@/lib/db/prisma', () => {
 const { describeRealEphemeris } = await import('../../../helpers/realEphemeris')
 const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthServer')
 const { gloss, glossEn } = await import('@/lib/calendar-engine/plain/plainGloss')
-const { verdictWords } = await import('@/lib/calendar-engine/plain/plainWords')
+const { foldReasons, westReason } = await import('@/lib/calendar-engine/plain/dayAnswer')
 const { lunarYearAnimal } = await import('@/lib/calendar-engine/plain/lunarYearAnimal')
 const { undateText } = await import('@/lib/calendar-engine/derivers/datedText')
 const { HONESTY_BANNED_EN } = await import('@/lib/calendar-engine/plain/plainCalendar')
@@ -116,21 +116,18 @@ function drawn(pm: Plain, L: 'en' | 'ko'): string[] {
   for (const d of pm.days) {
     const t = (s: string) => (d.iso === TODAY ? s : (undateText(s, L === 'ko') ?? s))
     out.push(t(d.lineParts?.rest ?? d.line))
-    out.push(d.why.grade[0]?.replace(/^Graded on a curve: /, '').split('. ')[0] ?? '')
     for (const g of d.good) out.push(g.t)
     out.push(...d.tryNot)
     if (d.tip) out.push(t(d.tip))
     const ev = d.ev
     if (ev) {
       out.push(ev.because.short ?? ev.because.text)
-      const v = verdictWords(ev, L)
-      out.push(v.text, v.sub ?? '')
-      for (const r of [...ev.saju, ...(ev.astro ? [ev.astro] : [])]) out.push(r.long, r.mean ?? '')
-      out.push(ev.share.text)
+      const west = westReason(ev)
+      for (const r of foldReasons(d)) out.push(r.long)
+      if (west) out.push(west.long)
     }
-    for (const e of pm.events.filter((x) => x.d === d.d)) out.push(e.text)
-    // 'For checking against an almanac' 접힘의 줄(이름 · 굵은 이름 · 글).
-    for (const r of d.why.details) out.push(r.label, r.head ?? '', r.text)
+    // The turn of the saju month is not shown in the window (DayRead).
+    for (const e of pm.events.filter((x) => x.d === d.d && x.kind !== 'season')) out.push(e.text)
   }
   return out.filter(Boolean)
 }
@@ -243,7 +240,7 @@ describeRealEphemeris('plain gloss: reviewed engine -> shown pairs (3 births x 3
     expect(row('sample-1995', 4)).toEqual([
       'good',
       'Your own plans tend to move more easily.',
-      'In astrology, the Moon passing the star Arcturus adds a big lift.',
+      'In astrology, the Moon level with the star Arcturus adds a big lift.',
     ])
     expect(row('sample-1995', 14)).toEqual([
       'mixed',
@@ -260,10 +257,10 @@ describeRealEphemeris('plain gloss: reviewed engine -> shown pairs (3 births x 3
     expect(row('sample-1995', 20)).toEqual([
       'good',
       'Support from people close to you tends to come easily.',
-      "In saju, the day's Earth, which helps your chart, is a big lift.",
+      "In saju, the day's Earth, which is good for you, is a big lift.",
     ])
     expect(row('austin-1992', 4)[2]).toBe(
-      'In astrology, the Moon passing the star Arcturus adds a big lift.'
+      'In astrology, the Moon at a bright star adds a big lift.'
     )
     expect(row('austin-1992', 5)[2]).toBe(
       'In astrology, the Moon touching your Jupiter adds a medium lift.'

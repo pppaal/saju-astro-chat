@@ -23,6 +23,7 @@ Parts bring their own space around them. Put them under each other and the page 
 | Rows that lead somewhere                              | `LinkList`; many short names `NameList`; articles `ReadList`           |
 | What things cost                                      | `PriceList`; packs to buy `PackList`                                   |
 | A drawing                                             | `InkArt`                                                               |
+| What a day is good for (one of the thirteen kinds)    | `KindPicture`                                                          |
 | **Things to press**                                   |                                                                        |
 | A button, or a link that looks like one               | `Button`, `ButtonLink`: one `main` per screen, then `second`, `quiet`  |
 | A link in a sentence                                  | `TextLink`                                                             |

@@ -81,8 +81,8 @@ const n180 = (x: number) => {
   return y > 180 ? y - 360 : y
 }
 
-/** Swiss Ephemeris 황경 — 트랜짓 차트와 같은 swe_calc_ut · SEFLG_SPEED. */
-export function sweLongitudeAt(body: FastBody, utcMs: number): number {
+/** Swiss Ephemeris 황경 — 트랜짓 차트와 같은 swe_calc_ut · SEFLG_SPEED. 목성 · 토성은 본명 위치용(daySky). */
+export function sweLongitudeAt(body: FastBody | 'Jupiter' | 'Saturn', utcMs: number): number {
   const sw = getSwisseph()
   const id = getPlanetList()[body]
   if (typeof id !== 'number') throw new Error(`unknown body ${body}`)
@@ -116,9 +116,9 @@ export function skyLongitudeAt(body: FastBody, utcMs: number): number {
   return lon
 }
 
-/** 현지 벽시계 자정 → UTC ms. 자정이 서머타임 공백이면 그 뒤 첫 순간. */
-function localMidnightUtc(dateIso: string, timeZone: string): number {
-  const naive = Date.parse(`${dateIso}T00:00:00.000Z`)
+/** 현지 벽시계 자정(또는 `hour` 시) → UTC ms. 자정이 서머타임 공백이면 그 뒤 첫 순간. */
+export function localHourUtc(dateIso: string, timeZone: string, hour = 0): number {
+  const naive = Date.parse(`${dateIso}T00:00:00.000Z`) + hour * 60 * MINUTE
   // offset 은 하루에 한 번 이상 바뀌지 않는다 — 두 번 반복하면 수렴.
   let t = naive - utcOffsetMinutesAt(naive, timeZone) * MINUTE
   t = naive - utcOffsetMinutesAt(t, timeZone) * MINUTE
@@ -143,8 +143,8 @@ function addDays(dateIso: string, n: number): string {
 export function exactFastContacts(input: ExactContactsInput): ExactContact[] {
   const { points, ascLongitude, timeZone, firstDate, lastDate } = input
   const lonAt = input.longitudeAt ?? skyLongitudeAt
-  const t0 = localMidnightUtc(firstDate, timeZone)
-  const t1 = localMidnightUtc(addDays(lastDate, 1), timeZone)
+  const t0 = localHourUtc(firstDate, timeZone)
+  const t1 = localHourUtc(addDays(lastDate, 1), timeZone)
   if (!(t1 > t0) || points.length === 0) return []
 
   // 격자는 범위가 아니라 절대 시각(UTC 에포크의 2시간 배수)에 맞춘다 — 그래야 1일 빌드와 월

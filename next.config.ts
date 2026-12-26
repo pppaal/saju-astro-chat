@@ -94,8 +94,12 @@ const nextConfig = {
     ...Object.fromEntries(
       ENGINE_TRACE_ROUTES.map((route) => [route, [...SWISS_EPHEMERIS_TRACE_FILES]])
     ),
-    // 공유 링크의 미리보기 그림 — 요청 때 잉크 카드 그림을 읽는다(src/lib/share/deckCardArt.ts).
-    '/opengraph-image': ['./public/images/tarot/ink-v1/small/*.webp'],
+    // 공유 링크의 미리보기 그림 — 요청 때 잉크 카드 그림(src/lib/share/deckCardArt.ts)과 날의 종류
+    // 그림(src/lib/share/kindArt.ts)을 읽는다.
+    '/opengraph-image': [
+      './public/images/tarot/ink-v1/small/*.webp',
+      './public/ink/kinds/v1/*-small.webp',
+    ],
   },
   outputFileTracingExcludes: {
     '/app/api/**': [

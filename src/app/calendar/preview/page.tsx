@@ -40,7 +40,7 @@ const BIRTH_YEAR = 1995
 
 // 성장 계획 #2 — sitemap 에 싣는 예시 달. 메타데이터가 없으면 루트 canonical('/')과 홈 제목을
 // 물려받아 "이 페이지는 홈"이라고 말하게 된다 — 제 경로 canonical 과 예시라는 제목을 단다.
-// 링크 미리보기는 /calendar 의 예시 달 그림(성장 계획 #5, 개인 데이터 없음).
+// 링크 미리보기는 /calendar 의 그림(성장 계획 #5, 개인 데이터 없음).
 export async function generateMetadata(): Promise<Metadata> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
   return generateLocalizedMetadata(
