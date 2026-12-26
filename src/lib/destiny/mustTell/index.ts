@@ -7,7 +7,8 @@
  *   text.ts   한국어와 영어의 낱말       두 사람은 src/lib/compatibility/coupleMustTell.ts
  *   long.ts   긴 답의 메모(COUNSELOR_FORM=long): 자미두수, 때마다 그 안의 달과 쓸 수 있는 동안(longTimes.ts), 세 해 뒤의
  *             해와 10년들(longYears.ts), 열흘 안의 작은 일(smallStep.ts), 이름마다 일상의 뜻(plain.ts), 이어 물으면
- *             새 질문의 주제에서 아직 하지 않은 이야기
+ *             새 질문의 주제에서 아직 하지 않은 이야기. 긴 메모만 아는 낱말은 moreWords.ts, '언제까지'로 말한 때는
+ *             limits.ts
  *
  * 저장하는 것은 없다. 앞 질문의 메모는 그 질문에서 다시 만들어, 이미 있던 주제와 사실을 뺀다. 순수: '지금'은
  * opts.now 로만 들어온다.
@@ -123,7 +124,9 @@ export function asksInOrder(
 ): LongAsk[] {
   const asked = (text: string, ask: TellAsk | null): LongAsk[] => {
     if (!ask) return []
-    if (ask.noTimes) return [{ ask, months: [] }]
+    if (ask.noTimes && !ask.month) return [{ ask, months: [] }]
+    // '여섯 달 안에', '내년 상반기' — 말한 끝이 있으면 그 동안이 물은 때다.
+    if (ask.within) return [{ ask, months: [], spans: [ask.within] }]
     const spans = spansAsked(text, opts)
     const months = pickDetailMonths([text], opts).filter((m) => {
       const { from } = monthRange(m)
