@@ -161,10 +161,12 @@ function write(
   const another = said.seasons.size > 0
   // 때를 고르지 않는 질문이면 두루의 사실만 — 결혼한 사람에게 짝을 만날 때를 세지 않는다. 돈이면 날을 말하지 않는다.
   const { place } = ask
-  const matter = plan.topic && { topic: plan.topic, place }
+  const home = place && plan.topic === 'wedding' && ask.kind === 'wedding'
+  const matter = plan.topic && { topic: plan.topic, place, home }
   const counted = {
     topic: plan.topic ?? ([ask.kind, ask.about].includes('money') ? 'money' : 'general'),
     place,
+    home,
     judged: !!plan.topic,
     light: ask.small,
   } as const

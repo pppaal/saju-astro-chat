@@ -1,9 +1,10 @@
 /**
  * What a long answer must be able to rely on, read back from the text of the must-tell list: the weeks named
  * for a signature are free of what goes wrong with papers and promises, or the list says that no weeks are;
- * the first year is the year of the time it recommends; an element that comes for the third year is called
- * so; two people who ask about their whole life get later years as well; and no question comes out with an
- * empty list.
+ * the first year begins on the first day of that time that can be used; a home beside a wedding has its weeks
+ * to move in; a month that is hard for both people is told once, with both names; an element that comes for
+ * the third year is called so; two people who ask about their whole life get later years as well; and no
+ * question comes out with an empty list.
  *
  * @vitest-environment node
  */
@@ -94,20 +95,29 @@ function hardDays(tables: string, who: string): { papers: string[]; other: strin
   return { papers: of(true), other: of(false) }
 }
 const DAY_CLASH = /(?:^|, )(?:\S+·)?(?:일|day)(?:·\S+)? (\S)\S* [^,]*(?:충|형|clash|punishment)/
-/** Everything that makes a day unfit for a signature, or only the papers: two people have the days of both. */
-const unfit = (tables: string, people: readonly string[], onlyPapers = false): Span[] =>
+/** What makes a day unfit for a signature, or only the papers, or only the days (to move in): of both people. */
+const unfit = (
+  tables: string,
+  people: readonly string[],
+  only: 'papers' | 'days' | null = null
+): Span[] =>
   people.flatMap((who) => {
     const { papers, other } = hardDays(tables, who)
     const around = (n: number) => (d: string) => [plusDays(d, -n), plusDays(d, n)] as const
     return [
-      ...paperMonths(tables, who).map(rowSpan),
-      ...papers.map(around(14)),
-      ...(onlyPapers ? [] : other.map(around(7))),
+      ...(only === 'days' ? [] : paperMonths(tables, who).map(rowSpan)),
+      ...papers.map(around(only === 'days' ? 7 : 14)),
+      ...(only === 'papers' ? [] : other.map(around(7))),
       ...block(tables, who, '월운|MONTHS')
-        .filter((x) => !onlyPapers && /^\d{4}-/.test(x) && DAY_CLASH.test(x.split(' | ').pop()!))
+        .filter(
+          (x) => only !== 'papers' && /^\d{4}-/.test(x) && DAY_CLASH.test(x.split(' | ').pop()!)
+        )
         .map(rowSpan),
     ]
   })
+/** The tables hold the months of about two years; a time after that cannot be read back from them. */
+const inTables = (tables: string, people: readonly string[], day: string): boolean =>
+  people.every((who) => (block(tables, who, '월운|MONTHS').at(-1) ?? '').slice(11, 21) >= day)
 /** The longest run of days without any of them. */
 function longestFree([from, through]: Span, bad: readonly Span[]): number {
   let [run, most] = [0, 0]
@@ -124,6 +134,19 @@ const signOf = (text: string) => {
   const m = SIGN.exec(text)
   return m && { none: !!(m[1] ?? m[2]), span: [m[3], m[4]] as Span, sides: m[5] }
 }
+/** The first day of a time that can be used: the weeks before it are counted from here, not from its season. */
+const USABLE = /(?:쓸 수 있는 동안|usable spans): (\d{4}-\d\d-\d\d)/
+const begins = (line: ReturnType<typeof lines>[number], day: string) =>
+  USABLE.exec(line.text)?.[1] ?? seasonDays(line, day)[0]
+/** From the first day of the fourth month before it. */
+function fourMonthsBefore(start: string, day: string): string {
+  const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
+  early.setUTCMonth(early.getUTCMonth() - 4)
+  const from = early.toISOString().slice(0, 10)
+  return from > day ? from : day
+}
+const MOVE =
+  /(?:서명하고 나서 이사하기 가장 나은 때|(서명하고 나서 결혼 전에 이사하기 좋은 때는 없음), 그나마 나은 때|best weeks to move in after signing|(no good weeks to move in between signing and the wedding), the least difficult): (\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)([^/]*)/
 const AHEAD =
   /(?:준비하는 앞 넉 달에 힘든 때|hard in the four months of preparing before it): ([^/]+)/
 
@@ -137,27 +160,27 @@ describeRealEphemeris('what a long answer relies on', () => {
         if (!said) continue
         const at = `${name} | ${line.topic} ${said.span.join('~')}`
         // From the first day of the fourth month before it to four weeks before it begins.
-        const [start] = seasonDays(line, day)
-        const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
-        early.setUTCMonth(early.getUTCMonth() - 4)
-        const from = early.toISOString().slice(0, 10)
+        const start = begins(line, day)
         const bad = unfit(tables, people)
-        const months: Span = [from > day ? from : day, plusDays(start, -28)]
+        const months: Span = [fourMonthsBefore(start, day), plusDays(start, -28)]
+        if (!inTables(tables, people, months[1])) continue
         const free = longestFree(months, bad)
         const touches = (xs: readonly Span[]) =>
           xs.some(([a, b]) => a <= said.span[1] && b >= said.span[0])
-        if (said.none !== free < 14) wrong.push(`${at}: none ${said.none}, free ${free}`)
+        // Weeks free of all that, in which something is hard and nothing helps, are not the best weeks either.
+        const poor = !/도움:|for:/.test(said.sides) && /힘듦:|against:/.test(said.sides)
+        if (said.none !== (free < 14 || poor)) wrong.push(`${at}: none ${said.none}, free ${free}`)
+        if (free >= 14 && touches(bad)) wrong.push(`${at}: bad`)
         if (said.none) {
           seen.none++
           // Something is hard in every two weeks; it is the papers only when no two weeks are free of that.
-          const papers = unfit(tables, people, true)
+          const papers = unfit(tables, people, 'papers')
           if (longestFree(months, papers) >= 14) {
             seen.saved++
             if (touches(papers)) wrong.push(`${at}: papers, though other weeks have none`)
           }
         } else {
           seen.clean++
-          if (touches(bad)) wrong.push(`${at}: bad`)
         }
         // Whatever goes wrong with papers inside the weeks is told with them.
         for (const who of people)
@@ -211,12 +234,10 @@ describeRealEphemeris('what a long answer relies on', () => {
       const { papers } = hardDays(textOf(await buildRawTables(c.person, at)), '')
       for (const line of lines(note)) {
         if (!signOf(line.text)) continue
-        const [start] = seasonDays(line, day)
-        const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
-        early.setUTCMonth(early.getUTCMonth() - 4)
-        const from = early.toISOString().slice(0, 10)
+        const start = begins(line, day)
+        const from = fourMonthsBefore(start, day)
         const said = AHEAD.exec(line.text)?.[1] ?? ''
-        for (const d of papers.filter((x) => x >= from && x >= day && x < start)) {
+        for (const d of papers.filter((x) => x >= from && x < start)) {
           seen++
           if (!said.includes(d)) wrong.push(`${describeCase(c)} | ${line.topic}: without ${d}`)
         }
@@ -251,7 +272,7 @@ describeRealEphemeris('what a long answer relies on', () => {
       })
       for (const line of lines(note)) {
         const said = signOf(line.text)
-        if (said && !said.none) far.push(between(said.span[1], seasonDays(line, day)[0]))
+        if (said && !said.none) far.push(between(said.span[1], begins(line, day)))
       }
     }
     expect(far.length).toBeGreaterThan(8)
@@ -270,7 +291,7 @@ describeRealEphemeris('what a long answer relies on', () => {
         const year = all.find((x) => /첫해/.test(x.topic))
         if (!year) continue
         const month = (line: (typeof all)[number]) => {
-          const [y, m] = seasonDays(line, day)[0].split('-').map(Number)
+          const [y, m] = begins(line, day).split('-').map(Number)
           return `${y}년 ${m}월`
         }
         const better = all.find((x) => /물은 때보다 나음/.test(x.text))
@@ -291,7 +312,9 @@ describeRealEphemeris('what a long answer relies on', () => {
           )
         } else {
           seen.asked++
-          const from = /여름/.test(question) ? month(all[0]) : `${c.now.getUTCFullYear() + 1}년 3월`
+          const march = `${c.now.getUTCFullYear() + 1}-03-01`
+          const [y1, m1] = (USABLE.exec(all[0].text)?.[1] ?? march).split('-').map(Number)
+          const from = /여름/.test(question) ? month(all[0]) : `${y1}년 ${m1}월`
           expect([0, 3, 6, 9]).toContain(late(from))
           expect(year.topic).toBe('시작하고 나서 첫해')
         }
@@ -299,6 +322,135 @@ describeRealEphemeris('what a long answer relies on', () => {
     }
     expect(seen.better).toBeGreaterThan(5)
     expect(seen.asked).toBeGreaterThan(5)
+  }, 120_000)
+
+  it('the first year begins on the first usable day and lasts twelve months', async () => {
+    const wedding = '저희 내년에 결혼해도 될까요? 집은 언제 구하는 게 좋아요?'
+    const all = lines(await askTwo(wedding))
+    const good = all.find((x) => /^좋은 때 1/.test(x.topic))!
+    const start = begins(good, today)
+    // The weeks to marry in begin two months after the season does.
+    expect(between(seasonDays(good, today)[0], start)).toBeGreaterThan(50)
+    const year = all.find((x) => /첫해/.test(x.topic))!
+    expect(year.text.startsWith(`${start.slice(0, 4)}년 ${Number(start.slice(5, 7))}월~`)).toBe(
+      true
+    )
+
+    const wrong: string[] = []
+    let seen = 0
+    function check(note: string, day: string, name: string) {
+      const list = lines(note)
+      const time = list.find((x) => /^(?:좋은 때|그나마 나은 때)/.test(x.topic))
+      const first = list.find((x) => /첫해/.test(x.topic))
+      if (!time || !first || !USABLE.test(time.text)) return
+      const from = begins(time, day)
+      const days = [...first.text.matchAll(/\d{4}-\d\d-\d\d/g)].map((m) => m[0])
+      seen++
+      if (days.some((d) => d < from)) wrong.push(`${name}: ${from} but ${days.sort()[0]}`)
+      // The last three months end when a year is over, not a month before.
+      const rows = first.text.split(' // ').map((x) => /^\d+년 \d+월~(\d+)년 (\d+)월/.exec(x)!)
+      const [y, m] = rows.at(-1)!.slice(1).map(Number)
+      const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+      if (rows.length === 4 && between(from, end) < 357) wrong.push(`${name}: ${from} to ${end}`)
+    }
+    for (const c of coupleCases(24, 48)) {
+      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone } as const
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
+      const input = { ...coupleInput(c), relation: 'lover' }
+      check(await buildCoupleMustTell(input, { ...at, question: wedding }), day, describeCouple(c))
+    }
+    for (const c of sheetCases(24, 614)) {
+      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone } as const
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
+      const note = await buildMustTell(c.person, { ...at, question: '언제 가게를 열면 좋을까요?' })
+      check(note, day, describeCase(c))
+    }
+    expect(wrong).toEqual([])
+    expect(seen).toBeGreaterThan(15)
+  }, 120_000)
+
+  it('a home beside a wedding: weeks to move in after signing, clean or called hard, with both sides', async () => {
+    const wrong: string[] = []
+    const seen = { clean: 0, none: 0, short: 0 }
+    // Every pair twice: as they are, and as if it were half a year later.
+    const days = coupleCases(24, 49).flatMap((c) => [
+      c,
+      { ...c, now: new Date(c.now.getTime() + 180 * DAY) },
+    ])
+    for (const [i, c] of days.entries()) {
+      const input = { ...coupleInput(c), relation: 'lover' }
+      if (input.a.birthTimeUnknown || input.b.birthTimeUnknown) continue
+      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone } as const
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
+      const question =
+        i % 2
+          ? '저희 내년에 결혼해도 될까요? 집은 언제 구하는 게 좋아요?'
+          : 'Should we get married next year? When should we look for a home?'
+      const note = await buildCoupleMustTell(input, { ...at, question, lang: i % 2 ? 'ko' : 'en' })
+      const tables = textOf(await buildCoupleRawTables(input, at))
+      const bad = unfit(tables, ['{A}', '{B}'], 'days')
+      for (const line of lines(note)) {
+        const sign = signOf(line.text)
+        if (!sign) continue
+        const name = `${describeCouple(c)} | ${line.topic}`
+        const m = MOVE.exec(line.text)
+        if (!m) {
+          seen.short++
+          if (!/이사까지 하기에는 날이 모자람|too few weeks/.test(line.text))
+            wrong.push(`${name}: none`)
+          continue
+        }
+        const start = begins(line, day)
+        if (!inTables(tables, ['{A}', '{B}'], start)) continue
+        const [from, through] = [m[3], m[4]]
+        if (between(sign.span[1], from) < 28) wrong.push(`${name}: ${from} right after signing`)
+        if (between(through, start) < 14) wrong.push(`${name}: ${through}, wedding ${start}`)
+        const free = longestFree([plusDays(sign.span[1], 28), plusDays(start, -15)], bad)
+        const touches = bad.some(([a, b]) => a <= through && b >= from)
+        const none = !!(m[1] ?? m[2])
+        const poor = !/도움:|for:/.test(m[5]) && /힘듦:|against:/.test(m[5])
+        if (none !== (free < 14 || poor)) wrong.push(`${name}: none ${none}, free ${free}`)
+        if (free >= 14 && touches) wrong.push(`${name}: bad`)
+        if (free < 14 && !/힘듦:|against:/.test(m[5])) wrong.push(`${name}: nothing hard told`)
+        if (none) seen.none++
+        else seen.clean++
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(seen.clean).toBeGreaterThan(5)
+    expect(seen.none).toBeGreaterThan(0)
+    // The wedding itself is the only change of those two who ask about a wedding alone.
+    expect(await askTwo('저희 내년에 결혼해도 될까요?')).not.toMatch(/이사하기 가장 나은 때/)
+    expect(await askTwo('저희 언제 이사하면 좋을까요?')).not.toMatch(/서명하고 나서/)
+  }, 120_000)
+
+  it('a month that is hard for both people is told once, with both names', async () => {
+    const wrong: string[] = []
+    let seen = 0
+    for (const c of coupleCases(30, 50)) {
+      const input = { ...coupleInput(c), relation: 'lover' }
+      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone } as const
+      const question = '저희 언제 같이 살면 좋을까요?'
+      const note = await buildCoupleMustTell(input, { ...at, question })
+      const tables = textOf(await buildCoupleRawTables(input, at))
+      const months = (who: string) =>
+        block(tables, who, '월운')
+          .filter((x) => /^\d{4}-/.test(x) && DAY_CLASH.test(x.split(' | ').pop()!))
+          .map((x) => rowSpan(x)[0])
+      const both = months('{A}').filter((x) => months('{B}').includes(x))
+      for (const line of lines(note)) {
+        const hard = AHEAD.exec(line.text)?.[1] ?? ''
+        for (const from of both) {
+          const told = new RegExp(`(\\S+) [\\d~·-]*${from}~[\\d~·-]+ 가장 가까운 사람`, 'g')
+          const names = [...hard.matchAll(told)].map((m) => m[1])
+          if (!names.length) continue
+          seen++
+          if (names.join() !== '{A}·{B}') wrong.push(`${describeCouple(c)}: ${from} ${names}`)
+        }
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(seen).toBeGreaterThan(5)
   }, 120_000)
 
   it('an element that comes for the third year is called so', async () => {
@@ -322,6 +474,9 @@ describeRealEphemeris('what a long answer relies on', () => {
       expect(all.length).toBeGreaterThan(15)
       expect(all.filter((x) => /^(?:좋은 때|Good time) \d/.test(x.topic)).length).toBe(2)
       expect(all.filter(isTime).length).toBeGreaterThan(2)
+      // The whole life has their work in it, of both.
+      const work = all.find((x) => /^(?:일과 재능|Work)/.test(x.topic))!
+      expect(work.text).toMatch(/\{A\}[^{]*.*\{B\}/)
       const later = all.find((x) => /^(?:앞으로의 10년들|The ten-year periods)/.test(x.topic))!
       for (const who of ['{A}', '{B}'])
         expect(later.text.split(who).length, later.text).toBeGreaterThan(2)

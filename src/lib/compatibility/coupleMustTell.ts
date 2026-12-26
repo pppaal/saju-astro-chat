@@ -347,7 +347,7 @@ function couplePoints(
       : []),
     cycle,
   ]
-  return { couple, quarrel, wedding, about }
+  return { couple, quarrel, wedding, about, working }
 }
 
 /** 결혼 날을 잡는 사이가 아니면 지금 지나는 계절부터 센다 — 부부, 헤어진 사이, 짝사랑. */
@@ -400,6 +400,8 @@ export async function buildCoupleMustTell(
               ? points.wedding(!ask.noTimes).filter(([topic]) => topic !== 'cycle')
               : []),
             ...points.couple,
+            // 인생 전체를 물었으면 저마다의 일도 — 둘 사이만 말하면 하루의 절반이 빠진다.
+            ...(ask.whole ? [points.working] : []),
           ]
     const hurt = [question, ...earlier].some(isViolent)
     // 돈이나 집을 이어 물으면 끌리는 점보다 살림의 다른 이야기가 먼저다.
