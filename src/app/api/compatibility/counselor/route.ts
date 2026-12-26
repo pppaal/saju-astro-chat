@@ -61,6 +61,7 @@ import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { buildRelationToneBlock, mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
 import { anyUnder18 } from '@/lib/compatibility/minors'
+import { coupleCallerLine } from '@/lib/compatibility/coupleCaller'
 import {
   buildCompatCounselorContext,
   buildCompatCoupleMonthDays,
@@ -541,16 +542,9 @@ export async function POST(req: NextRequest) {
     // 이 cached prefix 안에 들어가서 (a) 유저 간 prompt-cache 공유 불가,
     // (b) 이름 변경시 다음 세션 캐시 무효화. 이제 휘발성 userPrompt
     // prefix 라 차트 데이터만으로 캐시 안정.
-    // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다). 인사로 열라는 줄은
-    // 두지 않는다 — 예전에 매 턴 같은 인사로 열게 했다.
-    // 표에는 묻는 사람도 "소연 님"으로 적혀 있어서, 이름 없이 말하라고 예까지 들지 않으면 답마다 이름이
-    // 스무 번 넘게 나왔다.
+    // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다).
     const callerName = await getUserDisplayName(context.userId)
-    const callerLine = callerName
-      ? lang === 'ko'
-        ? `[호출자(질문자)] ${callerName} — 묻는 사람이고, 지금 마주 앉아 있는 사람이에요. 둘 중 한 사람이면 "${callerName} 님"은 처음 한 번만 부르고, 그다음부터는 앞에 있는 사람에게 말할 때처럼 이름 없이 말해요("${callerName} 님은 먼저 말하는 편"이 아니라 "먼저 말하는 편이시죠"). 표에 적힌 "${callerName} 님"은 모두 이 사람이에요. 상대는 이름에 "님"을 붙이되, 누구 이야기인지 알 수 있으면 자꾸 되풀이하지 않아요. 인사로 열지 않아요.\n\n`
-        : `[Caller] ${callerName} — the asker. Talk only to them. If they are one of the two, they are always "you"; the other always goes by name and is never spoken to. Never open with "Hi".\n\n`
-      : ''
+    const callerLine = callerName ? `${coupleCallerLine(callerName, lang, isLong(form))}\n\n` : ''
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
     const dataNote = buildDataNote(sources, unavailable, lang)

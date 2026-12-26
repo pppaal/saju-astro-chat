@@ -181,7 +181,7 @@ function paragraphs(p: PeopleWords, w: SystemWords, whole: Bilingual): Bilingual
 }
 
 const TWO_PEOPLE = bi(
-  `묻는 사람에게 마주 앉아 말하듯 쓰고 '본인'이라는 말은 빼요. 그 사람 이름은 표에서만 쓰고, 상대는 이름에 '님'을 붙여 불러요.`,
+  `묻는 사람에게 마주 앉아 말하듯 쓰고 '본인'이라는 말은 빼요. 상대는 이름에 '님'을 붙여 불러요.`,
   `Talk only to the person asking, and call the other one by name.`
 )
 /** 한쪽만 — 고르지 않은 쪽의 이름을 부르지 않는다(한 번 부른 낱말이 답에 나왔다). */

@@ -163,6 +163,20 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
     expect(sent).toMatchObject({ maxTokens: 10_000, maxContinuations: 2 })
   }, 30_000)
 
+  // A long answer compares the two on every line: without a name nobody knows whose line it is.
+  it('in Korean both are called by name where they are compared; the short form keeps its own line', async () => {
+    h.asker = 'June'
+    const first = async () =>
+      (await send('우리 내년에 결혼해도 돼?', { lang: 'ko' })).userPrompt.split('\n\n')[0]
+    expect(await first()).toBe(
+      `[호출자(질문자)] June — 묻는 사람이고, 지금 마주 앉아 있는 사람이에요. 표에 적힌 "June 님"은 모두 이 사람이에요. 둘 중 한 사람이면, 이 사람에게만 하는 말에서는 이름을 빼고("먼저 말하는 편이시죠"), 두 사람을 견주거나 누구 이야기인지 헷갈릴 수 있을 때는 둘 다 이름에 "님"을 붙여 말해요("June 님은 먼저 말하는 편이고 …"). 이름 대신 다른 말로 부르지 않고, 높임말은 사람에게만 써요. 상대는 이름에 "님"을 붙여요. 인사로 열지 않아요.`
+    )
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
+    expect(await first()).toBe(
+      `[호출자(질문자)] June — 묻는 사람이고, 지금 마주 앉아 있는 사람이에요. 둘 중 한 사람이면 "June 님"은 처음 한 번만 부르고, 그다음부터는 앞에 있는 사람에게 말할 때처럼 이름 없이 말해요("June 님은 먼저 말하는 편"이 아니라 "먼저 말하는 편이시죠"). 표에 적힌 "June 님"은 모두 이 사람이에요. 상대는 이름에 "님"을 붙이되, 누구 이야기인지 알 수 있으면 자꾸 되풀이하지 않아요. 인사로 열지 않아요.`
+    )
+  }, 30_000)
+
   it('one birth time unknown: the chart of the other one only', async () => {
     const sent = await send('Should we get married next year?', {
       persons: [LEO, { ...JUNE, time: '', timeUnknown: true, relation: 'lover' }],
