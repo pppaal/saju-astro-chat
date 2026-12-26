@@ -305,7 +305,9 @@ export default defineConfig({
         : {}),
     },
     // Test timeouts
-    testTimeout: isPerformance || isDestinyRelease ? 120000 : isE2E ? 60000 : 30000, // 2min for perf/destiny, 1min E2E, 30s default
+    // Measuring coverage makes the tests with the real ephemeris three to six times slower.
+    testTimeout:
+      isPerformance || isDestinyRelease || isCoverageRun ? 120000 : isE2E ? 60000 : 30000, // 2min for perf/destiny/coverage, 1min E2E, 30s default
     hookTimeout: isPerformance || isDestinyRelease ? 120000 : isE2E ? 60000 : 10000, // 2min for perf/destiny, 1min E2E setup
   },
 })

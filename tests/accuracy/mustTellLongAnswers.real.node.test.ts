@@ -218,7 +218,7 @@ describeRealEphemeris('what a long answer relies on', () => {
     expect(seen.none).toBeGreaterThan(5)
     expect(seen.saved).toBeGreaterThan(5)
     expect(seen.papers).toBeGreaterThan(0)
-  }, 240_000)
+  }, 1_200_000)
 
   it('tells every day on which papers are late in the months before a signature', async () => {
     const wrong: string[] = []
@@ -245,7 +245,7 @@ describeRealEphemeris('what a long answer relies on', () => {
     }
     expect(wrong).toEqual([])
     expect(seen).toBeGreaterThan(5)
-  }, 120_000)
+  }, 600_000)
 
   it('the shop of the everyday example: clean weeks near the opening, or an honest word', async () => {
     const note = await ask('내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.')
@@ -279,7 +279,7 @@ describeRealEphemeris('what a long answer relies on', () => {
     // Four weeks at least; more than half of them no longer than two months before it.
     expect(Math.min(...far)).toBeGreaterThanOrEqual(28)
     expect(far.filter((n) => n <= 62).length / far.length).toBeGreaterThan(0.5)
-  }, 120_000)
+  }, 600_000)
 
   it('the first year is the year of the time it recommends', async () => {
     const seen = { better: 0, asked: 0 }
@@ -322,7 +322,7 @@ describeRealEphemeris('what a long answer relies on', () => {
     }
     expect(seen.better).toBeGreaterThan(5)
     expect(seen.asked).toBeGreaterThan(5)
-  }, 120_000)
+  }, 600_000)
 
   it('the first year begins on the first usable day and lasts twelve months', async () => {
     const wedding = '저희 내년에 결혼해도 될까요? 집은 언제 구하는 게 좋아요?'
@@ -367,7 +367,7 @@ describeRealEphemeris('what a long answer relies on', () => {
     }
     expect(wrong).toEqual([])
     expect(seen).toBeGreaterThan(15)
-  }, 120_000)
+  }, 600_000)
 
   it('a home beside a wedding: weeks to move in after signing, clean or called hard, with both sides', async () => {
     const wrong: string[] = []
@@ -422,7 +422,7 @@ describeRealEphemeris('what a long answer relies on', () => {
     // The wedding itself is the only change of those two who ask about a wedding alone.
     expect(await askTwo('저희 내년에 결혼해도 될까요?')).not.toMatch(/이사하기 가장 나은 때/)
     expect(await askTwo('저희 언제 이사하면 좋을까요?')).not.toMatch(/서명하고 나서/)
-  }, 120_000)
+  }, 600_000)
 
   it('a month that is hard for both people is told once, with both names', async () => {
     const wrong: string[] = []
@@ -451,7 +451,7 @@ describeRealEphemeris('what a long answer relies on', () => {
     }
     expect(wrong).toEqual([])
     expect(seen).toBeGreaterThan(5)
-  }, 120_000)
+  }, 600_000)
 
   it('an element that comes for the third year is called so', async () => {
     const ko = await ask('내년 여름에 제 가게를 열어도 될까요?')
@@ -557,7 +557,7 @@ describeRealEphemeris('what a long answer relies on', () => {
       askTwo
     )
     expect(thin).toEqual([])
-  }, 120_000)
+  }, 600_000)
 
   it('"when" always gets a time, even when every good time was told before', async () => {
     const asked = [
@@ -580,7 +580,7 @@ describeRealEphemeris('what a long answer relies on', () => {
       const note = await askTwo(wed[i - 1], { earlier: wed.slice(0, i - 1) })
       expect(topics(note).join(), wed[i - 1]).toMatch(/좋은 때|그나마 나은 때/)
     }
-  }, 60_000)
+  }, 300_000)
 
   it('money, a home and children between two people: their own topic first, and no day for children', async () => {
     const first = async (question: string) =>

@@ -346,7 +346,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
       expect(sign.out.map((d) => [d.ymd, d.who])).toContainEqual(['2027-05-24', ['{A}']])
       expect(move.out.length).toBeGreaterThan(1)
     }
-  }, 60_000)
+  }, 300_000)
 
   it('a leave-out day has letters against exactly the people it names, a day to pick against nobody', async () => {
     const wrong: string[] = []
@@ -389,7 +389,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
     expect(seen.weeks).toBeGreaterThan(60)
     expect(seen.out).toBeGreaterThan(200)
     expect(seen.pick).toBeGreaterThan(60)
-  }, 300_000)
+  }, 1_500_000)
 
   it('no day to pick is a day the live calendar of the same person calls hard', async () => {
     const wrong: string[] = []
@@ -415,7 +415,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
     expect(wrong).toEqual([])
     expect(seen.solo).toBeGreaterThan(30)
     expect(seen.couple).toBeGreaterThan(15)
-  }, 300_000)
+  }, 1_500_000)
 
   it('weeks without a day to pick say so, and "no day fits" is true', async () => {
     const wrong: string[] = []
@@ -464,7 +464,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
     const [week] = weeksOf(known.note)
     expect(week.spans).toEqual([['2027-10-01', '2027-10-07']])
     expect(week.text).toMatch(/\| no day fits both of them, say so and name only the weeks/)
-  }, 300_000)
+  }, 1_500_000)
 
   it('weeks say that not all days were looked at when the calendar cannot be counted', async () => {
     const broken = vi.spyOn(LiveDays.prototype, 'count').mockRejectedValue(new Error('no calendar'))
@@ -478,7 +478,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
     } finally {
       broken.mockRestore()
     }
-  }, 60_000)
+  }, 300_000)
 
   it('a move is on a weekend and a signature on a working day, and on another day only when none is free', async () => {
     const wrong: string[] = []
@@ -503,7 +503,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
     expect(wrong).toEqual([])
     expect(seen.wished).toBeGreaterThan(20)
     expect(seen.wished).toBeGreaterThan(3 * seen.other)
-  }, 300_000)
+  }, 1_500_000)
 
   it('names no single day where no weeks are named, and none from letters when only the sky is asked', async () => {
     const day =
@@ -521,7 +521,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
     expect(sky).not.toMatch(day)
     expect(weeksOf(letters).length).toBeGreaterThan(0)
     for (const w of weeksOf(letters)) expect(w.out.length, w.text).toBeGreaterThan(0)
-  }, 60_000)
+  }, 300_000)
 
   it('says the same every time, and a follow-up gets the days of its own weeks', async () => {
     const twice = [await askOne(owner, SOLO[0]), await askOne(owner, SOLO[0])]
@@ -533,7 +533,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
       earlier: [SOLO[0]],
     })
     for (const w of weeksOf(next)) expect(w.pick.length + w.none.length).toBeGreaterThan(0)
-  }, 60_000)
+  }, 300_000)
 })
 
 describeRealEphemeris('the hard side of the first year and of a time told in one line', () => {
@@ -552,7 +552,7 @@ describeRealEphemeris('the hard side of the first year and of a time told in one
       // Her own hard March stays.
       expect(minus).toMatch(/\{A\} 2028-03-05~2028-04-03 /)
     }
-  }, 60_000)
+  }, 300_000)
 
   it('no quarter names a good month and hides that it is hard for the other one', async () => {
     const wrong: string[] = []
@@ -594,7 +594,7 @@ describeRealEphemeris('the hard side of the first year and of a time told in one
     }
     expect(wrong).toEqual([])
     expect(seen).toBeGreaterThan(8)
-  }, 300_000)
+  }, 1_500_000)
 
   it('a time told in one line names every month of it that is hard', async () => {
     const note = await askOne(maker, 'What am I actually good at, and what work fits me?')
@@ -602,5 +602,5 @@ describeRealEphemeris('the hard side of the first year and of a time told in one
     const hard = /hard inside it: ([^/]+)/.exec(spring.text)![1]
     expect(hard).toMatch(/2027-04-04~2027-05-04 .*\(day 辰 punishment\)/)
     expect(hard).toMatch(/2027-05-05~2027-05-31 .* at work .*\(month 寅 punishment\)/)
-  }, 60_000)
+  }, 300_000)
 })

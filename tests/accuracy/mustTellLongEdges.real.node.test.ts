@@ -72,7 +72,7 @@ describeRealEphemeris('the edges of a long answer', () => {
       if (lines(two).length < 10) empty.push(`${year}, two people`)
     }
     expect(empty).toEqual([])
-  }, 180_000)
+  }, 900_000)
 
   it('names the year they ask about, also when it is later than the days are counted for', async () => {
     const all = lines(await ask('2031년에 이직해도 될까요?'))
@@ -110,7 +110,7 @@ describeRealEphemeris('the edges of a long answer', () => {
         }
       }
     expect(late).toEqual([])
-  }, 120_000)
+  }, 600_000)
 
   it('a good time says which month inside it is hard when no days can be picked in it', async () => {
     const silent: string[] = []
@@ -152,7 +152,7 @@ describeRealEphemeris('the edges of a long answer', () => {
     }
     expect(silent).toEqual([])
     expect(seen.told).toBeGreaterThan(10)
-  }, 120_000)
+  }, 600_000)
 
   it('asked for the hard time it names that time first, also when it was named before', async () => {
     const care = /^(?:조심할 때|Time to be careful)$/
@@ -243,5 +243,5 @@ describeRealEphemeris('the edges of a long answer', () => {
       )
     expect(wrong).toEqual([])
     expect(seen.least).toBeGreaterThan(3)
-  }, 180_000)
+  }, 900_000)
 })
