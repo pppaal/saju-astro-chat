@@ -2,7 +2,7 @@
  * 고른 동안의 하루하루 — 동안은 느린 행성과 달로만 고르므로 그 안의 어느 날은 일진이 일지와 부딪힌다. 말해 주지 않으면 답이 두
  * 사람 모두에게 부딪히는 일요일에 결혼하라고 한다. 동안마다 뺄 날 몇(일진의 지지가 일지와 충, 형, 파)과 누구의 날인지, 고를 날
  * 두셋을 적는다. 고를 날은 아무의 뺄 날도 아니고 일간과도 부딪히지 않고, 그 사람의 달력(liveDays.ts)도 힘들다고 하지 않는
- * 날이다. 순수.
+ * 날이다. 고를 날이 없는 동안은 없다고 적는다 — 말이 없으면 답이 스스로 하루를 고른다. 순수.
  */
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
 import type { DayRange } from '@/lib/destiny/askedSpan'
@@ -82,8 +82,15 @@ const daysOut = (days: readonly Day[], { helped }: NamedSpan): Day[] =>
         byDay(a, b)
     )
 
-/** 고를 날 — 고를 수 있는 날이 가장 많은 달 하나를 달력에 묻고, 누구의 달력에서도 힘들지 않은 날만. 다른 요일은 없을 때만. */
-function daysToPick(people: readonly TellPerson[], days: readonly Day[], span: NamedSpan): Day[] {
+/**
+ * 고를 날 — 고를 수 있는 날이 가장 많은 달부터 달력에 묻고, 누구의 달력에서도 힘들지 않은 날만. 다른 요일은 없을 때만.
+ * [] = 맞는 날이 하루도 없음, null = 세지 않은 달이 있어 모름.
+ */
+function daysToPick(
+  people: readonly TellPerson[],
+  days: readonly Day[],
+  span: NamedSpan
+): Day[] | null {
   const { today } = people[0].view
   const open = days.filter(
     ({ ymd, open: free }) =>
@@ -95,21 +102,24 @@ function daysToPick(people: readonly TellPerson[], days: readonly Day[], span: N
   const monthOf = ({ ymd }: Day) => ymd.slice(0, 7)
   const count = (xs: readonly Day[], ym: string) => xs.filter((d) => monthOf(d) === ym).length
   const wished = open.filter((d) => d.first)
-  const [ym] = [...new Set(open.map(monthOf))].sort(
+  const months = [...new Set(open.map(monthOf))].sort(
     (a, b) =>
       count(wished, b) - count(wished, a) || count(open, b) - count(open, a) || a.localeCompare(b)
   )
-  if (!ym) return []
-  const calendars = people.map((p) => p.live?.month(ym, span.turn) ?? null)
-  const good = open.flatMap((d) => {
-    const tones = calendars.map((x) => x?.get(d.ymd))
-    if (tones.some((tone) => !tone || tone === 'caution')) return []
-    const helps = tones.filter((tone) => tone === 'positive').length
-    return [{ ...d, result: helps + d.letters + Number(span.helped.has(d.ymd)) }]
-  })
-  const best = good.sort((a, b) => b.result - a.result || byDay(a, b))
-  const [first, other] = [true, false].map((x) => best.filter((d) => d.first === x))
-  return (first.length ? first : other).slice(0, MOST.pick)
+  for (const ym of months) {
+    const calendars = people.map((p) => p.live?.month(ym, span.turn) ?? null)
+    if (calendars.some((x) => !x)) return null
+    const good = open.flatMap((d) => {
+      const tones = calendars.map((x) => x?.get(d.ymd))
+      if (tones.some((tone) => !tone || tone === 'caution')) return []
+      const helps = tones.filter((tone) => tone === 'positive').length
+      return [{ ...d, result: helps + d.letters + Number(span.helped.has(d.ymd)) }]
+    })
+    const best = good.sort((a, b) => b.result - a.result || byDay(a, b))
+    const [first, other] = [true, false].map((x) => best.filter((d) => d.first === x))
+    if (best.length) return (first.length ? first : other).slice(0, MOST.pick)
+  }
+  return []
 }
 
 /** '8월 10일, 22일(일), 9월 3일' — 달은 바뀔 때만. 요일은 주말만, every 면 다. */
@@ -139,7 +149,21 @@ function ownersText(people: readonly TellPerson[], days: readonly Day[], lang: S
     .join('; ')
 }
 
-/** 이 동안들의 뺄 날과 고를 날 — 둘 다 없거나 사주를 보지 않는 답이면 ''. */
+/** 고를 날이 없는 까닭 — 맞는 날이 없거나, 날을 다 세지는 않았거나. */
+const noPickText = (counted: boolean, two: boolean, lang: SheetLang): string =>
+  !counted
+    ? L(
+        lang,
+        'the days are not all checked, name only the weeks',
+        '하루하루를 다 세지는 않음, 주 단위로만 말하기'
+      )
+    : L(
+        lang,
+        `no day fits${two ? ' both of them' : ''}, say so and name only the weeks`,
+        `${two ? '두 사람 모두에게 ' : ''}맞는 날은 없음, 그렇게 말하고 주 단위로만 말하기`
+      )
+
+/** 이 동안들의 뺄 날과 고를 날, 고를 날이 없는 동안은 그 까닭 — 동안이 없거나 사주를 보지 않는 답이면 ''. */
 export function singleDays(
   people: readonly TellPerson[],
   spans: readonly NamedSpan[],
@@ -149,16 +173,25 @@ export function singleDays(
   if (people.some((p) => !p.view.saju)) return ''
   const each = spans.map((span) => {
     const days = daysOf(span).map((ymd) => dayOf(people, ymd, first))
-    return { out: daysOut(days, span), pick: daysToPick(people, days, span) }
+    return { span, out: daysOut(days, span), pick: daysToPick(people, days, span) }
   })
   const out = each.flatMap((x) => x.out.slice(0, MOST.out))
-  const pick = each.flatMap((x) => x.pick)
+  const pick = each.flatMap((x) => x.pick ?? [])
+  const without = [true, false].map((counted) => {
+    const these = each.filter((x) => (counted ? x.pick?.length === 0 : !x.pick))
+    if (!these.length) return ''
+    // 한 줄의 동안이 다 그러면 어느 동안인지는 적지 않는다.
+    const which = these.map(({ span }) => `${span.from}~${span.through}`).join(', ')
+    const name = these.length < each.length ? `${which}: ` : ''
+    return name + noPickText(counted, people.length > 1, lang)
+  })
   const more = each.some((x) => x.out.length > MOST.out) ? L(lang, ', among others', ' 등') : ''
   return [
     out.length
       ? `${L(lang, 'days to leave out (day letters against them)', '일진이 맞지 않아 뺄 날')}: ${ownersText(people, out, lang)}${more}`
       : '',
     pick.length ? `${L(lang, 'days to pick', '고를 날')}: ${datesText(pick, true, lang)}` : '',
+    ...without,
   ]
     .filter(Boolean)
     .join(' | ')

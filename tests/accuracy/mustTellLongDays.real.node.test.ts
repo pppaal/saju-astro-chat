@@ -3,7 +3,8 @@
  * from the text of the list. The weeks are chosen from the slow planets and the months, so a day in them can
  * still have letters that clash with, punish or break the day branch of the person who asks. Such days are
  * named with their owner, and a day to pick has nothing against anybody: not in its letters, and not in the
- * live calendar of either person, which is asked here the way the calendar page asks it.
+ * live calendar of either person, which is asked here the way the calendar page asks it. Weeks without a day
+ * to pick say why: no day in them fits, or not all of their days were looked at.
  * Beside that: a hard month next to the good one in the first year, and every hard month of a time told in
  * one line. The relations of the branches are written here and not taken from the code.
  *
@@ -26,6 +27,7 @@ const { buildMustTell } = await import('@/lib/destiny/mustTell')
 const { buildCoupleMustTell } = await import('@/lib/compatibility/coupleMustTell')
 const { collectSajuFacts } = await import('@/lib/destiny/sajuFacts')
 const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthServer')
+const { LiveDays } = await import('@/lib/destiny/mustTell/liveDays')
 type SheetPerson = import('@/lib/destiny/sheetRows').SheetPerson
 type Lang = 'ko' | 'en'
 
@@ -56,6 +58,17 @@ const pair = {
   a: born('1992-06-14', '08:40', 'female', [37.4563, 126.7052, 'Asia/Seoul']),
   b: born('1989-11-03', '21:15', 'male', [35.8714, 128.6014, 'Asia/Seoul']),
   relation: 'lover',
+}
+/** One week in autumn is all that is left for these two, and no day of it fits both. */
+const older = {
+  a: born('1998-07-03', '06:07', 'male', [52.52, 13.4, 'Europe/Berlin']),
+  b: born('1967-05-28', '00:35', 'male', [51.51, -0.13, 'Europe/London']),
+  relation: 'lover',
+}
+const OLDER_ASK = {
+  now: new Date('2026-12-31T05:08:00Z'),
+  viewerTimeZone: 'America/Chicago',
+  lang: 'en' as const,
 }
 const owner = born('1985-05-09', '13:20', 'female', [37.2636, 127.0286, 'Asia/Seoul'])
 const maker = born('1990-03-04', '09:50', 'male', [45.5152, -122.6784, 'America/Los_Angeles'])
@@ -130,6 +143,9 @@ function liveMarks(p: SheetPerson, ym: string, dayZone: string, now: Date) {
 const OUT = /(?:일진이 맞지 않아 뺄 날|days to leave out \(day letters against them\)): ([^/|]+)/
 const PICK = /(?:고를 날|days to pick): ([^/|]+)/
 const SPAN = /(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)/
+/** Why weeks have no day to pick, with the weeks in front of it when others of the same line have one. */
+const NO_PICK =
+  /(?<=^|\| )((?:\d{4}-\d\d-\d\d~\d{4}-\d\d-\d\d(?:, |: ))*)(?:(하루하루를 다 세지는 않음|the days are not all checked)|(?:두 사람 모두에게 )?맞는 날은 없음|no day fits(?: both of them)?)[^/|]*(?:주 단위로만 말하기|name only the weeks)/g
 const MONTHS =
   'January February March April May June July August September October November December'.split(' ')
 const WEEKDAYS = {
@@ -150,6 +166,8 @@ interface Weeks {
   /** Not every such day of the weeks is named. */
   cut: boolean
   pick: Named[]
+  /** The weeks that say they have no day to pick, and why. */
+  none: Array<{ span: [string, string]; why: 'nothing fits' | 'not all checked' }>
   text: string
 }
 /** '{A}·{B} 8월 10일, 22일(일); {A} 8월 28일(토)' with the year of the span it lies in. */
@@ -190,7 +208,11 @@ const weeksOf = (note: string): Weeks[] =>
           : null
       if (!usable && !own) return []
       const next = parts[i + 1] ?? ''
-      const days = own ? part : OUT.test(next) || PICK.test(next) ? next : ''
+      const days = own
+        ? part
+        : [OUT, PICK].some((x) => x.test(next)) || next.match(NO_PICK)
+          ? next
+          : ''
       const spans = (usable ?? SPAN.exec(part)![0])
         .split(', ')
         .map((x) => SPAN.exec(x)!.slice(1, 3) as [string, string])
@@ -204,6 +226,12 @@ const weeksOf = (note: string): Weeks[] =>
           out: bare ? daysIn(bare, spans) : [],
           cut: bare !== said,
           pick: PICK.test(days) ? daysIn(PICK.exec(days)![1].trim(), spans) : [],
+          none: [...days.matchAll(NO_PICK)].flatMap(([, named, unchecked]) =>
+            (named ? spans.filter((x) => named.includes(x.join('~'))) : spans).map((span) => ({
+              span,
+              why: unchecked ? ('not all checked' as const) : ('nothing fits' as const),
+            }))
+          ),
           text: `${topic}: ${part} / ${days}`,
         },
       ]
@@ -220,6 +248,18 @@ interface Asked {
   now: Date
   lang: Lang
   label: string
+}
+/** Nothing in the letters of the day and nothing in the calendar of anybody is against it. */
+async function isFree({ people, zone, now }: Asked, ymd: string): Promise<boolean> {
+  const free = await Promise.all(
+    people.map(async ([, p]) => {
+      const { stem, branch } = dayPillar(p)
+      const mark = (await liveMarks(p, ymd.slice(0, 7), zone, now)).get(ymd)
+      const letters = isAgainst(branchOf(ymd), branch) || stemsClash(stemOf(ymd), stem)
+      return !letters && mark !== 'easy'
+    })
+  )
+  return free.every(Boolean)
 }
 const SOLO: string[] = [
   '내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.',
@@ -377,6 +417,69 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
     expect(seen.couple).toBeGreaterThan(15)
   }, 300_000)
 
+  it('weeks without a day to pick say so, and "no day fits" is true', async () => {
+    const wrong: string[] = []
+    const seen = { 'nothing fits': 0, 'not all checked': 0, picked: 0 }
+    const known: Asked = {
+      people: [
+        ['{A}', older.a],
+        ['{B}', older.b],
+      ],
+      note: await buildCoupleMustTell(older, { ...LONG, ...OLDER_ASK, question: COUPLE[1] }),
+      zone: OLDER_ASK.viewerTimeZone,
+      now: OLDER_ASK.now,
+      lang: 'en',
+      label: 'older',
+    }
+    for (const x of [known, ...(await asked())])
+      for (const w of weeksOf(x.note)) {
+        const tell = (what: string) => wrong.push(`${what} | ${x.label} | ${w.text}`)
+        for (const span of w.spans) {
+          const [a, b] = span
+          const picked = w.pick.some((d) => a <= d.ymd && d.ymd <= b)
+          const said = w.none.filter((n) => n.span.join() === span.join())
+          if (picked) seen.picked++
+          for (const { why } of said) seen[why]++
+          if (said.length !== Number(!picked)) tell(`${a}~${b} says it ${said.length} times`)
+          if (said[0]?.why !== 'nothing fits') continue
+          // The days around a hard exact day do not fit either: two weeks for papers, else one.
+          const hard = /(?:힘듦|against): ([^|]+)/.exec(w.text)?.[1] ?? ''
+          const near = [...hard.matchAll(/(?<!~)\d{4}-\d\d-\d\d(?!~)/g)].map(([d]) => d)
+          const apart = w.use === 'sign' ? 14 : 7
+          for (const ymd of eachDay([span])) {
+            if (
+              ymd <= x.now.toISOString().slice(0, 10) ||
+              /-(?:12-24|12-25|12-31|01-01)$/.test(ymd)
+            )
+              continue
+            if (near.some((d) => Math.abs(daysFrom(d, ymd)) <= apart)) continue
+            if (await isFree(x, ymd)) tell(`${ymd} fits`)
+          }
+        }
+      }
+    expect(wrong).toEqual([])
+    expect(seen['nothing fits']).toBeGreaterThan(0)
+    expect(seen['not all checked']).toBeGreaterThan(5)
+    expect(seen.picked).toBeGreaterThan(40)
+    const [week] = weeksOf(known.note)
+    expect(week.spans).toEqual([['2027-10-01', '2027-10-07']])
+    expect(week.text).toMatch(/\| no day fits both of them, say so and name only the weeks/)
+  }, 300_000)
+
+  it('weeks say that not all days were looked at when the calendar cannot be counted', async () => {
+    const broken = vi.spyOn(LiveDays.prototype, 'count').mockRejectedValue(new Error('no calendar'))
+    try {
+      const all = weeksOf(await askOne(owner, SOLO[0]))
+      expect(all.length).toBeGreaterThan(1)
+      for (const w of all) {
+        expect(w.pick, w.text).toEqual([])
+        expect(w.none.map((n) => n.why)).toEqual(w.spans.map(() => 'not all checked'))
+      }
+    } finally {
+      broken.mockRestore()
+    }
+  }, 60_000)
+
   it('a move is on a weekend and a signature on a working day, and on another day only when none is free', async () => {
     const wrong: string[] = []
     const seen = { wished: 0, other: 0 }
@@ -392,19 +495,8 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
         for (const ymd of eachDay(w.spans).filter(
           (d) => isWished(d) && d.startsWith(w.pick[0].ymd.slice(0, 7))
         )) {
-          const free = await Promise.all(
-            x.people.map(async ([, p]) => {
-              const { stem, branch } = dayPillar(p)
-              const mark = (await liveMarks(p, ymd.slice(0, 7), x.zone, x.now)).get(ymd)
-              return (
-                !isAgainst(branchOf(ymd), branch) &&
-                !stemsClash(stemOf(ymd), stem) &&
-                mark !== 'easy'
-              )
-            })
-          )
           // The week around a hard exact day is left out as well, and such days are in the text.
-          if (free.every(Boolean) && !near.some((d) => Math.abs(daysFrom(d, ymd)) <= 7))
+          if ((await isFree(x, ymd)) && !near.some((d) => Math.abs(daysFrom(d, ymd)) <= 7))
             wrong.push(`${ymd} is free | ${x.label} | ${w.text}`)
         }
       }
@@ -414,7 +506,8 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
   }, 300_000)
 
   it('names no single day where no weeks are named, and none from letters when only the sky is asked', async () => {
-    const day = /뺄 날|고를 날|days to (?:leave out|pick)/
+    const day =
+      /뺄 날|고를 날|맞는 날|하루하루|days to (?:leave out|pick)|no day fits|days are not all/
     const unknown = { ...owner, birthTimeUnknown: true }
     expect(await askOne(unknown, SOLO[0])).not.toMatch(day)
     expect(await askOne(owner, '언제 돈이 좀 모일까요?')).not.toMatch(day)
@@ -439,7 +532,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
       question: '그럼 직원은 언제 뽑아요?',
       earlier: [SOLO[0]],
     })
-    for (const w of weeksOf(next)) expect(w.out.length + w.pick.length).toBeGreaterThan(0)
+    for (const w of weeksOf(next)) expect(w.pick.length + w.none.length).toBeGreaterThan(0)
   }, 60_000)
 })
 
