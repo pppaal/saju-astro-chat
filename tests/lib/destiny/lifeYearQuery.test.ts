@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
+  ASKS_WHEN,
   askedYearView,
   mentionedMonths,
   mentionedYears,
@@ -1065,5 +1066,19 @@ describe('yearsAskedFor — the years a question names, this year only when it i
     ['언제 결혼해요?', []],
   ])('%s → %j', (text, years) => {
     expect(yearsAskedFor(text, { birthYear: BIRTH, currentYear: NOW })).toEqual(years)
+  })
+})
+
+describe('ASKS_WHEN — a question about when, with or without a question mark', () => {
+  it.each(['when', 'ok when', 'and when...', 'when tho', 'when please', 'When?'])('%s', (text) =>
+    expect(ASKS_WHEN.test(text)).toBe(true)
+  )
+  it.each(['call me when he comes back', 'I feel better when I walk'])('not: %s', (text) =>
+    expect(ASKS_WHEN.test(text)).toBe(false)
+  )
+  it('the year after the one asked about just before', () => {
+    const opts = { birthYear: BIRTH, currentYear: NOW }
+    expect(yearsAskedFor('그 다음 해는?', { ...opts, last: 2028 })).toEqual([2029])
+    expect(yearsAskedFor('그 다음 해는?', opts)).toEqual([])
   })
 })
