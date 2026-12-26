@@ -149,11 +149,16 @@ const dayText = (ymd: string, form: DayForm, lang: SheetLang): string =>
       ? monthText(ymd, lang)
       : L(lang, `around ${monthText(ymd, lang)}`, `${monthText(ymd, lang)}쯤`)
 
-/** '말과 서류가 커지고 도움을 받음(목성 삼각 수성)' — 뜻, 그리고 지나는 행성, 각, 태어난 자리. */
-function contactSays(h: ExactHit, lang: SheetLang): string {
+/** 각의 뜻과 차트 이름 — 지나는 행성, 각, 태어난 자리. */
+function contactParts(h: ExactHit, lang: SheetLang): { plain: string; chart: string } {
   const chart = `${bodyName(h.body, lang)} ${plainAspect(h.aspect, lang)} ${bodyName(h.target, lang)}`
   const side = sideOf(h)
   const plain = side === 'other' ? '' : contactPlain({ ...h, easy: side === 'soft' }, lang)
+  return { plain, chart }
+}
+/** '말과 서류가 커지고 도움을 받음(목성 삼각 수성)' */
+function contactSays(h: ExactHit, lang: SheetLang): string {
+  const { plain, chart } = contactParts(h, lang)
   return meant(plain, chart, lang)
 }
 const contactText = (h: ExactHit, form: DayForm, lang: SheetLang): string =>
@@ -375,7 +380,7 @@ function together(xs: readonly Sided[], lang: SheetLang): Sided[] {
     const who = `${[...new Set(all.map((x) => x.who.trim()))].join('·')} `
     const what = who + all.map((x) => x.what).join(' ')
     const rank = Math.min(...all.map((x) => x.rank))
-    return { ...all[0], who, what, rank, says: parts.join('·'), plain: undefined, month: undefined }
+    return { ...all[0], who, what, rank, says: parts.join('·'), plain: undefined }
   }
   return rows.flatMap((x) => {
     const all = months.find((ys) => ys.includes(x))
@@ -770,6 +775,70 @@ const STEPS = 4
 const FIRST_WEEK = 7
 /** 새로 시작하는 일의 때들. */
 const STARTS: ReadonlySet<TimesTopic> = new Set(['work', 'money', 'moving', 'wedding', 'study'])
+const sharedDays = (x: DayRange, y: DayRange): DayRange => ({
+  from: x.from > y.from ? x.from : y.from,
+  through: x.through < y.through ? x.through : y.through,
+})
+/** 힘든 각이 정확한 날들 — 한 날이 두 사람에게 다 힘들면 두 이름으로 한 번(together). */
+const exactHard = (people: readonly TellPerson[], span: DayRange, lang: SheetLang): Sided[] =>
+  together(
+    people.flatMap((p) =>
+      hitsIn(p, span)
+        .filter((h) => sideOf(h) === 'hard')
+        .map((h): Sided => {
+          const who = nameOf(p)
+          const says = contactSays(h, lang)
+          const own = { from: h.ymd, through: h.ymd, when: h.ymd, month: h.ymd }
+          return {
+            ...own,
+            ...contactParts(h, lang),
+            rank: 2,
+            who,
+            what: `${who}${h.body} ${h.target}`,
+            says,
+          }
+        })
+    ),
+    lang
+  )
+/**
+ * 두 사람의 석 달에서 도움 되는 달을 말할 때 빠뜨리면 안 되는 것 — 그 달에 걸린 두 사람의 힘든 달, 아직 힘든 달을 말하지 않은
+ * 사람의 것 하나, 두 사람에게 함께 힘든 날 다, 그 달 안에 저마다 힘든 날 하나. 한 사람에게 좋은 4월만 적으면 답이 다른 사람에게
+ * 힘든 4월을 권한다.
+ */
+function besideGood(
+  people: readonly TellPerson[],
+  quarter: DayRange,
+  { good, hard, minus }: Record<'good' | 'hard' | 'minus', readonly Sided[]>,
+  lang: SheetLang
+): Sided[] {
+  if (people.length < 2 || !good.length) return []
+  const namesOf = (x: Sided) => x.who.trim().split('·')
+  const months = minus.filter((y) => y.month && !hard.includes(y))
+  const near = months.filter((y) => good.some((x) => lasts(sharedDays(x, y), HALF_MONTH)))
+  const named = new Set([...hard, ...near].filter((y) => y.month).flatMap(namesOf))
+  const others = people.flatMap((p) =>
+    named.has(p.name)
+      ? []
+      : few(
+          months.filter((y) => namesOf(y).includes(p.name)),
+          1
+        )
+  )
+  const days = exactHard(people, quarter, lang).filter((y) => !hard.some((x) => x.what === y.what))
+  const both = days.filter((y) => namesOf(y).length > 1)
+  const own = people.flatMap((p) => {
+    const inGood = days.filter((y) => good.some((x) => x.from <= y.from && y.from <= x.through))
+    return both.some((y) => inGood.includes(y))
+      ? []
+      : few(
+          inGood.filter((y) => namesOf(y)[0] === p.name),
+          1
+        )
+  })
+  return [...new Set([...near, ...others, ...both, ...own])]
+}
+
 /** 시작하는 날부터 한 해를 석 달씩, 저마다 도움 되는 것 하나와 힘든 것 하나. 정확한 날을 센 세 해 안에서만. */
 export function firstYear(
   people: readonly TellPerson[],
@@ -799,8 +868,10 @@ export function firstYear(
     const other = minus.filter((y) =>
       good.every((x) => (clear.length ? y.from !== x.from : sameDays(x, y)))
     )
-    const hard = few(other.length ? other : minus, 1, said)
-    ;[...good, ...hard].forEach((x) => said.add(x.what))
+    const first = few(other.length ? other : minus, 1, said)
+    const beside = besideGood(people, { from, through }, { good, hard: first, minus }, lang)
+    const hard = [...first, ...beside].sort((a, b) => a.from.localeCompare(b.from))
+    ;[...good, ...first].forEach((x) => said.add(x.what))
     const [one, two] = [good, hard].map((xs) => xs.map(sidedText))
     const name = `${monthText(from, lang)}~${monthText(through, lang)}`
     return one.length || two.length ? sidesRow({ plus: one, minus: two }, name, lang) : ''
@@ -853,11 +924,15 @@ const usableOf = (
 /** 시작할 수 있는 첫날 — 고른 때의 첫날이 부딪히는 달이면 쓸 수 있는 동안의 첫날이다. 첫해도 그 앞 넉 달도 여기서 센다. */
 const beginning = (usable: readonly Usable[], first: string): string => usable[0]?.from ?? first
 
-/** 때 하나의 줄에 적는 그 안의 힘든 때 — 한 줄로만 말하는 때면 하나. */
+/** 때 하나의 줄에 적는 그 안의 힘든 때 — 한 줄로만 말하는 때면 하나. 그 밖의 달에도 있으면 달마다 하나씩 더. */
 const HARD_INSIDE = { full: 3, light: 1 }
+/** 가운데 날이 든 달 — 4월 4일부터 5월 4일까지는 4월이다. */
+const monthOfSpan = ({ from, through }: DayRange): string =>
+  addDaysYmd(from, Math.floor(daysBetween(from, through) / 2)).slice(0, 7)
 /**
  * 쓸 수 있는 동안을 고르지 못하는 때 — 태어난 시간을 모르거나, 사주만 보거나, 한 줄로만 말하는 때 — 의 그 안에서 힘든 달과
- * 날. 이것이 없으면 '좋은 때'라고 한 석 달 가운데 부딪히는 한 달을 답이 말하지 않는다.
+ * 날. 이것이 없으면 '좋은 때'라고 한 석 달 가운데 부딪히는 한 달을 답이 말하지 않는다. 힘든 데가 있는 달은 다 부른다 — 4월만
+ * 적으면 답이 4월에 정하고 5월에 서명하라고 하면서 5월의 부딪힘은 말하지 않는다.
  */
 function hardInside(
   people: readonly TellPerson[],
@@ -868,7 +943,14 @@ function hardInside(
 ): string {
   const form = plain && people.every((p) => !p.view.person.birthTimeUnknown) ? 'month' : null
   const { minus } = sidesIn(people, span, matter, form, lang, { all: true, least: HALF_MONTH })
-  const hard = grouped(few(together(minus, lang), most), lang)
+  const rows = together(minus, lang)
+  const first = few(rows, most)
+  const told = new Set(first.map(monthOfSpan))
+  const others = gather(
+    rows.filter((x) => !told.has(monthOfSpan(x))),
+    monthOfSpan
+  ).flatMap((xs) => few(xs, 1))
+  const hard = grouped(few([...first, ...others], Infinity), lang)
   return hard.length ? `${L(lang, 'hard inside it', '그 안에서 힘든 때')}: ${hard.join(', ')}` : ''
 }
 
