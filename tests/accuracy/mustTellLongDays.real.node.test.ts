@@ -5,8 +5,7 @@
  * named with their owner, and a day to pick has nothing against anybody: not in its letters, and not in the
  * live calendar of either person, which is asked here the way the calendar page asks it. Weeks without a day
  * to pick say why: no day in them fits, or not all of their days were looked at.
- * Beside that: a hard month next to the good one in the first year, and every hard month of a time told in
- * one line. The relations of the branches are written here and not taken from the code.
+ * Beside that: every hard month of a time told in one line. The relations of the branches are written here and not taken from the code.
  *
  * @vitest-environment node
  */
@@ -74,7 +73,7 @@ const owner = born('1985-05-09', '13:20', 'female', [37.2636, 127.0286, 'Asia/Se
 const maker = born('1990-03-04', '09:50', 'male', [45.5152, -122.6784, 'America/Los_Angeles'])
 const langOf = (question: string): Lang => (/[가-힣]/.test(question) ? 'ko' : 'en')
 const list = (note: string) =>
-  linesOf(note.slice(Math.max(0, note.search(/\[(?:빠지면|Must not)/))))
+  linesOf(note.slice(Math.max(0, note.search(/\[(?:이 질문에|Facts for)/))))
 
 // ─── the letters of a day ─────────────────────────────────────────────────────────────
 
@@ -536,66 +535,7 @@ describeRealEphemeris('the single days inside the weeks a long answer names', ()
   }, 1_800_000)
 })
 
-describeRealEphemeris('the hard side of the first year and of a time told in one line', () => {
-  const FIRST = /^(?:시작하고 나서 첫해|The first year after they start)/
-
-  it('names his hard April beside her good one, and the day that is hard for both', async () => {
-    for (const question of [COUPLE[0], COUPLE[3]]) {
-      const note = await buildCoupleMustTell(pair, { ...LONG, lang: langOf(question), question })
-      const year = list(note).find((x) => FIRST.test(x.topic))!
-      const quarter = year.text.split(' // ')[2]
-      expect(quarter).toMatch(/^(?:2028년 2월~2028년 4월|February 2028~April 2028) \| /)
-      const [, plus, minus] = quarter.split(' | ')
-      expect(plus).toMatch(/\{A\} 2028-04-04~2028-04-30 /)
-      expect(minus).toMatch(/\{B\} 2028-04-04~2028-04-30 [^,]*\((?:월 戌 충|month 戌 clash)\)/)
-      expect(minus).toMatch(/\{A\}·\{B\} 2028-04-09 /)
-      // Her own hard March stays.
-      expect(minus).toMatch(/\{A\} 2028-03-05~2028-04-03 /)
-    }
-  }, 1_800_000)
-
-  it('no quarter names a good month and hides that it is hard for the other one', async () => {
-    const wrong: string[] = []
-    let seen = 0
-    const { buildCoupleRawTables } = await import('@/lib/compatibility/coupleRawTables')
-    const MEETS = /(?:일|월|day|month)(?:·\S+)? \S+ [^,]*(?:충|형|clash|punishment)/
-    for (const [i, c] of coupleCases(26, 7301).entries()) {
-      const question = COUPLE[i % COUPLE.length]
-      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone, lang: langOf(question) }
-      const input = { ...coupleInput(c), relation: 'lover' }
-      const note = await buildCoupleMustTell(input, { ...at, question })
-      const year = list(note).find((x) => FIRST.test(x.topic))
-      if (!year) continue
-      const tables = (await buildCoupleRawTables(input, at)).today.split(/\n\n+/)
-      const rowsOf = (who: string) =>
-        (tables.find((b) => new RegExp(`^\\[\\${who}: (?:월운|MONTHS)`).test(b)) ?? '')
-          .split('\n')
-          .filter((x) => /^\d{4}-/.test(x))
-      for (const quarter of year.text.split(' // ')) {
-        const plus = /(?:도움|for): ([^|]+)/.exec(quarter)?.[1] ?? ''
-        const minus = /(?:힘듦|against): ([^|]+)/.exec(quarter)?.[1] ?? ''
-        const good = /^((?:\{[AB]\}·?)+) (\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)/.exec(plus)
-        if (!good) continue
-        for (const who of ['{A}', '{B}']) {
-          if (good[1].includes(who)) continue
-          for (const row of rowsOf(who)) {
-            const [a, b] = [row.slice(0, 10), row.slice(11, 21)]
-            const [first, last] = [a > good[2] ? a : good[2], b < good[3] ? b : good[3]]
-            // Half a month of it lies in the good one.
-            if (daysFrom(first, last) < 14 || !MEETS.test(row.split(' | ').pop()!)) continue
-            seen++
-            const named = minus
-              .split(/, (?=\{)/)
-              .some((x) => x.split(' ')[0].includes(who) && x.includes(`${first}~`.slice(0, 7)))
-            if (!named) wrong.push(`${describeCouple(c)} | ${who} ${row} | ${quarter}`)
-          }
-        }
-      }
-    }
-    expect(wrong).toEqual([])
-    expect(seen).toBeGreaterThan(8)
-  }, 1_800_000)
-
+describeRealEphemeris('the hard side of a time told in one line', () => {
   it('a time told in one line names every month of it that is hard', async () => {
     const note = await askOne(maker, 'What am I actually good at, and what work fits me?')
     const spring = list(note).find((x) => /March to May 2027/.test(x.text))!

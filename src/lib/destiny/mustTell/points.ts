@@ -175,21 +175,8 @@ export function pointsOf(
           (book) => halves(book.take(f.partnerYears(), 5), book.take([f.jupiterInSeven()]), lang),
         ],
       ]
-  /**
-   * 긴 메모에만 있는 이야기 — 그 일을 하는 동안의 나머지 생활. 때를 묻지 않는 흔한 질문의 메모는 넷이나 다섯 줄이라, 답이 짧거나
-   * 달력으로 채워졌다.
-   */
+  /** 긴 메모에만 있는 이야기 — 물은 것에 답이 되는 것만. 집이나 쉬는 시간을 더하면 묻지 않은 이야기가 답을 채운다. */
   const long = (...points: Point[]): Point[] => (p.long ? points : [])
-  const helpers = point(
-    'helpers',
-    () => [f.group('companion')],
-    (book) => [f.house(11, book, adult ? ['Venus'] : [])]
-  )
-  const backing = point(
-    'backing',
-    () => [adult ? f.seat() : null, f.day()],
-    (book) => [f.house(4, book, ['Moon']), f.planet('Moon')]
-  )
   const keeping = point(
     'keeping',
     () => [f.helpful(), f.group('companion')],
@@ -307,7 +294,7 @@ export function pointsOf(
           () => [f.seat(), partner && f.group(partner)],
           (book) => [f.house(7, book, ['Venus']), f.planet('Venus'), f.lordOfSeven()]
         ),
-        ...long(mind, suits, backing),
+        ...long(suits),
         ...partnerYears,
         cycle,
       ]
@@ -329,7 +316,7 @@ export function pointsOf(
           () => [f.day()],
           () => [f.planet('Moon'), ...f.contacts(['Moon']).slice(0, 1)]
         ),
-        ...long(mind, suits, helpers, home),
+        ...long(suits),
         ...(ask.when ? partnerYears : []),
         cycle,
       ]
@@ -346,7 +333,7 @@ export function pointsOf(
           () => [f.group('output'), f.month()],
           (book) => [f.house(10, book, ['Venus']), f.planet('Venus')]
         ),
-        ...long(keeping, ...(ask.shop ? [customers] : []), helpers, backing),
+        ...long(keeping, ...(ask.shop ? [customers] : [])),
         cycles,
       ]
     case 'work':
@@ -362,7 +349,7 @@ export function pointsOf(
           () => [f.group('officer'), f.group('output')],
           (book) => [f.planet('Mercury'), f.house(6, book, ['Mercury'])]
         ),
-        ...long(...(ask.shop ? [customers] : []), helpers, backing),
+        ...long(...(ask.shop ? [customers] : [])),
         cycles,
       ]
     case 'study':
@@ -377,7 +364,6 @@ export function pointsOf(
           'studyHelp',
           (book) => halves(f.stars(book, STUDY_STARS), book.take([f.house(9, book)]), lang),
         ],
-        ...long(helpers, backing),
         cycles,
       ]
     case 'health':
@@ -389,7 +375,6 @@ export function pointsOf(
           () => [],
           (book) => [f.planet('Moon'), f.house(12, book, ['Moon'])]
         ),
-        ...long(helpers, backing),
         cycle,
       ]
     case 'moving':
@@ -405,7 +390,6 @@ export function pointsOf(
           () => [],
           (book) => [f.house(9, book)]
         ),
-        ...long(helpers, backing),
         cycles,
       ]
     case 'family':
@@ -422,7 +406,6 @@ export function pointsOf(
           // 5하우스는 연애와 자녀의 자리다 — 아이를 가질지 묻는 사람에게는 꺼내지 않는다.
           (book) => (adult && !ask.noTimes ? [f.house(5, book)] : [])
         ),
-        ...long(mind, helpers),
         cycle,
       ]
     case 'year': {
@@ -437,7 +420,6 @@ export function pointsOf(
             () => [f.lord(y - born), ...f.returnsIn(y)]
           )
         ),
-        ...long(helpers, backing),
       ]
     }
   }

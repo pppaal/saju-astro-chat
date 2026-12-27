@@ -368,3 +368,34 @@ describe('짧은 메모는 그대로다', () => {
     expect(now?.kind ?? 'none').toMatch(/^(?:none|whole)$/)
   })
 })
+
+describe('상대가 달라졌다는 말은 지금 일이다', () => {
+  const asked = (question: string) => {
+    const now = readAsks(question, [], pair).now
+    return `${told(now)}${now?.small ? ' small' : ''}`
+  }
+
+  it.each([
+    '연락이 뜸해졌어요. 왜 그럴까요?',
+    '연락이 뜸해졌어요 왜 그럴까요?',
+    '갑자기 답장이 줄었어요. 제가 뭘 잘못했나요?',
+    '마음이 식은 걸까요?',
+    '태도가 차가워졌어요',
+    'He stopped texting me. Why?',
+    'She has gone quiet. Why?',
+    "He's been so distant. Is it me?",
+    'She barely replies to me',
+  ])('마침표나 말의 차례가 달라도 같은 목록이다: %s', (question) => {
+    expect(asked(question)).toBe('couple now small')
+  })
+
+  it('때를 묻거나 다른 이야기면 그대로다', () => {
+    expect(two('우리 잘 맞아요?')).toBe('couple')
+    expect(two('Is he the quiet type?')).toBe('couple')
+    expect(two('연락이 뜸해졌는데 언제 결혼하면 좋을까요?')).toContain('when')
+    expect(one('My shop has gone quiet. Should I close it?')).not.toContain('now')
+    expect(one('Why am I so cold all the time?')).not.toContain('now')
+    expect(two('Should we move in together? He has been distant')).toBe('couple')
+    expect(one('인생에 답이 없어요')).not.toContain('now')
+  })
+})

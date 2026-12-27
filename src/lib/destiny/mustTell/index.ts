@@ -18,7 +18,7 @@ import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
 import { pickDetailMonths } from '@/lib/destiny/lifeYearQuery'
 import { Book, loadTellPerson, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import { readAsks, type AskOptions, type TellAsk } from '@/lib/destiny/mustTell/kind'
-import { bearsOn, NEXT_KINDS, writeLongList, type LongAsk } from '@/lib/destiny/mustTell/long'
+import { writeLongList, type LongAsk } from '@/lib/destiny/mustTell/long'
 import type { AskedTime } from '@/lib/destiny/mustTell/longTimes'
 import { isViolent } from '@/lib/destiny/mustTell/notOurs'
 import { pointsOf, TIMES_OF, type Point, type SoloKind } from '@/lib/destiny/mustTell/points'
@@ -168,23 +168,7 @@ export async function buildMustTell(
           topic: ask.noTimes ? null : TIMES_OF[ask.kind as SoloKind],
         }
   if (long) {
-    // 맞거나 쫓긴다고 말한 사람에게는 묻지 않은 이야기를 더하지 않는다.
-    const hurt = [question, ...earlier].some(isViolent)
-    const next = (ask: TellAsk, told: ReadonlySet<string>) =>
-      hurt
-        ? []
-        : NEXT_KINDS[ask.kind as SoloKind]
-            .flatMap(
-              (kind) =>
-                plan({ ...ask, kind, also: undefined, years: [], noTimes: true }, told).points
-            )
-            .filter((point) => bearsOn(ask.kind, point))
-    return writeLongList(
-      [p],
-      asksInOrder(opts, asks, { birthYear, today }),
-      (ask, told) => ({ ...plan(ask, told), next: next(ask, told) }),
-      lang
-    )
+    return writeLongList([p], asksInOrder(opts, asks, { birthYear, today }), plan, lang)
   }
   return writeList([p], { now: asks.now, before: fresh ? null : asks.before }, plan, lang)
 }

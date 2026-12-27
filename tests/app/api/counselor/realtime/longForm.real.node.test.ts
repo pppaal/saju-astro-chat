@@ -152,7 +152,7 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     // The days inside the times, the list, the question last.
     const [days, list, question] = [
       '[MONTHS AND DAYS TO CHOOSE FROM]',
-      '[Must not be left out]',
+      '[Facts for this question]',
       'Should I change jobs next year?',
     ].map((x) => sent.userPrompt.indexOf(x))
     expect(days).toBeGreaterThan(0)
@@ -172,7 +172,7 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     const sent = await send('내년에 이직해도 될까요?', { lang: 'ko' })
     expect(sent.systemPrompt).toContain('자미두수')
     expect(sent.cachedUserContext).toMatch(/\n\[자미두수 명반\]/)
-    expect(sent.userPrompt).toMatch(/\[빠지면 안 되는 것\][^\n]*\n- /)
+    expect(sent.userPrompt).toMatch(/\[이 질문에 쓸 사실\][^\n]*\n- /)
   }, 30_000)
 
   it('the way back sends no Zi Wei and the old length', async () => {
@@ -209,7 +209,7 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
       expect.arrayContaining(['SAJU BIRTH CHART', 'WESTERN BIRTH CHART'])
     )
     expect(tables(sent.cachedUserContext).filter((t) => t.startsWith('ZI WEI'))).toEqual([])
-    expect(sent.userPrompt).toContain('[Must not be left out]')
+    expect(sent.userPrompt).toContain('[Facts for this question]')
     expect(sent.userPrompt).not.toMatch(/Zi Wei (?:Life|Career|period|months)/)
     // The birth is not written to the log.
     expect(JSON.stringify(warn.mock.calls)).not.toContain('1996')
@@ -244,7 +244,7 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     const asked = 'Should I open my own shop next summer? I would need a loan too.'
     const listOf = (sent: Sent) =>
       sent.userPrompt
-        .slice(sent.userPrompt.indexOf('[Must not be left out]'))
+        .slice(sent.userPrompt.indexOf('[Facts for this question]'))
         .split('\n')
         .filter((row) => row.startsWith('- '))
     const first = listOf(await send(asked))
@@ -287,7 +287,7 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
   it('something that happened last week gets the best near day, then the next two or three months', async () => {
     const sent = await send('My ex texted me last week. Should I answer?')
     expect(sent.userPrompt).toMatch(
-      /\[Must not be left out\][^\n]*\n- A small step[^\n]*\n- The next two or three months: now to February 2027/
+      /\[Facts for this question\][^\n]*\n- A small step[^\n]*\n- The next two or three months: now to February 2027/
     )
     expect(sent.userPrompt).not.toContain('[MONTHS AND DAYS TO CHOOSE FROM')
   }, 30_000)

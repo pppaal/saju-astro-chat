@@ -259,6 +259,14 @@ const SMALL_STEP = re(
   '답장|답을?\\s*(?:해|할|보내|줘|줄)|연락(?!처)|전화|문자|카톡|메시지|사과(?=[를할하해]|\\s*(?:해|할|하))|미안하다|(?:말|얘기|이야기)[을를]?\\s*(?:걸|꺼내|해\\s*(?:볼|도)|할까)|물어\\s*(?:볼|봐)|고백',
   '\\b(?:(?:should|can|do|could)\\s+i\\s+(?:just\\s+|even\\s+|still\\s+)?(?:answer|reply|respond|text|call|message|write|apologi[sz]e|reach\\s+out|ask|tell|say|invite|talk\\s+to)|(?:text|call|write|message)\\s+(?:him|her|them)?\\s*back|say(?:ing)?\\s+sorry)\\b'
 )
+/**
+ * 상대가 요즘 달라졌다는 말 — '연락이 뜸해졌어요', 'He's been so distant'. '요즘'이라는 말이 없어도 지금 일이고, 할 일은 말을
+ * 걸 좋은 날이다. 긴 메모만 읽는다.
+ */
+const DRIFTING = re(
+  '(?:연락|답장|답|전화|카톡|문자|말수|대화|만남)[이가도은는]?\\s*(?:많이\\s*|거의\\s*|자꾸\\s*|점점\\s*|갑자기\\s*)?(?:뜸[해하한]|줄[었어]|끊[겼기긴]|안\\s*(?:와|오|옴|돼|해))|(?:연락|답장|전화|카톡|문자)[이가도]?\\s*없|(?:태도|마음|사람)[이가도]?\\s*(?:많이\\s*|갑자기\\s*|좀\\s*)?(?:변했|변한|달라졌|달라진|식었|식은)|(?:멀어|차가워|소홀해|서먹해|어색해)(?:졌|진|지고|지는)',
+  '\\b(?:stopped\\s+(?:texting|calling|replying|answering|talking|writing)|(?:gone|went|going|got|gotten|getting|become|became|been|being)\\s+(?:so\\s+|really\\s+|very\\s+|kind\\s+of\\s+)?(?:quiet|cold|distant)|so\\s+distant|pull(?:ing|ed)\\s+away|ghost(?:ed|ing)\\s+me|(?:hardly|barely)\\s+(?:texts?|calls?|talks?|replies|answers?))\\b'
+)
 /** 언제부터 나아지는지 묻는 말 — 답이 앞으로 세 해 안에 있으란 법이 없다. 긴 메모만 읽는다. */
 const EASIER = re(
   '(?:편해|나아|좋아)[지질져진]|풀[리릴려린]|(?:트[이일]|트여)|숨통|안정\\s*[을이]?\\s*(?:되|될|돼|찾)|자리[를]?\\s*잡|여유[가]?\\s*생[기길긴]|(?:벗어|빠져)\\s*나|고생[은이]?\\s*(?:끝|언제)',
@@ -648,6 +656,13 @@ function askOf(text: string, thread: Thread, opts: AskOptions): Asked | null {
   }
   if (!long) return ask
   const also = pair ? undefined : alsoAsked(text, ask.kind)
+  // 가게나 몸이 조용해지고 차가워진 것은 사람이 달라진 것이 아니고, 결혼이나 함께 살 집을 물으면 그 이야기가 답이다.
+  const drifting =
+    !when &&
+    (pair ? ask.kind !== 'wedding' : ['love', 'family', 'general'].includes(ask.kind)) &&
+    !SHOP.test(text) &&
+    !ONE_HOME.test(text) &&
+    DRIFTING.test(text)
   const nowAsked =
     !past &&
     !found.still &&
@@ -655,7 +670,11 @@ function askOf(text: string, thread: Thread, opts: AskOptions): Asked | null {
     !months &&
     !['whole', 'who', 'year'].includes(ask.kind) &&
     !within &&
-    (nearWords.test(text) || time.near || JUST_NOW.test(text) || (!when && THESE_DAYS.test(text)))
+    (nearWords.test(text) ||
+      time.near ||
+      JUST_NOW.test(text) ||
+      drifting ||
+      (!when && THESE_DAYS.test(text)))
   /** 두 사람의 앞날 전체 — 해나 달을 짚었거나 지금 일이면 그때가 답이다. */
   const whole = !!found.whole && !past && !near && !nowAsked && !years.length && !months && !within
   const later =
@@ -676,7 +695,7 @@ function askOf(text: string, thread: Thread, opts: AskOptions): Asked | null {
     !months &&
     !within &&
     !['whole', 'who', 'year'].includes(ask.kind) &&
-    SMALL_STEP.test(asking)
+    (SMALL_STEP.test(asking) || drifting)
   const about = [ask.kind, also, ask.about]
   const working = about.includes('work') || about.includes('money')
   // 읽지 못한 이어 묻기는 앞에서 물은 가게와 자리의 이야기다.

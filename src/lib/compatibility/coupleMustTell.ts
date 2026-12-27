@@ -42,7 +42,6 @@ import {
   type TellPerson,
 } from '@/lib/destiny/mustTell/facts'
 import { readAsks, type CoupleTopic, type TellAsk } from '@/lib/destiny/mustTell/kind'
-import { isViolent } from '@/lib/destiny/mustTell/notOurs'
 import { writeLongList } from '@/lib/destiny/mustTell/long'
 import type { Point } from '@/lib/destiny/mustTell/points'
 import { ziweiFacts } from '@/lib/destiny/mustTell/ziwei'
@@ -242,13 +241,6 @@ function couplePoints(
     (book) => each(book, (x) => x.returnsSoon())
   )
   // 긴 메모에는 짝을 대하는 방식(부부궁 — 짝으로 읽는 사이만)과 저마다 지금 지나는 10년도 있다.
-  // 두 사람 말고의 생활도: 돕는 사람들, 혼자 쉬는 자리, 짝이면 저마다의 돈.
-  const helpers = point(
-    'helpers',
-    (book) => each(book, (x) => [x.group('companion')]),
-    (book) => each(book, (x) => [x.house(11, book)])
-  )
-  const resting = point('resting', none, (book) => each(book, (x) => [x.house(12, book, ['Moon'])]))
   const money = point(
     'money',
     (book) => each(book, (x) => [x.group('wealth')]),
@@ -284,7 +276,7 @@ function couplePoints(
   const about: Readonly<Record<CoupleTopic, Point[]>> = {
     moving: [...(love ? [home] : []), where, purses],
     money: [purses, ...(love ? [home] : [])],
-    work: [working, purses, helpers],
+    work: [working, purses],
     study: [
       own(
         'learning',
@@ -305,9 +297,7 @@ function couplePoints(
       ),
     ],
   }
-  const more: Point[] = long
-    ? [...(love ? [point('partnerSeat', none, none), money] : []), helpers, resting, cycle]
-    : []
+  const more: Point[] = long ? [...(love ? [point('partnerSeat', none, none)] : []), cycle] : []
 
   const couple: Point[] = [
     natures,
@@ -347,7 +337,7 @@ function couplePoints(
       : []),
     cycle,
   ]
-  return { couple, quarrel, wedding, about, working }
+  return { couple, quarrel, wedding, about, whole: [money, working], natures, lasting }
 }
 
 /** 결혼 날을 잡는 사이가 아니면 지금 지나는 계절부터 센다 — 부부, 헤어진 사이, 짝사랑. */
@@ -390,37 +380,21 @@ export async function buildCoupleMustTell(
       if (ask.about && ask.about !== 'family') return ask.about
       return !love ? 'general' : wed && ask.kind !== 'quarrel' ? 'wedding' : 'love'
     }
-    // 결혼할 때를 물어도, 집이나 돈을 물어도 두 사람의 이야기가 다 있다 — 물은 것이 앞에 설 뿐이다.
-    const pointsOf = (ask: TellAsk): Point[] =>
-      ask.kind === 'quarrel'
-        ? points.quarrel
-        : [
-            ...(ask.about ? points.about[ask.about] : []),
-            ...(ask.kind === 'wedding' && love && wed
-              ? points.wedding(!ask.noTimes).filter(([topic]) => topic !== 'cycle')
-              : []),
-            ...points.couple,
-            // 인생 전체를 물었으면 저마다의 일도 — 둘 사이만 말하면 하루의 절반이 빠진다.
-            ...(ask.whole ? [points.working] : []),
-          ]
-    const hurt = [question, ...earlier].some(isViolent)
-    // 돈이나 집을 이어 물으면 끌리는 점보다 살림의 다른 이야기가 먼저다.
-    const living = (['money', 'moving', 'work'] as const).flatMap((x) => points.about[x])
-    const next = ({ noTimes, about }: TellAsk): Point[] => {
-      if (hurt) return []
-      const between = [
-        ...points.couple,
-        ...points.quarrel,
-        ...(love && wed && !noTimes ? points.wedding(true) : []),
-      ]
-      return about && about !== 'family'
-        ? [...living, ...between]
-        : [...between, ...living, ...points.about.family]
+    // 물은 것에 답이 되는 이야기만 — 집이나 돈을 물었으면 그 이야기와 저마다의 타고난 모습, 결혼이면 결혼 자리와 오래
+    // 함께하는 점. 둘 사이 전체를 물었을 때만 다 있고, 저마다의 돈과 일도 있다.
+    const pointsOf = (ask: TellAsk): Point[] => {
+      if (ask.kind === 'quarrel') return points.quarrel
+      if (ask.whole) return [...points.couple, ...points.whole]
+      if (ask.about) return [...points.about[ask.about], points.natures]
+      return ask.kind === 'wedding' && love && wed
+        ? [...points.wedding(!ask.noTimes), points.natures, points.lasting]
+        : // 요즘 달라진 일을 물으면 함께 살 집과 돈은 답이 아니다 — 집을 물었을 때만 말한다.
+          points.couple.filter(([topic]) => topic !== 'shared' || !ask.now || !!ask.place)
     }
     return writeLongList(
       [a, b],
       asksInOrder(opts, asks, { ...at, names }),
-      (ask) => ({ points: pointsOf(ask), topic: topicOf(ask), next: next(ask) }),
+      (ask) => ({ points: pointsOf(ask), topic: topicOf(ask) }),
       lang
     )
   }
