@@ -17,7 +17,7 @@ import { askedSpan } from '@/lib/destiny/askedSpan'
 import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
 import { pickDetailMonths } from '@/lib/destiny/lifeYearQuery'
 import { Book, loadTellPerson, type TellPerson } from '@/lib/destiny/mustTell/facts'
-import { readAsks, type AskOptions, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { readAsks, textOfTimes, type AskOptions, type TellAsk } from '@/lib/destiny/mustTell/kind'
 import { writeLongList, type LongAsk } from '@/lib/destiny/mustTell/long'
 import type { AskedTime } from '@/lib/destiny/mustTell/longTimes'
 import { isViolent } from '@/lib/destiny/mustTell/notOurs'
@@ -127,8 +127,9 @@ export function asksInOrder(
     if (ask.noTimes && !ask.month) return [{ ask, months: [] }]
     // '여섯 달 안에', '내년 상반기' — 말한 끝이 있으면 그 동안이 물은 때다.
     if (ask.within) return [{ ask, months: [], spans: [ask.within] }]
-    const spans = spansAsked(text, opts)
-    const months = pickDetailMonths([text], opts).filter((m) => {
+    const said = textOfTimes(text)
+    const spans = spansAsked(said, opts)
+    const months = pickDetailMonths([said], opts).filter((m) => {
       const { from } = monthRange(m)
       return !spans.some((x) => x.from <= from && from <= x.through)
     })

@@ -65,7 +65,7 @@ const isBirthYear = (text: string, at: number, length: number): boolean =>
   BORN_BEFORE.test(text.slice(Math.max(0, at - 40), at)) || BORN_AFTER.test(text.slice(at + length))
 
 /** 받침이 ㅆ인 글자('났·했·졌') — '있다'와 '겠'은 지난 일이 아니다. */
-const KO_PAST_SYLLABLE = Array.from({ length: 19 * 21 }, (_, i) =>
+export const KO_PAST_SYLLABLE = Array.from({ length: 19 * 21 }, (_, i) =>
   String.fromCharCode(0xac00 + i * 28 + 20)
 )
   .filter((c) => c !== '있' && c !== '겠')

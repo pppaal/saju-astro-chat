@@ -337,7 +337,19 @@ function couplePoints(
       : []),
     cycle,
   ]
-  return { couple, quarrel, wedding, about, whole: [money, working], natures, lasting }
+  /** 함께 살고 일하는 것도, 두 집안의 일도 두 사람 사이에 달렸다 — 어떻게 맞고, 다투고, 오래가나. */
+  const together = [natures, meant, arguing('quarrel', 2), lasting, filling]
+  return {
+    couple,
+    quarrel,
+    wedding,
+    about,
+    purses,
+    whole: [money, working],
+    natures,
+    lasting,
+    together,
+  }
 }
 
 /** 결혼 날을 잡는 사이가 아니면 지금 지나는 계절부터 센다 — 부부, 헤어진 사이, 짝사랑. */
@@ -377,15 +389,20 @@ export async function buildCoupleMustTell(
     // 긴 답은 왜 싸우는지 묻는 말에도 때를 말한다. 짝으로 읽지 않는 어른에게는 결혼이나 사랑이 아니라 두루의 때다.
     const topicOf = (ask: TellAsk) => {
       if (ask.noTimes) return null
+      // 돈 때문에 싸워도 풀 때는 두 사람의 때다.
+      if (ask.kind === 'quarrel') return love ? 'love' : 'general'
       if (ask.about && ask.about !== 'family') return ask.about
-      return !love ? 'general' : wed && ask.kind !== 'quarrel' ? 'wedding' : 'love'
+      return !love ? 'general' : wed ? 'wedding' : 'love'
     }
-    // 물은 것에 답이 되는 이야기만 — 집이나 돈을 물었으면 그 이야기와 저마다의 타고난 모습, 결혼이면 결혼 자리와 오래
-    // 함께하는 점. 둘 사이 전체를 물었을 때만 다 있고, 저마다의 돈과 일도 있다.
+    // 물은 것에 답이 되는 이야기만 — 집이나 일, 가족을 물었으면 그 이야기와 두 사람 사이, 저마다의 돈과 공부면 그 이야기와
+    // 타고난 모습, 결혼이면 결혼 자리와 오래 함께하는 점. 둘 사이 전체를 물었을 때만 다 있고, 저마다의 돈과 일도 있다.
     const pointsOf = (ask: TellAsk): Point[] => {
-      if (ask.kind === 'quarrel') return points.quarrel
+      if (ask.kind === 'quarrel')
+        return ask.about === 'money' ? [...points.quarrel, points.purses] : points.quarrel
       if (ask.whole) return [...points.couple, ...points.whole]
-      if (ask.about) return [...points.about[ask.about], points.natures]
+      if (ask.about === 'money' || ask.about === 'study')
+        return [...points.about[ask.about], points.natures]
+      if (ask.about) return [...points.about[ask.about], ...points.together]
       return ask.kind === 'wedding' && love && wed
         ? [...points.wedding(!ask.noTimes), points.natures, points.lasting]
         : // 요즘 달라진 일을 물으면 함께 살 집과 돈은 답이 아니다 — 집을 물었을 때만 말한다.

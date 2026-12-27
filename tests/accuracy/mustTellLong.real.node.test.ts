@@ -771,6 +771,115 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     ).toContain('함께 사는 집과 돈')
   })
 
+  it('living, working and family of two people is told with what is between them', async () => {
+    const between = ['두 사람의 타고난 모습', '말과 다툼', '오래 함께하는 점']
+    const asked: Array<[string, readonly string[]]> = [
+      ['같이 사업해도 될까요?', ['일과 재능', '돈', '서로 채워 주는 점']],
+      ['시댁 문제로 힘들어요', ['가족과 집']],
+      ['저희 아이를 가져도 될까요?', ['가족과 집']],
+      ['이사 문제로 의견이 안 맞아요', ['집과 사는 곳']],
+    ]
+    for (const [question, own] of asked)
+      expect(topics(await askTwo(question)), question).toEqual(
+        expect.arrayContaining([...own, ...between])
+      )
+    // Two friends as well, and nothing of love comes with it.
+    const friends = topics(await askTwo(asked[0][0], {}, 'friend'))
+    expect(friends).toEqual(expect.arrayContaining([...asked[0][1], ...between]))
+    expect(friends.join()).not.toMatch(/끌리는|부부궁|짝을 대하는|함께 사는 집/)
+    // The money of each of them is no question about the two.
+    expect(topics(await askTwo('제 돈은 어떻게 모을까요?'))).not.toContain('말과 다툼')
+  })
+
+  it('wordings of one question to two people get one list', async () => {
+    const same: ReadonlyArray<readonly string[]> = [
+      ['Should we move in together?', 'Should I move in with him?', 'should we live together'],
+      ['Can we work together?', 'Would we be good business partners?'],
+      ['돈 때문에 자꾸 싸워요', '돈 때문에 자꾸 싸워요. 어떻게 하죠?'],
+      ['Should we get married in 2027?', 'We want to get married in 2027. Good idea?'],
+      ['같이 살아도 될까요?', '대화가 줄었어요. 같이 살아도 될까요?'],
+      ['왜 자꾸 싸울까요?', '자꾸 싸워요. 왜 그럴까요?'],
+    ]
+    for (const [first, ...others] of same) {
+      const lang = langOf(first)
+      const list = split(await askTwo(first, { lang })).list
+      for (const question of others)
+        expect(split(await askTwo(question, { lang })).list, question).toBe(list)
+    }
+    // A quarrel about money has the money line, a wedding in a year they name the lines of a wedding.
+    expect(topics(await askTwo(same[2][0]))).toEqual(
+      expect.arrayContaining(['다툼이 생기는 자리', '돈'])
+    )
+    expect(topics(await askTwo(same[3][0], { lang: 'en' }))).toContain('Marriage')
+  })
+
+  it('a partner who changed takes no season from a question about marriage or the years ahead', async () => {
+    const times = async (question: string) =>
+      linesOf(split(await askTwo(question, { lang: langOf(question) })).list).filter(isTime)
+    const small = /작은 일|small thing/
+    for (const [question, plain] of [
+      ['대화가 줄었어요. 결혼해도 될까요?', '결혼해도 될까요?'],
+      ['He has gotten distant. Should we get married?', 'Should we get married?'],
+      ['I am getting cold feet. Should we get married?', 'Should we get married?'],
+    ])
+      expect(await times(question), question).toEqual(await times(plain))
+    for (const question of [
+      '마음이 식었어요. 저희 미래가 있을까요?',
+      'We have gotten distant. Will it get better?',
+    ]) {
+      const all = topics(await askTwo(question, { lang: langOf(question) })).join()
+      expect(all, question).toMatch(/그 뒤의 해들|The years after that/)
+      expect(all, question).not.toMatch(small)
+    }
+    // Back together after a silence is a season, and why he went quiet is a day in these weeks.
+    const back = topics(await ask('전남친이랑 연락이 끊겼어요. 다시 만날 수 있을까요?')).join()
+    expect(back).toMatch(/좋은 때/)
+    expect(back).not.toMatch(small)
+    for (const question of [
+      '남자친구가 왜 변했을까요?',
+      '남자친구가 차가워요',
+      '남자친구가 답장을 안 해요',
+    ])
+      expect(topics(await ask(question)).join(), question).toMatch(/작은 일.*지금부터 두세 달/)
+  })
+
+  it('a month told as background is not the month they ask about', async () => {
+    for (const [question, plain] of [
+      ['My lease ends next month. When should I move?', 'When should I move?'],
+      ['다음 달에 계약이 끝나는데 언제 이사할까요?', '언제 이사할까요?'],
+    ]) {
+      const lang = langOf(question)
+      expect(split(await ask(question, { lang })).list, question).toBe(
+        split(await ask(plain, { lang })).list
+      )
+    }
+    // What they ask about it, or a season they plan for, stays.
+    for (const question of [
+      '다음 달에 이사하려고 해요. 언제가 좋을까요?',
+      '다음 달에 이사하려고 해요. 언제 이사할까요?',
+      '내년 여름에 이사하려고 해요. 언제 이사할까요?',
+    ])
+      expect(topics(await ask(question))[0], question).toMatch(/^물은 (?:달|때)/)
+  })
+
+  it('the people a question names have their line', async () => {
+    const asked: Array<[string, readonly string[]]> = [
+      ['회사 동료들과 사이가 안 좋아요', ['일과 재능', '사람들 사이에서의 나']],
+      ['상사가 저를 싫어하는 것 같아요', ['일과 재능', '사람들 사이에서의 나']],
+      ['친구랑 동업해도 될까요?', ['일과 재능', '사람들 사이에서의 나']],
+      ['엄마랑 대화가 안 통해요', ['가족과 집', '생각하고 말하는 방식']],
+      ['남자친구한테 제 마음을 어떻게 말할까요?', ['연애할 때의 나', '생각하고 말하는 방식']],
+      ['부모님이 남자친구를 반대해요. 어떻게 하죠?', ['연애할 때의 나', '가족과 집']],
+      ['친구랑 싸웠어요. 먼저 연락할까요?', ['사람들 사이에서의 나', '생각하고 말하는 방식']],
+    ]
+    for (const [question, own] of asked)
+      expect(topics(await ask(question)), question).toEqual(expect.arrayContaining([...own]))
+    expect(await ask('언니랑 자꾸 싸워요')).toMatch(/형제궁/)
+    // Without them the lines stay out.
+    expect(topics(await ask('이직해도 될까요?'))).not.toContain('사람들 사이에서의 나')
+    expect(topics(await ask('언제 연애할까요?'))).not.toContain('가족과 집')
+  })
+
   it('does the same for two people', async () => {
     const wrong: string[] = []
     let seasons = 0

@@ -185,7 +185,8 @@ describe('며칠이나 몇 주 안의 일은 지금의 일이다', () => {
   ])('%s', (question, kind) => expect(one(question)).toBe(kind))
   it.each([
     ['매주 월요일이 너무 힘들어요', 'general'],
-    ['I have an interview next week. When will I get married?', 'wedding when now'],
+    // 면접은 사정이고 묻는 것은 결혼할 때다 — 앞으로 세 해의 철이 답이다.
+    ['I have an interview next week. When will I get married?', 'wedding when'],
   ])('요일을 말했다고 다 며칠의 일은 아니다: %s', (question, kind) =>
     expect(one(question)).toBe(kind)
   )
@@ -398,4 +399,379 @@ describe('상대가 달라졌다는 말은 지금 일이다', () => {
     expect(two('Should we move in together? He has been distant')).toBe('couple')
     expect(one('인생에 답이 없어요')).not.toContain('now')
   })
+})
+
+/** 주제와 때에 더해 며칠 안의 작은 일인가, 계약할 자리가 있는 일인가. */
+const sorted = (people: '1' | '2', question: string) => {
+  const { now } = readAsks(question, [], people === '2' ? pair : solo)
+  return `${told(now)}${now?.small ? ' small' : ''}${now?.place ? ' place' : ''}`
+}
+
+/** 한 묶음은 같은 것을 묻는 말들이다 — 사정을 어떻게 붙이고 어떤 낱말로 물어도 같은 목록이 나와야 한다. */
+const SAME: ReadonlyArray<
+  readonly [name: string, people: '1' | '2', kind: string, questions: readonly string[]]
+> = [
+  [
+    '상대가 달라지거나 조용해졌다',
+    '2',
+    'couple now small',
+    [
+      'He stopped texting me. Why?',
+      'Why is he so distant?',
+      "He doesn't text me anymore. Why?",
+      'He seems distant. Why?',
+      'Why has he been so distant?',
+      'Why did he stop texting me?',
+      'He lost interest in me. What do I do?',
+      '그 사람이 변했어요. 왜 그럴까요?',
+      '그 사람이 왜 변했을까요?',
+      '상대방이 예전 같지 않아요',
+      '연락을 잘 안 해요. 왜 그럴까요?',
+      '요즘 저한테 무심해요',
+    ],
+  ],
+  [
+    '남자친구나 좋아하는 사람이 달라졌다',
+    '1',
+    'love now small',
+    [
+      '남자친구 연락이 줄었어요. 왜죠?',
+      '남자친구가 차가워졌어요',
+      '남자친구가 변했어요. 왜 그럴까요?',
+      '남자친구가 변했어요, 왜 그럴까요?',
+      '남자친구가 답장을 안 해요. 기다릴까요?',
+      '남자친구가 왜 변했을까요?',
+      '남자친구가 차가워요',
+      '여자친구가 저한테 관심이 없어진 것 같아요',
+      'My crush stopped texting me. What should I do?',
+      'My crush is ignoring me. What should I do?',
+      'My crush left me on read. What should I do?',
+      'Why has my boyfriend changed?',
+      "Why doesn't he text me back?",
+    ],
+  ],
+  [
+    '함께 살기',
+    '2',
+    'couple place',
+    [
+      'Should we move in together?',
+      'should we live together',
+      '같이 살아도 될까요?',
+      'Should I move in with him?',
+      '곧 집 계약이 끝나요. 같이 살아도 될까요?',
+      '곧 집 계약이 끝나요 같이 살아도 될까요?',
+      '대화가 줄었어요. 같이 살아도 될까요?',
+    ],
+  ],
+  [
+    '함께 일하기',
+    '2',
+    'couple ~work',
+    [
+      '같이 사업해도 될까요?',
+      'Would we be good business partners?',
+      'Can we work together?',
+      '저희 동업하면 잘 맞을까요?',
+    ],
+  ],
+  [
+    '함께 하는 가게',
+    '2',
+    'couple ~work place',
+    ['저희 같이 장사하면 어때요?', '우리 같이 가게 하면 잘 맞을까요?', '같이 카페 해도 될까요?'],
+  ],
+  [
+    '취직할 때',
+    '1',
+    'work when',
+    [
+      '언제 취직할까요?',
+      '퇴사했어요. 언제 취직할 수 있을까요?',
+      '지난달에 퇴사했어요. 언제 취직할까요?',
+      '지난달에 퇴사했는데 언제 취직할까요?',
+      'I got laid off last month. When will I find a job?',
+      'I got laid off last month when will I find a job',
+    ],
+  ],
+  [
+    '사랑을 만날 때',
+    '1',
+    'love when',
+    [
+      '저 언제 연애해요?',
+      '언제 좋은 사람 만날까요?',
+      '저는 언제 좋은 사람을 만나요?',
+      'When will I find love again?',
+      'I broke up last month. When will I find love again?',
+      'I broke up last month, when will I find love again?',
+    ],
+  ],
+  [
+    '나아질 때',
+    '1',
+    'general when later',
+    [
+      'I feel stuck. When will things get better?',
+      'I feel stuck right now. When will things get better?',
+      'I feel stuck these days, when will things get better',
+    ],
+  ],
+  [
+    '이사할 때',
+    '1',
+    'moving when place',
+    [
+      'When should I move?',
+      'When is a good time to move?',
+      'My lease ends next month. When should I move?',
+      '다음 달에 계약이 끝나요. 언제 이사할까요?',
+      '다음 달에 계약이 끝나는데 언제 이사할까요?',
+    ],
+  ],
+  [
+    '두 사람이 결혼할 때',
+    '2',
+    'wedding when',
+    [
+      'When should we get married?',
+      'He proposed last month. When should we get married?',
+      '지난달에 청혼을 받았어요. 저희 언제 결혼할까요?',
+    ],
+  ],
+  [
+    '지금 만나는 사람과의 결혼',
+    '1',
+    'wedding',
+    [
+      '남친이랑 결혼해도 될까요?',
+      '지금 남자친구랑 결혼해도 될까요?',
+      '지금 만나는 사람이랑 결혼해도 될까요?',
+      '요즘 회사가 바빠요. 남자친구랑 결혼해도 될까요?',
+    ],
+  ],
+  [
+    '지금 다니는 회사',
+    '1',
+    'work',
+    [
+      '이직해도 될까요?',
+      '회사를 계속 다녀도 될까요?',
+      '지금 회사 계속 다녀도 될까요?',
+      '지금 회사 그만두고 이직해도 될까요?',
+      '지금 다니는 회사 그만둘까요?',
+      'I am currently a nurse. Should I change jobs?',
+      '일이 너무 힘들어요. 그만둘까요?',
+      '저는 무슨 일이 맞아요?',
+      '저한테 맞는 일이 뭐예요?',
+      '팀장님이 저를 싫어해요',
+    ],
+  ],
+  [
+    '내년의 결혼',
+    '1',
+    'wedding 2027',
+    [
+      '내년에 결혼해도 될까요?',
+      '내년에 결혼하려고 해요. 괜찮을까요?',
+      '내년에 결혼하려고 해요 괜찮을까요?',
+      '내년에 결혼하려고 하는데 괜찮을까요?',
+    ],
+  ],
+  [
+    '내년의 이직',
+    '1',
+    'work 2027',
+    [
+      '내년에는 회사를 옮겨볼까 해요. 괜찮을까요?',
+      'Should I change jobs in 2027?',
+      'I want to change jobs in 2027. Good idea?',
+      'I want to change jobs in 2027, good idea?',
+    ],
+  ],
+  ['내년의 시험', '1', 'study 2027', ['내년 시험 붙을까요?', '내년에 시험 봐요. 붙을까요?']],
+  [
+    '두 사람이 2027년에 하는 결혼',
+    '2',
+    'wedding 2027',
+    ['Should we get married in 2027?', 'We want to get married in 2027. Good idea?'],
+  ],
+  [
+    '돈 때문에 하는 다툼',
+    '2',
+    'quarrel ~money',
+    [
+      'We always argue about money. What do we do?',
+      'We fight about money. Why?',
+      'How do we stop fighting about money?',
+      '돈 때문에 자꾸 싸워요',
+      '돈 때문에 자꾸 싸워요. 어떻게 하죠?',
+    ],
+  ],
+  [
+    '두 사람이 사는 집',
+    '2',
+    'couple ~moving place',
+    ['Should we buy the house?', 'We found a house we love. Should we buy it?'],
+  ],
+  [
+    '물음표를 빠뜨려도 묻는 문장이 답을 정한다',
+    '1',
+    'wedding when',
+    [
+      'My sister just got married. When will I get married?',
+      'My sister just got married. When will I get married',
+    ],
+  ],
+  [
+    '이혼한 뒤의 사랑',
+    '1',
+    'love when',
+    [
+      'I got divorced last year. When will I find love again?',
+      'I got divorced last year. When will I find love again',
+    ],
+  ],
+  [
+    '좋은 사람을 만날까',
+    '1',
+    'love',
+    [
+      '연애할 수 있을까요?',
+      '좋은 사람 만날 수 있을까요?',
+      '요즘 외로워요. 좋은 사람 만날 수 있을까요?',
+      'Does he like me?',
+      'Do you think he likes me?',
+      '걔도 나 좋아할까?',
+    ],
+  ],
+  [
+    '두 사람: 연락할 때',
+    '2',
+    'couple when now small',
+    ['When should I text him?', 'When is a good time to text him?'],
+  ],
+  [
+    '좋아한다고 말하기',
+    '1',
+    'love now small',
+    [
+      'Should I text him?',
+      'Should I tell my crush I like him?',
+      'should i tell him how i feel',
+      'I like a guy at work. Should I tell him?',
+      'I like someone. Should I tell him?',
+      '연락해도 될까요?',
+    ],
+  ],
+  [
+    '오늘 하는 작은 일',
+    '1',
+    'love no times now small',
+    [
+      'Should I text him today?',
+      'Is today a good day to text him?',
+      'Can I ask him out today?',
+      '오늘 고백해도 될까요?',
+      '오늘 연락해도 될까요?',
+      '오늘 만나자고 할까요?',
+    ],
+  ],
+  [
+    '가게 열기',
+    '1',
+    'work place',
+    [
+      '카페 열어도 될까요?',
+      '카페 해도 돼요?',
+      'Should I open my own coffee shop?',
+      'Should I start my own cafe',
+    ],
+  ],
+  [
+    '친구',
+    '1',
+    'who',
+    ['왜 친구가 없을까요?', '친구를 어떻게 사귀어요?', '친구 사귀기가 어려워요. 왜 그럴까요?'],
+  ],
+  [
+    '나의 약한 점',
+    '1',
+    'who',
+    [
+      'What are my weaknesses?',
+      'What is my biggest weakness?',
+      'What are my flaws?',
+      '제 단점이 뭐예요?',
+      '제가 고쳐야 할 점이 뭐예요?',
+    ],
+  ],
+  [
+    '싸운 뒤에 먼저 연락하기',
+    '2',
+    'quarrel now small',
+    [
+      '싸웠는데 먼저 연락할까요?',
+      '어제 싸웠어요. 먼저 연락할까요?',
+      'We had a fight. Should I text him first?',
+      'We had a fight Should I text him first?',
+    ],
+  ],
+]
+
+describe('같은 것을 물으면 말이 달라도 같은 목록이다', () => {
+  it.each(SAME)('%s (%s) → %s', (_name, people, kind, questions) => {
+    expect(questions.map((x) => [x, sorted(people, x)])).toEqual(questions.map((x) => [x, kind]))
+  })
+  it('마침표나 쉼표, 물음표를 빠뜨려도', () => {
+    for (const [, people, kind, questions] of SAME)
+      for (const question of questions)
+        for (const bare of [
+          question.replace(/[.,] /g, ' '),
+          question.replace(/\. /g, ', '),
+          question.replace(/[?.]$/, ''),
+        ])
+          expect([bare, sorted(people, bare)]).toEqual([bare, kind])
+  })
+})
+
+describe('상대가 달라졌어도 다른 것을 물으면 그것이 답이다', () => {
+  it.each([
+    ['2', '대화가 줄었어요. 결혼해도 될까요?', 'couple'],
+    ['2', 'He has gotten distant. Should we get married?', 'couple'],
+    ['2', 'I am getting cold feet. Should we get married?', 'couple'],
+    ['2', '연락이 끊긴 지 1년 됐어요. 다시 만날 수 있을까요?', 'couple'],
+    ['1', 'My ex stopped talking to me. Will we get back together?', 'love'],
+    ['1', '전남친이랑 연락이 끊겼어요. 다시 만날 수 있을까요?', 'love'],
+    ['2', '마음이 식었어요. 저희 미래가 있을까요?', 'couple later'],
+    ['2', '대화가 안 돼요. 앞으로 계속 살 수 있을까요?', 'couple later'],
+    ['2', 'We have gotten distant. Will it get better?', 'couple later'],
+    ['2', '사이가 멀어졌어요. 이사 가면 나아질까요?', 'couple ~moving later place'],
+  ] as const)('%s: %s → %s', (people, question, kind) =>
+    expect(sorted(people, question)).toBe(kind)
+  )
+  it.each([
+    ['1', '제 인생이 많이 변했어요', 'general'],
+    ['1', '손발이 차가워요', 'general'],
+    ['1', '회사가 많이 변했어요', 'work'],
+    ['1', '하던 일에 관심이 없어졌어요', 'general'],
+    ['2', 'Is he the quiet type?', 'couple'],
+    ['1', 'My cafe has gone quiet. Should I close it?', 'work place'],
+  ] as const)('사람이 달라진 것이 아니다: %s: %s → %s', (people, question, kind) =>
+    expect(sorted(people, question)).toBe(kind)
+  )
+})
+
+describe('사정과 묻는 것이 다르면 묻는 것이 이긴다', () => {
+  it.each([
+    ['남친이랑 헤어졌어요. 이직해도 될까요?', 'work'],
+    ['지난달에 헤어졌어요. 이직해도 될까요?', 'work'],
+    ['지난주에 면접을 봤어요. 내년은 어때요?', 'year 2027'],
+    ['회사에서 만난 사람인데 결혼해도 될까요?', 'wedding'],
+    ['친구가 시험을 봤는데 합격할까요?', 'who'],
+    ['지금 집 사도 될까요?', 'moving now place'],
+    ['지금 이직해도 될까요?', 'work now'],
+    ['3일 뒤에 시험이에요. 합격할까요?', 'study no times now'],
+    ['요즘 돈이 안 모여요. 나아질까요?', 'money later'],
+  ])('%s → %s', (question, kind) => expect(sorted('1', question)).toBe(kind))
 })
