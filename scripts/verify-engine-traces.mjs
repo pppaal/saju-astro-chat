@@ -12,6 +12,9 @@
  * 빠진 라우트가 있으면 exit 1 — 빌드(=배포)를 멈춘다. 고치는 법: next.config.ts 의
  * ENGINE_TRACE_ROUTES 에 그 라우트를 덮는 키를 넣는다('/app' 없이, 예: '/api/new-thing').
  *
+ * 같은 이유로 자동 만화를 그리는 세 라우트에 타로 카드 그림(TOON_CARD_TRACE_FILES)이 다 실렸는지도 본다 —
+ * 빠지면 카드가 말없이 간단한 그림으로 나간다.
+ *
  * usage: node scripts/verify-engine-traces.mjs [--dist <distDir>]
  *   distDir 기본값은 next.config.ts 와 같다: NEXT_DIST_DIR → (VERCEL 이면 '.next') → 'tmp/.next'.
  */
@@ -42,6 +45,23 @@ export function findEngineTraceProblems(traces, epheFiles) {
     if (missing.length) problems.push({ route, missing })
   }
   return { engineRoutes, problems }
+}
+
+/** 자동 만화를 그리는 라우트(next.config.ts TOON_MAKER_ROUTES + /api/social/toon). */
+const TOON_ROUTES = [
+  'app/api/cron/social-drafts/route',
+  'app/api/admin/social/generate/route',
+  'app/api/social/toon/[date]/[id]/[part]/route',
+]
+const TOON_CARD_DIR = 'public/images/tarot/ink-v1'
+
+/** 만화 라우트별로 빠진 카드 그림 수. 라우트가 없으면 전부 빠진 것으로 센다. */
+export function findToonCardProblems(traces, cardFiles) {
+  const byRoute = new Map(traces.map((t) => [t.route, new Set(t.files)]))
+  return TOON_ROUTES.map((route) => ({
+    route,
+    missing: cardFiles.filter((f) => !byRoute.get(route)?.has(f)).length,
+  })).filter((p) => p.missing > 0)
 }
 
 /** distDir/server 아래 모든 .nft.json → [{ route, files(루트 기준) }]. */
@@ -115,8 +135,22 @@ function main() {
       ].join('\n')
     )
   }
+  const cardFiles = fs
+    .readdirSync(path.join(root, TOON_CARD_DIR))
+    .filter((f) => f.endsWith('.webp'))
+    .map((f) => `${TOON_CARD_DIR}/${f}`)
+  const toonProblems = findToonCardProblems(traces, cardFiles)
+  if (toonProblems.length) {
+    fail(
+      [
+        '만화 라우트가 타로 카드 그림 없이 배포된다:',
+        ...toonProblems.map((p) => `  - ${p.route}: ${p.missing}/${cardFiles.length} 장 없음`),
+        '  → next.config.ts 의 TOON_CARD_TRACE_FILES 와 그 라우트 키를 본다.',
+      ].join('\n')
+    )
+  }
   process.stdout.write(
-    `[verify-engine-traces] OK: ${engineRoutes.length} engine routes carry swisseph.node + ${epheFiles.length} ephemeris files (${distDir})\n`
+    `[verify-engine-traces] OK: ${engineRoutes.length} engine routes carry swisseph.node + ${epheFiles.length} ephemeris files; ${TOON_ROUTES.length} comic routes carry ${cardFiles.length} card pictures (${distDir})\n`
   )
 }
 
