@@ -268,6 +268,8 @@ astro, lang)` builds the deterministic chart summary text.
   `ensureCoupleSheet()` -> `buildCompatibilityCounselorPrompt()` ->
   `streamClaudeAsSSE()`; credit consume + refund-once like the destiny
   counselor.
+- `src/app/api/compatibility/counselor/warm/route.ts` (POST) counts and stores the
+  same tables when the chat opens with two people: no names, no credit, no model.
 - `src/app/api/compatibility/counselor/result/route.ts` (GET) recovers the
   result.
 

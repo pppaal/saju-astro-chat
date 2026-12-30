@@ -144,7 +144,7 @@ const PICK = /(?:고를 날|days to pick): ([^/|]+)/
 const SPAN = /(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)/
 /** Why weeks have no day to pick, with the weeks in front of it when others of the same line have one. */
 const NO_PICK =
-  /(?<=^|\| )((?:\d{4}-\d\d-\d\d~\d{4}-\d\d-\d\d(?:, |: ))*)(?:(하루하루를 다 세지는 않음|the days are not all checked)|(?:두 사람 모두에게 )?맞는 날은 없음|no day fits(?: both of them)?)[^/|]*(?:주 단위로만 말하기|name only the weeks)/g
+  /(?<=^|\| )((?:\d{4}-\d\d-\d\d~\d{4}-\d\d-\d\d(?:, |: ))*)(?:(하루하루를 다 세지는 않음|두 사람이 함께 좋은 날은 세지 않음|the days are not all checked|days good for both of them were not worked out)|(?:두 사람 모두에게 )?맞는 날은 없음|no day fits(?: both of them)?)[^/|]*(?:주 단위로만 말하기|name only the weeks)/g
 const MONTHS =
   'January February March April May June July August September October November December'.split(' ')
 const WEEKDAYS = {

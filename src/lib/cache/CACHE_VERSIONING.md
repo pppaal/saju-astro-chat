@@ -114,8 +114,8 @@ blocks above. They are kept in a store of their own, so neither form ever reads 
 `counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}[z{ZIWEI_ENGINE_VERSION}][m]:…`
 (`src/lib/destiny/sheetStore.ts`); the `z` is there when the Zi Wei tables are (form `long` with both systems), the `m` when the part of the day also holds the facts and times for every part of life (form `long`). The birth part (30 days) also carries the last year of the year table
 and an under-18 mark (`rawBirthStamp`, for two people `coupleRawBirthStamp` with the relation), the part of
-the day (1 day) the viewer's date and what is missing; tables that miss a side or one table are kept 60
-seconds. A copy that does not hold what `rawTables/manifest.ts` lists is thrown away on reading. Bump `vN`
+the day (1 day) the viewer's date and time zone and what is missing; tables that miss a side or one table, and
+facts whose days could not be counted, are kept 60 seconds. A copy that does not hold what `rawTables/manifest.ts` lists is thrown away on reading. Bump `vN`
 when a line of any table changes for the same engine output.
 
 | Version | Change                                                                                                                                                                                  |
