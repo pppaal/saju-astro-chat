@@ -445,6 +445,49 @@ describeRealEphemeris('the facts and times for every part of life', () => {
     expect(told).toBeLessThan(12)
   }, 120_000)
 
+  it('a small step also says what the Zi Wei month has against that relation, and until when', async () => {
+    const PALACES = [
+      ['가까운 사람에게', '부부궁'],
+      ['회사나 상사에게', '관록궁|부모궁'],
+      ['부모나 어른에게', '부모궁'],
+    ] as const
+    const told: string[] = []
+    for (const person of [...PEOPLE, ...CLOSE_CALLS])
+      for (const now of ['2026-12-30T03:00:00Z', '2027-04-20T03:00:00Z', '2027-09-15T03:00:00Z']) {
+        const menu = await solo(person, { now: new Date(now) })
+        const months = [
+          ...new Set((menu.match(/^.*유월: .*$/gm) ?? []).join(' // ').split(' // ')),
+        ].flatMap((row) => {
+          const [, from, through] = /(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)/.exec(row) ?? []
+          const snag = /\((화기 \S+ (\S+궁))\)/.exec(row)
+          return from && snag ? [{ from, through, name: snag[1], palace: snag[2] }] : []
+        })
+        for (const [label, palaces] of PALACES) {
+          const rows = partsOf(menu)['지금 벌어진 일이나 작은 일']
+          const text = rows.find(([n]) => n.includes(label))![1]
+          const { best } = stepOf(text)
+          const at = months.filter((m) => m.from <= best.ymd && best.ymd <= m.through)
+          expect(at.length, `${best.ymd} stands in a Zi Wei month`).toBeGreaterThan(0)
+          for (const m of at.filter((x) => new RegExp(palaces).test(x.palace))) {
+            told.push(label)
+            const [, month, day] = m.through.split('-').map(Number)
+            expect(best.hard, text).toContain(m.name)
+            expect(best.hard, text).toContain(`${month}월 ${day}일까지는 `)
+          }
+        }
+      }
+    expect(new Set(told).size, told.join(', ')).toBe(PALACES.length)
+  }, 120_000)
+
+  it('of two days that are equal in the letters, the one outside such a Zi Wei month is the better one', async () => {
+    const menu = await solo(CLOSE_CALLS[1], { now: new Date('2026-12-30T03:00:00Z') })
+    const rows = partsOf(menu)['지금 벌어진 일이나 작은 일']
+    const { best } = stepOf(rows.find(([n]) => n.includes('가까운 사람에게'))![1])
+    // Small worries with a partner until January 7: not January 2, although nothing stands against its letters.
+    expect(menu).toMatch(/~2027-01-07 .*화기 천동 부부궁/)
+    expect(best.said).toBe('앞으로 열흘 가운데 가장 나은 날 2027-01-09(토), 걸리는 것이 없음')
+  }, 60_000)
+
   it('the day for the two of them tells what is against either one, by name', async () => {
     const opts = { now: BASE.now, sources: BOTH, long: true, ziwei: true, lang: 'ko' as const }
     let [told, clear] = [0, 0]
