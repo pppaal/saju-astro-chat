@@ -22,6 +22,7 @@ import {
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
+import { answerCheckGate, oneAnswerFacts } from '@/lib/counselor/answerGate'
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
 import { redactPersonalData, redactPersonalDataInTurns } from '@/lib/llm/redactPersonalData'
@@ -54,7 +55,7 @@ const idemStore = createIdempotencyStore('counselor-realtime')
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
 import { rememberAnswers } from '@/lib/counselor/priorAnswer'
-import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
+import { counselorStreamLimits, SOFT_STOP_MS } from '@/lib/counselor/streamLimits'
 import { cacheGet } from '@/lib/cache/redis-cache'
 import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
@@ -777,6 +778,20 @@ export async function POST(req: NextRequest) {
       // 톤이 핵심. 길이와 멈추는 시각은 두 상담 라우트가 함께 쓴다(counselor/streamLimits).
       feature: 'counselor.realtime',
       ...counselorStreamLimits('counselor.realtime', form, startedAt),
+      // 다 쓴 문장을 계산과 맞춰 본다(COUNSELOR_CHECK). 표를 보낸 답만, 한국어나 영어일 때만.
+      gate: answerCheckGate({
+        counselor: 'one',
+        lang: sheet && !reply.mirrorUserLanguage ? lang : null,
+        talk: dialogTurns.map((m) => m.content),
+        deadlineAt: startedAt + SOFT_STOP_MS,
+        facts: () =>
+          oneAnswerFacts(sheetPersonOf(body), {
+            now,
+            viewerTimeZone: resolveUserTz(body),
+            sources: turnSources,
+            ziwei: isLong(form),
+          }),
+      }),
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
       enableContinuation: true,
       // 0.5 → 0.7 — 비유·스토리텔링이 핵심인 채널이라 약간 풀어준다.

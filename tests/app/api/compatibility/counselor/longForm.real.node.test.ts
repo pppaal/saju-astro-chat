@@ -62,6 +62,7 @@ const { POST: warm } = await import('@/app/api/compatibility/counselor/warm/rout
 const { CREDIT_COSTS } = await import('@/lib/config/creditCosts')
 const { rememberAnswer } = await import('@/lib/counselor/priorAnswer')
 const { SOFT_STOP_MS } = await import('@/lib/counselor/streamLimits')
+const { logger } = await import('@/lib/logger')
 
 type Sources = { saju: boolean; astro: boolean }
 interface Sent {
@@ -74,6 +75,7 @@ interface Sent {
   maxTotalOutputChars: number
   deadlineAt: number
   onFailure?: () => Promise<unknown>
+  gate?: (source: ReadableStream<string>) => ReadableStream<string>
 }
 // Made-up births.
 const PLACE = { timeZone: 'America/Chicago', latitude: 41.8781, longitude: -87.6298 }
@@ -101,6 +103,23 @@ const send = async (turns: string | string[], over: object = {}): Promise<Sent> 
   expect(res.status).toBe(200)
   return h.stream.mock.calls.at(-1)![0] as Sent
 }
+/** What the check counts when the model writes this text (COUNSELOR_CHECK=count). */
+const checked = async (sent: Sent, answer: string) => {
+  const info = vi.spyOn(logger, 'info')
+  const source = new ReadableStream<string>({
+    start(c) {
+      for (const piece of answer.match(/[\s\S]{1,7}/g)!) c.enqueue(piece)
+      c.close()
+    },
+  })
+  let shown = ''
+  for await (const piece of sent.gate!(source)) shown += piece
+  expect(shown).toBe(answer)
+  const line = info.mock.calls.find(([m]) => m === '[counselor-check]')
+  info.mockRestore()
+  return line?.[1]
+}
+
 const whole = (s: Sent) => `${s.systemPrompt}\n${s.cachedUserContext}\n${s.userPrompt}`
 const count = (text: string, part: string) => text.split(part).length - 1
 
@@ -146,6 +165,20 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
     expect(h.consume).toHaveBeenCalledTimes(1)
     expect(h.consume.mock.calls[0]).toContain(CREDIT_COSTS.compatibilityTurn)
     expect(h.refund).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('a finished answer is checked against the calculation of both people', async () => {
+    const sent = await send('Should we get married next year?')
+    const right = 'Leo has the Sun in Leo. Saturday, October 9, 2027 suits you both.\n'
+    expect(await checked(sent, right)).toMatchObject({
+      counselor: 'couple',
+      checked: true,
+      found: {},
+    })
+    const wrong = 'Leo has the Sun in Virgo. Sunday, October 9, 2027 suits you both.\n'
+    expect(await checked(sent, wrong)).toMatchObject({ found: { sign: 1, weekday: 1 }, calls: 0 })
+    vi.stubEnv('COUNSELOR_CHECK', 'off')
+    expect((await send('Should we get married next year?')).gate).toBeUndefined()
   }, 30_000)
 
   it('what is counted when the counselor is opened is what the first question reads', async () => {

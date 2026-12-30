@@ -3,6 +3,7 @@ import { enabledLocale, chatReplyLang } from '@/i18n/localeSwitch'
 import { initializeApiContext, createAuthenticatedGuard } from '@/lib/api/middleware'
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
+import { answerCheckGate } from '@/lib/counselor/answerGate'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { guardText, containsForbidden, safetyMessage } from '@/lib/textGuards'
 import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
@@ -19,7 +20,7 @@ import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
 import { rememberAnswers } from '@/lib/counselor/priorAnswer'
-import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
+import { counselorStreamLimits, SOFT_STOP_MS } from '@/lib/counselor/streamLimits'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import {
   isCutOff,
@@ -73,6 +74,7 @@ import {
 import {
   buildCoupleSheetExtras,
   buildCoupleSheetNotes,
+  coupleAnswerFacts,
   coupleKnown,
   coupleMissingNote,
   ensureCoupleSheet,
@@ -663,6 +665,19 @@ export async function POST(req: NextRequest) {
         // 길이와 멈추는 시각은 두 상담 라우트가 함께 쓴다(counselor/streamLimits). maxTokens 에 닿아도
         // 자동으로 이어 쓴다(claudeWithContinuation).
         ...counselorStreamLimits('compatibility.counselor', form, startedAt),
+        // 다 쓴 문장을 계산과 맞춰 본다(COUNSELOR_CHECK). 표를 보낸 답만, 한국어나 영어일 때만.
+        gate: answerCheckGate({
+          counselor: 'couple',
+          lang: sheet && !reply.mirrorUserLanguage ? lang : null,
+          talk: [...before.map((m) => m.content), rawUserQuestion],
+          deadlineAt: startedAt + SOFT_STOP_MS,
+          facts: () =>
+            coupleAnswerFacts({
+              ...turnInput,
+              sources: without(sources, unavailable ?? []),
+              asker: callerName,
+            }),
+        }),
         enableContinuation: true,
         temperature: 0.7,
         timeoutMs: 80000,
