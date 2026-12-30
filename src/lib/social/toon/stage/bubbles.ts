@@ -159,14 +159,16 @@ export function tailFrom(b: Box, to: readonly [number, number], bend = 0): Tail 
 
 /** Points along the middle of a tail, for checking what it runs over. */
 export function tailPoints(t: Tail, many = 9): Array<[number, number]> {
-  return Array.from({ length: many }, (_, i) => {
-    const k = (i + 1) / many
-    const u = 1 - k
-    return [0, 1].map((m) => u * u * t.from[m] + 2 * u * k * t.via[m] + k * k * t.to[m]) as [
-      number,
-      number,
-    ]
-  })
+  const out: Array<[number, number]> = []
+  for (let i = 1; i <= many; i++) {
+    const k = i / many
+    const [a, b, c] = [(1 - k) * (1 - k), 2 * (1 - k) * k, k * k]
+    out.push([
+      a * t.from[0] + b * t.via[0] + c * t.to[0],
+      a * t.from[1] + b * t.via[1] + c * t.to[1],
+    ])
+  }
+  return out
 }
 
 function drawTail(t: Tail, kind: BubbleKind): string {

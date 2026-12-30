@@ -3,9 +3,11 @@
 // People on the stage: where their head, mouth and hands are in the picture, and how they are drawn.
 import { ART } from '../art'
 import { drawArms, type ArmsArt } from '../art/arms'
-import { at } from '../art/kit'
+import { INK, at } from '../art/kit'
+import { PROPS } from '../art/props'
 import { TOON_PLANETS, type Box, type ToonActor, type ToonCharacter, type ToonWho } from '../types'
 import type { Oval } from './geometry'
+import { cleanText, fitBlock, letters } from './text'
 
 export interface Figure {
   actor: ToonActor
@@ -15,6 +17,8 @@ export interface Figure {
   y: number
   s: number
   toward: 1 | -1
+  /** the whole person leans a little (degrees), so that two pictures of one face are not the same */
+  lean?: number
 }
 
 const PLANETS: ReadonlySet<string> = new Set(TOON_PLANETS)
@@ -95,6 +99,22 @@ export function armsOf(actor: ToonActor, art: ToonCharacter, toward: 1 | -1): Ar
 export const keepBoxes = (f: Figure): Box[] =>
   armsOf(f.actor, f.art, f.toward).keep.map((b) => boxOf(f, b))
 
+/** Where words are written on what somebody holds: without them the joke is gone. */
+export function wordBox(f: Figure): Box | null {
+  const a = f.actor
+  const what = a.prop && a.propText ? PROPS[a.prop] : undefined
+  const box = armsOf(a, f.art, f.toward).keep[0]
+  if (!what?.page || !box) return null
+  const dx = what.page.x - what.box.x
+  const mirrored = what.held !== 'front' && f.toward === -1
+  return boxOf(f, {
+    x: box.x + (mirrored ? what.box.w - dx - what.page.w : dx),
+    y: box.y + what.page.y - what.box.y,
+    w: what.page.w,
+    h: what.page.h,
+  })
+}
+
 /** What stands beside the body and belongs to it: a flag, a dog, a sword. */
 export const asideBoxes = (f: Figure): Box[] => (f.art.aside ?? []).map((b) => boxOf(f, b))
 
@@ -132,15 +152,40 @@ export function lookOf(f: Figure, target?: readonly [number, number]): Look {
 }
 
 const turned = (f: Figure, draw: () => string): string =>
-  at(f.x, f.y, f.s, draw, f.art.hangs ? 180 : 0)
+  at(f.x, f.y, f.s, draw, (f.art.hangs ? 180 : 0) + (f.lean ?? 0))
 
 export const drawBody = (f: Figure): string => turned(f, f.art.body)
 export const drawHead = (f: Figure, look: Look): string =>
   turned(f, () => f.art.head(f.actor.face, look))
+
+/** The words on the thing somebody holds, or null when they do not fit. */
+function writingOf(a: ToonActor, upsideDown = false): string | null {
+  if (!a.propText) return ''
+  const page = a.prop ? PROPS[a.prop].page : undefined
+  if (!page) return null
+  const { text } = cleanText('shout', a.propText.toUpperCase())
+  const b = fitBlock('shout', text, page, 64, 19, 4)
+  if (!b) return null
+  const [x, y] = [page.x + page.w / 2, page.y + page.h / 2]
+  // who hangs from the ceiling still holds a sheet so that we can read it
+  return at(x, y, 1, () => letters(b, 0, -b.h / 2, { fill: page.ink ?? INK }), upsideDown ? 180 : 0)
+}
+/** In words a writer can act on. */
+export function writingProblem(a: ToonActor): string | null {
+  if (!a.propText) return null
+  if (!a.prop || !PROPS[a.prop].page) return `nothing can be written on "${a.prop ?? 'nothing'}"`
+  return writingOf(a) === null ? `too many words on the ${a.prop}: "${a.propText}"` : null
+}
+
 /** Line widths depend on the scale, so arms are drawn again here. */
 export const drawFront = (f: Figure): string =>
   turned(
     f,
     () =>
-      drawArms(f.art, { arms: f.actor.arms ?? 'rest', prop: f.actor.prop, toward: f.toward }).front
+      drawArms(f.art, {
+        arms: f.actor.arms ?? 'rest',
+        prop: f.actor.prop,
+        writing: writingOf(f.actor, f.art.hangs) ?? '',
+        toward: f.toward,
+      }).front
   )

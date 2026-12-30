@@ -8,6 +8,7 @@ import {
   INK,
   NIGHT,
   PAPER,
+  WHITE,
   PINK,
   RED,
   SAND,
@@ -25,7 +26,9 @@ import {
 export const GROUND: Record<ToonGround, string> = {
   cream: PAPER,
   sand: SAND,
+  yellow: '#e6ab37',
   green: GREEN,
+  blue: '#a9c3c9',
   pink: PINK,
   red: RED,
   night: NIGHT,
@@ -35,7 +38,9 @@ export const GROUND: Record<ToonGround, string> = {
 export const TONE: Record<ToonGround, string> = {
   cream: '#ece2cb',
   sand: '#dfca97',
+  yellow: '#d6982a',
   green: '#b9c6a4',
+  blue: '#91b0b7',
   pink: '#deb5a7',
   red: '#cb4a3b',
   night: '#31424e',
@@ -275,6 +280,84 @@ function street(p: PlaceInput): PlaceArt {
   }
 }
 
+/** Inside a bus: the street outside, a pole with the red button, the loops that nobody holds, two seats. */
+function bus(p: PlaceInput): PlaceArt {
+  const t = TONE[p.ground]
+  const sky = isDarkGround(p.ground) ? '#4c5b60' : '#c9dadd'
+  const loop = (x: number): string =>
+    line(`M${x} 78L${x} 140`, INK, 11) +
+    line(`M${x} 80L${x} 136`, SAND, 4) +
+    oval(x, 166, 27, 'none', 11)
+  const pane = (x: number, w: number): string =>
+    shape(roundRect(x, 206, w, 330, 44), sky, 10) +
+    line(`M${x + w - 74} 236L${x + w - 118} 320M${x + w - 44} 246L${x + w - 78} 312`, WHITE, 6)
+  const seat = (x: number): string =>
+    shape(
+      `M${x} 1000L${x} 640Q${x} 590 ${x + 50} 590L${x + 150} 590Q${x + 200} 590 ${x + 200} 640L${x + 200} 1000Z`,
+      RED,
+      9
+    ) + shape(roundRect(x + 46, 560, 108, 60, 24), RED, 9)
+  return {
+    back:
+      fill('M0 620L800 620L800 1000L0 1000Z', t) +
+      pane(-70, 330) +
+      pane(290, 300) +
+      pane(620, 300) +
+      // houses that pass by
+      line('M-10 470L40 470L40 400L110 400L110 470L150 470L150 430L252 430', INK, 5) +
+      line('M298 440L360 440L360 380L430 380L430 440L470 440L470 470L582 470', INK, 5) +
+      line('M628 460L690 460L690 390L770 390L770 460L810 460', INK, 5) +
+      line('M-10 620L810 620', INK, 8) +
+      line('M-10 78L810 78', INK, 15) +
+      line('M-10 78L810 78', SAND, 6) +
+      [70, 190, 610, 730]
+        .map((x) => seen(p, { x: x - 30, y: 78, w: 60, h: 120 }, () => loop(x)))
+        .join('') +
+      seat(-40) +
+      seat(640) +
+      line('M604 78L604 1000', INK, 24) +
+      line('M604 84L604 1000', SAND, 10) +
+      shape(roundRect(578, 470, 52, 80, 10), INK, 0) +
+      oval(604, 510, 17, RED, 4),
+    front: '',
+    frontTop: 1000,
+  }
+}
+
+/** The front door, open, with the street behind it and a mat. */
+function door(p: PlaceInput): PlaceArt {
+  const t = TONE[p.ground]
+  const lit = isDarkGround(p.ground)
+  return {
+    back:
+      fill('M0 880L800 880L800 1000L0 1000Z', t) +
+      line('M-10 880L810 880', INK, 7) +
+      shape('M60 1000L60 150L430 150L430 1000Z', lit ? SAND : PAPER, 10) +
+      shape(roundRect(96, 186, 298, 760, 3), lit ? '#4c5b60' : '#c9dadd', 7) +
+      shape(
+        'M150 700C120 640 150 590 200 600C220 550 300 560 300 612C350 620 350 690 310 700Z',
+        GREEN,
+        6
+      ) +
+      line('M230 700L230 880', INK, 9) +
+      line('M96 860L394 860', INK, 6) +
+      // the door leaf stands into the room
+      shape('M430 150L560 96L560 1000L430 1000Z', RED, 9) +
+      line('M456 240L534 214L534 470L456 480ZM456 560L534 556L534 830L456 820Z', INK, 5) +
+      oval(536, 530, 12, SAND, 6) +
+      seen(
+        p,
+        { x: 640, y: 210, w: 110, h: 130 },
+        () =>
+          line('M640 240L750 240M664 240L664 270M694 240L694 270M724 240L724 270', INK, 8) +
+          oval(694, 300, 20, 'none', 6) +
+          line('M694 320L694 340M694 330L704 330', INK, 6)
+      ),
+    front: '',
+    frontTop: 1000,
+  }
+}
+
 function party(p: PlaceInput): PlaceArt {
   let flags = line('M-10 70C200 190 600 190 810 70', INK, 6)
   const colors = [RED, PAPER, INK, SAND]
@@ -341,6 +424,10 @@ export function drawPlace(place: ToonPlace, p: PlaceInput): PlaceArt {
         return withWeightPlace(() => office(p))
       case 'street':
         return withWeightPlace(() => street(p))
+      case 'bus':
+        return withWeightPlace(() => bus(p))
+      case 'door':
+        return withWeightPlace(() => door(p))
       case 'party':
         return withWeightPlace(() => party(p))
     }

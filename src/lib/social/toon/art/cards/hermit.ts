@@ -3,8 +3,9 @@
 // IX, the Hermit: black hood, a beard down to the belt, a lantern on a pole. He only wants everybody to go home.
 
 import type { ToonCharacter } from '../../types'
+import { hand } from '../arms'
 import { FACE_PLAN, type BrowKind, type FacePlan, faceParts } from '../face'
-import { INK, PAPER, RED, SAND, bar, dot, at, line, n, shape } from '../kit'
+import { INK, PAPER, RED, SAND, at, bar, chain, dot, line, n, shape, union } from '../kit'
 import { rim, seat } from './shared'
 
 const HOOD =
@@ -27,21 +28,32 @@ const lantern = (x: number, y: number, s: number): string =>
 const body = (): string =>
   seat(
     () =>
-      // the lantern stands on a pole behind his shoulder
+      // the lantern hangs on a pole that he holds himself
       bar('M140 420L146 -126', INK, 21) +
       bar('M140 420L146 -126', SAND, 7) +
       lantern(145, -62, 0.86) +
-      line(
-        'M206 -96L222 -106M210 -60L230 -60M206 -24L222 -14M84 -128L74 -142M146 -142L146 -160M196 -132L208 -146',
-        INK,
-        6
-      ) +
       shape('M-58 60C-104 84 -128 140 -140 420L140 420C128 140 104 84 58 60Z', PAPER) +
       line('M-88 166C-96 240 -100 320 -102 420M88 166C96 240 100 320 102 420', INK, 6) +
       // rope around the waist
       line('M-122 262C-60 282 60 282 122 262', INK, 16) +
       line('M-122 262C-60 282 60 282 122 262', SAND, 6) +
-      line('M36 276C40 310 34 340 40 366M50 274C58 304 54 326 62 350', INK, 7)
+      line('M36 276C40 310 34 340 40 366M50 274C58 304 54 326 62 350', INK, 7) +
+      // his arm and his hand around the pole
+      union(
+        chain(
+          [
+            [84, 160, 31],
+            [112, 232, 29],
+            [138, 206, 21],
+          ],
+          true,
+          5
+        ),
+        PAPER,
+        8
+      ) +
+      shape('M52 130C60 170 70 204 82 232L62 246C50 210 44 170 44 134Z', PAPER, 0) +
+      at(143, 186, 0.92, () => hand('hand', 'grip', PAPER), -4)
   )
 
 /** Lift of the bushy brows: inner end, outer end. */
@@ -137,5 +149,6 @@ export const hermit: ToonCharacter = {
   sleeve: PAPER,
   skin: PAPER,
   hand: 'hand',
+  busy: 'right',
   aside: [{ x: 98, y: -202, w: 92, h: 126 }],
 }

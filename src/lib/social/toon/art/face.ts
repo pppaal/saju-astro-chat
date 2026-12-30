@@ -319,14 +319,14 @@ export function mouth(kind: MouthKind, x: number, y: number, s: number, on: stri
           fill('M-31 -6C-14 0 14 0 31 -6L29 4C14 9 -14 9 -29 4Z', WHITE)
         )
       case 'grin':
+        // clean teeth: a line for every tooth looks like a skull, one across like a mask
         return (
           edged(
             'M-48 -16C-22 0 22 0 48 -16C50 22 24 32 0 32C-24 32 -50 22 -48 -16Z',
             WHITE,
             on,
             6
-          ) +
-          line('M-29 -5L-26 24M-10 -3L-9 30M10 -3L9 30M29 -5L26 24M-46 6C-22 19 22 19 46 6', INK, 4)
+          ) + line('M0 -3L0 9M-19 -6L-18 4M19 -6L18 4', INK, 3)
         )
       case 'smirk':
         return line('M-24 3Q8 20 30 -11', c, 7) + line('M22 -19Q34 -15 36 -4', c, 5)

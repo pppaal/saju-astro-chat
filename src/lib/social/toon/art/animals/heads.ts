@@ -54,13 +54,14 @@ const own = (face: ToonFace, change: Partial<Record<ToonFace, Partial<FacePlan>>
 
 /* ------------------------------------------------------------------ goat */
 
+/** Curled close to the head, so that no panel edge cuts them. */
 const GOAT_HORN: readonly Knot[] = [
   [22, -70, 25],
-  [46, -122, 27],
-  [104, -142, 25],
-  [154, -108, 21],
-  [156, -54, 15],
-  [120, -34, 8],
+  [40, -122, 26],
+  [86, -142, 24],
+  [128, -114, 20],
+  [130, -66, 14],
+  [102, -46, 8],
 ]
 const GOAT: FaceSpec = {
   eyes: { x: 31, y: -20, r: 23 },
@@ -702,47 +703,49 @@ const snake = onNeck(
 /* ------------------------------------------------------------------ monkey */
 
 const MONKEY: FaceSpec = {
-  eyes: { x: 26, y: -16, r: 19 },
-  mouth: { y: 37, s: 0.98 },
+  eyes: { x: 27, y: -17, r: 20 },
+  mouth: { y: 40, s: 0.86, on: PAPER },
   skin: PAPER,
-  brow: { dy: 4, k: 0.9 },
-  cheeks: { x: 43, y: 20, r: 9 },
-  edge: 98,
-  chin: 62,
+  lid: SAND,
+  brow: { dy: 3, k: 0.8, w: 0.85 },
+  cheeks: { x: 48, y: 17, r: 9 },
+  edge: 104,
+  chin: 66,
 }
+/** Sand-coloured fur, large round ears and a light face: a long-tailed monkey with a cowlick, never a dark muzzle. */
 const monkey = onNeck(1.04, (face, look, m) => {
   const f = faceParts(own(face, { calm: { mouth: 'smirk' } }), look, {
     ...MONKEY,
-    mouth: { y: 36 + m.jaw * 0.12, s: 0.98 },
+    mouth: { y: 39 + m.jaw * 0.12, s: 0.86, on: PAPER },
   })
   const t = f.turn
   const j = m.jaw
-  const ear = -4 - m.ear * 14
+  const ear = -14 - m.ear * 12
+  const tuft =
+    m.ear >= 1
+      ? 'M-30 -80L-44 -124L-16 -106L-2 -144L12 -106L42 -124L30 -80Z'
+      : m.ear <= -1
+        ? 'M-22 -82C-14 -112 26 -116 50 -92C30 -96 22 -88 18 -78Z'
+        : 'M-26 -80C-40 -112 -14 -136 14 -126C4 -120 4 -112 8 -106C22 -118 40 -112 42 -98C30 -100 26 -90 24 -78Z'
   return (
-    both(() => oval(86, ear, 29, PAPER) + dot(88, ear, 14, RED)) +
+    both(() => oval(94, ear, 36, SAND) + oval(96, ear + 1, 20, PINK, 5)) +
     union(
       [
-        `M-76 -6C-78 -72 -44 -92 0 -92C44 -92 78 -72 76 -6C76 ${50 + j * 0.6} 44 ${80 + j} 0 ${80 + j}C-44 ${80 + j} -76 ${50 + j * 0.6} -76 -6Z`,
-        m.ear >= 1
-          ? 'M-24 -84L-34 -122L-12 -104L0 -138L12 -104L34 -122L24 -84Z'
-          : m.ear <= -1
-            ? 'M-14 -86C-8 -108 22 -112 40 -96C26 -96 18 -90 14 -84Z'
-            : 'M-14 -86C-18 -112 -2 -122 10 -112C2 -108 4 -100 14 -86Z',
+        `M-80 -8C-82 -72 -46 -94 0 -94C46 -94 82 -72 80 -8C80 ${46 + j * 0.6} 46 ${80 + j} 0 ${80 + j}C-46 ${80 + j} -80 ${46 + j * 0.6} -80 -8Z`,
+        tuft,
       ],
-      INK,
-      8,
-      5
+      SAND
     ) +
+    line('M-8 -112C-6 -104 -6 -98 -8 -90M14 -108C12 -102 12 -96 13 -90', INK, 4) +
     shape(
-      `M${t} -44C${t - 16} -68 -64 -58 -60 -14C-58 0 -54 6 -60 22C-64 ${58 + j} -30 ${70 + j} 0 ${70 + j}C30 ${70 + j} 64 ${58 + j} 60 22C54 6 58 0 60 -14C64 -58 ${t + 16} -68 ${t} -44Z`,
+      `M${t} -40C${t - 14} -64 -66 -56 -62 -14C-60 0 -58 4 -62 16C-70 ${52 + j} -34 ${70 + j} 0 ${70 + j}C34 ${70 + j} 70 ${52 + j} 62 16C58 4 60 0 62 -14C66 -56 ${t + 14} -64 ${t} -40Z`,
       PAPER,
       6
     ) +
     f.cheeks +
     f.eyes +
     f.brows +
-    dot(t - 6, 13, 3) +
-    dot(t + 6, 13, 3) +
+    line(`M${t - 9} 14C${t - 6} 9 ${t - 3} 9 ${t} 12C${t + 3} 9 ${t + 6} 9 ${t + 9} 14`, INK, 5) +
     f.mouth +
     f.extra
   )

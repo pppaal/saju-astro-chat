@@ -10,8 +10,6 @@ import { printPicture } from './raster'
 
 export interface ToonPictureOptions {
   format?: 'jpg' | 'png'
-  /** decides which address stands under the last picture */
-  now?: Date
 }
 
 /** How many pictures a post has, cover included. */
@@ -19,11 +17,11 @@ export const toonPictureCount = (script: ToonScript): number => pictureCount(scr
 
 const pages = new Map<string, Page>()
 
-function pageOf(script: ToonScript, index: number, now: Date): Page {
-  const key = `${index}|${now.toISOString().slice(0, 10)}|${JSON.stringify(script)}`
+function pageOf(script: ToonScript, index: number): Page {
+  const key = `${index}|${JSON.stringify(script)}`
   const known = pages.get(key)
   if (known) return known
-  const page = layoutPage(script, index, { now })
+  const page = layoutPage(script, index)
   if (pages.size >= 24) pages.delete(pages.keys().next().value as string)
   pages.set(key, page)
   return page
@@ -35,7 +33,7 @@ export async function renderToonPicture(
   index: number,
   opts: ToonPictureOptions = {}
 ): Promise<Buffer> {
-  const page = pageOf(script, index, opts.now ?? new Date())
+  const page = pageOf(script, index)
   return printPicture(
     { drawn: await fillCards(page.drawn), letters: page.letters },
     opts.format ?? 'jpg'
@@ -43,12 +41,12 @@ export async function renderToonPicture(
 }
 
 /** What is wrong with the pictures of this script, in words a writer can act on. Empty = all good. */
-export function toonLayoutProblems(script: ToonScript, now: Date = new Date()): string[] {
+export function toonLayoutProblems(script: ToonScript): string[] {
   const out: string[] = []
   const count = pictureCount(script)
   for (let i = 0; i < count; i++) {
     try {
-      const { problems } = pageOf(script, i, now)
+      const { problems } = pageOf(script, i)
       for (const p of new Set(problems)) out.push(`picture ${i + 1}: ${p}`)
     } catch (error) {
       logger.error('[toon] layout failed', { picture: i, error })

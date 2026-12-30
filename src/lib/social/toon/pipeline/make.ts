@@ -21,7 +21,7 @@ import { bannedCopyHits, platformDraftCounts } from '../../schedule'
 import { getSocialBudget } from '../../spend'
 import { draftSlotKey, toonSlotKey, type SocialPostDraft, type SocialToon } from '../../types'
 import { TOON_SERIES, type ToonScript, type ToonSeries } from '../types'
-import { THREADS_DELAY_DAYS, noonOf, shiftDate, toonDay, type ToonMode } from './config'
+import { THREADS_DELAY_DAYS, shiftDate, toonDay, type ToonMode } from './config'
 import { buildToonDraft } from './draft'
 import { recentToons, toRecentToon, toonRepeats, type RecentToon } from './repeat'
 import { loadStage, loadStarter, type ToonPost } from './seams'
@@ -57,7 +57,7 @@ export interface ToonFillReport {
 /** Everything that forbids a comic, as short codes. Empty = fine. */
 export async function toonPostProblems(post: ToonPost, date: string): Promise<string[]> {
   const [writer, stage] = await Promise.all([loadWriter(), loadStage()])
-  const out = [...writer.toonProblems(post), ...stage.toonLayoutProblems(post.script, noonOf(date))]
+  const out = [...writer.toonProblems(post), ...stage.toonLayoutProblems(post.script)]
   if (!post.igCaption.trim() || !post.threadsText.trim()) out.push('no_caption')
   // The text goes out exactly as the owner saw it, so nothing may be cut while posting.
   if ([...post.threadsText.trim()].length > THREADS_SAFE_CHARS) out.push('threads_too_long')
@@ -82,11 +82,11 @@ export async function toonPostProblems(post: ToonPost, date: string): Promise<st
 }
 
 /** Draws every picture once. Throws when one fails, is empty, no JPEG or too large. Returns how many. */
-export async function provePictures(script: ToonScript, date: string): Promise<number> {
+export async function provePictures(script: ToonScript): Promise<number> {
   const { renderToonPicture, toonPictureCount } = await loadStage()
   const n = toonPictureCount(script)
   for (let i = 0; i < n; i++) {
-    const jpg = await renderToonPicture(script, i, { format: 'jpg', now: noonOf(date) })
+    const jpg = await renderToonPicture(script, i, { format: 'jpg' })
     if (jpg.length < 1000 || jpg.length > MAX_PICTURE_BYTES || jpg[0] !== 0xff || jpg[1] !== 0xd8) {
       throw new Error(`picture ${i} is not usable`)
     }
@@ -134,7 +134,7 @@ async function fromStarter(job: Job, on: SocialToon['on'], day: number): Promise
   }
   return {
     post,
-    pictures: await provePictures(post.script, job.date),
+    pictures: await provePictures(post.script),
     source: 'starter',
     comic,
     ...(said ? { choice: said } : {}),
@@ -156,17 +156,14 @@ async function fromWriter(job: Job): Promise<Made> {
       // What does not fit or was there already is refused before the reader chooses, not after.
       extraProblems: (script) => {
         const again = toonRepeats({ script }, job.recent)
-        return [
-          ...stage.toonLayoutProblems(script, noonOf(job.date)),
-          ...(again ? [`repeat:${again}`] : []),
-        ]
+        return [...stage.toonLayoutProblems(script), ...(again ? [`repeat:${again}`] : [])]
       },
     }
   )
   if (!post) return { failed: 'writer' }
   const why = toonRepeats(post, job.recent) ?? (await toonPostProblems(post, job.date))[0]
   if (why) return { failed: why }
-  return { post, pictures: await provePictures(post.script, job.date), source: 'writer' }
+  return { post, pictures: await provePictures(post.script), source: 'writer' }
 }
 
 /** The Instagram comic of two days ago, as the owner left it. */
@@ -184,7 +181,7 @@ async function fromInstagram(job: Job): Promise<Made | null> {
   const ok = toon.choice === 'ok' || source.status === 'approved'
   return {
     post: toon.post,
-    pictures: await provePictures(toon.post.script, job.date),
+    pictures: await provePictures(toon.post.script),
     source: toon.source,
     comic: toon.comic,
     ...(ok ? { choice: 'ok' as const } : {}),

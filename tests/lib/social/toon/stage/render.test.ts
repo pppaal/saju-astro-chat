@@ -12,8 +12,6 @@ import { renderToonPicture, toonPictureCount } from '@/lib/social/toon/stage'
 import { TOON_FORMATS } from '@/lib/social/toon/types'
 import { TOON_EXAMPLES } from '@/lib/social/toon/writer/examples'
 
-const NOW = new Date('2027-01-05T12:00:00Z')
-
 describe('pictures', () => {
   it.each(TOON_FORMATS)(
     'prints %s',
@@ -23,7 +21,7 @@ describe('pictures', () => {
       const last = toonPictureCount(script) - 1
       const start = Date.now()
       for (const index of new Set([0, last])) {
-        const jpg = await renderToonPicture(script, index, { now: NOW })
+        const jpg = await renderToonPicture(script, index)
         const meta = await sharp(jpg).metadata()
         expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1080, 1350])
         expect(jpg.length).toBeLessThan(1_500_000)
@@ -38,7 +36,7 @@ describe('pictures', () => {
   )
 
   it('can print PNG', async () => {
-    const png = await renderToonPicture(TOON_EXAMPLES[0].script, 0, { now: NOW, format: 'png' })
+    const png = await renderToonPicture(TOON_EXAMPLES[0].script, 0, { format: 'png' })
     expect((await sharp(png).metadata()).format).toBe('png')
   }, 40_000)
 })

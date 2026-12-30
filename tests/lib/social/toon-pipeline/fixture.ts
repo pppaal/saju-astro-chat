@@ -97,13 +97,9 @@ export const writer = {
 export const stage = {
   toonPictureCount: vi.fn((s: ToonScript) => (s.format === 'strip' ? s.panels.length : 1)),
   renderToonPicture: vi.fn(
-    async (
-      _s: ToonScript,
-      _i: number,
-      _o?: { format?: 'jpg' | 'png'; now?: Date }
-    ): Promise<Buffer> => jpeg()
+    async (_s: ToonScript, _i: number, _o?: { format?: 'jpg' | 'png' }): Promise<Buffer> => jpeg()
   ),
-  toonLayoutProblems: vi.fn((_s: ToonScript, _now?: Date): string[] => []),
+  toonLayoutProblems: vi.fn((_s: ToonScript): string[] => []),
 }
 
 export const starter: { STARTER: Array<{ day: number; series: ToonSeries; post: ToonPost }> } = {

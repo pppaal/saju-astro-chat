@@ -12,6 +12,7 @@ import {
   headBox,
   headOval,
   keepBoxes,
+  wordBox,
   spot,
   tips,
   type Figure,
@@ -103,6 +104,8 @@ interface Scene {
   keeps: Box[]
   tips: ReturnType<typeof tips>[]
   mouths: Array<[number, number]>
+  /** everybody from the neck down */
+  bodies: Box[]
   setup: Setup
 }
 
@@ -113,6 +116,12 @@ const sceneOf = (setup: Setup): Scene => ({
   keeps: setup.figures.flatMap((f) => [...keepBoxes(f), ...asideBoxes(f)]),
   tips: setup.figures.map(tips),
   mouths: setup.figures.map((f) => spot(f, ...f.art.mouth)),
+  bodies: setup.figures.map((f) => {
+    const w = (f.art.shoulder[0] + 20) * f.s
+    return f.art.hangs
+      ? { x: f.x - w, y: f.y - 1000, w: 2 * w, h: 1000 }
+      : { x: f.x - w, y: f.y + 16 * f.s, w: 2 * w, h: 1000 }
+  }),
   setup,
 })
 
@@ -131,8 +140,22 @@ function hiddenPrice(b: Box, s: Scene): number {
   return p
 }
 
-/** The cheapest tail from this box to the speaker, or null when none is possible. */
-function bestTail(b: Box, who: number, s: Scene): { tail: Tail; price: number } | null {
+/** A bubble on somebody else's chest looks like the words of that person. */
+function strangerPrice(b: Box, who: number, s: Scene): number {
+  let p = 0
+  s.bodies.forEach((body, j) => {
+    if (j !== who) p += (common(b, body) / (b.w * b.h)) * (who < 0 ? 30 : 46)
+  })
+  return p
+}
+
+/** The cheapest tail from this box to the speaker, or null when none is possible for less than `most`. */
+function bestTail(
+  b: Box,
+  who: number,
+  s: Scene,
+  most = Infinity
+): { tail: Tail; price: number } | null {
   let best: { tail: Tail; price: number } | null = null
   for (const tip of s.tips[who]) {
     if (
@@ -174,6 +197,8 @@ function bestTail(b: Box, who: number, s: Scene): { tail: Tail; price: number } 
     const [mouthX, mouthY] = s.mouths[who]
     if (tip.kind === 'side' && tail.side === 'top' && b.y > mouthY)
       if (b.x + 30 < mouthX && right(b) - 30 > mouthX) price += 26
+    // what the tail runs over only adds to the price
+    if (price >= (best?.price ?? most)) continue
     const points = tailPoints(tail)
     let ok = true
     points.forEach(([x, y], i) => {
@@ -233,19 +258,23 @@ function candidates(
           price += Math.min(box.x - area.x, right(area) - right(box)) * 0.2
           price += Math.min(y - area.y, bottom(area) - bottom(box)) * 0.12
         } else if (w.who >= 0) {
-          const t = bestTail(box, w.who, s)
-          if (!t) continue
-          tail = t.tail
-          price += t.price
+          price += strangerPrice(box, w.who, s)
           // nearer to somebody else than to the speaker: who is talking?
           const [cx, cy] = middle(box)
           const far = (o: Oval): number => Math.hypot(cx - o.x, cy - o.y)
           const own = far(s.faces[w.who])
           if (s.faces.some((o, j) => j !== w.who && far(o) < own * 0.95)) price += 16
+          if (price >= limit) continue
+          const t = bestTail(box, w.who, s, limit - price)
+          if (!t) continue
+          tail = t.tail
+          price += t.price
         } else {
           const t = outerTail(box, area)
           tail = t.tail
-          price += t.price
+          // the tail needs a little way to the edge, else nobody sees that the voice comes from outside
+          const way = Math.min(box.x - area.x, right(area) - right(box))
+          price += t.price + Math.max(0, 52 - way) * 0.6 + strangerPrice(box, -1, s)
         }
         all.push({ box, block: b, tail, price })
       }
@@ -540,10 +569,10 @@ export function peoplePrice(
   let price = 0
   figures.forEach((f, i) => {
     const h = headBox(f)
-    price += Math.max(0, want - f.s) * [105, 82, 120][figures.length - 1]
+    price += Math.max(0, want - f.s) * (poster ? 150 : [105, 82, 120][figures.length - 1])
     // ears and horns may leave the picture a little, never the face
     price +=
-      (Math.max(0, area.x - h.x) + Math.max(0, right(h) - right(area))) * (poster ? 0.09 : 0.32) +
+      (Math.max(0, area.x - h.x) + Math.max(0, right(h) - right(area))) * (poster ? 0.15 : 0.36) +
       Math.max(0, area.y - h.y) * (poster ? 0.5 : 0.32)
     const face = faceOval(f)
     if (
@@ -566,6 +595,9 @@ export function peoplePrice(
         const seen = Math.max(0, Math.min(right(b), right(area)) - Math.max(b.x, area.x)) / b.w
         price += 4 * seen * (1 - seen) * (poster ? 45 : 20)
       }
+    // words on a cake or a list that nobody can read are no words
+    const words = wordBox(f)
+    if (words) price += (1 - common(words, area) / (words.w * words.h)) * 420
     const mine = headOval(f)
     figures.forEach((g, j) => {
       if (j <= i) return
@@ -588,13 +620,20 @@ export function peoplePrice(
     // hands in front of somebody else's face
     figures.forEach((g, j) => {
       if (j === i) return
+      // a sword or a lantern that seems to stick in somebody else's head
+      const h2 = headBox(g)
+      for (const b of asideBoxes(f)) price += (common(b, h2) / (b.w * b.h)) * (poster ? 150 : 260)
       const hair = headOval(g, 0.9)
       const eyes = faceOval(g)
       for (const k of keepBoxes(f)) {
         const hand = grow(k, -8)
-        price += boxInOval(hand, eyes) ? 260 : boxInOval(hand, hair) ? 34 : 0
+        if (words && j > i) price += (common(words, headBox(g)) / (words.w * words.h)) * 200
+        price += boxInOval(hand, eyes) ? 260 : boxInOval(hand, hair) ? 60 : 0
       }
     })
   })
+  // an empty wall between the hook and the heads makes everybody small
+  if (poster)
+    price += Math.max(0, Math.min(...figures.map((f) => headBox(f).y)) - area.y - 24) * 0.16
   return price
 }

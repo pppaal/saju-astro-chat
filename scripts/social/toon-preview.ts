@@ -1,7 +1,7 @@
 // scripts/social/toon-preview.ts
 //
 // Draws comics from a JSON file and puts all their pictures on one sheet.
-//   npx tsx scripts/social/toon-preview.ts scripts.json out/ [--now=2027-01-05] [--jpg] [--sheet-only]
+//   npx tsx scripts/social/toon-preview.ts scripts.json out/ [--jpg] [--sheet-only]
 // The file holds one ToonScript, a list of them, or posts with a `script` inside.
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -25,22 +25,19 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2)
   const flags = args.filter((a) => a.startsWith('--'))
   const [file, out = 'toon-preview'] = args.filter((a) => !a.startsWith('--'))
-  if (!file)
-    throw new Error('usage: toon-preview.ts <scripts.json> [folder] [--now=YYYY-MM-DD] [--jpg]')
-  const day = flags.find((f) => f.startsWith('--now='))?.slice(6)
-  const now = day ? new Date(`${day}T17:00:00Z`) : new Date()
+  if (!file) throw new Error('usage: toon-preview.ts <scripts.json> [folder] [--jpg]')
   const format = flags.includes('--jpg') ? 'jpg' : 'png'
   const scripts = scriptsIn(JSON.parse(await fs.readFile(file, 'utf8')))
   await fs.mkdir(out, { recursive: true })
   const rows: Buffer[][] = []
   for (const [i, script] of scripts.entries()) {
     const start = performance.now()
-    const problems = toonLayoutProblems(script, now)
+    const problems = toonLayoutProblems(script)
     const laid = performance.now()
     const count = toonPictureCount(script)
     const row: Buffer[] = []
     for (let k = 0; k < count; k++) {
-      const picture = await renderToonPicture(script, k, { format, now })
+      const picture = await renderToonPicture(script, k, { format })
       if (!flags.includes('--sheet-only'))
         await fs.writeFile(
           path.join(out, `${String(i + 1).padStart(2, '0')}-${k}.${format}`),

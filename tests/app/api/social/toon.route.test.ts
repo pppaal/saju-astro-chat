@@ -56,10 +56,7 @@ describe('GET /api/social/toon', () => {
       expect(res.status).toBe(200)
       expect(res.headers.get('content-type')).toBe('image/jpeg')
       expect(res.headers.get('cache-control')).toBe('public, max-age=86400, s-maxage=86400')
-      expect(stage.renderToonPicture.mock.lastCall?.slice(1)).toEqual([
-        i,
-        { format: 'jpg', now: new Date(`${DATE}T12:00:00Z`) },
-      ])
+      expect(stage.renderToonPicture.mock.lastCall?.slice(1)).toEqual([i, { format: 'jpg' }])
     }
   })
 

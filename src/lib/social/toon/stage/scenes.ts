@@ -46,12 +46,14 @@ import {
   keepBoxes,
   lookOf,
   spot,
+  writingProblem,
   type Figure,
 } from './actors'
 import { drawBubbles, PAD } from './bubbles'
 import { cardAt, cardBox } from './cards'
 import { bottom, common, grow, middle, right } from './geometry'
 import { peoplePrice, solve, type Setup, type Solved } from './layout'
+import { nameOf, namePlate, type NamePlate } from './names'
 import { peopleSetups, type PeopleOptions } from './people'
 import { poster } from './poster'
 import { block, breaks, cleanText, letters, textWidth, type Block } from './text'
@@ -61,6 +63,8 @@ export interface Layers {
   letters: string
   problems: string[]
   who: ToonWho[]
+  /** inked over the frame: the strips of tape with names */
+  over?: string
 }
 
 export interface PanelInput {
@@ -71,12 +75,30 @@ export interface PanelInput {
   roll: () => number
   /** the face somebody makes in this story, for the small heads of a chat */
   mood: (who: ToonWho, text: string) => ToonFace
+  /** who is seen for the first time here and gets a name */
+  names?: ReadonlySet<ToonWho>
 }
 
 const MARGIN = 13
 export const safe = (b: Box): Box => grow(b, -MARGIN)
 
 const paint = (b: Box, color: string): string => fill(roundRect(b.x, b.y, b.w, b.h, 0), color)
+
+/** The names under those who are new. */
+const platesOf = (figures: readonly Figure[], input: PanelInput): NamePlate[] =>
+  figures
+    .filter((f) => input.names?.has(f.actor.who))
+    .map((f) => namePlate(f, input.full, input.full.w / figures.length - 18, figures.length > 2))
+    .filter((p) => p !== null)
+
+/** No bubble lies on a name. */
+const named = <T extends Setup>(setups: T[], input: PanelInput): T[] =>
+  input.names?.size
+    ? setups.map((s) => ({
+        ...s,
+        blocked: [...s.blocked, ...platesOf(s.figures, input).map((p) => p.box)],
+      }))
+    : setups
 
 /** Everything of a solved arrangement, from the ground to the letters. */
 function compose(
@@ -92,9 +114,14 @@ function compose(
     target?: readonly [number, number]
     letters?: string
     lines: readonly ToonLine[]
+    /** a face alone in the picture leans a little */
+    lean?: boolean
   }
 ): Layers {
   const { figures } = solved.setup
+  const plates = platesOf(figures, input)
+  if (extra.lean && figures.length === 1 && !figures[0].art.hangs)
+    figures[0].lean = [-3.2, 2.4, -1.4, 3.4][Math.floor(input.roll() * 4)]
   const dark = isDarkGround(ground)
   const speaker = figures.findIndex((f) => f.actor.who === extra.lines[0]?.who)
   const main = figures[Math.max(0, speaker)]
@@ -140,9 +167,13 @@ function compose(
       (extra.between?.(figures) ?? '') +
       order.map((i) => drawFront(figures[i])).join('') +
       shapes,
-    letters: sfx + (extra.letters ?? '') + text,
-    problems: solved.problems,
+    letters: sfx + (extra.letters ?? '') + text + plates.map((p) => p.letters).join(''),
+    problems: [
+      ...solved.problems,
+      ...figures.map((f) => writingProblem(f.actor)).filter((p) => p !== null),
+    ],
     who: figures.map((f) => f.actor.who),
+    over: plates.map((p) => p.ink).join(''),
   }
 }
 
@@ -173,12 +204,47 @@ export function people2layers(
     lines: panel.lines,
     sfx: panel.sfx,
     area,
-    setups: peopleSetups(actors, area, { ceiling: input.full.y, ...options }),
+    setups: named(peopleSetups(actors, area, { ceiling: input.full.y, ...options }), input),
   })
-  return compose(solved, input, ground, panel.place ?? 'plain', { lines: panel.lines })
+  return compose(solved, input, ground, panel.place ?? 'plain', {
+    lines: panel.lines,
+    lean: Boolean(options.close || options.poster),
+  })
 }
 
-const stageScene = (p: ToonStagePanel, input: PanelInput): Layers => people2layers(p, input)
+const stageScene = (p: ToonStagePanel, input: PanelInput): Layers =>
+  p.photo ? photoScene(p, p.photo, input) : people2layers(p, input)
+
+/** A photo somebody took: a white border, a dark picture, the time written under it. */
+function photoScene(p: ToonStagePanel, stamp: string, input: PanelInput): Layers {
+  const { full } = input
+  const paper: Box = { x: full.x + 40, y: full.y + 44, w: full.w - 80, h: full.h - 92 }
+  const picture: Box = { x: paper.x + 28, y: paper.y + 28, w: paper.w - 56, h: paper.h - 166 }
+  const layers = people2layers(
+    { ground: 'night', place: p.place, actors: p.actors, lines: [] },
+    { ...input, full: picture, area: picture, names: undefined }
+  )
+  const { text, lost } = cleanText('shout', stamp.toUpperCase())
+  const words = block('shout', [text], 104)
+  const problems = [...layers.problems]
+  if (lost.length) problems.push(`no letter for ${lost.join(' ')}`)
+  if (words.w > picture.w) problems.push(`text does not fit: "${stamp}"`)
+  if (p.lines.length) problems.push('nobody speaks in a photo')
+  const turn = `rotate(-2 ${middle(full)[0]} ${middle(full)[1]})`
+  return {
+    ...layers,
+    ink:
+      paint(full, GROUND[p.ground]) +
+      drawPlace('rays', { ground: p.ground, focus: middle(full), roll: input.roll }).back +
+      `<g transform="${turn}">` +
+      shape(roundRect(paper.x, paper.y, paper.w, paper.h, 6), WHITE, 9) +
+      `<clipPath id="photo"><path d="${roundRect(picture.x, picture.y, picture.w, picture.h, 0)}"/></clipPath><g clip-path="url(#photo)">${layers.ink}</g>` +
+      line(roundRect(picture.x, picture.y, picture.w, picture.h, 0), INK, 8) +
+      `</g>`,
+    letters: `<g transform="${turn}">${letters(words, middle(paper)[0], bottom(picture) + (138 - words.h) / 2, { fill: RED })}</g>`,
+    problems,
+  }
+}
 
 const closeScene = (p: ToonClosePanel, input: PanelInput): Layers =>
   people2layers({ ...p, actors: [p.actor], place: p.place ?? 'rays' }, input, { close: true })
@@ -303,7 +369,7 @@ export function cardScene(
     }))
       setups.push({ ...s, card: { x, y, h, turn: -5 } })
   }
-  const solved = solve({ lines: p.lines, area, setups })
+  const solved = solve({ lines: p.lines, area, setups: named(setups, input) })
   const ground = groundFor(p.ground, actor ? [actor] : [])
   const c = (solved.setup as (typeof setups)[number]).card
   const f = solved.setup.figures[0]
@@ -400,12 +466,15 @@ export function titleScene(given: ToonTitlePanel, input: PanelInput): Layers {
   const solved = solve({
     lines: [],
     area: rest,
-    setups: peopleSetups([p.actor], rest, {
-      scales: [2.1, 1.95, 1.8, 1.65, 1.5, 1.35, 1.2, 1.05, 0.9],
-      seats: [60, 110, 170],
-      spots: [[[0.5, 0]]],
-      ceiling: y - MARGIN,
-    }),
+    setups: named(
+      peopleSetups([p.actor], rest, {
+        scales: [2.1, 1.95, 1.8, 1.65, 1.5, 1.35, 1.2, 1.05, 0.9],
+        seats: [60, 110, 170],
+        spots: [[[0.5, 0]]],
+        ceiling: y - MARGIN,
+      }),
+      input
+    ),
   })
   const layers = compose(solved, input, p.ground, p.place ?? 'rays', { lines: [], behind: plate })
   return { ...layers, letters: words + layers.letters, problems: [...problems, ...layers.problems] }
@@ -550,6 +619,8 @@ interface Message {
   h: number
   face: boolean
   y: number
+  /** the name above the first bubble of somebody, in a chat of many */
+  name?: Block
 }
 
 function chatScene(p: ToonChatPanel, input: PanelInput): Layers {
@@ -591,14 +662,19 @@ function chatScene(p: ToonChatPanel, input: PanelInput): Layers {
       const b = options[0]
       const h = b.h + (small ? 30 : 40)
       const face = !mine && texts[i - 1]?.who !== m.who
+      const name =
+        face && others.length > 1
+          ? block('shout', [(nameOf(m.who)?.[0] ?? m.who).toUpperCase()], 29)
+          : undefined
+      if (name) y += name.h + 7
       const block0 = Math.max(h, face ? faceOf(size) * 0.92 : 0)
-      out.push({ who: m.who, mine, block: b, w: Math.max(96, b.w + 2 * pad.x), h, face, y })
+      out.push({ who: m.who, mine, block: b, w: Math.max(96, b.w + 2 * pad.x), h, face, y, name })
       y += block0 + (texts[i + 1] && texts[i + 1].who === m.who ? 12 : small ? 13 : 24)
     }
     return y - 14 <= end ? out : null
   }
 
-  // the owner of the phone looks in from below when there is room for a real face
+  // the owner of the phone stands in front of it when there is room for a real face
   let list: Message[] | null = null
   let owner: Figure | null = null
   const floor = bottom(area)
@@ -628,6 +704,10 @@ function chatScene(p: ToonChatPanel, input: PanelInput): Layers {
     list = lay(34, Infinity) ?? []
   }
 
+  // the phone ends behind its owner: a head inside the screen would look like a part of the chat
+  if (owner) phone.h = headBox(owner).y + headBox(owner).h * 0.5 - phone.y
+  screen.h = owner ? phone.h - 34 - 24 : phone.h
+  const plates = owner ? platesOf([owner], input) : []
   let ink =
     paint(full, GROUND[p.ground]) +
     drawPlace(p.place ?? 'rays', { ground: p.ground, focus: middle(area), roll: input.roll }).back +
@@ -677,6 +757,7 @@ function chatScene(p: ToonChatPanel, input: PanelInput): Layers {
         d / 2 - 4,
         PAPER
       )
+    if (m.name) words += letters(m.name, x + 6, m.y - m.name.h - 6, { align: 'left' })
     const r = Math.min(30, m.h / 2 - 2)
     ink += shape(roundRect(x, m.y, m.w, m.h, r), m.mine ? RED : SAND, 7)
     words += letters(m.block, x + PAD.say.x, m.y + (m.h - m.block.h) / 2, {
@@ -685,7 +766,13 @@ function chatScene(p: ToonChatPanel, input: PanelInput): Layers {
     })
   }
   if (owner) ink += drawBody(owner) + drawHead(owner, lookOf(owner))
-  return { ink, letters: words, problems, who: [...new Set(texts.map((t) => t.who).concat(p.me))] }
+  return {
+    ink,
+    letters: words + plates.map((x) => x.letters).join(''),
+    problems,
+    who: [...new Set(texts.map((t) => t.who).concat(p.me))],
+    over: plates.map((x) => x.ink).join(''),
+  }
 }
 
 const lastOf = (list: ReadonlyArray<{ who: ToonWho; text: string }>, who: ToonWho): string =>

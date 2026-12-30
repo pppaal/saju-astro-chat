@@ -70,7 +70,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'hoof',
   },
   goat: {
-    headBox: box(-218, -264, 444, 376),
+    headBox: box(-190, -260, 388, 370),
     mouth: [0, -7],
     shoulder: [106, 96],
     sleeve: GOAT_PLAID,
@@ -78,7 +78,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'hoof',
   },
   monkey: {
-    headBox: box(-132, -218, 264, 282),
+    headBox: box(-142, -218, 286, 278),
     mouth: [0, -22],
     shoulder: [66, 74],
     sleeve: MONKEY_STRIPES,

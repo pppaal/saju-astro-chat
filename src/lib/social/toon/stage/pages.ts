@@ -2,7 +2,7 @@
 //
 // The pictures of one post: the cover with the hook, the panels, the grid of twelve, the card choice.
 // Everything here is plain and quick; the pixels are made in index.ts.
-import { INK, PAPER, RED, WHITE, fill, line, oval, roundRect, withWeight } from '../art/kit'
+import { INK, PAPER, RED, WHITE, fill, line, oval, roundRect, shape, withWeight } from '../art/kit'
 import { GROUND, drawPlace } from '../art/places'
 import {
   TOON_ANIMALS,
@@ -14,14 +14,15 @@ import {
   type ToonPanel,
   type ToonPick,
   type ToonScript,
-  type ToonSeries,
   type ToonStrip,
   type ToonTwelve,
+  type ToonTwelveKind,
   type ToonWho,
 } from '../types'
 import { cheek, drawBody, drawHead, faceOval, figure, headBox } from './actors'
 import { drawBubbles } from './bubbles'
 import { BACK, cardAt } from './cards'
+import { BORN, YEARS } from './names'
 import { FIELD, bottom, boxInOval, dice, right, touches } from './geometry'
 import { poster } from './poster'
 import {
@@ -37,7 +38,7 @@ import { block, breaks, cleanText, letters, type Block } from './text'
 
 const EDGE = 18
 const FRAME = 11
-const FOOT = 48
+const FOOT = 54
 
 export interface Page {
   drawn: string
@@ -52,43 +53,42 @@ export const pictureCount = (s: ToonScript): number => {
     case 'spot':
       return 1
     case 'twelve':
-      return s.star ? 2 : 1
+      return s.star ? 3 : 2
     case 'pick':
       return 1 + s.cards.length
   }
 }
 
-/** The line at the bottom of the last picture. The 2027 page is over when the new animal year is a day old. */
-export function siteLine(series: ToonSeries, now: Date): string {
-  if (series === 'tarot') return 'destinypal.com/tarot/daily'
-  if (series === 'sky') return 'destinypal.com/compatibility/free'
-  return now.getTime() < Date.UTC(2027, 1, 7, 12)
-    ? 'destinypal.com/2027'
-    : 'destinypal.com/calendar'
-}
+/**
+ * The line under the last picture: our name and nothing else. A long address with "free" in it reads like an
+ * advertisement; the page that fits the comic stands in the text of the post.
+ */
+export const SITE = 'destinypal.com'
 
 /* ------------------------------------------------------------------ frame */
 
-const inner = (last: boolean): Box => ({
+const inner = (foot: boolean): Box => ({
   x: EDGE,
   y: EDGE,
   w: FIELD.w - 2 * EDGE,
-  h: FIELD.h - EDGE - (last ? FOOT : EDGE),
+  h: FIELD.h - EDGE - (foot ? FOOT : EDGE),
 })
 
-/** Paper around the panel, the thick black frame, and on the last picture the address. */
-function finish(layers: Layers, box: Box, site: string | null): Page {
+/** Paper around the panel, the thick black frame, the names on it, and under the last picture the address. */
+function finish(layers: Layers, box: Box, below: string | null): Page {
   const mask = fill(
     `M-20 -20H820V1020H-20ZM${box.x} ${box.y}V${bottom(box)}H${right(box)}V${box.y}Z`,
     WHITE
   )
   const frame = `<path d="${roundRect(box.x, box.y, box.w, box.h, 5)}" fill="none" stroke="${INK}" stroke-width="${FRAME}" stroke-linejoin="round"/>`
-  const foot = site ? letters(block('talk', [site], 27), FIELD.w / 2, bottom(box) + 17) : ''
+  const foot = below
+    ? letters(block('talk', [below], 33), FIELD.w / 2, bottom(box) + 18, { fill: INK })
+    : ''
   const defs = [...new Set(layers.who)]
     .map((w) => figure({ who: w, face: 'calm' }, 0, 0, 1).art.defs ?? '')
     .join('')
   return {
-    drawn: (defs ? `<defs>${defs}</defs>` : '') + layers.ink + mask + frame,
+    drawn: (defs ? `<defs>${defs}</defs>` : '') + layers.ink + mask + frame + (layers.over ?? ''),
     letters: layers.letters + foot,
     problems: layers.problems,
   }
@@ -148,10 +148,27 @@ function moodFrom(panels: readonly ToonPanel[], at0: number) {
 
 /* ------------------------------------------------------------------ cover */
 
-const COVER_GROUNDS: Record<ToonSeries, readonly ToonGround[]> = {
-  tarot: ['night', 'red', 'pink', 'sand'],
-  animals: ['red', 'sand', 'green', 'pink'],
-  sky: ['night', 'red', 'sand', 'pink'],
+const COVER_GROUNDS: Record<ToonStrip['series'], readonly ToonGround[]> = {
+  tarot: ['night', 'red', 'pink', 'yellow'],
+  animals: ['red', 'yellow', 'green', 'blue'],
+  sky: ['blue', 'night', 'yellow', 'pink'],
+}
+/** The cover never shows the very picture that follows it: another face of the same size of feeling. */
+const TWIN: Record<ToonFace, ToonFace> = {
+  panic: 'shock',
+  shock: 'panic',
+  cry: 'worried',
+  worried: 'panic',
+  angry: 'shock',
+  grin: 'smug',
+  smug: 'grin',
+  love: 'happy',
+  happy: 'grin',
+  suspicious: 'angry',
+  dead_inside: 'shock',
+  deadpan: 'suspicious',
+  sleepy: 'dead_inside',
+  calm: 'smug',
 }
 
 const COVER_ARMS: ReadonlySet<string> = new Set(['hands_up', 'facepalm', 'shrug'])
@@ -170,8 +187,12 @@ interface CoverCast {
   ground: ToonGround
 }
 
-/** Who stands on the cover: the one or two people of the story, each with the strongest face they make. */
+/** Who stands on the cover: whom the script names, else the one or two people of the story with their strongest face. */
 function coverCast(s: ToonStrip, roll: () => number): CoverCast {
+  if (s.cover?.actors.length) {
+    const actors = s.cover.actors.slice(0, 2)
+    return { actors, ground: groundFor(s.cover.ground, actors) }
+  }
   const seen = new Map<ToonWho, { count: number; best: ToonActor; loud: number; first: number }>()
   s.panels.forEach((p, i) => {
     // the last picture is the joke: its face is not given away
@@ -220,6 +241,16 @@ function coverCast(s: ToonStrip, roll: () => number): CoverCast {
   // who hangs from the ceiling needs the place of the letters
   const fit = actors.filter((a) => !figure(a, 0, 0, 1).art.hangs)
   const cast = fit.length ? fit : actors.slice(0, 1)
+  // one face that comes back alone in the story would be the same drawing twice
+  if (cast.length === 1) {
+    const again = (face: ToonFace): boolean =>
+      s.panels.some((p) => {
+        const list = actorsOf(p)
+        return list.length === 1 && list[0].who === cast[0].who && list[0].face === face
+      })
+    if (again(cast[0].face) && !again(TWIN[cast[0].face]))
+      cast[0] = { ...cast[0], face: TWIN[cast[0].face] }
+  }
   const next = s.panels[0]?.ground
   const grounds = COVER_GROUNDS[s.series].filter((g) => g !== next)
   return {
@@ -228,7 +259,13 @@ function coverCast(s: ToonStrip, roll: () => number): CoverCast {
   }
 }
 
-function hookCover(hook: string, cast: CoverCast, full: Box, roll: () => number): Layers {
+function hookCover(
+  hook: string,
+  cast: CoverCast,
+  full: Box,
+  roll: () => number,
+  names: ReadonlySet<ToonWho>
+): Layers {
   const area = safe(full)
   const words = cleanText('shout', hook).text.length
   const top = poster(
@@ -238,7 +275,7 @@ function hookCover(hook: string, cast: CoverCast, full: Box, roll: () => number)
   )
   const y = bottom(top.box) + 4
   const rest: Box = { x: full.x, y: y - 13, w: full.w, h: bottom(full) - y + 13 }
-  const input: PanelInput = { full, area: rest, roll, mood: () => 'calm' }
+  const input: PanelInput = { full, area: rest, roll, mood: () => 'calm', names }
   const layers = people2layers(
     { ground: cast.ground, place: 'rays', actors: cast.actors, lines: [] },
     input,
@@ -269,6 +306,14 @@ function hookCover(hook: string, cast: CoverCast, full: Box, roll: () => number)
                 [0.25, 0],
                 [0.76, 60],
               ],
+              [
+                [0.34, 0],
+                [0.8, 40],
+              ],
+              [
+                [0.2, 40],
+                [0.67, 0],
+              ],
             ],
             ceiling: rest.y,
             poster: true,
@@ -283,17 +328,15 @@ function hookCover(hook: string, cast: CoverCast, full: Box, roll: () => number)
 
 /* ------------------------------------------------------------------ twelve */
 
-/** Birth years of every animal, `rats` being years of the Rat. */
-const born = (rats: readonly number[]) =>
-  Object.fromEntries(
-    TOON_ANIMALS.map((who, i) => [who, rats.map((year) => year + i).join('  ')])
-  ) as Record<ToonAnimal, string>
-/** Two years in the small pictures, so that a stranger finds the own one; four beside the star. */
-export const YEARS = born([1984, 1996])
-export const BORN = born([1960, 1972, 1984, 1996])
-const YEAR_NOTE = 'Born in January or early February? Look one animal back.'
-const YEAR_SIZE = 21
-const YEAR_GAP = 7
+const YEAR_NOTE = [
+  'The year starts at Lunar New Year. Born before it,',
+  'in January or February? Take the animal before.',
+]
+const NAME_SIZE = 50
+const YEAR_SIZE = 37
+const YEAR_GAP = 9
+/** Under the first six: nobody should think that the own animal is missing. */
+const NEXT_SIX = 'The other six: swipe'
 
 interface CellFit {
   s: number
@@ -304,11 +347,20 @@ interface CellFit {
   price: number
 }
 
-/** Head at the lower left, words at the upper right, name at the lower right. */
+/** Room around the words, by kind; a search bar needs a place for its magnifying glass. */
+const CELL_PAD: Record<ToonTwelveKind, { left: number; right: number; y: number }> = {
+  say: { left: 24, right: 24, y: 18 },
+  search: { left: 58, right: 24, y: 17 },
+  text: { left: 24, right: 24, y: 18 },
+  note: { left: 20, right: 20, y: 15 },
+}
+
+/** Head at the lower left, words at the upper right, name and years at the lower right. */
 function cellLayout(
   who: ToonAnimal,
   cell: Box,
   text: string,
+  kind: ToonTwelveKind,
   name: Block,
   years: Block
 ): CellFit | null {
@@ -316,109 +368,164 @@ function cellLayout(
   const f0 = figure({ who, face: 'calm' }, 0, 0, 1)
   const h0 = headBox(f0)
   const low = name.h + years.h + YEAR_GAP
+  const wide = Math.max(name.w, years.w)
   const nameBox: Box = {
-    x: right(cell) - Math.max(name.w, years.w) - 16,
-    y: bottom(cell) - low - 12,
-    w: Math.max(name.w, years.w) + 10,
-    h: low + 6,
+    x: right(cell) - wide - 18,
+    y: bottom(cell) - low - 14,
+    w: wide + 12,
+    h: low + 8,
   }
-  for (const s of [0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5])
-    for (const seat of [8, 20, 34])
-      for (const shift of [-14, 0, 12]) {
+  const pad = CELL_PAD[kind]
+  for (const s of [1.08, 1, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62])
+    for (const seat of [10, 26, 44, 62])
+      for (const shift of [-18, 0, 16]) {
         const f = figure(
           { who, face: 'calm' },
-          cell.x + 10 + cheek(who, f0.art) * s + shift,
+          cell.x + 14 + cheek(who, f0.art) * s + shift,
           bottom(cell) - seat,
           s
         )
         const face = faceOval(f)
         const head = headBox(f)
         const chin = Math.max(0, face.y + face.ry - bottom(cell) + 2) * 2.4
-        for (const size of [36, 34, 32, 30])
+        for (const size of [52, 48, 44, 40, 36, 33])
           for (const lines of breaks('talk', text, 4)) {
             const b = block('talk', lines, size)
-            const box: Box = { x: 0, y: cell.y + 10, w: Math.max(58, b.w + 34), h: b.h + 24 }
-            box.x = right(cell) - 10 - box.w
-            if (box.x < cell.x + 8 || bottom(box) > bottom(cell) - 8) continue
-            if (boxInOval(box, face, 2)) continue
-            if (touches(box, nameBox, 1)) continue
+            const box: Box = {
+              x: 0,
+              y: cell.y + 14,
+              w: Math.max(84, b.w + pad.left + pad.right),
+              h: b.h + 2 * pad.y,
+            }
+            box.x = right(cell) - 14 - box.w
+            if (box.x < cell.x + 10 || bottom(box) > bottom(cell) - 10) continue
+            if (boxInOval(box, face, 3)) continue
+            if (touches(box, nameBox, 2)) continue
             const cover = Math.max(0, right(head) - box.x) * Math.max(0, bottom(box) - head.y)
-            const cut = Math.max(0, cell.y - head.y) * 0.4 + Math.max(0, cell.x - head.x) * 0.12
-            const under = boxInOval(nameBox, face, 0) ? 24 : 0
+            const cut = Math.max(0, cell.y - head.y) * 0.7 + Math.max(0, cell.x - head.x) * 0.2
+            const under = boxInOval(nameBox, face, 0) ? 60 : 0
             const price =
-              (0.86 - s) * 230 +
-              (36 - size) * 2.2 +
-              cover * 0.003 +
+              (1.08 - s) * 190 +
+              (52 - size) * 2 +
+              cover * 0.004 +
               cut +
               chin +
               under +
-              Math.max(0, lines.length - 3) * 6
+              Math.max(0, lines.length - 3) * 8
             if (!best || price < best.price) best = { s, x: f.x, y: f.y, text: b, box, price }
           }
       }
-  return best
+  return h0.w > 0 ? best : null
 }
 
-function twelveGrid(s: ToonTwelve, full: Box): Layers {
+/** The words of one animal: a bubble, a search bar, a message, or a black strip that tells about it. */
+function cellWords(fit: CellFit, kind: ToonTwelveKind): { ink: string; letters: string } {
+  const { box, text } = fit
+  if (kind === 'say') {
+    const { shapes, text: words } = drawBubbles([{ kind: 'say', block: text, box }], false, 0.85)
+    return { ink: shapes, letters: words }
+  }
+  const pad = CELL_PAD[kind]
+  const y = box.y + (box.h - text.h) / 2
+  const words = letters(text, box.x + pad.left, y, {
+    align: 'left',
+    fill: kind === 'note' ? PAPER : INK,
+  })
+  if (kind === 'note')
+    return { ink: fill(roundRect(box.x, box.y, box.w, box.h, 3)), letters: words }
+  const round = Math.min(30, box.h / 2)
+  if (kind === 'text') {
+    // the corner a message is sent from
+    const low = bottom(box)
+    const tick = `M${box.x + 26} ${low - 16}L${box.x - 6} ${low + 14}L${box.x + 62} ${low - 4}Z`
+    return {
+      ink:
+        shape(tick, WHITE, 6) +
+        shape(roundRect(box.x, box.y, box.w, box.h, round), WHITE, 6) +
+        fill(`M${box.x + 24} ${low - 20}L${box.x + 8} ${low + 4}L${box.x + 56} ${low - 7}Z`, WHITE),
+      letters: words,
+    }
+  }
+  const gy = y + text.size * 0.3
+  return {
+    ink:
+      shape(roundRect(box.x, box.y, box.w, box.h, round), WHITE, 6) +
+      oval(box.x + 32, gy, 11, 'none', 6) +
+      line(`M${box.x + 40} ${gy + 9}L${box.x + 48} ${gy + 18}`, RED, 8),
+    letters: words,
+  }
+}
+
+/** Six animals on a picture, two in a row: large enough to find the own year on a phone. */
+function twelveGrid(s: ToonTwelve, full: Box, part: 0 | 1): Layers {
   const problems: string[] = []
+  const kind = s.kind ?? 'say'
   const title = poster(
     s.hook,
-    { x: full.x + 14, y: full.y + 14, w: full.w - 28, h: 158 },
-    { ground: 'sand', turn: -1.2, max: 132, min: 60 }
+    { x: full.x + 14, y: full.y + 12, w: full.w - 28, h: part ? 92 : 150 },
+    { ground: 'sand', turn: part ? -0.6 : -1.2, max: part ? 74 : 132, min: part ? 34 : 60 }
   )
   problems.push(...title.problems.map((p) => `hook: ${p}`))
-  // the band is only as high as the hook: the rest belongs to the twelve
-  const top = full.y + Math.min(184, title.box.h + 34)
-  const w = full.w / 3
-  const h = (bottom(full) - top) / 4
+  const strip = block('talk', ['Korean zodiac: find your birth year'], 33)
+  const stripBox: Box = { x: full.x, y: bottom(title.box) + 10, w: full.w, h: strip.h + 22 }
+  // the band is only as high as the hook: the rest belongs to the animals
+  const top = bottom(stripBox)
+  const w = full.w / 2
+  const h = (bottom(full) - top) / 3
   let ink = fill(roundRect(full.x, full.y, full.w, full.h, 0), GROUND.sand)
-  let words = title.svg
-  TOON_ANIMALS.forEach((who, i) => {
-    const cell: Box = { x: full.x + (i % 3) * w, y: top + Math.floor(i / 3) * h, w, h }
+  let words =
+    title.svg +
+    letters(strip, full.x + full.w / 2, stripBox.y + (stripBox.h - strip.h) / 2 + 2, {
+      fill: PAPER,
+    })
+  const six = TOON_ANIMALS.slice(part * 6, part * 6 + 6)
+  six.forEach((who, i) => {
+    const cell: Box = { x: full.x + (i % 2) * w, y: top + Math.floor(i / 2) * h, w, h }
     const star = s.star === who
-    const ground: ToonGround = star ? 'red' : (i + Math.floor(i / 3)) % 2 ? 'cream' : 'green'
+    const ground: ToonGround = star ? 'red' : (i + Math.floor(i / 2)) % 2 ? 'cream' : 'green'
     const line0 = s.lines[who]
     const { text, lost } = cleanText('talk', line0?.text ?? '')
     if (lost.length) problems.push(`${who}: no letter for ${lost.join(' ')}`)
-    const name = block('shout', [who.toUpperCase()], 34)
+    const name = block('shout', [who.toUpperCase()], NAME_SIZE)
     const years = block('talk', [YEARS[who]], YEAR_SIZE)
-    const fit = cellLayout(who, cell, text || '...', name, years)
+    const fit = cellLayout(who, cell, text || '...', kind, name, years)
     if (!fit) problems.push(`${who}: text does not fit: "${text}"`)
     const f = figure(
       { who, face: line0?.face ?? 'calm' },
-      fit?.x ?? cell.x + 84,
+      fit?.x ?? cell.x + 110,
       fit?.y ?? bottom(cell) - 10,
-      fit?.s ?? 0.5
+      fit?.s ?? 0.7
     )
     const id = `cell${i}`
     ink +=
       `<clipPath id="${id}"><path d="${roundRect(cell.x, cell.y, cell.w, cell.h, 0)}"/></clipPath><g clip-path="url(#${id})">` +
       fill(roundRect(cell.x, cell.y, cell.w, cell.h, 0), GROUND[ground]) +
-      withWeight(0.72, () => drawBody(f) + drawHead(f, [0, 0])) +
+      withWeight(0.85, () => drawBody(f) + drawHead(f, [0, 0])) +
       `</g>`
     if (fit && text) {
-      const bubbles = drawBubbles([{ kind: 'say', block: fit.text, box: fit.box }], false, 0.75)
-      ink += bubbles.shapes
-      words += bubbles.text
+      const said = cellWords(fit, kind)
+      ink += said.ink
+      words += said.letters
     }
-    const base = bottom(cell) - 10 - years.h
+    const base = bottom(cell) - 12 - years.h
     words +=
-      letters(name, right(cell) - 12, base - YEAR_GAP - name.h, {
+      letters(name, right(cell) - 14, base - YEAR_GAP - name.h, {
         align: 'right',
         fill: INK,
-        edge: { color: PAPER, width: 5.5 },
+        edge: { color: PAPER, width: 6.5 },
       }) +
-      letters(years, right(cell) - 14, base, {
+      letters(years, right(cell) - 16, base, {
         align: 'right',
         fill: INK,
-        edge: { color: PAPER, width: 5 },
+        edge: { color: PAPER, width: 6 },
       })
   })
-  let grid = `M${full.x} ${top}H${right(full)}`
-  for (let r = 1; r < 4; r++) grid += `M${full.x} ${top + r * h}H${right(full)}`
-  for (let c = 1; c < 3; c++) grid += `M${full.x + c * w} ${top}V${bottom(full)}`
+  ink += fill(roundRect(stripBox.x, stripBox.y, stripBox.w, stripBox.h, 0))
+  let grid = ''
+  for (let r = 1; r < 3; r++) grid += `M${full.x} ${top + r * h}H${right(full)}`
+  grid += `M${full.x + w} ${top}V${bottom(full)}`
   ink += line(grid, INK, 9)
-  return { ink, letters: words, problems, who: [...TOON_ANIMALS] }
+  return { ink, letters: words, problems, who: [...six] }
 }
 
 const STAR_ARMS: Partial<Record<ToonFace, ToonActor['arms']>> = {
@@ -444,9 +551,15 @@ function twelveStar(s: ToonTwelve, star: ToonAnimal, full: Box, roll: () => numb
   )
   // everybody looks for the own year first, and in January the own year may still be the one before
   const years = block('shout', [BORN[star]], 46)
-  const note = block('talk', [YEAR_NOTE], 25)
+  const note = block('talk', YEAR_NOTE, 29)
   const under = bottom(name.box) + 6
-  const y = under + years.h + 12 + note.h + 14
+  const plate: Box = {
+    x: full.x + (full.w - note.w - 44) / 2,
+    y: under + years.h + 18,
+    w: note.w + 44,
+    h: note.h + 26,
+  }
+  const y = bottom(plate) + 6
   const layers = people2layers(
     {
       ground: 'red',
@@ -459,16 +572,14 @@ function twelveStar(s: ToonTwelve, star: ToonAnimal, full: Box, roll: () => numb
   )
   return {
     ...layers,
+    ink: layers.ink + fill(roundRect(plate.x, plate.y, plate.w, plate.h, 4)),
     letters:
       name.svg +
       letters(years, full.x + full.w / 2, under, {
         fill: PAPER,
         edge: { color: INK, width: 6 },
       }) +
-      letters(note, full.x + full.w / 2, under + years.h + 12, {
-        fill: PAPER,
-        edge: { color: INK, width: 5 },
-      }) +
+      letters(note, full.x + full.w / 2, plate.y + 13, { fill: PAPER }) +
       layers.letters,
     problems: [...name.problems, ...layers.problems],
   }
@@ -482,24 +593,25 @@ function pickCover(s: ToonPick, full: Box, roll: () => number): Layers {
   const ground: ToonGround = 'red'
   const hook = poster(
     s.hook,
-    { x: area.x, y: area.y + 10, w: area.w, h: 250 },
+    { x: area.x, y: area.y + 10, w: area.w, h: 330 },
     { ground, turn: -3, max: 250, min: 84 }
   )
   problems.push(...hook.problems.map((p) => `hook: ${p}`))
   const question = poster(
     s.question,
-    { x: area.x + 10, y: bottom(hook.box) + 16, w: area.w - 20, h: 130 },
-    { ground, turn: -1.5, max: 84, min: 48, plain: PAPER }
+    { x: area.x + 60, y: bottom(hook.box) + 12, w: area.w - 120, h: 74 },
+    { ground, turn: -1.5, max: 62, min: 38, plain: PAPER }
   )
   problems.push(...question.problems)
   const count = Math.max(1, s.cards.length)
   const foot = block('shout', ['Swipe for your card'.toUpperCase()], 50)
   const top = bottom(question.box) + 30
   const base = bottom(area) - 74
-  const h = Math.min(540, base - 40 - top, (area.w * (count > 2 ? 0.41 : 0.46)) / 0.6)
+  const h = Math.min(540, base - 40 - top, (area.w * (count > 2 ? 0.37 : 0.46)) / 0.6)
   const w = h * 0.6
   const down = (base - 40 - top - h) / 2
-  const step = count === 1 ? 0 : Math.min(w * 1.02, (area.w - w - 4) / (count - 1))
+  // the outer cards are tilted: their corners need air, too
+  const step = count === 1 ? 0 : Math.min(w * 1.02, (area.w - w - 64) / (count - 1))
   let ink =
     fill(roundRect(full.x, full.y, full.w, full.h, 0), GROUND[ground]) +
     drawPlace('rays', { ground, focus: [400, top + h * 0.6], roll }).back
@@ -514,11 +626,11 @@ function pickCover(s: ToonPick, full: Box, roll: () => number): Layers {
   }
   for (const i of order) {
     const off = i - mid
-    const x = 400 + off * (step + 8)
+    const x = 400 + off * (step + 4)
     const y = top + down + h + Math.abs(off) * 14 - 2
     ink += oval(x, y, 46, PAPER, 9)
     const b = block('shout', [String(i + 1)], 64)
-    words += letters(b, x - 2, y - b.h / 2, { fill: i === Math.round(mid) ? RED : INK })
+    words += letters(b, x - 2, y - b.h / 2, { fill: INK })
   }
   words += letters(foot, 400, bottom(area) - foot.h - 12, {
     fill: PAPER,
@@ -531,46 +643,63 @@ const PICK_GROUNDS: readonly ToonGround[] = ['sand', 'green', 'pink', 'cream']
 
 /* ------------------------------------------------------------------ all */
 
-export interface PageOptions {
-  now: Date
+/** Everybody who is in the picture and has not been introduced yet. */
+const fresh = (now: readonly ToonActor[], before: readonly ToonActor[]): ReadonlySet<ToonWho> => {
+  const known = new Set(before.map((a) => a.who))
+  return new Set(now.map((a) => a.who).filter((w) => !known.has(w)))
 }
+/** The owner of a phone stands in front of it, so that counts as being seen. */
+const seenIn = (p: ToonPanel): ToonActor[] =>
+  p.scene === 'chat' ? [{ who: p.me, face: 'calm' }] : actorsOf(p)
 
-export function layoutPage(s: ToonScript, index: number, options: PageOptions): Page {
+export function layoutPage(s: ToonScript, index: number): Page {
   const count = pictureCount(s)
   const i = Math.max(0, Math.min(count - 1, Math.floor(index)))
   const last = i === count - 1
-  const full = inner(last)
+  const below = last ? SITE : s.format === 'twelve' && i === 0 ? NEXT_SIX : null
+  const full = inner(below !== null)
   const roll = dice(`${s.title}|${s.hook}|${i}`)
-  const site = last ? siteLine(s.series, options.now) : null
   const layers = ((): Layers => {
     switch (s.format) {
       case 'strip': {
-        if (i === 0) return hookCover(s.hook, coverCast(s, dice(s.title + s.hook)), full, roll)
+        const cast = coverCast(s, dice(s.title + s.hook))
+        if (i === 0) return hookCover(s.hook, cast, full, roll, fresh(cast.actors, []))
+        const before = [...cast.actors, ...s.panels.slice(0, i - 1).flatMap(seenIn)]
         return panelLayers(s.panels[i - 1], {
           full,
           area: full,
           roll,
           mood: moodFrom(s.panels, i - 1),
+          names: fresh(seenIn(s.panels[i - 1]), before),
         })
       }
       case 'spot': {
         const p = s.panel
-        const top = poster(
-          s.hook,
-          { x: full.x + 14, y: full.y + 18, w: full.w - 28, h: p.scene === 'chat' ? 150 : 196 },
-          {
-            ground: p.scene === 'split' ? p.halves[0].ground : p.ground,
-            turn: -2,
-            max: 170,
-            min: 74,
-          }
-        )
+        const title = (at: number) =>
+          poster(
+            s.hook,
+            { x: full.x + 14, y: at, w: full.w - 28, h: p.scene === 'chat' ? 150 : 196 },
+            {
+              ground: p.scene === 'split' ? p.halves[0].ground : p.ground,
+              turn: -2,
+              max: 170,
+              min: 74,
+            }
+          )
+        let top = title(full.y + 18)
         const y = bottom(top.box) + 2
+        let area: Box = { x: full.x, y, w: full.w, h: bottom(full) - y }
+        // who hangs from the upper edge needs the place of the hook: it stands below him
+        if (actorsOf(p).some((a) => figure(a, 0, 0, 1).art.hangs)) {
+          top = title(bottom(full) - 62 - top.box.h)
+          area = { x: full.x, y: full.y, w: full.w, h: top.box.y - 8 - full.y }
+        }
         const layers = panelLayers(p, {
           full,
-          area: { x: full.x, y, w: full.w, h: bottom(full) - y },
+          area,
           roll,
           mood: moodFrom([p], 0),
+          names: fresh(seenIn(p), []),
         })
         // above a split the ground of the first half goes on
         const head =
@@ -585,7 +714,9 @@ export function layoutPage(s: ToonScript, index: number, options: PageOptions): 
         }
       }
       case 'twelve':
-        return i === 0 ? twelveGrid(s, full) : twelveStar(s, s.star as ToonAnimal, full, roll)
+        return i < 2
+          ? twelveGrid(s, full, i as 0 | 1)
+          : twelveStar(s, s.star as ToonAnimal, full, roll)
       case 'pick': {
         if (i === 0) return pickCover(s, full, roll)
         const c = s.cards[i - 1]
@@ -604,5 +735,5 @@ export function layoutPage(s: ToonScript, index: number, options: PageOptions): 
       }
     }
   })()
-  return finish(layers, full, site)
+  return finish(layers, full, below)
 }

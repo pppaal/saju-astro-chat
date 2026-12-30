@@ -114,10 +114,25 @@ export const TOON_PROPS = [
   'lantern',
   'box',
   'cake',
+  'sandwich',
+  'note', // a sheet of paper, held up: a ticket, a sign, a rule
+  'medal',
+  'thermostat',
+  'essay', // a phone with one message that does not end
 ] as const
 export type ToonProp = (typeof TOON_PROPS)[number]
 
-export const TOON_GROUNDS = ['cream', 'sand', 'green', 'pink', 'red', 'night', 'black'] as const
+export const TOON_GROUNDS = [
+  'cream',
+  'sand',
+  'yellow',
+  'green',
+  'blue',
+  'pink',
+  'red',
+  'night',
+  'black',
+] as const
 export type ToonGround = (typeof TOON_GROUNDS)[number]
 
 export const TOON_PLACES = [
@@ -130,6 +145,8 @@ export const TOON_PLACES = [
   'kitchen',
   'office',
   'street',
+  'bus',
+  'door',
   'party',
 ] as const
 export type ToonPlace = (typeof TOON_PLACES)[number]
@@ -139,6 +156,8 @@ export interface ToonActor {
   face: ToonFace
   arms?: ToonArms
   prop?: ToonProp
+  /** words on that thing, large enough to read: the cake, the list, the box, the note, the calendar, the thermostat */
+  propText?: string
   /** where they look; default: at the other actor, or at us when alone */
   look?: 'us' | 'left' | 'right' | 'up' | 'down'
 }
@@ -164,6 +183,8 @@ export interface ToonStagePanel extends PanelBase {
   lines: ToonLine[]
   /** one short sound word, drawn large ("DING", "SLAM") */
   sfx?: string
+  /** the panel is a photo that somebody took; the text is the stamp on it ("3:12 AM") */
+  photo?: string
 }
 
 /** One face fills the picture. The strongest reaction shot. */
@@ -226,9 +247,16 @@ interface ScriptBase {
   hook: string
 }
 
+export interface ToonCover {
+  ground: ToonGround
+  actors: ToonActor[]
+}
+
 /** A story in 3-6 pictures. */
 export interface ToonStrip extends ScriptBase {
   format: 'strip'
+  /** who stands under the hook, and with which face. Never the same picture as the first panel. */
+  cover?: ToonCover
   panels: ToonPanel[]
 }
 
@@ -238,11 +266,17 @@ export interface ToonSpot extends ScriptBase {
   panel: ToonPanel
 }
 
-/** Twelve animals, one short line each ("How your animal texts back"). */
+/** What the twelve lines are: spoken, typed into a search bar, sent as a message, or told about them. */
+export const TOON_TWELVE_KINDS = ['say', 'search', 'text', 'note'] as const
+export type ToonTwelveKind = (typeof TOON_TWELVE_KINDS)[number]
+
+/** Twelve animals, one short line each ("How your animal texts back"). Six on a picture. */
 export interface ToonTwelve extends ScriptBase {
   format: 'twelve'
+  /** one kind for all twelve; default 'say' */
+  kind?: ToonTwelveKind
   lines: Record<ToonAnimal, { text: string; face: ToonFace }>
-  /** the one with the red ground, alone on the second picture */
+  /** the one with the red ground, alone on the last picture */
   star?: ToonAnimal
   /** what the star says there: the joke behind its line. Without it the line of the grid is repeated. */
   starLine?: string
@@ -272,7 +306,9 @@ export const TOON_LIMITS = {
   splitLine: 40,
   big: 34,
   sub: 48,
-  twelveLine: 22,
+  twelveLine: 28,
+  propText: 18,
+  photo: 12,
   pickQuestion: 40,
   pickAnswer: 70,
   stripPanels: { min: 3, max: 6 },

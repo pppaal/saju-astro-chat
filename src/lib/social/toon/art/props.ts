@@ -24,7 +24,10 @@ import {
 } from './kit'
 
 export interface PropArt {
-  draw: () => string
+  /** `written` = somebody writes on it, so the usual scribbles stay away */
+  draw: (written?: boolean) => string
+  /** where words go, for things that can be written on */
+  page?: { x: number; y: number; w: number; h: number; ink?: string; turn?: number }
   /** the space it takes around the grip */
   box: { x: number; y: number; w: number; h: number }
   /** 'up' stands on the hand, 'hang' hangs from it, 'front' is held in front of the chest with both hands */
@@ -76,24 +79,41 @@ export const cardBack = (): string =>
   star(0, -53, 19, RED) +
   dot(0, -53, 6, PAPER)
 
-const key = (): string =>
-  union(
-    [
-      'M-34 -118a34 34 0 1 1 68 0a34 34 0 1 1 -68 0z',
-      'M-9 -88L9 -88L9 20L-9 20Z',
-      'M4 -30L36 -30L36 -14L4 -14ZM4 0L30 0L30 16L4 16Z',
-    ],
-    RED,
-    7
-  ) + oval(0, -118, 14, PAPER, 7)
+/** A bunch of keys on a ring, with the thing people hang on it so that they never lose it. */
+const key = (): string => {
+  const one = (turn: number, f: string): string =>
+    at(
+      0,
+      -52,
+      1,
+      () =>
+        union(
+          [
+            'M-24 -30a24 24 0 1 1 48 0a24 24 0 1 1 -48 0z',
+            'M-8 -46L8 -46L8 -128L-8 -128Z',
+            'M4 -122L28 -122L28 -108L4 -108ZM4 -98L24 -98L24 -84L4 -84Z',
+          ],
+          f,
+          6
+        ) + oval(0, -30, 9, PAPER, 5),
+      turn
+    )
+  return (
+    one(-46, SAND) +
+    one(44, PAPER) +
+    one(-2, RED) +
+    line('M-22 -44A24 24 0 1 1 22 -44', INK, 9) +
+    line('M-22 -44A24 24 0 0 0 22 -44', INK, 9)
+  )
+}
 
-const list = (): string =>
+const list = (written = false): string =>
   shape(
     'M-44 -132C-20 -140 20 -126 46 -134C42 -80 48 -30 44 22C48 80 34 120 46 170C16 176 -14 162 -42 172C-50 120 -40 60 -46 10C-42 -40 -48 -90 -44 -132Z',
     PAPER,
     7
   ) +
-  [-104, -76, -48, -20, 8, 36, 64, 92, 120, 146]
+  (written ? [8, 36, 64, 92, 120, 146] : [-104, -76, -48, -20, 8, 36, 64, 92, 120, 146])
     .map(
       (y, i) =>
         line(`M-30 ${y}L-22 ${y}`, RED, 6) +
@@ -108,19 +128,19 @@ const clock = (): string =>
   line('M0 -50L0 -80M0 -50L20 -38', RED, 8) +
   dot(0, -50, 6)
 
-const calendar = (): string =>
+const calendar = (written = false): string =>
   shape(roundRect(-54, -112, 108, 124, 8), PAPER, 7) +
   fill('M-51 -109L51 -109L51 -78L-51 -78Z', RED) +
   line('M-52 -77L52 -77', INK, 6) +
   line('M-26 -122L-26 -98M26 -122L26 -98', INK, 9) +
-  [0, 1, 2]
+  (written ? [] : [0, 1, 2])
     .map((r) =>
       [0, 1, 2, 3]
         .map((c) => (r === 1 && c === 2 ? '' : dot(-34 + c * 23, -56 + r * 23, 5)))
         .join('')
     )
     .join('') +
-  line('M-1 -45L25 -21M25 -45L-1 -21', RED, 8)
+  (written ? '' : line('M-1 -45L25 -21M25 -45L-1 -21', RED, 8))
 
 const suitcase = (): string =>
   line('M-24 24C-24 -4 24 -4 24 24', INK, 13) +
@@ -204,47 +224,106 @@ const lantern = (): string =>
   line('M-13 44L-16 102M13 44L16 102', INK, 4) +
   shape('M-38 104L38 104L38 118L-38 118Z', INK, 6)
 
-const box = (): string =>
+const box = (written = false): string =>
   shape('M-92 -56L92 -56L92 66L-92 66Z', SAND, 8) +
   shape('M-92 -56L-112 -84L-18 -84L0 -56ZM92 -56L112 -84L18 -84L0 -56Z', PAPER, 7) +
-  fill('M-14 -52L14 -52L14 -8L6 -14L0 -8L-6 -14L-14 -8Z', RED) +
-  line('M46 26L46 46M36 34L46 24L56 34', INK, 6)
+  (written
+    ? ''
+    : fill('M-14 -52L14 -52L14 -8L6 -14L0 -8L-6 -14L-14 -8Z', RED) +
+      line('M46 26L46 46M36 34L46 24L56 34', INK, 6))
 
-const cake = (): string =>
-  [-52, 0, 52]
+/** Low candles: whoever holds the cake keeps a free face. */
+const cake = (written = false): string =>
+  [-66, 0, 66]
     .map(
       (x) =>
-        bar(`M${x} -84L${x} -116`, INK, 19) +
-        bar(`M${x} -84L${x} -116`, x ? RED : WHITE, 8) +
+        bar(`M${x} -84L${x} -106`, PAPER, 30) +
+        oval(x, -122, 19, PAPER, 0) +
+        bar(`M${x} -84L${x} -104`, INK, 19) +
+        bar(`M${x} -84L${x} -104`, x ? RED : WHITE, 9) +
         shape(
-          `M${x} -156C${x + 14} -140 ${x + 13} -124 ${x} -122C${x - 13} -124 ${x - 14} -140 ${x} -156Z`,
+          `M${x} -138C${x + 13} -124 ${x + 12} -110 ${x} -108C${x - 12} -110 ${x - 13} -124 ${x} -138Z`,
           SAND,
           5
         )
     )
     .join('') +
-  shape(roundRect(-96, -78, 192, 122, 12), WHITE, 8) +
+  shape(roundRect(-118, -80, 236, 130, 12), WHITE, 8) +
   shape(
-    'M-96 -62C-96 -88 96 -88 96 -62L96 -36C96 -18 74 -18 72 -34C70 -50 52 -48 50 -32C48 -12 26 -12 24 -32C22 -46 2 -46 0 -32C-2 -16 -22 -16 -24 -32C-26 -48 -46 -48 -48 -30C-50 -10 -72 -12 -74 -32C-76 -46 -96 -40 -96 -48Z',
+    'M-118 -64C-118 -90 118 -90 118 -64L118 -46C118 -32 98 -32 96 -44C94 -56 74 -54 72 -42C70 -28 48 -28 46 -42C44 -54 24 -54 22 -42C20 -30 0 -30 -2 -42C-4 -54 -24 -54 -26 -42C-28 -28 -50 -28 -52 -42C-54 -56 -74 -56 -76 -42C-78 -28 -98 -30 -100 -42C-102 -52 -118 -50 -118 -56Z',
     PINK,
     7
   ) +
-  // the writing: nobody can read it, and somebody already has
-  line(
-    'M-66 16C-58 2 -50 2 -48 14C-46 26 -36 24 -32 12M-20 18C-14 2 -4 4 -4 16M10 16C16 2 28 2 28 16M42 18C48 4 58 4 62 16',
-    RED,
+  (written
+    ? ''
+    : line(
+        'M-66 16C-58 2 -50 2 -48 14C-46 26 -36 24 -32 12M-20 18C-14 2 -4 4 -4 16M10 16C16 2 28 2 28 16M42 18C48 4 58 4 62 16',
+        RED,
+        6
+      )) +
+  shape('M-144 48L144 48L130 68L-130 68Z', SAND, 7)
+
+const sandwich = (): string =>
+  shape('M-64 -8C-70 -34 -60 -44 -34 -46L40 -50C64 -50 72 -36 66 -10Z', SAND, 7) +
+  shape(
+    'M-72 -14C-56 -30 -44 -8 -28 -18C-12 -30 0 -6 18 -18C34 -28 50 -8 74 -18L70 2L-70 4Z',
+    GREEN,
     6
   ) +
-  shape('M-120 42L120 42L108 62L-108 62Z', SAND, 7)
+  shape('M-66 0L68 -2L66 14L-64 16Z', RED, 6) +
+  shape('M-64 14L66 12C70 34 62 40 40 40L-36 42C-60 42 -68 34 -64 14Z', SAND, 7) +
+  line('M-30 -34L-24 -36M-6 -36L0 -38M22 -36L28 -37', INK, 4)
+
+const note = (written = false): string =>
+  shape('M-72 -146L70 -150L74 14L-70 20Z', PAPER, 8) +
+  (written ? '' : line('M-46 -112L46 -114M-46 -82L46 -84M-44 -52L44 -54M-44 -22L16 -23', INK, 6))
+
+const medal = (): string =>
+  shape('M-34 -150L-6 -150L20 -78L-6 -70ZM34 -150L6 -150L-20 -78L6 -70Z', RED, 7) +
+  oval(0, -36, 46, SAND, 8) +
+  line('M-31 -36A31 31 0 1 1 31 -36A31 31 0 1 1 -31 -36', INK, 4) +
+  // number one
+  shape('M-12 -46L4 -58L10 -58L10 -14L-4 -14L-4 -40L-12 -36Z', INK, 0)
+
+const thermostat = (written = false): string =>
+  shape(roundRect(-80, -156, 160, 160, 26), WHITE, 9) +
+  oval(0, -76, 60, written ? INK : SAND, 8) +
+  (written ? '' : line('M0 -76L26 -112', RED, 10) + dot(0, -76, 9)) +
+  line('M-62 -132L-54 -124M62 -132L54 -124', INK, 5)
+
+/** A phone with one message in it, and the message goes on below the edge. */
+const essay = (): string => {
+  let text = ''
+  for (let i = 0; i < 13; i++) {
+    const w = [70, 62, 74, 66, 72, 58, 74, 68, 74, 60, 72, 66, 74][i]
+    text += `M-38 ${-154 + i * 13}L${-38 + w} ${-154 + i * 13}`
+  }
+  return (
+    shape(roundRect(-62, -192, 124, 220, 18), INK, 7) +
+    shape(roundRect(-52, -176, 104, 188, 6), WHITE, 0) +
+    fill('M-46 -162Q-46 -168 -40 -168L40 -168Q46 -168 46 -162L46 12L-46 12Z', RED) +
+    line(text, PAPER, 5)
+  )
+}
 
 export const PROPS: Record<ToonProp, PropArt> = {
   phone: { draw: phone, box: { x: -46, y: -128, w: 92, h: 158 }, held: 'up' },
   mug: { draw: mug, box: { x: -46, y: -132, w: 116, h: 152 }, held: 'up' },
   card: { draw: cardBack, box: { x: -50, y: -132, w: 100, h: 158 }, held: 'up' },
-  key: { draw: key, box: { x: -40, y: -156, w: 80, h: 180 }, held: 'up' },
-  list: { draw: list, box: { x: -50, y: -140, w: 102, h: 316 }, held: 'up' },
+  key: { draw: key, box: { x: -96, y: -184, w: 190, h: 204 }, held: 'up' },
+  list: {
+    draw: list,
+    box: { x: -50, y: -140, w: 102, h: 316 },
+    page: { x: -38, y: -124, w: 76, h: 98 },
+    held: 'up',
+  },
   clock: { draw: clock, box: { x: -58, y: -128, w: 116, h: 146 }, held: 'up' },
-  calendar: { draw: calendar, box: { x: -58, y: -126, w: 116, h: 142 }, held: 'up' },
+  calendar: {
+    draw: calendar,
+    box: { x: -58, y: -126, w: 116, h: 142 },
+    page: { x: -46, y: -70, w: 92, h: 52 },
+    held: 'up',
+  },
   suitcase: { draw: suitcase, box: { x: -70, y: -6, w: 140, h: 134 }, held: 'hang' },
   pizza: { draw: pizza, box: { x: -64, y: -126, w: 130, h: 154 }, held: 'up' },
   laptop: { draw: laptop, box: { x: -124, y: -98, w: 248, h: 164 }, held: 'front' },
@@ -252,6 +331,31 @@ export const PROPS: Record<ToonProp, PropArt> = {
   flowers: { draw: flowers, box: { x: -64, y: -142, w: 128, h: 174 }, held: 'up' },
   megaphone: { draw: megaphone, box: { x: -40, y: -114, w: 134, h: 146 }, held: 'up' },
   lantern: { draw: lantern, box: { x: -42, y: 0, w: 84, h: 122 }, held: 'hang' },
-  box: { draw: box, box: { x: -114, y: -88, w: 228, h: 158 }, held: 'front' },
-  cake: { draw: cake, box: { x: -122, y: -160, w: 244, h: 224 }, held: 'front' },
+  box: {
+    draw: box,
+    box: { x: -114, y: -88, w: 228, h: 158 },
+    page: { x: -80, y: -46, w: 160, h: 78 },
+    held: 'front',
+  },
+  cake: {
+    draw: cake,
+    box: { x: -146, y: -136, w: 292, h: 206 },
+    page: { x: -98, y: -28, w: 196, h: 72, ink: RED },
+    held: 'front',
+  },
+  sandwich: { draw: sandwich, box: { x: -76, y: -54, w: 152, h: 98 }, held: 'up' },
+  note: {
+    draw: note,
+    box: { x: -76, y: -154, w: 154, h: 178 },
+    page: { x: -58, y: -132, w: 116, h: 100 },
+    held: 'up',
+  },
+  medal: { draw: medal, box: { x: -52, y: -154, w: 104, h: 168 }, held: 'up' },
+  thermostat: {
+    draw: thermostat,
+    box: { x: -84, y: -160, w: 168, h: 168 },
+    page: { x: -42, y: -106, w: 84, h: 60, ink: PAPER },
+    held: 'up',
+  },
+  essay: { draw: essay, box: { x: -66, y: -196, w: 132, h: 228 }, held: 'up' },
 }

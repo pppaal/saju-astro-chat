@@ -397,25 +397,26 @@ const venusHead = (face: ToonFace, look: Look): string => {
 
 const marsBody = (): string =>
   shape(torso(138), RED) +
+  // a gym top; his own old sign is the logo
   shape(
-    'M-88 10C-80 70 -96 120 -112 150L-120 360L120 360L112 150C96 120 80 70 88 10L46 -4C40 50 -40 50 -46 -4Z',
+    'M-84 8C-76 70 -92 120 -108 150L-116 360L116 360L108 150C92 120 76 70 84 8L48 -4C42 52 -42 52 -48 -4Z',
     INK
   ) +
-  line('M-76 14C-70 66 -82 110 -98 142M76 14C70 66 82 110 98 142', PAPER, 5) +
-  // a towel around the neck
-  shape(
-    'M-40 -20C-66 -14 -80 0 -78 20L-66 190L-22 186L-30 60C-20 44 20 44 30 60L24 172L68 176L78 20C80 0 66 -14 40 -20Z',
-    WHITE
-  ) +
-  line('M-65 156L-25 153M-64 168L-24 165M26 142L70 146M25 154L69 158', RED, 6)
+  line('M-70 14C-64 66 -78 110 -94 142M70 14C64 66 78 110 94 142', PAPER, 6) +
+  line('M-54 4C-46 66 46 66 54 4', PAPER, 6) +
+  line(
+    'M-31.5 128a23.5 23.5 0 1 0 47 0a23.5 23.5 0 1 0 -47 0M10 111L34 87M14 84L37 84L37 107',
+    PAPER,
+    9
+  )
 
 /** The arrow of his old astronomical symbol sticks out of the head like a stubborn cowlick. */
 const MARS_ARROW: readonly string[] = [
   chain([
-    [70, -176, 15],
-    [150, -254, 13],
+    [66, -172, 17],
+    [126, -232, 15],
   ]),
-  'M104 -278L188 -292L174 -208L158 -224L120 -262Z',
+  'M84 -262L164 -272L154 -192L136 -210L102 -244Z',
 ]
 const MARS_BAND = 'M-113 -178C-60 -204 60 -204 113 -178L123 -136C60 -166 -60 -166 -123 -136Z'
 const MARS = circle(0, -104, 120)
@@ -495,9 +496,7 @@ const jupiterBody = (): string =>
       oval(0, 0, 14, RED, 7)
   )
 
-const JUPITER_HAT =
-  'M-84 4C-70 -4 -60 -2 -50 0C-54 -58 -34 -70 0 -70L22 -66L58 -62L50 0C60 -2 70 -4 84 4C70 26 40 28 0 28C-40 28 -70 26 -84 4Z'
-const JUPITER = circle(0, -112, 170, 128)
+const JUPITER = circle(0, -122, 164, 140)
 const jupiterHead = (face: ToonFace, look: Look): string => {
   const f = faceParts(JUPITER_PLAN[face], look, {
     eyes: { x: 42, y: -124, r: 27 },
@@ -514,23 +513,35 @@ const jupiterHead = (face: ToonFace, look: Look): string => {
     inside(
       'jupiter-disc',
       JUPITER,
-      fill('M-180 -226C-60 -212 60 -214 180 -226L180 -198C60 -186 -60 -184 -180 -198Z', SAND) +
+      // his cloud bands, wavy at the edges like in every photograph of him
+      fill(
+        'M-180 -270L180 -270L180 -236C120 -224 60 -244 0 -234C-60 -224 -120 -244 -180 -234Z',
+        SAND
+      ) +
         fill(
-          'M-180 -60C-120 -68 -60 -52 0 -56C60 -62 120 -50 180 -60L180 -14C60 -4 -60 -2 -180 -14Z',
+          'M-180 -206C-120 -216 -60 -196 0 -206C60 -216 120 -196 180 -206L180 -176C120 -166 60 -186 0 -176C-60 -166 -120 -186 -180 -176Z',
+          PINK
+        ) +
+        fill(
+          'M-180 -98C-120 -108 -60 -90 0 -98C60 -106 120 -90 180 -98L180 -52C120 -42 60 -60 0 -50C-60 -42 -120 -60 -180 -50Z',
           SAND
         ) +
+        fill('M-180 -26C-60 -14 60 -16 180 -26L180 30L-180 30Z', PINK) +
         line(
-          'M-180 -198C-60 -184 60 -186 180 -198M-180 -60C-120 -68 -60 -52 0 -56C60 -62 120 -50 180 -60M-180 -14C-60 -2 60 -4 180 -14',
+          'M-180 -234C-120 -244 -60 -224 0 -234C60 -244 120 -224 180 -236M-180 -206C-120 -216 -60 -196 0 -206C60 -216 120 -196 180 -206M-180 -176C-120 -186 -60 -166 0 -176C60 -186 120 -166 180 -176M-180 -98C-120 -108 -60 -90 0 -98C60 -106 120 -90 180 -98M-180 -50C-120 -60 -60 -42 0 -50C60 -60 120 -42 180 -52M-180 -26C-60 -14 60 -16 180 -26',
           INK,
           5
-        ) +
-        line('M-156 -146L-122 -144M-162 -128L-138 -127M126 -150L160 -152', INK, 5)
+        )
     ) +
     shape(JUPITER, 'none') +
-    // the Great Red Spot sits where other people blush
     f.cheeks +
-    oval(104, -78, 34, RED, 6, 23) +
-    line('M86 -80C94 -91 114 -91 121 -80C117 -69 101 -69 99 -77', PAPER, 4) +
+    // the Great Red Spot, a storm on the forehead
+    oval(82, -204, 42, RED, 7, 27) +
+    line(
+      'M54 -202C60 -222 104 -222 110 -204C108 -188 72 -188 72 -200C74 -208 92 -208 94 -201',
+      PAPER,
+      5
+    ) +
     f.eyes +
     f.brows +
     f.mouth +
@@ -538,21 +549,6 @@ const jupiterHead = (face: ToonFace, look: Look): string => {
       both(() =>
         fill('M-2 -8C14 -22 34 -12 44 -4C54 2 64 -4 62 -16C76 -4 66 18 46 16C26 16 8 14 -2 4Z')
       )
-    ) +
-    // a small hat with a boarding pass in the band
-    at(
-      62,
-      -222,
-      1,
-      () =>
-        line(JUPITER_HAT, PAPER, 20) +
-        shape('M-50 6C-56 -58 -34 -70 0 -70C34 -70 56 -58 50 6Z', INK) +
-        line('M-36 -12C-38 -38 -28 -52 -12 -56', PAPER, 5) +
-        shape('M14 -4L22 -66L58 -62L48 2Z', WHITE, 6) +
-        line('M29 -48L47 -46M27 -34L44 -32', RED, 5) +
-        shape('M-51 -20C-20 -12 20 -12 51 -20L51 2C20 10 -20 10 -51 2Z', RED, 7) +
-        shape('M-84 4C-60 -8 -50 2 0 6C50 2 60 -8 84 4C70 26 40 28 0 28C-40 28 -70 26 -84 4Z', INK),
-      14
     ) +
     f.extra
   )
@@ -794,7 +790,7 @@ export const PLANETS: Record<ToonPlanet, ToonCharacter> = {
   mars: person(
     marsBody,
     marsHead,
-    { x: -128, y: -300, w: 326, h: 320 },
+    { x: -126, y: -278, w: 296, h: 298 },
     [108, 70],
     [0, -34],
     RED,
@@ -803,7 +799,7 @@ export const PLANETS: Record<ToonPlanet, ToonCharacter> = {
   jupiter: person(
     jupiterBody,
     jupiterHead,
-    { x: -176, y: -304, w: 352, h: 324 },
+    { x: -170, y: -268, w: 340, h: 288 },
     [114, 72],
     [0, -38],
     'url(#jupiter-check)',

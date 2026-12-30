@@ -1,7 +1,7 @@
 // src/lib/social/toon/art/cards/empress.ts
 //
-// III, the Empress: everybody's mother. Round hair with a garden in it, a crown of stars, an apron
-// and a wooden spoon where other people wear a hairpin. Have you eaten?
+// III, the Empress: everybody's mother. Round hair with a garden in it, a crown of stars and an apron. Have you
+// eaten?
 
 import type { ToonCharacter } from '../../types'
 import { FACE_PLAN, type FacePlan } from '../face'
@@ -13,7 +13,6 @@ import {
   SAND,
   WHITE,
   at,
-  bar,
   both,
   dot,
   fill,
@@ -111,18 +110,6 @@ const body = (): string =>
       line('M-46 300L46 300', RED, 6)
   )
 
-const spoon = (): string =>
-  at(
-    70,
-    -96,
-    1,
-    () =>
-      bar('M-50 60L38 -46', INK, 19) +
-      bar('M-50 60L38 -46', SAND, 6) +
-      shape('M30 -34C22 -56 34 -86 58 -92C80 -92 84 -66 72 -48C62 -34 44 -24 30 -34Z', SAND) +
-      line('M46 -46C44 -58 50 -70 60 -76', INK, 4)
-  )
-
 /** Motherly: her quiet face already smiles. */
 const warm = (plan: FacePlan): FacePlan => ({
   ...plan,
@@ -136,7 +123,6 @@ const head: ToonCharacter['head'] = (face, look) =>
   seatHead(
     1.08,
     () =>
-      spoon() +
       STARS.map((x) => rim(starPath(n(x * 1.24), n(starY(x)), 22), 13)).join('') +
       rim(HAIR.join(''), 13) +
       union(HAIR, INK, 6) +
@@ -193,7 +179,7 @@ const head: ToonCharacter['head'] = (face, look) =>
 export const empress: ToonCharacter = {
   body,
   head,
-  headBox: { x: -146, y: -290, w: 312, h: 286 },
+  headBox: { x: -146, y: -270, w: 292, h: 266 },
   mouth: [0, -37],
   shoulder: [114, 66],
   sleeve: GREEN,

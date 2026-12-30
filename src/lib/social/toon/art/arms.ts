@@ -289,6 +289,8 @@ const palm = { x: -34, y: -50, w: 76, h: 92 }
 export interface ArmsInput {
   arms: ToonArms
   prop?: ToonProp
+  /** finished letters for the page of the prop, in its own units */
+  writing?: string
   /** the side things happen on: 1 = right as we see it */
   toward: 1 | -1
 }
@@ -437,7 +439,7 @@ export function drawArms(c: ToonCharacter, input: ArmsInput): ArmsArt {
           f,
           () =>
             sleeve([root, [sx + 24, sy + 104, 27], [x + 28, y + 28, 20]], color) +
-            at(x, y - 8, 0.86, what.draw, -14) +
+            at(x, y - 8, 0.86, () => what.draw(), -14) +
             h(x + 6, y, 'grip', -10, 0.9)
         ),
         keep: [boxAt(x, y, { x: -50, y: -70, w: 116, h: 104 }, f)],
@@ -448,13 +450,22 @@ export function drawArms(c: ToonCharacter, input: ArmsInput): ArmsArt {
     }
     case 'hold': {
       const what = PROPS[input.prop ?? 'card']
+      const writing = input.writing ?? ''
+      // in the left hand the whole arm is mirrored, the words are not
+      const unmirrored = (s: string): string => (s && f === -1 ? at(0, 0, 1, () => s, 0, -1) : s)
       if (what.held === 'front') {
-        const y = sy + 82
-        const one = (): string =>
-          sleeve([root, [sx + 34, sy + 100, 28], [108, y + 34, 21]], color) +
-          h(96, y + 22, 'grip', 0, 0.9)
+        const cake = input.prop === 'cake'
+        const y = sy + (cake ? 94 : 82)
+        const arm = (): string =>
+          sleeve(
+            [root, [sx + 34, sy + 100, 28], cake ? [124, y + 58, 20] : [108, y + 34, 21]],
+            color
+          )
+        const grip = (): string =>
+          cake ? h(118, y + 56, 'grip', 0, 0.8) : h(96, y + 22, 'grip', 0, 0.9)
         return {
-          front: at(0, y, 1, what.draw) + two(one),
+          // arms behind it, only the fingers in front: else the sleeves eat half of a laptop
+          front: two(arm) + at(0, y, 1, () => what.draw(Boolean(writing)) + writing) + two(grip),
           keep: [boxAt(0, y, what.box, 1)],
           reach: [sx + 62, sx + 62],
           high: false,
@@ -469,7 +480,7 @@ export function drawArms(c: ToonCharacter, input: ArmsInput): ArmsArt {
           f,
           () =>
             sleeve([root, [sx + 30, sy + 116, 27], [x - 2, y + 36, 20]], color) +
-            at(x, y, 1, what.draw, hang ? 0 : 7) +
+            at(x, y, 1, () => what.draw(Boolean(writing)) + unmirrored(writing), hang ? 0 : 7) +
             h(x, y + (hang ? 0 : 4), hang ? 'fist' : 'grip', 0, 0.94)
         ),
         keep: [boxAt(x, y, what.box, f)],

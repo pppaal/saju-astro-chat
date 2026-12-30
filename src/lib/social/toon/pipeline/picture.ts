@@ -4,7 +4,6 @@
 // draft, date, id or number gives null.
 
 import { getDrafts } from '../../draftStore'
-import { noonOf } from './config'
 import { loadStage } from './seams'
 import { TOON_STORY_PART } from './urls'
 
@@ -24,7 +23,7 @@ export async function toonPictureJpeg(
   const index = story ? 0 : Number(part)
   if (!toon || index >= toon.pictures) return null
   const { renderToonPicture } = await loadStage()
-  const jpg = await renderToonPicture(toon.post.script, index, { format: 'jpg', now: noonOf(date) })
+  const jpg = await renderToonPicture(toon.post.script, index, { format: 'jpg' })
   if (!story) return jpg
   // 9:16 for the Story: the cover in the middle, its own paper above and below, where Instagram puts buttons.
   const sharp = (await import('sharp')).default

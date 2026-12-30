@@ -129,7 +129,9 @@ function breakInto(font: FontName, words: readonly string[], k: number): string[
     }
     for (let i = from + 1; i <= words.length - left + 1; i++) {
       cuts.push(i)
-      const end = /[.,!?:;]["”]?$/.test(words[i - 1]) ? 45 : 0
+      const stop = (n: number): boolean => /[.,!?:;]["”]?$/.test(words[n])
+      // a line ends best where a breath ends, and never with the first word of the next sentence
+      const end = stop(i - 1) ? 70 : i - 2 >= from && stop(i - 2) ? -60 : 0
       walk(i, left - 1, Math.max(widest, sum(from, i)), pleasant + end)
       cuts.pop()
     }
@@ -171,6 +173,9 @@ export function breaks(font: FontName, text: string, most: number): string[][] {
       const b = breakInto(font, words, k)
       if (b) out.push(b)
     }
+    // one more line that makes the block no narrower is only a taller block
+    const wide = (lines: string[]): number => Math.max(...lines.map((l) => textWidth(font, l, 100)))
+    out = out.filter((l, i) => i === 0 || wide(l) < wide(out[i - 1]) * 0.96)
   }
   // a lonely "a" on its own line looks like a mistake
   const lonely = (lines: string[]): boolean => lines.length > 1 && lines.some((l) => l.length < 3)

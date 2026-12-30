@@ -38,9 +38,6 @@ export function shiftDate(date: string, n: number): string {
   return new Date((base + n) * DAY_MS).toISOString().slice(0, 10)
 }
 
-/** The moment the pictures of a day are drawn for (it decides which address stands under the last one). */
-export const noonOf = (date: string): Date => new Date(`${date}T12:00:00Z`)
-
 /** The switch. Anything but 'hold' and 'auto' is off. */
 export function toonMode(): ToonMode | null {
   const v = (process.env.SOCIAL_TOONS || '').trim().toLowerCase()
