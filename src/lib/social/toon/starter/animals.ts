@@ -346,7 +346,7 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
             { who: 'dog', face: 'cry', arms: 'hands_up' },
           ],
           lines: [
-            { who: 'ox', text: 'I took out the trash.' },
+            { who: 'ox', text: 'I forgot the trash.' },
             { who: 'dog', text: 'YOU CAME BACK!', voice: 'shout' },
           ],
         },
@@ -357,7 +357,7 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
         'nobody will ever be as happy about anything as my dog is about me finding the mailbox and returning.',
       tags: ['chinesezodiac', 'webcomic', 'zodiacmemes', 'koreanastrology'],
       altText:
-        'Comic: The trash. Title: "I WAS GONE FOR TWO MINUTES" One picture: The Ox, with a straight face; The Dog, crying, hands in the air, at the front door. The Ox: "I took out the trash." The Dog (shouts): "YOU CAME BACK!"',
+        'Comic: The trash. Title: "I WAS GONE FOR TWO MINUTES" One picture: The Ox, with a straight face; The Dog, crying, hands in the air, at the front door. The Ox: "I forgot the trash." The Dog (shouts): "YOU CAME BACK!"',
     },
   },
 ]

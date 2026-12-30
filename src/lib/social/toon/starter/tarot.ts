@@ -183,6 +183,7 @@ export const TAROT_WEEK: readonly StarterToon[] = [
         panel: {
           scene: 'stage',
           ground: 'blue',
+          place: 'office',
           actors: [
             { who: 'hanged', face: 'happy', arms: 'hold', prop: 'note', propText: 'No. 412' },
           ],
@@ -195,7 +196,7 @@ export const TAROT_WEEK: readonly StarterToon[] = [
         'took a number. sat down. i know the people in the waiting room now. we have a softball team.',
       tags: ['tarot', 'webcomic', 'tarotcards', 'relatablecomics'],
       altText:
-        'Comic: Number 412. Title: "NOW SERVING NUMBER 9" One picture: The Hanged Man, happy, with a sheet of paper that says "No. 412". The Hanged Man: "Almost."',
+        'Comic: Number 412. Title: "NOW SERVING NUMBER 9" One picture: The Hanged Man, happy, with a sheet of paper that says "No. 412", at the office. The Hanged Man: "Almost."',
     },
   },
   {

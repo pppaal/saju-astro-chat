@@ -140,7 +140,7 @@ export const SKY_WEEK: readonly StarterToon[] = [
             ground: 'sand',
             place: 'bus',
             actors: [{ who: 'saturn', face: 'deadpan', look: 'us' }],
-            lines: [{ who: 'saturn', text: "He's the bus driver." }],
+            lines: [{ who: 'saturn', text: "Ma'am. I drive the bus." }],
           },
         ],
       },
@@ -149,7 +149,7 @@ export const SKY_WEEK: readonly StarterToon[] = [
       threadsText: 'we were together for two stops. i got the window seat. he kept biscuit.',
       tags: ['astrology', 'webcomic', 'comicstrip', 'zodiacsigns'],
       altText:
-        'Comic: Two stops. Title: "I MET MY HUSBAND" with Venus, with a big grin; Saturn, with a straight face Picture 1: Venus, with hearts in the eyes; Saturn, with a straight face. Venus: "He held the door for me. ME." Picture 2: Close-up: Venus, happy. Venus: "We\'ll have a porch. And a dog named Biscuit." Picture 3: Venus, crying; Saturn, suspicious. Caption: "Two stops later" Venus: "It\'s over. We grew apart." Picture 4: Saturn, with a straight face, on the bus. Saturn: "He\'s the bus driver."',
+        'Comic: Two stops. Title: "I MET MY HUSBAND" with Venus, with a big grin; Saturn, with a straight face Picture 1: Venus, with hearts in the eyes; Saturn, with a straight face. Venus: "He held the door for me. ME." Picture 2: Close-up: Venus, happy. Venus: "We\'ll have a porch. And a dog named Biscuit." Picture 3: Venus, crying; Saturn, suspicious. Caption: "Two stops later" Venus: "It\'s over. We grew apart." Picture 4: Saturn, with a straight face, on the bus. Saturn: "Ma\'am. I drive the bus."',
     },
   },
   {
