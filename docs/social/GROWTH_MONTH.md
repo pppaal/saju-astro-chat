@@ -126,6 +126,7 @@ platform; nothing else breaks. Hiding scam comments (§11) uses the same two sco
 | Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                                                     |
 | Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`                                    |
 | The ink card design (§16)    | `SOCIAL_CARD_DESIGN=legacy` (stored card URLs roll back too)                              |
+| The automatic comics (§19)   | `SOCIAL_TOONS=off` (the old posts are back with the next drafts run)                      |
 | Instagram Stories (§17)      | `SOCIAL_IG_STORIES=off` (or `SOCIAL_IG_STORIES_PER_DAY=0`); pausing Instagram stops them  |
 | Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`                                     |
 | The admin chat agent         | `SOCIAL_AGENT=off`                                                                        |
@@ -963,3 +964,89 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
    (`activeCalendarAngleIndex`, shifted once per 10 days so an angle does not stay tied to one day
    stem), and the learning plan cannot pick them (§7). Their entries stay in place, so stored ids
    and learning rows keep their meaning.
+
+## 19. Automatic comics (switch `SOCIAL_TOONS`)
+
+Three short comics a day, one per series: Jess and her tarot cards, the twelve animals of the Korean
+zodiac in one house, the planets and their victim Max. The words are written by the social writer; every picture is
+drawn by our own code from the script, so there is no image model and no picture is stored.
+
+| `SOCIAL_TOONS` | What happens                                                                                                                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unset, `off`   | The posts of §1–§18. No comic is made, drawn or posted.                                                                                                                                                     |
+| `hold`         | The starter comics of the first week, looked at and approved before they were put into the code, go out by themselves. Every comic the writer makes waits on `/admin/social` and goes out only after a tap. |
+| `auto`         | The comics are made and posted. **빼기** takes one out.                                                                                                                                                     |
+
+`SOCIAL_TOONS_START` (`YYYY-MM-DD`, US Eastern) is day 1. Until that day, and as long as it is empty or not
+a date, the old posts go on. Choose tomorrow or later: the comics of a day are made in the drafts runs (08:35 to
+10:35 UTC), so a start date set after that has no comics on its first day (the log says so once). On comics days the old generator, its judge and its pictures are not called.
+Stories (also in `hold`), replies, insights, learning, the pause buttons and the daily limits stay as they are.
+
+**Order for the first time:** set `SOCIAL_TOONS=hold` and the start date. The first week goes out without a
+tap. From the first comic of the writer on (day 8), look at the comics on `/admin/social`, tap **올려도 돼요**,
+and change to `auto` when they are good enough without a look. Which comics wait is said once a day in the error
+log (first publish run, 12:05 UTC) and all day long in the status box of `/admin/social`. A starter comic whose
+text somebody changed waits for a tap, too.
+
+### What goes out when
+
+| Platform  | Comics | UTC slots  | Which one                                                                                  |
+| --------- | ------ | ---------- | ------------------------------------------------------------------------------------------ |
+| Instagram | 3      | 15, 19, 23 | Days 1–7: the hand-checked starter comics (`starter/index.ts`), then new ones              |
+| Threads   | 3      | 13, 17, 01 | The Instagram comic of two days before; on days 1 and 2 the starter comics of days 6 and 7 |
+
+- The same comic is never on both platforms on one day. Where the planned comic is missing, was taken out
+  or was already on Threads (days 8 and 9), the writer makes one for Threads only.
+- One comic per platform and run. A slot that was missed is caught up by the next run of the same day.
+- `SOCIAL_IG_DAILY_LIMIT` and `SOCIAL_THREADS_DAILY_LIMIT` can lower the three, never raise them.
+- Instagram gets a carousel, or one picture when the comic has only one. Threads gets a carousel, too:
+  one container per picture (`is_carousel_item`), one `CAROUSEL` container, then the publish call. The
+  retry rules and the exactly-once marker are the ones of the single picture (§9).
+- The first reply under the first Threads comic of the day (§12) links to a free page of the series:
+  `/tarot/daily`, `/2027` (the animals, until Feb 6; then `/calendar`), `/compatibility/free`. Campaign
+  names: `toon_tarot`, `toon_animals`, `toon_sky`.
+
+### How a comic is made
+
+`/api/cron/social-drafts` calls `fillToonDay` (`src/lib/social/toon/pipeline/make.ts`) instead of the old
+generator. It fills only empty places, so every run of the morning is another try. A comic is stored only when it
+passes the text rules and the layout check, repeats no comic of the last 30 days and every picture was drawn
+once. Otherwise the place stays empty; nothing half finished is stored or posted. After the last run of the
+morning an empty place raises the usual alarm (§6: error log and HTTP 500): `no_drafts`,
+`platform_starved:ig|threads` or `toon_missing:instagram:sky`. No alarm when social AI was switched off on
+purpose. The writer's calls run through the same ledger and caps as before (kinds `draft`, `judge`, `safety`),
+and the cron pays for at most three failed tries per place and day; the button in the admin has no such limit.
+
+A comic that was taken out and replaced is remembered for 60 days, so it does not come back on the other platform.
+The publish cron says once a day what went wrong: a comic a platform refused (with the platform's words), no comics
+on a comics day, comics that wait for a tap. A run that was cut off while posting leaves a mark: the post shows
+**올라갔는지 확인해 주세요**, is not sent again and counts for the daily limit.
+
+What the writer is held to by code (`writer/validate.ts`, `writer/repeats.ts`), besides the text rules:
+
+- every picture shows somebody or something; a picture with nothing but words is refused
+- the first picture does not come again inside the comic, and not on another comic for some days
+- one face alone is not shown twice, and hearts for eyes come once a comic
+- themes, props and faces that the last comics of all three series used up are named to the writer as worn out
+  (`writer/worn.ts`)
+
+What a stranger needs is in the picture: every person but Jess and Max wears a name on a strip of tape at the
+first showing (`stage/names.ts`), the animals with their birth years. The last picture says only
+`destinypal.com`; the longer address is in the caption.
+
+The pictures are served by `GET /api/social/toon/<date>/<draft id>/<number>` (JPEG, cached for a day,
+random id, only comics, 404 for everything else; `/story` gives the first picture on a 9:16 sheet for the
+"new on the feed" Story). Drafts are kept for 60 days, and the pictures with them; the platforms keep their own copy.
+
+### On `/admin/social`
+
+The part **만화** shows the comics of a day with all pictures (swipe), their text and their state: 기다리는 중,
+올릴 예정, 올라감. **올려도 돼요** and **빼기** can be changed until the comic is out. What is said about an
+Instagram comic counts for Threads two days later, too. **빈자리에 새 만화 만들기** makes new ones for empty
+places and for comics that were taken out (not for a day that is over). Both answers are kept in the action log. On
+comics days the social agent reports the hours and numbers of the comics and refuses to make extra drafts.
+
+### Stop
+
+`SOCIAL_TOONS=off` (no comic goes out any more, the old posts come back with the next drafts run), or pause
+(§3). To stop all posting: `SOCIAL_AUTO_PUBLISH=` (empty).

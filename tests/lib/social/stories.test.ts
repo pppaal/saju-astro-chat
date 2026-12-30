@@ -585,6 +585,15 @@ describe('frame content (engine facts + checked draft hooks only)', () => {
     expect(b.kind === 'ready' && b.source).toBe('saju-a')
   })
 
+  it('새 글: 답을 못 들은 게시("게시 중" 표시)는 나간 글로 알리지 않는다', () => {
+    h.drafts = [mk('saju-a')]
+    const markers = new Map([
+      ['saju-a:instagram', { at: `${DAY}T15:06:00Z`, pending: true as const }],
+    ])
+    const b = buildStoryFrame('newpost', input({ markers }))
+    expect(b.kind === 'ready' && b.source === 'saju-a').toBe(false)
+  })
+
   it('타로: 그날 타로 초안의 카드 그림 + 카드 이름 + 후크, 밤 종이, 인장 없음', () => {
     const b = buildStoryFrame('tarot', input())
     expect(b.kind).toBe('ready')

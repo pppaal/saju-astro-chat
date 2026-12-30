@@ -7,7 +7,11 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { findEngineTraceProblems, readRouteTraces } from '../../scripts/verify-engine-traces.mjs'
+import {
+  findEngineTraceProblems,
+  findToonCardProblems,
+  readRouteTraces,
+} from '../../scripts/verify-engine-traces.mjs'
 
 const EPHE = ['public/ephe/seas_18.se1', 'public/ephe/semo_18.se1', 'public/ephe/sepl_18.se1']
 const ADDON = 'node_modules/swisseph/build/Release/swisseph.node'
@@ -55,6 +59,21 @@ describe('verify-engine-traces', () => {
     )
     expect(engineRoutes).toEqual(['app/destiny/page'])
     expect(problems).toEqual([])
+  })
+
+  it('the three routes that draw comics carry every card picture; a route that is gone counts as empty', () => {
+    const cards = ['public/images/tarot/ink-v1/a.webp', 'public/images/tarot/ink-v1/b.webp']
+    const picture = 'app/api/social/toon/[date]/[id]/[part]/route'
+    const all = [
+      { route: 'app/api/cron/social-drafts/route', files: cards },
+      { route: 'app/api/admin/social/generate/route', files: cards },
+      { route: picture, files: cards },
+    ]
+    expect(findToonCardProblems(all, cards)).toEqual([])
+    expect(
+      findToonCardProblems([...all.slice(0, 2), { route: picture, files: [cards[0]] }], cards)
+    ).toEqual([{ route: picture, missing: 1 }])
+    expect(findToonCardProblems(all.slice(0, 2), cards)).toEqual([{ route: picture, missing: 2 }])
   })
 
   it('reads .nft.json files relative to their own folder into root-relative paths', () => {

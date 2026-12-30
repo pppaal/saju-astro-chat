@@ -511,6 +511,36 @@ describe('set_direction', () => {
   })
 })
 
+describe('comics days', () => {
+  beforeEach(() => {
+    vi.stubEnv('SOCIAL_TOONS', 'hold')
+    vi.stubEnv('SOCIAL_TOONS_START', DATE)
+    return () => vi.unstubAllEnvs()
+  })
+
+  it('get_schedule tells the hours and the numbers of the comics, and what waits for the owner', async () => {
+    const toon = { comic: 'c', on: 'instagram', series: 'sky', pictures: 3, source: 'writer' }
+    const post = { script: { title: 'Moon', hook: 'h' }, igCaption: 'x', threadsText: 'x' }
+    await saveDrafts(DATE, [draft('t1', { toon: { ...toon, post } as never })])
+    const r = await run('get_schedule', {})
+    expect(r).toMatchObject({
+      ok: true,
+      data: {
+        comics: { mode: 'hold', waiting: ['instagram: Moon'] },
+        instagram: { limit: 3, due_now: 1, slots_et: ['10:00', '14:00', '18:00'] },
+        threads: { limit: 3, due_now: 2, slots_et: ['08:00', '12:00', '20:00'], next_draft: null },
+      },
+    })
+  })
+
+  it('generate_drafts says that only comics go out today', async () => {
+    expect(
+      await run('generate_drafts', { categories: ['compatibility'], note: null })
+    ).toMatchObject({ ok: false, code: 'comics_day' })
+    expect(generateExtraDrafts).not.toHaveBeenCalled()
+  })
+})
+
 describe('generate_drafts', () => {
   const genInput = { categories: ['compatibility'], note: null }
 

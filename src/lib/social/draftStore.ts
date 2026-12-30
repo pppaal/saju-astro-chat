@@ -143,7 +143,7 @@ export async function mutateDrafts(
  * mutateDrafts + 재시도 — 락 경합/읽기 실패로 mutator 가 아예 못 돈 경우만 잠시
  * 후 다시 시도한다(mutator 가 돌고 null 을 돌려준 "변경 없음"은 재시도 안 함).
  */
-async function mutateWithRetry(
+export async function mutateWithRetry(
   date: string,
   mutator: (drafts: SocialPostDraft[]) => SocialPostDraft[] | null
 ): Promise<{ saved: SocialPostDraft[] | null; seen: SocialPostDraft[] | null }> {
@@ -186,7 +186,8 @@ export async function appendDrafts(
  * 발행 기록 필드는 덮어쓰지 않는다 — 어드민 편집 화면의 variants 는 열었던 시점의
  * 스냅샷이라, 그 사이 발행되면 externalId 가 없는 낡은 variant 로 발행 기록을
  * 지울 수 있다(재발행 위험). 발행 기록(externalId/publishedUrl/publishedAt/
- * mediaKind)은 최신 상태가 이기고, metrics 는 더 최근 수집분이 이긴다. 패치에
+ * mediaKind)은 최신 상태가 이기고, "올라갔을 수 있음"(publishUncertain)도 남는다 — 글을
+ * 고쳤다고 자동 발행이 다시 고르지 않게. metrics 는 더 최근 수집분이 이긴다. 패치에
  * 빠진 플랫폼이라도 발행 기록이 있으면 보존한다.
  */
 function mergeVariants(fresh: SocialVariant[], patch: SocialVariant[]): SocialVariant[] {
@@ -198,6 +199,7 @@ function mergeVariants(fresh: SocialVariant[], patch: SocialVariant[]): SocialVa
     if (fv.publishedUrl) merged.publishedUrl = fv.publishedUrl
     if (fv.publishedAt) merged.publishedAt = fv.publishedAt
     if (fv.mediaKind) merged.mediaKind = fv.mediaKind
+    if (fv.publishUncertain) merged.publishUncertain = true
     if (fv.metrics && (!pv.metrics || fv.metrics.fetchedAt > pv.metrics.fetchedAt)) {
       merged.metrics = fv.metrics
     }

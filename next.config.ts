@@ -57,9 +57,20 @@ export const ENGINE_TRACE_ROUTES = [
   '/api/tarot',
   // "오늘의 큰 날" 푸시 크론 — 사람마다 본명 · 월 셀을 만든다
   '/api/cron/keyday-push',
+  // 자동 만화 — 작가의 하늘 사실(src/lib/social/toon/writer/brief.ts). 만화를 만드는 두 라우트만
+  '/api/cron/social-drafts',
+  '/api/admin/social/generate',
   // 엔진 상태 점검(Swiss Ephemeris 가 실제로 로드되는지)
   '/api/health/engine',
 ] as const
+
+// 자동 만화의 타로 카드 그림(src/lib/social/toon/stage/cards.ts 가 요청 때 읽는다). 만화를 그리는 세 라우트:
+// 만드는 둘(그림을 한 번씩 그려 본다)과 그림을 내주는 하나. 빠지면 카드가 간단한 그림으로 나간다.
+export const TOON_CARD_TRACE_FILES = ['./public/images/tarot/ink-v1/*.webp'] as const
+export const TOON_MAKER_ROUTES: readonly string[] = [
+  '/api/cron/social-drafts',
+  '/api/admin/social/generate',
+]
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -92,8 +103,15 @@ const nextConfig = {
   // 키 · 파일 목록과 그 이유는 위 ENGINE_TRACE_ROUTES 주석 참고.
   outputFileTracingIncludes: {
     ...Object.fromEntries(
-      ENGINE_TRACE_ROUTES.map((route) => [route, [...SWISS_EPHEMERIS_TRACE_FILES]])
+      ENGINE_TRACE_ROUTES.map((route) => [
+        route,
+        [
+          ...SWISS_EPHEMERIS_TRACE_FILES,
+          ...(TOON_MAKER_ROUTES.includes(route) ? TOON_CARD_TRACE_FILES : []),
+        ],
+      ])
     ),
+    '/api/social/toon': [...TOON_CARD_TRACE_FILES],
     // 공유 링크의 미리보기 그림 — 요청 때 잉크 카드 그림(src/lib/share/deckCardArt.ts)과 날의 종류
     // 그림(src/lib/share/kindArt.ts)을 읽는다.
     '/opengraph-image': [
@@ -236,8 +254,9 @@ const nextConfig = {
         // own Cache-Control: a day on a rendered card (Instagram/Threads fetch the same URL again), no-store
         // on 429/500. A matching rule here overrides the route's header, so the card route is left out
         // (a later, narrower rule could not tell a rendered card from a 429). Every other /api path,
-        // /api itself included, keeps no-store.
-        source: '/api/:path((?!social/card/?$).*)?',
+        // /api itself included, keeps no-store. The pictures of the automatic comics (/api/social/toon/…)
+        // set their own header in the same way.
+        source: '/api/:path((?!social/card/?$|social/toon/).*)?',
         headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
       },
     ]

@@ -24,6 +24,13 @@ describe('next.config — /api Cache-Control', () => {
     expect(await cacheControlFor('/api/social/card/')).toBeUndefined()
   })
 
+  it('자동 만화 그림도 라우트의 하루 캐시가 남는다', async () => {
+    const id = '0b0f6c1e-1f3f-4a55-9d0b-3f4f1f0c9a11'
+    expect(await cacheControlFor(`/api/social/toon/2027-01-04/${id}/0`)).toBeUndefined()
+    expect(await cacheControlFor('/api/social/toon')).toBe('no-store, max-age=0')
+    expect(await cacheControlFor('/api/admin/social/toons')).toBe('no-store, max-age=0')
+  })
+
   it('다른 /api 경로는 그대로 no-store — 비슷한 이름·하위 경로·/api 자체 포함', async () => {
     for (const p of [
       '/api',

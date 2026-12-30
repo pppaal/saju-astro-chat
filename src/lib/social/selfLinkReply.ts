@@ -34,6 +34,7 @@ import {
 import { postThreadsReply } from './replies/threadsReplies'
 import { Y2027_CTA_PATH, seriesCampaign, y2027PreviewLinkOn } from './series'
 import { getThreadsAccessToken } from './threadsToken'
+import type { ToonSeries } from './toon/types'
 import {
   draftCategory,
   type SocialCategory,
@@ -134,6 +135,8 @@ export interface SelfLinkTarget {
   path: string
   campaign: string
   series?: SocialSeries
+  /** 만화(toon) — 링크 앞 문장을 이 카테고리의 것으로 쓴다(글의 카테고리와 링크가 다를 때). */
+  category?: SocialCategory
 }
 
 const ANIMAL_SLUG_RE = /^[a-z]{2,10}$/
@@ -141,13 +144,30 @@ const ANIMAL_SLUG_RE = /^[a-z]{2,10}$/
 /** y2027 시리즈 링크 — 무료 2027 미리보기(series.ts Y2027_CTA_PATH 와 같은 곳). */
 export const Y2027_SELF_LINK_PATH = Y2027_CTA_PATH
 
+/** 동물 만화가 /2027 로 가는 마지막 날(미국 설날) — 그 뒤는 /calendar. 만화 글의 주소와 같은 날. */
+const TOON_YEAR_PAGE_UNTIL = '2027-02-06'
+
+/** 만화 시리즈 → 무료 페이지 (tarot 오늘의 카드 · animals 새해 전 /2027, 뒤 /calendar · sky 궁합). */
+function toonLinkTarget(series: ToonSeries, date: string): SelfLinkTarget {
+  const campaign = `toon_${series}`
+  if (series === 'tarot') return { path: SELF_LINK_PATHS.tarot, campaign, category: 'tarot' }
+  if (series === 'sky') {
+    return { path: SELF_LINK_PATHS.compatibility, campaign, category: 'compatibility' }
+  }
+  return date <= TOON_YEAR_PAGE_UNTIL && y2027PreviewLinkOn()
+    ? { path: Y2027_SELF_LINK_PATH, campaign, series: 'y2027' }
+    : { path: SELF_LINK_PATHS.calendar, campaign, category: 'calendar' }
+}
+
 /**
  * 초안 → 링크 대상. week12 slug 'all' 은 /fortune. y2027 은 판매 플래그(YEAR_REPORT_2027)가 꺼져 /2027 이
  * 404 면 예전처럼 /fortune/<동물>(y27_ 캠페인은 그대로).
  */
 export function selfLinkTarget(
-  draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'>
+  draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'> &
+    Partial<Pick<SocialPostDraft, 'date' | 'toon'>>
 ): SelfLinkTarget {
+  if (draft.toon) return toonLinkTarget(draft.toon.series, draft.date ?? '')
   const category = draft.category ?? 'tarot'
   if (draft.series === 'y2027' && y2027PreviewLinkOn()) {
     const slug = (draft.seriesSlug ?? 'all').toLowerCase()
@@ -201,7 +221,7 @@ export function selfLinkText(
     ? target.series === 'y2027' && target.path !== Y2027_SELF_LINK_PATH
       ? Y2027_FORTUNE_SELF_LINK_TEMPLATES
       : SERIES_SELF_LINK_TEMPLATES[target.series]
-    : (SELF_LINK_TEMPLATES[category] ?? SELF_LINK_TEMPLATES.saju)
+    : (SELF_LINK_TEMPLATES[target?.category ?? category] ?? SELF_LINK_TEMPLATES.saju)
   return `${pair[dayHash(dayKey) % pair.length]} ${url}`
 }
 

@@ -21,7 +21,7 @@
 import { logger } from '@/lib/logger'
 import { getIgAccessToken } from '../igToken'
 import type { PublishAdapter, PublishInput, PublishResult } from './types'
-import { composeText } from './types'
+import { META_TIMEOUT_MS, NO_MARK, composeText } from './types'
 
 const GRAPH = 'https://graph.instagram.com/v21.0'
 
@@ -76,6 +76,7 @@ async function postForm(url: string, params: Record<string, string>): Promise<Re
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params),
+    signal: AbortSignal.timeout(META_TIMEOUT_MS),
   })
 }
 
@@ -114,10 +115,35 @@ async function createContainer(
   return { ok: false, error: lastErr }
 }
 
+/**
+ * alt_text(만화만)를 단 이미지 컨테이너. 거절되면 alt_text 없이 한 번 더 — 읽어 주는 글 때문에 게시물이
+ * 통째로 실패하지 않게(컨테이너는 게시 전이라 중복이 아니다). altText 가 없으면 createContainer 그대로.
+ */
+async function createImageContainer(
+  c: Creds,
+  params: Record<string, string>,
+  label: string,
+  altText: string | undefined
+): Promise<ContainerResult> {
+  if (!altText) return createContainer(c, params, label)
+  const withAlt = await createContainer(c, { ...params, alt_text: altText }, label)
+  if (withAlt.ok) return withAlt
+  logger.warn('[publish/instagram] container rejected with alt_text, retrying without it', {
+    error: withAlt.error,
+  })
+  return createContainer(c, params, label)
+}
+
 type PublishOutcome =
   | { ok: true; id?: string; attempt: number }
   // definitive = Meta 가 모든 시도를 HTTP 오류 응답으로 거절함(게시 안 됨이 확실).
   | { ok: false; error: string; definitive: boolean }
+
+/** 게시 요청이 나갔고 결과를 아직 모르는 동안 asked — 그때의 예외만 "올라갔을 수 있다"이다. */
+interface PublishStep {
+  before?: PublishInput['beforePublish']
+  asked: boolean
+}
 
 /**
  * media_publish — 미디어 처리 전이면 Meta 가 HTTP 400 + code 9007("Media ID is
@@ -127,8 +153,11 @@ type PublishOutcome =
 async function publishContainer(
   c: Creds,
   creationId: string,
-  delays: readonly number[]
+  delays: readonly number[],
+  step: PublishStep = { asked: false }
 ): Promise<PublishOutcome> {
+  if (step.before && !(await step.before())) return { ok: false, error: NO_MARK, definitive: true }
+  step.asked = true
   let lastErr = ''
   let saw5xx = false
   for (let attempt = 0; attempt <= delays.length; attempt++) {
@@ -147,6 +176,7 @@ async function publishContainer(
     if (isPermanent4xx(pubRes.status, bodyText)) break
   }
   // 5xx 가 한 번이라도 있었으면 실제 게시 여부가 불명 — 폴백(다른 미디어로 재게시)하지 않는다.
+  step.asked = saw5xx
   return { ok: false, error: `publish: ${lastErr}`, definitive: !saw5xx }
 }
 
@@ -156,12 +186,19 @@ function fail(error: string, uncertain = false): PublishResult {
 
 async function publishSingleImage(
   c: Creds,
+  step: PublishStep,
   imageUrl: string,
-  caption: string
+  caption: string,
+  altText?: string
 ): Promise<PublishResult> {
-  const created = await createContainer(c, { image_url: imageUrl, caption }, 'container')
+  const created = await createImageContainer(
+    c,
+    { image_url: imageUrl, caption },
+    'container',
+    altText
+  )
   if (!created.ok) return fail(created.error)
-  const pub = await publishContainer(c, created.id, PUBLISH_RETRY_DELAYS_MS)
+  const pub = await publishContainer(c, created.id, PUBLISH_RETRY_DELAYS_MS, step)
   if (!pub.ok) return fail(pub.error, !pub.definitive)
   logger.info('[publish/instagram] published', { id: pub.id, attempt: pub.attempt, kind: 'image' })
   return { ok: true, platform: 'instagram', externalId: pub.id, mediaKind: 'image' }
@@ -180,7 +217,8 @@ async function waitForReelContainer(c: Creds, creationId: string): Promise<ReelC
     let code = ''
     try {
       const res = await fetch(
-        `${GRAPH}/${creationId}?fields=status_code&access_token=${encodeURIComponent(c.token)}`
+        `${GRAPH}/${creationId}?fields=status_code&access_token=${encodeURIComponent(c.token)}`,
+        { signal: AbortSignal.timeout(META_TIMEOUT_MS) }
       )
       if (res.ok) {
         const body = (await res.json().catch(() => null)) as { status_code?: unknown } | null
@@ -209,6 +247,7 @@ type ReelOutcome =
 
 async function publishReel(
   c: Creds,
+  step: PublishStep,
   videoUrl: string,
   caption: string,
   coverUrl?: string
@@ -237,7 +276,8 @@ async function publishReel(
   const pub = await publishContainer(
     c,
     created.id,
-    state === 'finished' ? PUBLISH_RETRY_DELAYS_MS : REELS_RETRY_DELAYS_MS
+    state === 'finished' ? PUBLISH_RETRY_DELAYS_MS : REELS_RETRY_DELAYS_MS,
+    step
   )
   if (!pub.ok) return { ok: false, error: pub.error, fallbackSafe: pub.definitive }
   logger.info('[publish/instagram] published', { id: pub.id, attempt: pub.attempt, kind: 'reel' })
@@ -254,16 +294,19 @@ type CarouselOutcome =
 
 async function publishCarousel(
   c: Creds,
+  step: PublishStep,
   imageUrls: string[],
-  caption: string
+  caption: string,
+  altText?: string
 ): Promise<CarouselOutcome> {
   // 1) 자식 컨테이너 — 순서 보장을 위해 순차 생성.
   const children: string[] = []
   for (let i = 0; i < imageUrls.length; i++) {
-    const child = await createContainer(
+    const child = await createImageContainer(
       c,
       { image_url: imageUrls[i], is_carousel_item: 'true' },
-      `carousel item ${i + 1}`
+      `carousel item ${i + 1}`,
+      i === 0 ? altText : undefined
     )
     if (!child.ok) return { ok: false, error: child.error, fallbackSafe: true }
     children.push(child.id)
@@ -277,7 +320,7 @@ async function publishCarousel(
   )
   if (!parent.ok) return { ok: false, error: parent.error, fallbackSafe: true }
   // 3) 게시. 네트워크 예외는 결과 불명이라 위로 던져 폴백하지 않는다.
-  const pub = await publishContainer(c, parent.id, CAROUSEL_RETRY_DELAYS_MS)
+  const pub = await publishContainer(c, parent.id, CAROUSEL_RETRY_DELAYS_MS, step)
   if (!pub.ok) return { ok: false, error: pub.error, fallbackSafe: pub.definitive }
   logger.info('[publish/instagram] published', {
     id: pub.id,
@@ -379,37 +422,39 @@ export const instagramAdapter: PublishAdapter = {
     }
 
     const caption = composeText(input)
+    const step: PublishStep = { before: input.beforePublish, asked: false }
     try {
       // 영상이 있으면 REELS 로 — 정적 이미지 대비 알고리즘 노출이 월등하다.
       // 확정 실패(인코딩 ERROR·시간 초과·Meta 거절)면 같은 호출에서 카드 이미지로 폴백 —
       // 같은 릴스가 슬롯마다 다시 실패하며 IG 하루치를 막지 않게.
       if (input.videoUrl) {
-        const reel = await publishReel(c, input.videoUrl, caption, input.coverUrl)
+        const reel = await publishReel(c, step, input.videoUrl, caption, input.coverUrl)
         if (reel.ok) return reel.result
         if (!reel.fallbackSafe) return fail(reel.error, true)
         if (!input.imageUrl) return fail(reel.error)
         logger.warn('[publish/instagram] reel failed — falling back to single image', {
           error: reel.error,
         })
-        return await publishSingleImage(c, input.imageUrl, caption)
+        return await publishSingleImage(c, step, input.imageUrl, caption)
       }
 
       if (carousel) {
-        const out = await publishCarousel(c, carousel, caption)
+        const out = await publishCarousel(c, step, carousel, caption, input.altText)
         if (out.ok) return out.result
         if (!out.fallbackSafe) return fail(out.error, true)
         if (!input.imageUrl) return fail(out.error)
         logger.warn('[publish/instagram] carousel failed — falling back to single image', {
           error: out.error,
         })
-        return await publishSingleImage(c, input.imageUrl, caption)
+        return await publishSingleImage(c, step, input.imageUrl, caption)
       }
 
-      return await publishSingleImage(c, input.imageUrl!, caption)
+      return await publishSingleImage(c, step, input.imageUrl!, caption, input.altText)
     } catch (error) {
-      // 네트워크 예외 — 게시 단계였다면 실제로 나갔을 수 있다(결과 불명 → 자동 재시도 금지).
+      // 네트워크 예외 — 게시 단계였다면 실제로 나갔을 수 있다(결과 불명 → 자동 재시도 금지). 그 전이면
+      // 그냥 실패다(다음 실행이 다시 시도한다).
       logger.error('[publish/instagram] failed', { error })
-      return fail(error instanceof Error ? error.message : 'unknown', true)
+      return fail(error instanceof Error ? error.message : 'unknown', step.asked)
     }
   },
 }

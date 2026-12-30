@@ -14,6 +14,7 @@ prisma/migrations/
 src/lib/social/cardDesign/ink/widths.ts
 src/lib/social/cardDesign/ink/art/tarotGlyphs.ts
 src/lib/social/cardDesign/ink/fonts/fontData.ts
+src/lib/social/toon/stage/fonts/glyphs.ts
 package-lock.json
 pnpm-lock.yaml
 
