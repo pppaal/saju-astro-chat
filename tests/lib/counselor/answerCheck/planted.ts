@@ -169,7 +169,7 @@ export const PLANTED: readonly Planted[] = [
     'two',
     'ko',
     'reading',
-    '서연 님의 태어난 날은 辛(심)이에요.',
+    '서연 님의 태어난 날은 辛(임)이에요.',
     '서연 님의 태어난 날은 辛(신)이에요.',
   ],
   ['one', 'en', 'no_such_pair', 'Your year is Yin Earth Horse.', 'Your year is Yang Earth Horse.'],
@@ -401,5 +401,21 @@ export const PLANTED: readonly Planted[] = [
     'palace_time',
     'The ten years from 2020 to 2029 sit in your Wealth Palace.',
     'The ten years from 2020 to 2029 sit in your Career Palace.',
+  ],
+  // ─── 표 ───
+  [
+    'two',
+    'ko',
+    'pillar',
+    '| | 년주 | 월주 | 일주 | 시주 |\n|---|---|---|---|---|\n| 서연 | 壬申 | 丙午 | **壬戌** | 壬辰 |\n| 민재 | 己巳 | 甲戌 | **丁卯** | 庚戌 |',
+    '| | 년주 | 월주 | 일주 | 시주 |\n|---|---|---|---|---|\n| 서연 | 壬申 | 丙午 | **辛酉** | 壬辰 |\n| 민재 | 己巳 | 甲戌 | **丁卯** | 庚戌 |',
+  ],
+  ['two', 'ko', 'day_master', '민재님은 甲木이라 곧아요.', '민재님은 丁火라 따뜻해요.'],
+  [
+    'one',
+    'ko',
+    'weekday',
+    '2031년 5월이 좋아요.\n\n**쓰기 좋은 날**\n\n5월 12일 화요일은 상의에 좋아요.',
+    '2031년 5월이 좋아요.\n\n**쓰기 좋은 날**\n\n5월 12일 월요일은 상의에 좋아요.',
   ],
 ]

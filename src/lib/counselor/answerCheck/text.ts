@@ -19,6 +19,8 @@ export interface Sentence {
   start: number
   /** 표의 칸들 — 표가 아니면 null. */
   cells: readonly string[] | null
+  /** 그 표의 첫 줄 — 칸마다 무엇인지 적은 머리. */
+  head: readonly string[] | null
 }
 
 const MARKS = /\*\*|__|`|^\s*(?:#{1,6}\s+|[-*•]\s+|\d{1,2}[.)]\s+|>\s+)+/g
@@ -77,6 +79,7 @@ export function sentences(answer: string): Sentence[] {
   let base = 0
   let heading = ''
   let block = 0
+  let head: string[] | null = null
   for (const line of body.split('\n')) {
     const at = base
     base += line.length + 1
@@ -86,19 +89,15 @@ export function sentences(answer: string): Sentence[] {
     if (/^\s*#{1,6}\s/.test(line)) heading = clean.text.trim()
     const table = /^\s*\|/.test(line)
     if (table && TABLE_RULE.test(line)) continue
+    const cells = table
+      ? clean.text
+          .split('|')
+          .slice(1, -1)
+          .map((c) => c.trim())
+      : null
+    head = cells && (head ?? cells)
     for (const p of table ? [{ ...clean, start: 0 }] : pieces(clean))
-      out.push({
-        ...p,
-        block,
-        heading,
-        paragraph: clean.text,
-        cells: table
-          ? p.text
-              .split('|')
-              .slice(1, -1)
-              .map((c) => c.trim())
-          : null,
-      })
+      out.push({ ...p, block, heading, paragraph: clean.text, cells, head })
   }
   return out
 }

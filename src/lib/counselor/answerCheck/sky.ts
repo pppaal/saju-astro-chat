@@ -18,10 +18,10 @@ const TIMED: Readonly<Record<AnswerLang, RegExp>> = {
   ko: /(?:19|20)\d\d년|\d월|올해|내년|지금|요즘|이번|다음|무렵/,
   en: /\b(?:19|20)\d\d\b|\b(?:January|February|March|April|June|July|August|September|October|November|December|this year|next year|now|currently|will)\b/,
 }
-/** 한 해짜리 차트를 풀이하는 문단 — 그 자리는 태어난 자리가 아니다. */
+/** 한 해짜리 차트나 두 사람을 합친 차트를 풀이하는 문단 — 그 자리는 태어난 자리가 아니다. */
 const YEAR_CHART: Readonly<Record<AnswerLang, RegExp>> = {
-  ko: /솔라\s?리턴|(?:한|올)\s?해 차트|1년 차트|생일(?:에|부터|날)?[^.]{0,14}차트|프로그레션/,
-  en: /solar return|birthday (?:year )?chart|(?:year(?:'s|ly)?|annual) chart|chart for (?:the|your) year|progressed/i,
+  ko: /솔라\s?리턴|컴포지트|컴포짓|(?:합친|합성|하나로 합|관계(?:의)?)\s?차트|(?:한|올)\s?해 차트|1년 차트|생일(?:에|부터|날)?[^.]{0,14}차트|프로그레션/,
+  en: /solar return|composite|birthday (?:year )?chart|(?:year(?:'s|ly)?|annual) chart|chart for (?:the|your) year|progressed/i,
 }
 const NATAL: Readonly<Record<AnswerLang, RegExp>> = {
   ko: /태어날 때|태어난 (?:순간|때|시각)|타고난|원래/,
@@ -40,8 +40,8 @@ function isNatal(s: Sentence, at: number, end: number, lang: AnswerLang): boolea
 
 const NOTE = '(?:\\s?\\([^)]{1,40}\\))?'
 const RULES: Readonly<Record<AnswerLang, RegExp>> = {
-  ko: /맡|주인|다스|이끄|없|비어/,
-  en: /\brul|lord|govern|in charge|no planets?|empty|\bnot\b|angle|aspect|oppos|squar|trine|support|help|meets?|connect|touch|link/i,
+  ko: /맡|주인|다스|이끄|없|비어|맞은편|마주/,
+  en: /\brul|lord|govern|in charge|no planets?|empty|\bnot\b|angle|aspect|oppos|across|facing|against|squar|trine|support|help|meets?|connect|touch|link|\b(?:sun|moon)\b/i,
 }
 const BOTH: Readonly<Record<AnswerLang, RegExp>> = { ko: /둘 다/, en: /\bboth\b/ }
 const OVERLAY: Readonly<Record<AnswerLang, RegExp>> = {
@@ -80,6 +80,8 @@ interface Patterns {
   bodySign: RegExp
   /** 별자리 … 행성(들). */
   signBody: RegExp
+  /** 행성 바로 앞에 붙은 별자리. */
+  ownSign: RegExp
   /** 행성(들) … 하우스. */
   bodyHouse: RegExp
   /** 하우스 … 행성들 — 두 번째 묶음에서 행성을 찾는다. */
@@ -109,6 +111,7 @@ function patterns(lang: AnswerLang): Patterns {
         `(${sign})(?:에 있는|에 놓인|의)?\\s(${raw})(?=[은이의과와,.)]|에|\\s|$)`,
         'g'
       ),
+      ownSign: new RegExp(`${sign}(?:에 있는|에 놓인|의)?\\s$`),
       bodyHouse: new RegExp(
         `${list}(?:이|가|은|는|도|:|\\s?\\()?${gap(45)}(?:${sign}(?:에\\s있고,|에,|이고,?|로|의|,)?\\s)?${gap(25)}${HOUSE.ko}(?=\\)|에|예요|이에요|이고|라|,|\\.|$|\\s\\||\\s${sign})`,
         'g'
@@ -136,6 +139,7 @@ function patterns(lang: AnswerLang): Patterns {
       'g'
     ),
     signBody: new RegExp(`\\b(${sign})\\s(${raw}|rising)\\b`, 'g'),
+    ownSign: new RegExp(`\\b${sign}\\s$`),
     bodyHouse: new RegExp(
       `${list}(?:${gap(50)})(?:(?:in|:)\\s${sign},?\\s)?(?:${gap(20)})(?:in|\\()\\s?(?:(?:your|his|her|the|[A-Z][a-z]+'s)\\s)?${HOUSE.en}`,
       'g'
@@ -206,8 +210,11 @@ export function skyHits(s: Sentence, who: Who, facts: AnswerFacts, lang: AnswerL
     // '금성과 …을 뜻하는 화성이 둘 다 사수자리' — 앞에서 말한 하나도 함께 본다.
     const other =
       BOTH[lang].test(m[2]) && named.length === 1 ? bodies(text.slice(0, at), 0).at(-1) : null
-    for (const b of other ? [other, ...named] : named)
+    for (const b of other ? [other, ...named] : named) {
+      // 'Virgo Sun and Mars in Leo' — 태양은 앞에서 제 별자리를 이미 들었다.
+      if (P.ownSign.test(text.slice(0, b.at))) continue
       judgeSign(b.id, signLexicon(lang).idOf(m[3]), b.at, at, end)
+    }
   }
   for (const m of text.matchAll(P.signBody)) {
     const [at, end] = [m.index, m.index + m[0].length]

@@ -5,7 +5,6 @@
  * 잡지 않는다. 자료의 글을 다시 읽지 않고 계산 결과(facts.ts)와 견준다.
  */
 import { calendarHits, startCalendar, type Hit } from './calendar'
-import { yearsOfTalk } from './dates'
 import { clashHits, type ClashState } from './clash'
 import type { AnswerFacts } from './facts'
 import { sajuHits } from './saju'
@@ -24,14 +23,14 @@ const toFinding = (answer: string, s: Sentence, h: Hit): Finding => {
   return { kind: h.kind, claim: s.text.slice(h.at, h.end).trim(), data: h.data, at, end }
 }
 
-/** talk = 이번 물음과 그 앞의 대화(해를 읽는 데만 쓴다). */
+/** talk = 앞의 대화와 이번 물음(마지막) — 해를 읽는 데만 쓴다. */
 export function checkAnswer(
   answer: string,
   lang: AnswerLang,
   facts: AnswerFacts,
-  talk = ''
+  talk: readonly string[] = []
 ): Finding[] {
-  const calendar = startCalendar(yearsOfTalk(talk, facts.today))
+  const calendar = startCalendar(talk, facts.today)
   const told: ClashState = new Map()
   const out: Finding[] = []
   for (const s of sentences(answer)) {

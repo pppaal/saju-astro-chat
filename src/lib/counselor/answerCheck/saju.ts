@@ -54,6 +54,8 @@ const LETTER_READING = new RegExp(
   'g'
 )
 
+const READING = new RegExp(`${STEM_READING}|${BRANCH_READING}`)
+
 function mentions(text: string, lang: AnswerLang, out: Hit[]): PairMention[] {
   /** 음양이 어긋나 예순 가지에 없는 짝. */
   const noSuchPair = (at: number, end: number) =>
@@ -73,7 +75,8 @@ function mentions(text: string, lang: AnswerLang, out: Hit[]): PairMention[] {
     })
   for (const m of text.matchAll(LETTER_READING)) {
     const [hanja, said] = m[1] ? [m[1], m[2]] : [m[4], m[3]]
-    if (readingOf(hanja) !== said)
+    // '물(癸)' · '소(丑)' 는 소리가 아니라 뜻이다.
+    if (READING.test(said) && readingOf(hanja) !== said)
       out.push({
         kind: 'reading',
         data: `${hanja}(${readingOf(hanja)})`,
@@ -144,6 +147,14 @@ const PILLAR_BEFORE: Readonly<Record<AnswerLang, RegExp>> = {
   ko: /(?:태어난\s(해|달|날|시간|시)|(?<![가-힣])([연년월일시])주)(?:의|은|는|이|가|인)?(?:\s?(?:글자|기둥|자리)(?:는|은|인|가|이)?)?(?:\s?(?:모두|바로|곧))?[,:]?\s?\(?$/,
   en: /\b(year|month|day|hour|time) (?:pillar|pair)(?:,| is|:| \()?\s?(?:(?:a|the)\s)?$/i,
 }
+/** 표의 칸 이름 — '일주' · '태어난 날' · 'Day pillar'. */
+const PILLAR_CELL =
+  /^(?:태어난\s)?(해|달|날|시간|시)(?:의 기둥| 기둥)?$|^([연년월일시])주$|^(year|month|day|hour)(?: pillar)?$/i
+const pillarCell = (cell: string | undefined) =>
+  PILLAR_CELL.exec(cell ?? '')
+    ?.slice(1)
+    .find(Boolean)
+    ?.toLowerCase()
 const BORN_AFTER = /^\s(day|month|year|hour)\b/
 const BORN_BEFORE = /\bborn (?:on|in) (?:a|an|the)\s$/i
 const LETTER_OF_PILLAR = new RegExp(
@@ -175,6 +186,11 @@ const elementOfStem = (stem: string): SheetElement =>
 const EL_KO = '(나무|불|흙|쇠|금속|물)'
 const MASTER_KO = new RegExp(
   `(?:일간(?:\\([^)]{1,20}\\))?(?:은|이|인)?|나를 뜻하는(?:\\s글자(?:는|가|인)?)?)\\s(?:[가-힣\\s]{0,14}가리키는\\s)?(?:(${STEM})|(${STEM_READING})(?=\\(|[목화토금수](?![가-힣]))|${EL_KO}(?=이에요|예요|이고|이라|이며|이니|인데|[이인을를]?(?![가-힣])))`,
+  'g'
+)
+/** '준호님은 甲木' · '기토 일간'. */
+const MASTER_KO_SHORT = new RegExp(
+  `(?:님은|님이)\\s(${STEM})(?=[木火土金水])|(?:(${STEM})[木火土金水]|(?<![가-힣])(${STEM_READING})[목화토금수])(?=\\s일간)`,
   'g'
 )
 const MASTER_EN =
@@ -303,8 +319,12 @@ function ageHits(s: Sentence, who: Who, lang: AnswerLang): Hit[] {
   if (lang === 'ko')
     for (const m of s.text.matchAll(AGE_KO_REVERSED))
       judge([[Number(m[2]), Number(m[1])]], m.index, m.index + m[0].length, loose(m[0]))
+  // 그 사람의 10년을 그대로 적은 것이면 맞는 말이다 — 끝 나이와 끝 해가 한 살 어긋나 보여도.
+  const isCycle = (at: number, ages: readonly [number, number], years: readonly [number, number]) =>
+    who(at).some((p) => p.cycles.some((c) => sameSpan(c, { years, ages })))
   // 끝 나이는 다음 10년이 시작하는 나이로도, 마지막 생일의 나이로도 적는다.
-  for (const m of s.text.matchAll(AGES_YEARS[lang]))
+  for (const m of s.text.matchAll(AGES_YEARS[lang])) {
+    if (isCycle(m.index, [Number(m[1]), Number(m[2])], [Number(m[3]), Number(m[4])])) continue
     judge(
       [
         [Number(m[3]), Number(m[1])],
@@ -314,7 +334,9 @@ function ageHits(s: Sentence, who: Who, lang: AnswerLang): Hit[] {
       m.index + m[0].length,
       true
     )
-  for (const m of s.text.matchAll(YEARS_AGES[lang]))
+  }
+  for (const m of s.text.matchAll(YEARS_AGES[lang])) {
+    if (isCycle(m.index, [Number(m[3]), Number(m[4])], [Number(m[1]), Number(m[2])])) continue
     judge(
       [
         [Number(m[1]), Number(m[3])],
@@ -324,6 +346,7 @@ function ageHits(s: Sentence, who: Who, lang: AnswerLang): Hit[] {
       m.index + m[0].length,
       true
     )
+  }
   if (lang === 'ko')
     for (const m of s.text.matchAll(AGE_KO_NOW)) {
       const said = Number(m[2] ?? m[4])
@@ -382,7 +405,13 @@ const sameSpan = (c: CycleFact, { years, ages }: TenYears) => {
   )
 }
 
-const NO_YEAR: YearContext = { block: 0, year: null, told: new Set() }
+const NO_YEAR: YearContext = {
+  block: 0,
+  year: null,
+  told: new Set(),
+  asked: new Set(),
+  dated: new Set(),
+}
 /** 1970-01-01 은 辛巳. */
 const dayPair = (day: string) => pairAt(17 + dayNumber(day))
 /** 날 바로 뒤에 적힌 일진 — '3월 2일 庚辰(경진)'. 날이 없으면 false. */
@@ -462,15 +491,11 @@ export function sajuHits(s: Sentence, who: Who, facts: AnswerFacts, lang: Answer
         )
       continue
     }
-    const row = s.cells && s.cells[1] && text.indexOf(s.cells[1]) <= m.at ? s.cells[0] : ''
+    const column = s.cells ? before.split('|').length - 2 : 0
     const pillarWord =
       PILLAR_BEFORE[lang].exec(before)?.slice(1).find(Boolean)?.toLowerCase() ??
       (BORN_BEFORE.test(before) ? BORN_AFTER.exec(after)?.[1] : undefined) ??
-      /^(?:태어난\s)?(해|달|날|시간|시)(?:의 기둥| 기둥)?$|^(year|month|day|hour)(?: pillar)?$/i
-        .exec(row)
-        ?.slice(1)
-        .find(Boolean)
-        ?.toLowerCase()
+      (column > 0 ? (pillarCell(s.cells?.[0]) ?? pillarCell(s.head?.[column])) : undefined)
     if (pillarWord) {
       const k = PILLAR_OF[pillarWord]
       const known = people.map((p) => p.pillars[k])
@@ -542,6 +567,8 @@ export function sajuHits(s: Sentence, who: Who, facts: AnswerFacts, lang: Answer
         m[1] ?? (m[2] ? stemOfReading(m[2]) : null),
         ELEMENT_KO[m[3]] ?? ''
       )
+    for (const m of text.matchAll(MASTER_KO_SHORT))
+      judgeStem(m.index, m.index + m[0].length, m[1] ?? m[2] ?? stemOfReading(m[3]), '')
     for (const m of text.matchAll(LETTER_OF_PILLAR)) {
       const known = who(m.index).map((p) => p.pillars[PILLAR_OF[m[1]]])
       if (known.length && known.every((x) => x !== undefined && !x.includes(m[2])))

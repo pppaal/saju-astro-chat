@@ -31,13 +31,13 @@ describe('a wrong fact put in on purpose', () => {
 })
 
 /** 처음 규칙이 잘못 잡았던 말들 — 다시 잡으면 안 된다. */
-const SILENT: ReadonlyArray<readonly [string, AnswerLang, AnswerFacts, string, string?]> = [
+const SILENT: ReadonlyArray<readonly [string, AnswerLang, AnswerFacts, string, string[]?]> = [
   [
     'the year is only in the question',
     'ko',
     ONE,
     '정식으로 여는 날은 4월 18일(화)이 좋아요. 준비가 일찍 끝나면 5일(수)도 괜찮아요.',
-    '2028년 봄에 가게를 열려고 해요.',
+    ['2028년 봄에 가게를 열려고 해요.'],
   ],
   [
     'a bare day borrows the month before it',
@@ -94,6 +94,44 @@ const SILENT: ReadonlyArray<readonly [string, AnswerLang, AnswerFacts, string, s
   ],
   ['an age by Korean count', 'ko', ONE, '2030년(53세)에 자리가 바뀌어요.'],
   ['past dates told as a story', 'ko', ONE, '2026년 9월 12일에 있었던 일이 떠오르실 거예요.'],
+  [
+    'a far year that the question names',
+    'ko',
+    ONE,
+    '**쓰기 좋은 날**\n\n5월 12일 월요일은 상의에 좋아요. 18일 일요일은 쉬세요.',
+    ['2050년에는 어때요?', '2031년 5월은 어때요?'],
+  ],
+  [
+    'a far year that the answer itself opens with',
+    'en',
+    ONE,
+    'May 2031 is a good month to settle a role.\n\n**Good days**\n\nMonday, May 12 is good for a talk.',
+  ],
+  ['a meaning in front of the letter is not its sound', 'ko', ONE, '물(癸)이 흙(戊)을 적셔요.'],
+  [
+    'ten years as the calculation writes them',
+    'en',
+    ONE,
+    'Your cycle from age 44 to 53 (2022 to 2032) is about money.',
+  ],
+  [
+    'a planet across from the other one’s sign',
+    'en',
+    TWO_EN,
+    'Your Mercury sits exactly across from his sun in Pisces, so you think in different ways.',
+  ],
+  [
+    'a planet that already has its own sign in front',
+    'en',
+    ONE,
+    'Your Scorpio Sun and your Moon and Saturn in Virgo help each other to finish.',
+  ],
+  [
+    'the chart that joins two people',
+    'en',
+    TWO_EN,
+    'The composite chart (the relationship as its own entity) has Sun in Leo and Moon in Scorpio.',
+  ],
   [
     'nothing after the follow-up mark',
     'ko',

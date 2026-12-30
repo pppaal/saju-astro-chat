@@ -200,7 +200,15 @@ export interface YearContext {
   year: number | null
   /** 해를 적지 않은 날이 어느 해인지는 답 전체의 이야기로만 알 수 있다 — 계획이 후년 봄일 수 있다. */
   told: ReadonlySet<number>
+  /** 물음과 답의 첫머리가 말한 해 — 아무리 멀어도 이 이야기의 해다('2031년 5월은 어때요?'). */
+  asked: ReadonlySet<number>
+  /** 달과 함께 말한 해 — '2031-5'. */
+  dated: ReadonlySet<string>
 }
+export const datedMonths = (text: string, lang: AnswerLang): string[] =>
+  looseWhens(text, lang).flatMap((w) =>
+    [w.from, w.to].flatMap((p) => (p.year === null ? [] : [`${p.year}-${p.month}`]))
+  )
 
 /** 문장의 때마다 될 수 있는 해를 붙인다. */
 export function whensOf(s: Sentence, before: YearContext, lang: AnswerLang, today: string): When[] {
@@ -223,7 +231,16 @@ export function whensOf(s: Sentence, before: YearContext, lang: AnswerLang, toda
     if (here !== undefined && !STEP_BACK.test(s.text.slice(0, w.at)))
       return { ...w, years: context }
     const told =
-      before.year === null ? [...before.told].filter((y) => y >= thisYear && y <= thisYear + 3) : []
+      before.year === null
+        ? [
+            ...[...before.told].filter((y) => y >= thisYear && y <= thisYear + 3),
+            ...[...before.asked].filter((y) => y >= thisYear),
+            ...[...before.dated].flatMap((d) => {
+              const [y, m] = d.split('-').map(Number)
+              return m === from.month && y >= thisYear ? [y] : []
+            }),
+          ]
+        : []
     return {
       ...w,
       years: [...new Set([...context, ...(next === undefined ? [] : [next]), ...near, ...told])],

@@ -1,5 +1,6 @@
 /** 날짜끼리의 어긋남 — 없는 날짜, 요일, 거꾸로 된 기간, 기간 밖의 날, 지난 날의 권유. 순수. */
 import {
+  datedMonths,
   dayNumber,
   lastDay,
   spanIn,
@@ -7,6 +8,7 @@ import {
   whensOf,
   ymd,
   yearsIn,
+  yearsOfTalk,
   type Span,
   type When,
   type YearContext,
@@ -186,12 +188,23 @@ export interface CalendarState {
   /** 같은 문단에서 말한 달들. */
   months: MonthTold[]
 }
-/** told = 대화가 이미 말한 해. */
-export const startCalendar = (told: readonly number[] = []): CalendarState => ({
-  years: { block: -1, year: null, told: new Set(told) },
-  span: null,
-  months: [],
-})
+/** talk = 앞의 대화와 이번 물음(마지막). */
+export function startCalendar(talk: readonly string[], today: string): CalendarState {
+  const text = talk.join('\n')
+  return {
+    years: {
+      block: -1,
+      year: null,
+      told: new Set(yearsOfTalk(text, today)),
+      asked: new Set(yearsOfTalk(talk.at(-1) ?? '', today)),
+      dated: new Set([...datedMonths(text, 'ko'), ...datedMonths(text, 'en')]),
+    },
+    span: null,
+    months: [],
+  }
+}
+/** 답의 첫머리 — 물음을 받아 어느 해의 이야기인지 말하는 곳. */
+const OPENING = 2
 
 export function calendarHits(
   s: Sentence,
@@ -205,7 +218,13 @@ export function calendarHits(
     state.months = []
   }
   const years = yearsIn(s.text, lang).map((x) => x.year)
-  state.years = { ...state.years, told: new Set([...state.years.told, ...years]) }
+  const { told, asked, dated } = state.years
+  state.years = {
+    ...state.years,
+    told: new Set([...told, ...years]),
+    asked: s.block <= OPENING ? new Set([...asked, ...years]) : asked,
+    dated: new Set([...dated, ...datedMonths(s.text, lang)]),
+  }
   const whens = whensOf(s, state.years, lang, today)
   const out = weekdayHits(s, whens, state.months, lang)
   const inside = INSIDE[lang].exec(s.text)
