@@ -6,6 +6,7 @@
 //  3. 성공 시 발행 마커를 *먼저* 쓰고 그다음 초안 기록 — 초안 쓰기가 실패해도
 //     마커가 재발행을 막는다.
 //  4. 부분 실패 후 재시도는 실패한 플랫폼만(기존 계약).
+//  5. 게시 요청 직전에 "게시 중" 표시 — 답을 못 듣고 끝나면 표시가 남아 다시 올리지 않는다.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SocialPostDraft } from '@/lib/social/types'
@@ -81,7 +82,7 @@ vi.mock('@/lib/cache/redis-cache', () => ({
     return h.state.lock
   }),
   cacheDel: vi.fn(async (key: string) => {
-    h.calls.push(`unlock:${key}`)
+    h.calls.push(`${h.markers.delete(key) ? 'unmark' : 'unlock'}:${key}`)
     return true
   }),
   cacheSet: vi.fn(async (key: string, value: unknown) => {
@@ -100,7 +101,7 @@ vi.mock('@/lib/cache/redis-cache', () => ({
 }))
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
-import { publishAndRecord, publishLockKey } from '@/lib/social/publish'
+import { publishAndRecord, recordUnconfirmed, publishLockKey } from '@/lib/social/publish'
 import { cacheSet } from '@/lib/cache/redis-cache'
 
 const DATE = '2026-12-09'
@@ -479,5 +480,91 @@ describe('publishAndRecord — 영어 전용 게이트 (Threads·Instagram)', ()
     const { results } = await publishAndRecord(ok, ['threads'])
     expect(publishThreads).toHaveBeenCalledTimes(1)
     expect(results[0].ok).toBe(true)
+  })
+})
+
+describe('publishAndRecord — 게시 요청 직전의 표시 (같은 글이 두 번 나가지 않게)', () => {
+  const KEY = 'social:published:d1:threads'
+  type Before = { beforePublish?: () => Promise<boolean> }
+
+  it('답을 못 듣고 실행이 죽어도 표시가 남는다 — 다음 실행은 올리지 않고 "확인 필요"로 적는다', async () => {
+    const d = seed(baseDraft())
+    // Meta 는 올렸는데 답이 오지 않는다(함수가 300초에 죽는 경우) — publish 가 끝나지 않는다.
+    publishThreads.mockImplementationOnce(async (input) => {
+      await (input as Before).beforePublish?.()
+      return new Promise<never>(() => {})
+    })
+    void publishAndRecord(d, ['threads'])
+    await vi.waitFor(() => expect(h.markers.get(KEY)).toMatchObject({ pending: true }))
+
+    const { results } = await publishAndRecord(d, ['threads'])
+    expect(publishThreads).toHaveBeenCalledTimes(1)
+    expect(results[0]).toMatchObject({ ok: false, uncertain: true })
+    const th = stored()?.variants.find((v) => v.platform === 'threads')
+    expect(th?.publishUncertain).toBe(true)
+    expect(stored()?.status).toBe('pending')
+  })
+
+  it('성공하면 진짜 기록이 표시를 덮고, 분명한 거절이면 지우고, 결과를 모르면 남긴다', async () => {
+    const answers = [
+      { ok: false, platform: 'threads', error: 'publish: 400' },
+      { ok: true, platform: 'threads', externalId: 'T9' },
+      { ok: false, platform: 'threads', error: 'publish: 502', uncertain: true },
+    ]
+    const after: unknown[] = []
+    for (const a of answers) {
+      h.markers.clear()
+      const d = seed(baseDraft())
+      publishThreads.mockImplementationOnce(async (input) => {
+        await (input as Before).beforePublish?.()
+        return a as never
+      })
+      await publishAndRecord(d, ['threads'])
+      after.push(h.markers.get(KEY))
+    }
+    expect(after[0]).toBeUndefined()
+    expect(after[1]).toMatchObject({ externalId: 'T9' })
+    expect(after[1]).not.toHaveProperty('pending')
+    expect(after[2]).toMatchObject({ pending: true })
+  })
+
+  it('표시를 저장하지 못하면 게시 요청을 보내지 않는다 (Redis 없는 개발 환경은 예전처럼)', async () => {
+    const said: unknown[] = []
+    publishThreads.mockImplementation(async (input) => {
+      said.push(await (input as Before).beforePublish?.())
+      return { ok: false, platform: 'threads', error: 'x' } as never
+    })
+    vi.mocked(cacheSet).mockResolvedValueOnce(false)
+    await publishAndRecord(seed(baseDraft()), ['threads'])
+    h.state.lock = null
+    vi.mocked(cacheSet).mockResolvedValueOnce(false)
+    await publishAndRecord(seed(baseDraft()), ['threads'])
+    expect(said).toEqual([false, true])
+  })
+
+  it('사람이 확인하고 직접 올리는 길은 막지 않는다 (초안에 이미 "확인 필요"가 적힌 경우)', async () => {
+    publishThreads.mockResolvedValue({ ok: true, platform: 'threads', externalId: 'T3' } as never)
+    h.markers.set(KEY, { pending: true, at: '2026-12-09T15:00:00Z' })
+    const d = seed(
+      baseDraft({
+        variants: [{ platform: 'threads', caption: 'c', hashtags: [], publishUncertain: true }],
+      })
+    )
+    expect((await publishAndRecord(d, ['threads'])).results[0].ok).toBe(true)
+    expect(h.markers.get(KEY)).toMatchObject({ externalId: 'T3' })
+  })
+
+  it('답 없이 끝난 게시는 다음 실행이 초안에 "확인 필요"로 적고 이름을 남긴다', async () => {
+    const pending = (at: string) => ({ pending: true, at })
+    const NOW = new Date('2026-12-09T19:05:00Z')
+    seed(baseDraft())
+    h.markers.set(KEY, pending('2026-12-09T19:03:00Z'))
+    expect(await recordUnconfirmed('2026-12-09', NOW)).toEqual([]) // 아직 올리는 중일 수 있다
+    h.markers.set(KEY, pending('2026-12-09T17:05:10Z'))
+    expect(await recordUnconfirmed('2026-12-09', NOW)).toEqual(['d1:threads'])
+    const th = stored()?.variants.find((v) => v.platform === 'threads')
+    expect(th).toMatchObject({ publishUncertain: true, publishError: 'publish_unconfirmed' })
+    expect(await recordUnconfirmed('2026-12-09', NOW)).toEqual([]) // 한 번만
+    expect(publishThreads).not.toHaveBeenCalled()
   })
 })

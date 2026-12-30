@@ -354,7 +354,8 @@ export async function createPublishCard(input: {
         details: { platform: p },
       }
     }
-    if (v.publishedUrl || v.externalId || v.publishedAt || markers.has(markerMapKey(draft.id, p))) {
+    const marker = markers.get(markerMapKey(draft.id, p))
+    if (v.publishedUrl || v.externalId || v.publishedAt || (marker && !marker.pending)) {
       return {
         ok: false,
         code: 'already_published',
@@ -362,7 +363,7 @@ export async function createPublishCard(input: {
         details: { platform: p },
       }
     }
-    if (v.publishUncertain) {
+    if (v.publishUncertain || marker) {
       return {
         ok: false,
         code: 'publish_uncertain',

@@ -213,12 +213,95 @@ describe('Threads carousel', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('one picture goes the old way', async () => {
+  it('one picture is a single post', async () => {
     expect(await run(threadsAdapter, input('threads', 1))).toMatchObject({
       ok: true,
       mediaKind: 'image',
     })
     expect(posts()).toHaveLength(2)
+  })
+})
+
+describe('Threads, one picture: the same rules as for the carousel', () => {
+  it('waits until the picture is ready before it asks for the post', async () => {
+    let polls = 0
+    answer = (c) =>
+      c.method === 'GET' && polls++ < 2
+        ? json({ status: 'IN_PROGRESS' })
+        : c.url.endsWith('/threads_publish') && polls < 3
+          ? json({ error: { message: 'Media ID is not available' } }, 400)
+          : undefined
+    expect(await run(threadsAdapter, input('threads', 1))).toMatchObject({ ok: true })
+    expect(published()).toHaveLength(1)
+  })
+
+  it.each([
+    ['5xx', () => json({}, 502)],
+    [
+      'a cut connection',
+      () => {
+        throw new TypeError('socket closed')
+      },
+    ],
+  ])('%s after the publish request: it may be out, nobody tries again', async (_n, bad) => {
+    answer = (c) => (c.url.endsWith('/threads_publish') ? bad() : undefined)
+    expect(await run(threadsAdapter, input('threads', 1))).toMatchObject({
+      ok: false,
+      uncertain: true,
+    })
+    expect(published()).toHaveLength(1)
+  })
+
+  it('a cut connection before the publish request is a plain failure', async () => {
+    answer = (c) => {
+      if (c.params.image_url) throw new TypeError('socket closed')
+      return undefined
+    }
+    const res = await run(threadsAdapter, input('threads', 1))
+    expect(res.ok).toBe(false)
+    expect(res.uncertain).toBeUndefined()
+  })
+
+  it('a state that cannot be read does not stop a single picture', async () => {
+    answer = (c) => (c.method === 'GET' ? json({}, 400) : undefined)
+    expect(await run(threadsAdapter, input('threads', 1))).toMatchObject({ ok: true })
+  })
+})
+
+describe('the mark before the last request', () => {
+  const lastRequest = /(threads_publish|media_publish)$/
+  it.each([
+    ['threads', threadsAdapter, 1],
+    ['threads', threadsAdapter, 3],
+    ['instagram', instagramAdapter, 1],
+    ['instagram', instagramAdapter, 3],
+  ] as const)(
+    '%s: set after everything is made, right before the publish request (%#)',
+    async (on, adapter, n) => {
+      const seen: number[] = []
+      const beforePublish = vi.fn(async () => {
+        seen.push(calls.filter((c) => lastRequest.test(c.url)).length, posts().length)
+        return true
+      })
+      expect(await run(adapter, { ...input(on, n), beforePublish })).toMatchObject({ ok: true })
+      expect(beforePublish).toHaveBeenCalledTimes(1)
+      expect(seen).toEqual([0, posts().length - 1])
+
+      // no mark, no post
+      calls.length = 0
+      const res = await run(adapter, { ...input(on, n), beforePublish: async () => false })
+      expect(res.ok).toBe(false)
+      expect(res.uncertain).toBeUndefined()
+      expect(calls.some((c) => lastRequest.test(c.url))).toBe(false)
+    }
+  )
+
+  it('no request to Meta without a time limit', async () => {
+    await run(threadsAdapter, input('threads', 3))
+    await run(instagramAdapter, input('instagram', 3))
+    const inits = vi.mocked(fetch).mock.calls.map((c) => c[1])
+    expect(inits.length).toBeGreaterThan(8)
+    expect(inits.every((i) => i?.signal instanceof AbortSignal)).toBe(true)
   })
 })
 
@@ -235,5 +318,25 @@ describe('Instagram', () => {
     const res = await run(instagramAdapter, input('instagram'))
     expect(res.ok).toBe(false)
     expect(calls.some((c) => c.url.endsWith('/media_publish'))).toBe(false)
+  })
+
+  it('a cut connection while the pictures are made is a plain failure', async () => {
+    answer = (c) => {
+      if (c.params.image_url?.endsWith('/1')) throw new TypeError('socket closed')
+      return undefined
+    }
+    const res = await run(instagramAdapter, input('instagram'))
+    expect(res.ok).toBe(false)
+    expect(res.uncertain).toBeUndefined()
+  })
+  it('a cut connection after the publish request may be out', async () => {
+    answer = (c) => {
+      if (c.url.endsWith('/media_publish')) throw new TypeError('socket closed')
+      return undefined
+    }
+    expect(await run(instagramAdapter, input('instagram'))).toMatchObject({
+      ok: false,
+      uncertain: true,
+    })
   })
 })

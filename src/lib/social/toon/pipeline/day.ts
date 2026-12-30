@@ -1,6 +1,6 @@
 // src/lib/social/toon/pipeline/day.ts
 //
-// What the owner sees of one day of comics, and the two buttons he has. Texts of the screen live in
+// What the owner sees of one day of comics, and the two buttons. Texts of the screen live in
 // src/app/admin/social/ToonPanel.tsx; here are only states.
 
 import { socialDayKey } from '../../dayKey'
@@ -22,7 +22,7 @@ import { toonPictureUrls } from './urls'
 
 /**
  * waiting = needs the owner's tap · planned = will be posted · posted · dropped = the owner took it out
- * check = the platform did not say whether it went out, it is not tried again · no = will not be posted
+ * check = asked for, but no clear answer whether it went out; it is not tried again · no = will not be posted
  * (the day is over, or the comics are switched off)
  */
 export type ToonState = 'waiting' | 'planned' | 'posted' | 'dropped' | 'check' | 'no'
@@ -67,11 +67,11 @@ export async function readToonDay(date: string, now: Date = new Date()): Promise
     const marker = markers.get(markerMapKey(d.id, d.toon.on))
     const url = v?.publishedUrl ?? marker?.url
     const state: ToonState =
-      v?.publishedAt || v?.externalId || v?.publishedUrl || marker
+      v?.publishedAt || v?.externalId || v?.publishedUrl || (marker && !marker.pending)
         ? 'posted'
         : d.toon.choice === 'drop' || d.status === 'rejected'
           ? 'dropped'
-          : v?.publishUncertain
+          : v?.publishUncertain || marker
             ? 'check'
             : !plan || over
               ? 'no'
@@ -117,6 +117,16 @@ function withChoice(d: SocialPostDraft, choice: 'ok' | 'drop'): SocialPostDraft 
   }
 }
 
+/** Is the answer really in the store? (A write that the store refused leaves the old answer there.) */
+async function stored(
+  date: string,
+  is: (d: SocialPostDraft) => boolean,
+  choice: 'ok' | 'drop'
+): Promise<boolean> {
+  const hits = (await getDrafts(date)).filter(is)
+  return hits.length > 0 && hits.every((d) => d.toon?.choice === choice)
+}
+
 /**
  * The two buttons. The answer on an Instagram comic counts for its Threads post two days later as well: a
  * Threads draft that exists already is changed here, a later one takes the answer over when it is made.
@@ -134,6 +144,7 @@ export async function chooseToon(
     return hit ? drafts.map((d) => (d === hit ? withChoice(d, choice) : d)) : null
   })
   if (!saved) return found.ran && !found.toon ? 'not_found' : 'not_saved'
+  if (!(await stored(date, (d) => d.id === id, choice))) return 'not_saved'
   const comic = found.toon
   if (comic?.on === 'instagram') {
     const isTwin = (d: SocialPostDraft) => d.toon?.comic === comic.comic && !hasPublishRecord(d)
@@ -142,7 +153,7 @@ export async function chooseToon(
       const twin = await mutateWithRetry(later, (drafts) =>
         drafts.some(isTwin) ? drafts.map((d) => (isTwin(d) ? withChoice(d, choice) : d)) : null
       )
-      if (!twin.saved) return 'not_saved'
+      if (!twin.saved || !(await stored(later, isTwin, choice))) return 'not_saved'
     }
   }
   return 'saved'

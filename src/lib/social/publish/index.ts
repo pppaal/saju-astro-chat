@@ -6,7 +6,7 @@
 // 중복 게시 방지(멱등) 3중 장치 — publishAndRecord:
 //   1. 초안×플랫폼 락 `social:lock:publish:{draftId}:{platform}` (동시 실행 차단)
 //   2. 락 안에서 초안을 다시 읽고 + 발행 마커를 확인(이미 나갔으면 스킵)
-//   3. 성공 즉시 발행 마커를 *먼저* 쓰고, 그다음 초안에 발행 기록(mutateDrafts)
+//   3. 게시 요청 직전에 "게시 중" 표시를 남기고(실행이 죽어도 다시 올리지 않게), 성공 즉시 발행 마커를 *먼저* 쓰고, 그다음 초안에 발행 기록(mutateDrafts)
 //      — 초안 쓰기가 실패해도 마커가 재발행을 막는다.
 
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
@@ -15,7 +15,13 @@ import { getDrafts, mutateDrafts } from '../draftStore'
 import { HANGUL_RE } from '../publicTextRules'
 import type { SocialPostDraft, SocialPlatform, SocialVariant } from '../types'
 import { buildPublishInput } from './input'
-import { readPublishMarker, writePublishMarker } from './marker'
+import {
+  clearPublishMarker,
+  markerMapKey,
+  readPublishMarker,
+  readPublishMarkers,
+  writePublishMarker,
+} from './marker'
 import type { PublishAdapter, PublishResult } from './types'
 import { threadsAdapter } from './threads'
 import { instagramAdapter } from './instagram'
@@ -27,9 +33,9 @@ const ADAPTERS: Record<SocialPlatform, PublishAdapter> = {
   youtube: youtubeAdapter,
 }
 
-// 초안×플랫폼 발행 락 — 릴스 게시(인코딩 대기 + 폴백 ≈ 105초)보다 넉넉하게. 보유 인스턴스가
-// 죽어도 3분 뒤 자동 해제.
-const PUBLISH_LOCK_TTL_SECONDS = 180
+// 초안×플랫폼 발행 락 — 함수가 살 수 있는 시간(maxDuration 300초)만큼. 게시 중에 락이 먼저 풀려 다른
+// 실행이 같은 글을 올리는 일이 없게. 보유 인스턴스가 죽으면 5분 안에 자동 해제.
+const PUBLISH_LOCK_TTL_SECONDS = 300
 // 발행 기록 쓰기 재시도 — 초안 락 경합/읽기 실패로 기록이 못 들어간 경우만.
 const RECORD_ATTEMPTS = 3
 const RECORD_RETRY_WAIT_MS = 300
@@ -168,9 +174,34 @@ async function publishOneLocked(
   const marker = await readPublishMarker(draft.id, platform)
   // 마커를 못 읽으면(Redis 오류) 발행하지 않는다 — 중복 게시보다 한 번 쉬는 게 낫다.
   if (marker === 'error') return { ok: false, platform, error: 'publish_state_unreadable' }
-  if (marker) return { ok: false, platform, skipped: 'already_published' }
+  if (marker && !marker.pending) return { ok: false, platform, skipped: 'already_published' }
+  // 지난 실행이 게시를 요청하고 답을 듣지 못한 채 끝났다 — 올라갔을 수 있으니 올리지 않고 "확인 필요"로
+  // 적는다. 이미 그렇게 적힌 초안은 자동 발행이 고르지 않으므로, 여기까지 오면 사람이 확인하고 누른 것이다.
+  if (marker && !variant.publishUncertain) {
+    return { ok: false, platform, error: 'publish_unconfirmed', uncertain: true }
+  }
 
-  const result = await adapter.publish(buildPublishInput(fresh, variant, platform))
+  let asked = false
+  const beforePublish = async (): Promise<boolean> => {
+    asked = true
+    const saved = await writePublishMarker(draft.id, platform, {
+      at: new Date().toISOString(),
+      pending: true,
+    })
+    // 락을 못 쓰는 환경(Redis 없는 개발)은 표시도 저장할 곳이 없다 — 예전처럼 그대로 올린다.
+    return saved || lock !== true
+  }
+  let result: PublishResult
+  try {
+    result = await adapter.publish({
+      ...buildPublishInput(fresh, variant, platform),
+      beforePublish,
+    })
+  } catch (error) {
+    logger.error('[social/publish] adapter threw', { draftId: draft.id, platform, error })
+    result = { ok: false, platform, error: 'publish_failed', ...(asked ? { uncertain: true } : {}) }
+  }
+  if (asked && !result.ok && !result.uncertain) await clearPublishMarker(draft.id, platform)
   if (result.ok) {
     const at = new Date().toISOString()
     publishedAt.set(platform, at)
@@ -265,6 +296,42 @@ async function recordResults(
     })
   }
   return null
+}
+
+/** 이만큼 지난 "게시 중" 표시는 아무도 올리고 있지 않다(함수 상한 300초 + 여유). */
+const UNCONFIRMED_AFTER_MS = 6 * 60_000
+
+/**
+ * 지난 실행이 답을 못 듣고 끝난 게시를 초안에 "확인 필요"(publishUncertain)로 적는다 — 올리지는 않는다.
+ * 표시만 남은 초안은 자동 발행이 고르지 않으므로, 이걸 부르지 않으면 어드민에는 그냥 안 나간 글로 보인다.
+ * 새로 적은 `초안:플랫폼` 을 돌려준다.
+ */
+export async function recordUnconfirmed(date: string, now: Date = new Date()): Promise<string[]> {
+  const platforms = Object.keys(ADAPTERS) as SocialPlatform[]
+  const markers = await readPublishMarkers(await getDrafts(date), platforms)
+  const old = new Set(
+    [...markers]
+      .filter(([, m]) => m.pending && now.getTime() - Date.parse(m.at ?? '') > UNCONFIRMED_AFTER_MS)
+      .map(([key]) => key)
+  )
+  if (old.size === 0) return []
+  const open = (d: SocialPostDraft, v: SocialVariant) =>
+    old.has(markerMapKey(d.id, v.platform)) && !variantPublished(v) && !v.publishUncertain
+  const found: string[] = []
+  await mutateDrafts(date, (drafts) => {
+    found.length = 0
+    for (const d of drafts) {
+      for (const v of d.variants) if (open(d, v)) found.push(markerMapKey(d.id, v.platform))
+    }
+    if (found.length === 0) return null
+    return drafts.map((d) => ({
+      ...d,
+      variants: d.variants.map((v) =>
+        open(d, v) ? { ...v, publishUncertain: true, publishError: 'publish_unconfirmed' } : v
+      ),
+    }))
+  })
+  return found
 }
 
 /**

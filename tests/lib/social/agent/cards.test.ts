@@ -204,6 +204,8 @@ describe('createPublishCard (agent side) — never publishes', () => {
     h.drafts = [draft('d1')]
     h.markers = new Map([['d1:threads', { at: 'x' }]])
     expect(await make()).toMatchObject({ ok: false, code: 'already_published' })
+    h.markers = new Map([['d1:threads', { at: 'x', pending: true }]])
+    expect(await make()).toMatchObject({ ok: false, code: 'publish_uncertain' })
     h.markers = new Map()
     h.drafts = [
       draft('d1', {

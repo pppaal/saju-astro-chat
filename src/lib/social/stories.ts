@@ -268,7 +268,7 @@ function igPublishedAt(d: SocialPostDraft, markers: PublishMarkerMap): string | 
   const v = igVariant(d)
   const marker = markers.get(markerMapKey(d.id, 'instagram'))
   if (v?.publishedAt) return v.publishedAt
-  if (marker) return marker.at ?? ''
+  if (marker) return marker.pending ? null : (marker.at ?? '')
   if (v?.externalId || v?.publishedUrl) return ''
   return null
 }

@@ -29,6 +29,11 @@ export interface PublishInput {
   topicTag?: string
   /** 그림을 읽어 주는 글(만화만) — 첫 장의 alt_text. 거절되면 이것 없이 한 번 더 만든다. */
   altText?: string
+  /**
+   * 마지막 게시 요청 직전에 한 번 부른다 — 오케스트레이터가 "게시 중" 표시를 남긴다. false 면 표시를
+   * 남기지 못한 것이라 게시 요청을 보내지 않는다(답을 못 듣고 끝나면 두 번 올릴 수 있으므로).
+   */
+  beforePublish?: () => Promise<boolean>
   /** 만화 — 오너가 어드민에서 본 글 그대로 올린다(본문 주소를 지우는 백스톱을 거치지 않는다). */
   verbatim?: boolean
 }
@@ -72,6 +77,11 @@ export interface PublishAdapter {
   isConfigured(): boolean
   publish(input: PublishInput): Promise<PublishResult>
 }
+
+/** Meta 요청 하나를 기다리는 상한 — 넘으면 끊긴 것으로 본다(크론 300초를 요청 하나가 다 쓰지 않게). */
+export const META_TIMEOUT_MS = 30_000
+/** beforePublish 가 false 일 때의 실패 사유. */
+export const NO_MARK = 'publish_mark_not_saved'
 
 // Threads 게시글 문자 상한(공식 500). 안전 여백으로 480 을 실사용 상한으로.
 export const THREADS_MAX_CHARS = 500

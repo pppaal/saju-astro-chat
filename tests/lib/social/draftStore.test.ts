@@ -236,6 +236,13 @@ describe('updateDraft', () => {
     expect(ops).not.toContain(`set:${KEY}`)
   })
 
+  it('an edited text keeps the mark "may be out": it is not posted a second time', async () => {
+    const v = { platform: 'threads' as const, caption: 'a', hashtags: [] }
+    store.set(KEY, [draft('a', { variants: [{ ...v, publishUncertain: true }] })])
+    const res = await updateDraft(DATE, 'a', { variants: [{ ...v, caption: 'b' }] })
+    expect(res?.variants[0]).toMatchObject({ caption: 'b', publishUncertain: true })
+  })
+
   it('a stale admin variants patch never erases a publish record', async () => {
     store.set(KEY, [
       draft('a', {

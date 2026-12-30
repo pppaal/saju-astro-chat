@@ -62,7 +62,11 @@ import {
 } from '@/lib/social/pause'
 import { OFF_PLATFORM_CONTACT_RE } from '@/lib/social/publicTextRules'
 import { autoPublishLocales, configuredPlatforms } from '@/lib/social/publish'
-import { markerMapKey, readPublishMarkers } from '@/lib/social/publish/marker'
+import {
+  markerMapKey,
+  readPublishMarkers,
+  type PublishMarkerMap,
+} from '@/lib/social/publish/marker'
 import { listFlaggedComments } from '@/lib/social/replies'
 import { flagExcerpt } from '@/lib/social/replies/classify'
 import {
@@ -371,11 +375,12 @@ type PublishState = 'published' | 'failed' | 'uncertain' | 'not_yet'
 function publishStateOf(
   d: SocialPostDraft,
   p: 'threads' | 'instagram',
-  markers: ReadonlyMap<string, unknown>
+  markers: PublishMarkerMap
 ): PublishState {
   const v = d.variants.find((x) => x.platform === p)
   if (v && (v.publishedUrl || v.externalId || v.publishedAt)) return 'published'
-  if (markers.has(markerMapKey(d.id, p))) return 'published'
+  const marker = markers.get(markerMapKey(d.id, p))
+  if (marker) return marker.pending ? 'uncertain' : 'published'
   if (v?.publishUncertain) return 'uncertain'
   if (v?.publishError) return 'failed'
   return 'not_yet'
@@ -589,13 +594,16 @@ const getDraft: Handler<'get_draft'> = async (input, ctx) => {
             }
           : null,
       }
-    } else if (marker) {
+    } else if (marker && !marker.pending) {
       published[p] = { at: marker.at ?? null, url: marker.url ?? null, metrics: null }
     } else {
       published[p] = null
     }
-    if (v?.publishError || v?.publishUncertain) {
-      problems[p] = { error: v.publishError ?? null, uncertain: Boolean(v.publishUncertain) }
+    if (v?.publishError || v?.publishUncertain || marker?.pending) {
+      problems[p] = {
+        error: v?.publishError ?? null,
+        uncertain: Boolean(v?.publishUncertain || marker?.pending),
+      }
     }
   }
   const th = variant('threads')
