@@ -13,34 +13,35 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
     post: {
       script: {
         series: 'animals',
-        title: "Your animal's search at 2 AM",
+        title: 'Search history',
         hook: "YOUR ANIMAL'S 2 AM SEARCH",
         format: 'twelve',
         lines: {
           rat: { text: 'coupon from 2009 valid', face: 'smug' },
-          ox: { text: 'laminate rules at home', face: 'calm' },
-          tiger: { text: 'HOW TO WHISPER', face: 'worried' },
-          rabbit: { text: 'can a chair be upset', face: 'cry' },
+          ox: { text: 'laminator near me OPEN NOW', face: 'deadpan' },
+          tiger: { text: 'HOW TO WHISPER', face: 'grin' },
+          rabbit: { text: 'can a chair be mad at me', face: 'worried' },
           dragon: { text: 'me', face: 'smug' },
           snake: { text: 'neighbor new car HOW', face: 'suspicious' },
-          horse: { text: 'is 5 am sleeping in', face: 'grin' },
-          goat: { text: 'can a boss nap', face: 'sleepy' },
+          horse: { text: 'is 5 am sleeping in', face: 'happy' },
+          goat: { text: 'jobs but lying down', face: 'sleepy' },
           monkey: { text: 'glue off ceiling fast', face: 'panic' },
-          rooster: { text: 'where to report typos', face: 'deadpan' },
-          dog: { text: 'why is everyone asleep', face: 'shock' },
-          pig: { text: 'is soup a breakfast', face: 'love' },
+          rooster: { text: 'report typo on menu', face: 'angry' },
+          dog: { text: 'why is everyone asleep', face: 'cry' },
+          pig: { text: 'is soup a drink', face: 'calm' },
         },
+        kind: 'search',
         star: 'tiger',
         starLine: 'AM I DOING IT?',
         starFace: 'grin',
       },
       igCaption:
-        'The Tiger has read eleven articles about whispering. Out loud. The whole house can do it now.\n\nThe year of the Goat, free: destinypal.com/2027',
+        'The Tiger has read eleven articles about whispering. Out loud. The whole house can do it now.\n\nMore about the year of the Goat: destinypal.com/2027',
       threadsText:
-        "born in 1988 or 2000? you're the dragon. you searched your own name again at 2 am. no new results. you have complained.",
+        'nobody has ever looked up anything normal at 2 am. mine was "can you return a plant".',
       tags: ['chinesezodiac', 'webcomic', 'relatablecomics', 'comicstrip', 'yearofthegoat'],
       altText:
-        'Comic: Your animal\'s search at 2 AM. Title: "YOUR ANIMAL\'S 2 AM SEARCH" One picture, twelve small faces: The Rat: "coupon from 2009 valid" The Ox: "laminate rules at home" The Tiger: "HOW TO WHISPER" The Rabbit: "can a chair be upset" The Dragon: "me" The Snake: "neighbor new car HOW" The Horse: "is 5 am sleeping in" The Goat: "can a boss nap" The Monkey: "glue off ceiling fast" The Rooster: "where to report typos" The Dog: "why is everyone asleep" The Pig: "is soup a breakfast" Next picture: The Tiger, with a big grin: "AM I DOING IT?"',
+        'Comic: Search history. Title: "YOUR ANIMAL\'S 2 AM SEARCH" Two pictures, six animals each. What each of them types into a search bar: The Rat: "coupon from 2009 valid" The Ox: "laminator near me OPEN NOW" The Tiger: "HOW TO WHISPER" The Rabbit: "can a chair be mad at me" The Dragon: "me" The Snake: "neighbor new car HOW" The Horse: "is 5 am sleeping in" The Goat: "jobs but lying down" The Monkey: "glue off ceiling fast" The Rooster: "report typo on menu" The Dog: "why is everyone asleep" The Pig: "is soup a drink" Next picture: The Tiger, with a big grin: "AM I DOING IT?"',
     },
   },
   {
@@ -52,17 +53,23 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
         title: 'The thermostat',
         hook: 'WHO TOUCHED THE THERMOSTAT?',
         format: 'strip',
+        cover: {
+          ground: 'red',
+          actors: [{ who: 'tiger', face: 'angry' }],
+        },
         panels: [
           {
             scene: 'stage',
-            ground: 'pink',
+            ground: 'blue',
             place: 'kitchen',
-            actors: [{ who: 'tiger', face: 'angry', arms: 'hands_up' }],
+            actors: [
+              { who: 'tiger', face: 'panic', arms: 'hold', prop: 'thermostat', propText: '84' },
+            ],
             lines: [{ who: 'tiger', text: 'NOBODY LEAVES THIS HOUSE!', voice: 'shout' }],
           },
           {
             scene: 'stage',
-            ground: 'sand',
+            ground: 'cream',
             actors: [
               { who: 'rabbit', face: 'cry' },
               { who: 'tiger', face: 'suspicious' },
@@ -81,15 +88,19 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
               { who: 'tiger', face: 'grin' },
             ],
             lines: [
-              { who: 'rat', text: 'I have a photo. 3:12 AM.' },
+              { who: 'rat', text: 'I have a photo.' },
               { who: 'tiger', text: 'SHOW EVERYBODY!', voice: 'shout' },
             ],
           },
           {
-            scene: 'close',
-            ground: 'cream',
-            actor: { who: 'tiger', face: 'shock', look: 'left' },
+            scene: 'stage',
+            ground: 'yellow',
+            place: 'kitchen',
+            actors: [
+              { who: 'tiger', face: 'shock', arms: 'hold', prop: 'thermostat', propText: '84' },
+            ],
             lines: [],
+            photo: '3:12 AM',
           },
           {
             scene: 'stage',
@@ -103,12 +114,12 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
         ],
       },
       igCaption:
-        'The photo has been deleted. The other four are for sale.\n\nFree, and the Ox has checked it: destinypal.com/2027',
+        'The photo has been deleted. The other four are for sale.\n\nThe Ox has checked this page twice: destinypal.com/2027',
       threadsText:
         'every house has one person who guards the thermostat and one person who touches it at 3 am. we saved on people.',
       tags: ['chinesezodiac', 'webcomic', 'zodiacmemes', 'koreanastrology'],
       altText:
-        'Comic: The thermostat. Title: "WHO TOUCHED THE THERMOSTAT?" Picture 1: The Tiger, angry, hands in the air, in the kitchen. The Tiger (shouts): "NOBODY LEAVES THIS HOUSE!" Picture 2: The Rabbit, crying; The Tiger, suspicious. The Rabbit: "It was me!" The Tiger: "REALLY?" The Rabbit: "No! But I\'m so sorry!" Picture 3: The Rat, very pleased with herself, with a phone; The Tiger, with a big grin. The Rat: "I have a photo. 3:12 AM." The Tiger (shouts): "SHOW EVERYBODY!" Picture 4: Close-up: The Tiger, shocked. Nobody says a word. Picture 5: The Rat, very pleased with herself, with a phone; The Tiger, staring into nothing. The Tiger (whispers): "Delete it."',
+        'Comic: The thermostat. Title: "WHO TOUCHED THE THERMOSTAT?" with The Tiger, angry Picture 1: The Tiger, in a panic, with the thermostat that says "84", in the kitchen. The Tiger (shouts): "NOBODY LEAVES THIS HOUSE!" Picture 2: The Rabbit, crying; The Tiger, suspicious. The Rabbit: "It was me!" The Tiger: "REALLY?" The Rabbit: "No! But I\'m so sorry!" Picture 3: The Rat, very pleased with herself, with a phone; The Tiger, with a big grin. The Rat: "I have a photo." The Tiger (shouts): "SHOW EVERYBODY!" Picture 4: A photo, stamped "3:12 AM": The Tiger, shocked, with the thermostat that says "84", in the kitchen. Picture 5: The Rat, very pleased with herself, with a phone; The Tiger, staring into nothing. The Tiger (whispers): "Delete it."',
     },
   },
   {
@@ -117,34 +128,30 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
     post: {
       script: {
         series: 'animals',
-        title: 'How your animal texts back',
-        hook: 'HOW YOUR ANIMAL TEXTS BACK',
-        format: 'twelve',
-        lines: {
-          rat: { text: "I knew you'd ask. No.", face: 'smug' },
-          ox: { text: 'Dear friend, (1 of 6)', face: 'calm' },
-          tiger: { text: 'WHO IS THIS', face: 'angry' },
-          rabbit: { text: 'sorry!! (4 sec later)', face: 'panic' },
-          dragon: { text: 'Seen 9:02 AM', face: 'deadpan' },
-          snake: { text: 'typing since Tuesday', face: 'suspicious' },
-          horse: { text: '9 min of wind noise', face: 'grin' },
-          goat: { text: "yes i'd lovezzzzzzzz", face: 'sleepy' },
-          monkey: { text: "oops. don't read that", face: 'worried' },
-          rooster: { text: "*you're", face: 'smug' },
-          dog: { text: 'YES!!! To what?', face: 'happy' },
-          pig: { text: 'photo of a sandwich', face: 'love' },
+        title: 'The surprise',
+        hook: 'HE HAS NO IDEA',
+        format: 'spot',
+        panel: {
+          scene: 'chat',
+          ground: 'green',
+          title: "TIGER'S SURPRISE PARTY",
+          me: 'monkey',
+          messages: [
+            { who: 'dog', text: "I've been hiding since noon!" },
+            { who: 'tiger', text: 'HIDING FROM WHO' },
+            { who: 'monkey', text: 'who added the tiger' },
+            { who: 'ox', text: "Everybody gets added. It's a rule." },
+            { who: 'tiger', text: 'WHAT TIME AM I SURPRISED' },
+          ],
         },
-        star: 'rooster',
-        starLine: 'I sent your birthday card back. With corrections.',
-        starFace: 'happy',
       },
       igCaption:
-        'The Rooster has ended four group chats with one asterisk. He was right every time.\n\nYour birth year lives here too: destinypal.com/2027',
+        'The party is still on. The Tiger is practicing his surprised face. The neighbors have seen it.\n\nYour birth year lives here too: destinypal.com/2027',
       threadsText:
-        "born in 1993 or 2005? you're the rooster. you read this whole post looking for a mistake. their isn't one.",
-      tags: ['chinesezodiac', 'webcomic', 'comicstrip', 'zodiacanimals', 'yearofthegoat'],
+        'nobody has ever kept a surprise in a group chat. the chat is where surprises go to get a calendar invite.',
+      tags: ['chinesezodiac', 'webcomic', 'comicstrip', 'zodiacanimals'],
       altText:
-        'Comic: How your animal texts back. Title: "HOW YOUR ANIMAL TEXTS BACK" One picture, twelve small faces: The Rat: "I knew you\'d ask. No." The Ox: "Dear friend, (1 of 6)" The Tiger: "WHO IS THIS" The Rabbit: "sorry!! (4 sec later)" The Dragon: "Seen 9:02 AM" The Snake: "typing since Tuesday" The Horse: "9 min of wind noise" The Goat: "yes i\'d lovezzzzzzzz" The Monkey: "oops. don\'t read that" The Rooster: "*you\'re" The Dog: "YES!!! To what?" The Pig: "photo of a sandwich" Next picture: The Rooster, happy: "I sent your birthday card back. With corrections."',
+        'Comic: The surprise. Title: "HE HAS NO IDEA" One picture: A phone, chat "TIGER\'S SURPRISE PARTY", the phone of the Monkey. The Dog: "I\'ve been hiding since noon!" The Tiger: "HIDING FROM WHO" The Monkey: "who added the tiger" The Ox: "Everybody gets added. It\'s a rule." The Tiger: "WHAT TIME AM I SURPRISED"',
     },
   },
   {
@@ -153,56 +160,66 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
     post: {
       script: {
         series: 'animals',
-        title: 'What is this',
-        hook: 'YOUR DAY STARTS AT 5 AM',
+        title: 'The handover',
+        hook: 'TRAINING MY REPLACEMENT',
         format: 'strip',
+        cover: {
+          ground: 'yellow',
+          actors: [
+            { who: 'horse', face: 'worried' },
+            { who: 'goat', face: 'sleepy' },
+          ],
+        },
         panels: [
           {
             scene: 'stage',
-            ground: 'sand',
+            ground: 'green',
             actors: [
-              { who: 'horse', face: 'grin', arms: 'hold', prop: 'list' },
-              { who: 'goat', face: 'sleepy' },
+              { who: 'horse', face: 'happy', arms: 'hold', prop: 'list', propText: 'PLAN 2027' },
+              { who: 'goat', face: 'calm' },
             ],
             lines: [
-              { who: 'horse', text: 'Your new job! We run at 5.' },
-              { who: 'horse', text: 'At 6 we MEET about the run!' },
+              { who: 'box', text: 'Korean zodiac: after the Horse, the Goat runs the year.' },
+              { who: 'horse', text: 'We run at five!' },
+              { who: 'goat', text: 'From what?' },
             ],
-          },
-          {
-            scene: 'close',
-            ground: 'pink',
-            actor: { who: 'goat', face: 'deadpan', look: 'us' },
-            lines: [{ who: 'goat', text: "What if we don't?" }],
           },
           {
             scene: 'close',
             ground: 'red',
-            actor: { who: 'horse', face: 'shock', look: 'us' },
-            lines: [],
+            actor: { who: 'horse', face: 'panic', look: 'us' },
+            lines: [{ who: 'horse', text: 'And at six we MEET about the run!', voice: 'shout' }],
           },
           {
             scene: 'stage',
-            ground: 'green',
+            ground: 'cream',
+            actors: [
+              { who: 'goat', face: 'sleepy' },
+              { who: 'horse', face: 'shock' },
+            ],
+            lines: [{ who: 'goat', text: "What if we don't?" }],
+          },
+          {
+            scene: 'stage',
+            ground: 'blue',
             place: 'couch',
             actors: [
-              { who: 'horse', face: 'love' },
-              { who: 'goat', face: 'sleepy' },
+              { who: 'horse', face: 'suspicious' },
+              { who: 'goat', face: 'calm' },
             ],
             lines: [
-              { who: 'horse', text: 'What IS this?' },
+              { who: 'horse', text: 'What IS this thing?' },
               { who: 'goat', text: 'A couch.' },
             ],
           },
         ],
       },
       igCaption:
-        "The Horse runs the house until Lunar New Year, February 6. Then it's the Goat's turn. The couch is ready.\n\nWhat the Goat has planned, free: destinypal.com/2027",
-      threadsText:
-        'the horse sat down for the first time since last february. he asked if it has other settings.',
+        'The zodiac year changes hands at Lunar New Year: February 6 in the US, February 7 in Korea. The Goat has asked if it can be after her nap.\n\nWhat the Goat has planned: destinypal.com/2027',
+      threadsText: 'the horse has run this whole year. nobody asked where to.',
       tags: ['chinesezodiac', 'webcomic', 'koreanastrology', 'relatablecomics', 'yearofthegoat'],
       altText:
-        'Comic: What is this. Title: "YOUR DAY STARTS AT 5 AM" Picture 1: The Horse, with a big grin, with a list; The Goat, half asleep. The Horse: "Your new job! We run at 5." The Horse: "At 6 we MEET about the run!" Picture 2: Close-up: The Goat, with a straight face. The Goat: "What if we don\'t?" Picture 3: Close-up: The Horse, shocked. Nobody says a word. Picture 4: The Horse, with hearts in the eyes; The Goat, half asleep, on the couch. The Horse: "What IS this?" The Goat: "A couch."',
+        'Comic: The handover. Title: "TRAINING MY REPLACEMENT" with The Horse, worried; The Goat, half asleep Picture 1: The Horse, happy, with a list that says "PLAN 2027"; The Goat, calm. Caption: "Korean zodiac: after the Horse, the Goat runs the year." The Horse: "We run at five!" The Goat: "From what?" Picture 2: Close-up: The Horse, in a panic. The Horse (shouts): "And at six we MEET about the run!" Picture 3: The Goat, half asleep; The Horse, shocked. The Goat: "What if we don\'t?" Picture 4: The Horse, suspicious; The Goat, calm, on the couch. The Horse: "What IS this thing?" The Goat: "A couch."',
     },
   },
   {
@@ -211,31 +228,35 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
     post: {
       script: {
         series: 'animals',
-        title: 'The surprise party',
-        hook: 'HE HAS NO IDEA',
-        format: 'spot',
-        panel: {
-          scene: 'chat',
-          ground: 'red',
-          title: "TIGER'S SURPRISE PARTY",
-          me: 'monkey',
-          messages: [
-            { who: 'monkey', text: 'ok so he has NO idea' },
-            { who: 'dog', text: "I've been hiding since noon!" },
-            { who: 'tiger', text: 'HIDING FROM WHO' },
-            { who: 'monkey', text: 'who added the tiger' },
-            { who: 'ox', text: 'Rule 9. Everybody gets added.' },
-            { who: 'tiger', text: "I'M NOT CRYING" },
-          ],
+        title: 'Texts back',
+        hook: 'HOW YOUR ANIMAL TEXTS BACK',
+        format: 'twelve',
+        lines: {
+          rat: { text: "I knew you'd ask. No.", face: 'smug' },
+          ox: { text: 'Dear friend, (1 of 6)', face: 'calm' },
+          tiger: { text: 'WHO IS THIS', face: 'angry' },
+          rabbit: { text: 'sorry! typing! sorry!', face: 'panic' },
+          dragon: { text: 'This is his assistant.', face: 'smug' },
+          snake: { text: "So who's Kevin?", face: 'suspicious' },
+          horse: { text: "can't talk! uphill!", face: 'happy' },
+          goat: { text: "yes i'd lovezzzzzzzz", face: 'sleepy' },
+          monkey: { text: "oops. don't read that", face: 'worried' },
+          rooster: { text: "*you're", face: 'deadpan' },
+          dog: { text: 'YES!!! To what?', face: 'grin' },
+          pig: { text: 'look at this sandwich', face: 'love' },
         },
+        kind: 'text',
+        star: 'snake',
+        starLine: 'Relax. I only told four people.',
+        starFace: 'smug',
       },
       igCaption:
-        "The party is still on. The Tiger has promised to act surprised. He's practicing. The neighbors know.\n\nThe year of the Goat, free: destinypal.com/2027",
+        'The Rooster has ended four group chats with one asterisk. He was right every time.\n\nMore about the year of the Goat: destinypal.com/2027',
       threadsText:
-        'planning a surprise party in the group chat is easy. step one: look at who is in the group chat.',
-      tags: ['chinesezodiac', 'webcomic', 'zodiacanimals', 'zodiacmemes'],
+        'i have read it, thought about it for two days and answered it beautifully in my head. so we are good.',
+      tags: ['chinesezodiac', 'webcomic', 'zodiacanimals', 'zodiacmemes', 'yearofthegoat'],
       altText:
-        'Comic: The surprise party. Title: "HE HAS NO IDEA" One picture: A phone, chat "TIGER\'S SURPRISE PARTY", the phone of the Monkey. The Monkey: "ok so he has NO idea" The Dog: "I\'ve been hiding since noon!" The Tiger: "HIDING FROM WHO" The Monkey: "who added the tiger" The Ox: "Rule 9. Everybody gets added." The Tiger: "I\'M NOT CRYING"',
+        'Comic: Texts back. Title: "HOW YOUR ANIMAL TEXTS BACK" Two pictures, six animals each. The message each of them sends: The Rat: "I knew you\'d ask. No." The Ox: "Dear friend, (1 of 6)" The Tiger: "WHO IS THIS" The Rabbit: "sorry! typing! sorry!" The Dragon: "This is his assistant." The Snake: "So who\'s Kevin?" The Horse: "can\'t talk! uphill!" The Goat: "yes i\'d lovezzzzzzzz" The Monkey: "oops. don\'t read that" The Rooster: "*you\'re" The Dog: "YES!!! To what?" The Pig: "look at this sandwich" Next picture: The Snake, very pleased with herself: "Relax. I only told four people."',
     },
   },
   {
@@ -247,13 +268,17 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
         title: 'The cake',
         hook: 'HAPPY BIRHTDAY',
         format: 'strip',
+        cover: {
+          ground: 'pink',
+          actors: [{ who: 'rooster', face: 'shock', look: 'up' }],
+        },
         panels: [
           {
             scene: 'stage',
-            ground: 'pink',
+            ground: 'yellow',
             place: 'party',
             actors: [
-              { who: 'pig', face: 'love', arms: 'hold', prop: 'cake' },
+              { who: 'pig', face: 'happy', arms: 'hold', prop: 'cake', propText: 'HAPPY BIRHTDAY' },
               { who: 'rooster', face: 'happy' },
             ],
             lines: [
@@ -270,7 +295,6 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
           {
             scene: 'stage',
             ground: 'green',
-            place: 'party',
             actors: [
               { who: 'pig', face: 'worried' },
               { who: 'rooster', face: 'grin' },
@@ -280,16 +304,16 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
               { who: 'rooster', text: "It's perfect." },
             ],
           },
-          { scene: 'title', ground: 'black', big: '2:40 AM' },
           {
             scene: 'stage',
             ground: 'night',
             place: 'kitchen',
             actors: [
               { who: 'goat', face: 'sleepy' },
-              { who: 'rooster', face: 'panic', arms: 'hold', prop: 'cake' },
+              { who: 'rooster', face: 'panic', arms: 'hold', prop: 'cake', propText: 'HAPPY BIRT' },
             ],
             lines: [
+              { who: 'box', text: 'Later that night' },
               { who: 'goat', text: 'Are you editing the cake?' },
               { who: 'rooster', text: 'T. THEN H.', voice: 'shout' },
             ],
@@ -297,12 +321,11 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
         ],
       },
       igCaption:
-        'The Pig thinks the cake was always like that. Nobody will ever tell him.\n\nFree, and the Ox has checked it: destinypal.com/2027',
-      threadsText:
-        'the card said "your the best". the rooster read it out loud and said "you\'re". that is what love sounds like.',
+        'The Pig thinks the cake was always like that. Nobody will ever tell him.\n\nThe Ox has checked this page twice: destinypal.com/2027',
+      threadsText: 'someone made me a cake from scratch, with love, and i saw one thing. one.',
       tags: ['chinesezodiac', 'webcomic', 'relatablecomics', 'comicstrip', 'yearofthegoat'],
       altText:
-        'Comic: The cake. Title: "HAPPY BIRHTDAY" Picture 1: The Pig, with hearts in the eyes, with a birthday cake; The Rooster, happy, at a party. The Pig: "I made you a cake!" The Pig: "I did the writing, too!" Picture 2: Close-up: The Rooster, staring into nothing. Nobody says a word. Picture 3: The Pig, worried; The Rooster, with a big grin, at a party. The Pig: "You don\'t like it?" The Rooster: "It\'s perfect." Picture 4: Big letters: "2:40 AM". Picture 5: The Goat, half asleep; The Rooster, in a panic, with a birthday cake, in the kitchen. The Goat: "Are you editing the cake?" The Rooster (shouts): "T. THEN H."',
+        'Comic: The cake. Title: "HAPPY BIRHTDAY" with The Rooster, shocked Picture 1: The Pig, happy, with a birthday cake that says "HAPPY BIRHTDAY"; The Rooster, happy, at a party. The Pig: "I made you a cake!" The Pig: "I did the writing, too!" Picture 2: Close-up: The Rooster, staring into nothing. Nobody says a word. Picture 3: The Pig, worried; The Rooster, with a big grin. The Pig: "You don\'t like it?" The Rooster: "It\'s perfect." Picture 4: The Goat, half asleep; The Rooster, in a panic, with a birthday cake that says "HAPPY BIRT", in the kitchen. Caption: "Later that night" The Goat: "Are you editing the cake?" The Rooster (shouts): "T. THEN H."',
     },
   },
   {
@@ -311,34 +334,30 @@ export const ANIMALS_WEEK: readonly StarterToon[] = [
     post: {
       script: {
         series: 'animals',
-        title: 'How your animal leaves a party',
-        hook: 'HOW YOUR ANIMAL LEAVES A PARTY',
-        format: 'twelve',
-        lines: {
-          rat: { text: 'With your leftovers', face: 'smug' },
-          ox: { text: '9:00. As agreed.', face: 'deadpan' },
-          tiger: { text: "I'M GOING! (he stays)", face: 'grin' },
-          rabbit: { text: 'sorry! bye! sorry!', face: 'worried' },
-          dragon: { text: 'And then it was over.', face: 'smug' },
-          snake: { text: 'Was she ever here?', face: 'calm' },
-          horse: { text: 'On foot. 9 miles.', face: 'happy' },
-          goat: { text: 'Asleep on the coats', face: 'sleepy' },
-          monkey: { text: 'In your shoes', face: 'grin' },
-          rooster: { text: 'At dawn. Fresh.', face: 'calm' },
-          dog: { text: 'Still saying goodbye', face: 'cry' },
-          pig: { text: 'With a plate for you', face: 'love' },
+        title: 'The trash',
+        hook: 'I WAS GONE FOR TWO MINUTES',
+        format: 'spot',
+        panel: {
+          scene: 'stage',
+          ground: 'yellow',
+          place: 'door',
+          actors: [
+            { who: 'ox', face: 'deadpan' },
+            { who: 'dog', face: 'cry', arms: 'hands_up' },
+          ],
+          lines: [
+            { who: 'ox', text: 'I took out the trash.' },
+            { who: 'dog', text: 'YOU CAME BACK!', voice: 'shout' },
+          ],
         },
-        star: 'goat',
-        starLine: 'Best party ever. How was it?',
-        starFace: 'sleepy',
       },
       igCaption:
-        'Nobody could leave before noon. She was on all the coats.\n\nYour birth year lives here too: destinypal.com/2027',
+        'The Dog has written a song about it. It has eleven verses. The trash is the villain.\n\nYour birth year lives here too: destinypal.com/2027',
       threadsText:
-        "the monkey went home in your shoes. the rabbit has already apologized for it. the rabbit wasn't there.",
-      tags: ['chinesezodiac', 'webcomic', 'zodiacmemes', 'koreanastrology', 'yearofthegoat'],
+        'nobody will ever be as happy about anything as my dog is about me finding the mailbox and returning.',
+      tags: ['chinesezodiac', 'webcomic', 'zodiacmemes', 'koreanastrology'],
       altText:
-        'Comic: How your animal leaves a party. Title: "HOW YOUR ANIMAL LEAVES A PARTY" One picture, twelve small faces: The Rat: "With your leftovers" The Ox: "9:00. As agreed." The Tiger: "I\'M GOING! (he stays)" The Rabbit: "sorry! bye! sorry!" The Dragon: "And then it was over." The Snake: "Was she ever here?" The Horse: "On foot. 9 miles." The Goat: "Asleep on the coats" The Monkey: "In your shoes" The Rooster: "At dawn. Fresh." The Dog: "Still saying goodbye" The Pig: "With a plate for you" Next picture: The Goat, half asleep: "Best party ever. How was it?"',
+        'Comic: The trash. Title: "I WAS GONE FOR TWO MINUTES" One picture: The Ox, with a straight face; The Dog, crying, hands in the air, at the front door. The Ox: "I took out the trash." The Dog (shouts): "YOU CAME BACK!"',
     },
   },
 ]

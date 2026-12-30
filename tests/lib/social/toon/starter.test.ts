@@ -40,7 +40,7 @@ describe('the first week', () => {
     async (_n, s) => {
       const date = dateOf(s.day)
       expect(toonProblems(s.post)).toEqual([])
-      expect(toonLayoutProblems(s.post.script, new Date(`${date}T17:00:00Z`))).toEqual([])
+      expect(toonLayoutProblems(s.post.script)).toEqual([])
       expect(await toonPostProblems(s.post, date)).toEqual([])
       expect(toonPictureCount(s.post.script)).toBeGreaterThan(0)
       expect(s.post.altText).toBe(altTextOf(s.post.script))
