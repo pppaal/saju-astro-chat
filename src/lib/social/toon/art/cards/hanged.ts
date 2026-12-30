@@ -74,9 +74,16 @@ const restArms = (): string =>
       ) + tunic()
   )
 
-/** Three years of waiting: nothing opens his eyes further than half, unless it is really bad. */
-const patient = (plan: FacePlan): FacePlan =>
-  plan.mouth === 'smile' ? { ...plan, eyes: ['half', 'half'], brows: ['high', 'high'] } : plan
+/**
+ * Three years of waiting: when he is calm, his eyes stay half open. When he laughs they are wide open, because a
+ * closed laughing eye that is upside down looks like a sad one.
+ */
+const patient = (plan: FacePlan): FacePlan => {
+  if (plan.mouth === 'smile') return { ...plan, eyes: ['half', 'half'], brows: ['high', 'high'] }
+  return plan.eyes[0] === 'arc' || plan.eyes[0] === 'beam'
+    ? { ...plan, eyes: ['open', 'open'] }
+    : plan
+}
 
 const HAIR =
   'M-50 -2C-66 -38 -62 -66 -66 -100C-54 -94 -46 -86 -40 -78C-38 -100 -30 -116 -14 -126C-9 -110 -3 -100 5 -92C11 -110 22 -120 38 -122C37 -104 39 -92 44 -82C52 -92 58 -98 69 -100C64 -70 66 -38 50 -2C48 -24 46 -44 38 -55C20 -49 -20 -49 -38 -55C-46 -44 -48 -24 -50 -2Z'

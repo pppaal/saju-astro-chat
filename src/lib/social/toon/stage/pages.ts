@@ -689,8 +689,10 @@ export function layoutPage(s: ToonScript, index: number): Page {
         let top = title(full.y + 18)
         const y = bottom(top.box) + 2
         let area: Box = { x: full.x, y, w: full.w, h: bottom(full) - y }
-        // who hangs from the upper edge needs the place of the hook: it stands below him
-        if (actorsOf(p).some((a) => figure(a, 0, 0, 1).art.hangs)) {
+        // Who hangs from the upper edge needs the place of the hook: it stands below him. Alone in the picture
+        // he is seen from the foot to the hair instead (people.ts), and the hook stays above.
+        const people = actorsOf(p)
+        if (people.length > 1 && people.some((a) => figure(a, 0, 0, 1).art.hangs)) {
           top = title(bottom(full) - 62 - top.box.h)
           area = { x: full.x, y: full.y, w: full.w, h: top.box.y - 8 - full.y }
         }

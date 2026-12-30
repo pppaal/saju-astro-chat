@@ -24,7 +24,13 @@ import { BORN, YEARS, nameOf, namePlate } from '@/lib/social/toon/stage/names'
 import { SITE, layoutPage } from '@/lib/social/toon/stage/pages'
 import { peopleSetups } from '@/lib/social/toon/stage/people'
 import { blockHeight, breaks, cleanText, textWidth } from '@/lib/social/toon/stage/text'
-import { TOON_ANIMALS, TOON_WHO, type ToonStrip } from '@/lib/social/toon/types'
+import {
+  TOON_ANIMALS,
+  TOON_WHO,
+  type ToonActor,
+  type ToonScript,
+  type ToonStrip,
+} from '@/lib/social/toon/types'
 import { animalOfYear } from '@/lib/social/toon/writer/brief'
 import { TOON_EXAMPLES } from '@/lib/social/toon/writer/examples'
 import { diceOf, randomPanel, randomScript, words } from './randomScripts'
@@ -127,6 +133,44 @@ describe('people', () => {
     const f = first.figures[0]
     expect(f.y).toBeLessThan(headBox(f).y + headBox(f).h)
     expect(f.y).toBeLessThan(500)
+  })
+
+  it('shows the whole Hanged Man under a hook, from the foot to the hair', () => {
+    const under = { x: 31, y: 240, w: 738, h: 729 }
+    const [{ figures }] = [
+      ...peopleSetups([{ who: 'hanged', face: 'happy' }], under, { ceiling: 18 }),
+    ].sort((a, b) => a.price - b.price)
+    const f = figures[0]
+    expect(f.y - 338 * f.s).toBeGreaterThanOrEqual(under.y - 1)
+    expect(bottom(headBox(f))).toBeLessThan(990)
+  })
+
+  it('leaves the hook above the Hanged Man when he is alone', () => {
+    const spot = (actors: ToonActor[]): ToonScript => ({
+      series: 'tarot',
+      title: 'Number 412',
+      hook: 'NOW SERVING NUMBER 9',
+      format: 'spot',
+      panel: {
+        scene: 'stage',
+        ground: 'blue',
+        actors,
+        lines: [{ who: 'hanged', text: 'Almost.' }],
+      },
+    })
+    const alone = spot([{ who: 'hanged', face: 'happy' }])
+    const both = spot([
+      { who: 'hanged', face: 'happy' },
+      { who: 'jess', face: 'worried' },
+    ])
+    expect(toonLayoutProblems(alone)).toEqual([])
+    expect(toonLayoutProblems(both)).toEqual([])
+    // the first letters drawn are the hook: where its line turns is its height
+    const hookY = (x: ToonScript) =>
+      Number(/^<g transform="rotate\(\S+ \S+ ([\d.]+)\)/.exec(layoutPage(x, 0).letters)![1])
+    expect(hookY(alone)).toBeLessThan(200)
+    // with somebody beside him his head is up there, so the hook goes below
+    expect(hookY(both)).toBeGreaterThan(700)
   })
 })
 

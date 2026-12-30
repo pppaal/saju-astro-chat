@@ -79,6 +79,10 @@ const SEATS: Record<1 | 2 | 3, readonly number[]> = {
 }
 /** Distance of the neck from the upper edge for somebody who hangs. */
 const HANG = [30, 80, 140]
+/** Under a hook he hangs as a whole, by the foot: a head alone, upside down, is no joke. */
+const WHOLE = 338
+/** From this distance on there is a hook between the upper edge and the people. */
+const HOOK = 60
 
 export interface PeopleOptions {
   /** one face that fills the picture */
@@ -120,17 +124,22 @@ export function peopleSetups(
   const want = scales[0]
   const blocked = options.blocked ?? []
   const ceiling = options.ceiling ?? area.y
+  const whole = area.y - ceiling > HOOK
   const out: Setup[] = []
   for (const s of scales)
     for (const [v, row] of spots.entries())
       for (const seat of seats)
-        for (const hang of actors.some((a) => figure(a, 0, 0, 1).art.hangs) ? HANG : [0]) {
+        for (const hang of !actors.some((a) => figure(a, 0, 0, 1).art.hangs)
+          ? [0]
+          : whole
+            ? [WHOLE]
+            : HANG) {
           for (const sides of handSides(actors)) {
             const figures: Figure[] = actors.slice(0, 3).map((a, i) => {
               const [fx, lift] = row[i]
               const x = area.x + fx * area.w
               const f = figure(a, x, 0, s, sides[i])
-              f.y = f.art.hangs ? ceiling + hang * s : bottom(area) - seat + lift
+              f.y = f.art.hangs ? (whole ? area.y : ceiling) + hang * s : bottom(area) - seat + lift
               // the head stays in the middle of its place even when the mouth or a horn is off-centre
               return f
             })
@@ -152,7 +161,7 @@ export function peopleSetups(
   const s = scales[scales.length - 1]
   const figures = actors.slice(0, 3).map((a, i) => {
     const f = figure(a, area.x + spots[0][i][0] * area.w, bottom(area) - seats[0], s, i ? -1 : 1)
-    if (f.art.hangs) f.y = ceiling + 60
+    if (f.art.hangs) f.y = whole ? area.y + WHOLE * s : ceiling + 60
     return f
   })
   return [{ figures, blocked, price: 420 }]
