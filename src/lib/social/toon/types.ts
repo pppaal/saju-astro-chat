@@ -1,6 +1,6 @@
 // src/lib/social/toon/types.ts
 //
-// The contract of the automatic comics ("toons"): what the writer (Claude) fills in, what the artists draw
+// The contract of the automatic comics ("toons"): what the writer fills in, what the artists draw
 // and what the stage composes. The model never sends coordinates, colours or drawing code: it picks names
 // from the lists below and writes the words. Everything else (sizes, bubbles, letters) is decided in code.
 //
