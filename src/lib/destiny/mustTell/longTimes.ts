@@ -879,7 +879,9 @@ export function pickLongSeasons(
     worst.find((s) => {
       const key = seasonKey(s)
       if (hard ? !inTime(s) : !fresh(s) || prepared?.has(key)) return false
-      return !taken.has(key) && resultOf(s) < below
+      if (taken.has(key) || resultOf(s) >= below) return false
+      // '지금 이직해도 돼요?' 에 좋은 때라고 답할 석 달을 '언제 이직할까요?' 에서 조심할 때라고 부르지 않는다.
+      return !!hard || !goodPart(people, s, topic)
     }) ?? null
   return { good, least, care }
 }

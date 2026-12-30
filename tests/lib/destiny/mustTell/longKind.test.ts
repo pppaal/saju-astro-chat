@@ -717,6 +717,257 @@ const SAME: ReadonlyArray<
       'We had a fight Should I text him first?',
     ],
   ],
+  [
+    '나이를 말하고 묻는 결혼',
+    '1',
+    'wedding when',
+    [
+      '저 언제 결혼해요?',
+      '나 36살인데 언제 결혼해',
+      '올해 36인데 결혼은 언제쯤 할까요',
+      '24살인데 언제 결혼해요?',
+      "I'm 36. When will I get married?",
+      'im 36 years old, when will i get married',
+    ],
+  ],
+  [
+    '어떤 사람과 결혼하나',
+    '1',
+    'wedding',
+    [
+      'what kind of person will i marry',
+      'what type of person will i end up with',
+      'what kind of person will i end up marrying',
+      'who am i going to marry',
+      '나는 어떤 사람이랑 결혼해',
+      '미래 배우자 어떤 사람이야',
+    ],
+  ],
+  [
+    '잘못된 사람만 만난다',
+    '1',
+    'love',
+    [
+      'why do i always pick the wrong guys',
+      'why do i keep falling for people who treat me bad',
+      'why do i attract toxic men',
+      '난 왜 맨날 나쁜 남자만 만나',
+      '왜 난 똥차만 만나지',
+      '왜 자꾸 이상한 사람한테 끌리는지 모르겠어요',
+    ],
+  ],
+  [
+    '헤어진 사람과 다시',
+    '1',
+    'love',
+    [
+      '헤어졌는데 다시 만날 수 있을까',
+      '8월에 헤어졌는데 다시 만날 수 있을까요',
+      '헤어진 지 한 달 됐는데 재결합할 수 있을까요',
+      'is there a reunion with my ex',
+      '재회 가능성 있어?',
+    ],
+  ],
+  [
+    '좋아하는 사람에게 먼저 연락',
+    '1',
+    'love now small',
+    [
+      '좋아하는 사람한테 톡 보낼까',
+      '헬스장에 맘에 드는 사람 있는데 톡 보내볼까',
+      '썸남한테 먼저 디엠해도 되나요',
+      'should i text my crush',
+      'should i send my crush a dm',
+      'is it ok to text my crush',
+    ],
+  ],
+  [
+    '회사를 그만둔다',
+    '1',
+    'work',
+    [
+      '회사 그만둘까',
+      '사표 낼까 말까',
+      '사직서 낼까',
+      '때려치울까',
+      'should i quit my job',
+      'should i hand in my notice',
+    ],
+  ],
+  [
+    '언제 일자리를 구하나',
+    '1',
+    'work when',
+    [
+      '취업 언제 돼',
+      '서류 60군데 넣었는데 다 떨어졌어요. 언제쯤 붙을까요',
+      '얼마나 더 기다려야 취직될까',
+      'when do i land an offer',
+      'when will someone hire me',
+      'how long before i get a job',
+      "how long until i'm working again",
+    ],
+  ],
+  [
+    '내년 승진',
+    '1',
+    'work 2027',
+    [
+      '내년에 승진할 수 있을까',
+      '2027년에 진급운 있나요',
+      '내년엔 과장 달 수 있을까요',
+      'do i have a shot at a promotion next year',
+      'will i get the manager role in 2027',
+    ],
+  ],
+  [
+    '장사가 안된다',
+    '1',
+    'work place',
+    [
+      '가게 매출이 떨어졌는데 어떡하죠',
+      '손님이 없어요 가게 접을까요',
+      '가게 손님이 뚝 끊겼는데 어떡하죠',
+      '장사가 너무 안돼요 어떡하죠',
+    ],
+  ],
+  [
+    '내년 돈',
+    '1',
+    'money 2027',
+    [
+      '내년 재물운 알려줘',
+      'will next year be good for my wallet',
+      'how is my money looking next year',
+      '2027년 금전운',
+    ],
+  ],
+  [
+    '친구가 떠난다',
+    '1',
+    'who',
+    [
+      '왜 친구가 자꾸 떠나갈까',
+      '친구들이랑 오래 못가요 왜그럴까요',
+      'i keep losing friends, why',
+      'friends keep leaving me. why',
+      '난 왜 친구가 없지',
+    ],
+  ],
+  [
+    '다른 곳으로 옮긴다',
+    '1',
+    'moving place',
+    [
+      '서울로 옮길까',
+      '부산으로 옮겨서 살아볼까 하는데 괜찮을까',
+      'should i go live in spain for a while',
+      '이사 가도 될까',
+    ],
+  ],
+  [
+    '내 삶 전체',
+    '1',
+    'whole later',
+    [
+      '앞으로 내 삶 어떻게 될까요',
+      '제 삶이 앞으로 어떻게 흘러가나요',
+      '제 인생 앞으로 어떻게 될까요',
+      '내 인생 전체적으로 어때',
+    ],
+  ],
+  [
+    '올해 남은 날',
+    '1',
+    'year 2026 2027 no times now',
+    [
+      'how will the rest of the year go',
+      'what does the rest of this year look like',
+      '올해 남은 기간 어때',
+    ],
+  ],
+  [
+    '둘이 잘 맞나',
+    '2',
+    'couple',
+    [
+      '우리 궁합 어때',
+      '궁합 봐줘',
+      '궁합 좀 봐주세요',
+      '사주 궁합 어때',
+      '친구 사인데 궁합 좀 봐주세요',
+      'check our compatibility',
+    ],
+  ],
+  [
+    '헤어진 둘이 다시',
+    '2',
+    'couple',
+    [
+      '우리 다시 만날 수 있을까',
+      '지난달에 헤어졌는데 재결합 될까요',
+      '지난주에 헤어졌는데 돌아올까요',
+      'we split up last month. is there any way back for us',
+      'last week we broke up. will he come back',
+    ],
+  ],
+  [
+    '상대가 언제 고백하나',
+    '2',
+    'couple when',
+    [
+      '걔 언제 고백해',
+      '언제 고백 받을까',
+      'when will he confess his feelings',
+      'when is he going to ask me to be his girlfriend',
+      'when will she make it official with me',
+    ],
+  ],
+  [
+    '결혼식은 언제',
+    '2',
+    'wedding when',
+    [
+      '식은 언제 올리면 좋을까',
+      '우리 언제 결혼하는게 좋아',
+      'when is the right time for us to tie the knot',
+      'when should we get married',
+    ],
+  ],
+  [
+    '자꾸 다툰다',
+    '2',
+    'quarrel',
+    ['맨날 티격태격 하는 이유', '우리 왜 이렇게 싸워', 'how come we keep bickering'],
+  ],
+  [
+    '다른 사람이 생겼나',
+    '2',
+    'couple no times',
+    [
+      '얘 딴 여자 있어?',
+      '아내한테 다른 남자 있는거 같은데 맞을까요',
+      '남친 바람피우나',
+      'is there another woman',
+      'is he cheating on me',
+    ],
+  ],
+  [
+    '시댁과 처가',
+    '2',
+    'couple ~family no times',
+    [
+      'my in laws dont accept me, what should i do',
+      '시댁이랑 갈등이 심한데 어떻게 해요',
+      'his parents dont like me',
+    ],
+  ],
+  [
+    '떨어져 지낸다',
+    '2',
+    'couple',
+    ['장거리 연애 괜찮을까', 'can long distance work for us', 'do we survive the distance'],
+  ],
 ]
 
 describe('같은 것을 물으면 말이 달라도 같은 목록이다', () => {
@@ -789,4 +1040,32 @@ describe('사정과 묻는 것이 다르면 묻는 것이 이긴다', () => {
     ['3일 뒤에 시험이에요. 합격할까요?', 'study no times now'],
     ['요즘 돈이 안 모여요. 나아질까요?', 'money later'],
   ])('%s → %s', (question, kind) => expect(sorted('1', question)).toBe(kind))
+})
+
+describe('나이는 물은 때일 때만 해가 된다', () => {
+  it.each([
+    ['나 36살인데 언제 결혼해', []],
+    ['36살 직장인인데 이직해도 될까요', []],
+    ['24살인데 뭐해먹고 살지 모르겠어요', []],
+    ["I'm 36, will I ever get married?", []],
+    ['37살에 결혼할 수 있을까요?', [2027]],
+    ['42살에 결혼할 수 있을까', [2032]],
+    ["when i'm 37 years old, will i be married?", [2027]],
+  ] as const)('%s → %j', (question, years) =>
+    expect(readAsks(question, [], solo).now?.years).toEqual(years)
+  )
+})
+
+describe('다른 뜻으로 쓴 말은 따라가지 않는다', () => {
+  it.each([
+    ['1', 'i want to propose a raise to my boss, when', 'work when'],
+    ['2', 'He proposed a new budget for the house. is it sensible?', 'couple ~money'],
+    ['1', 'should i propose to my girlfriend', 'wedding'],
+    ['2', 'should we split up or get back together', 'couple no times'],
+    ['2', '이혼할까요 다시 잘해볼까요', 'couple no times'],
+    ['1', 'I broke my phone, should i buy a new one now', 'general now'],
+    ['2', 'when will he text me', 'couple when now small'],
+  ] as const)('%s: %s → %s', (people, question, kind) =>
+    expect(sorted(people, question)).toBe(kind)
+  )
 })

@@ -125,7 +125,7 @@ const EN_QUARTER = new RegExp(
 )
 /** '올해 안에', '연말까지', 'by the end of the year', 'before new year'. */
 const YEAR_END =
-  /(?:올해|금년)\s*(?:안에|안으로|내로|내에|말?까지|가기\s*전|지나기\s*전)|연말\s*(?:까지|전|안에)|\b(?:by|before)\s+(?:the\s+)?(?:year\s*['’]?s?\s+end|end\s+of\s+(?:the|this)\s+year|(?:the|this)\s+year\s+(?:ends|is\s+(?:over|out))|new\s+years?\b)/i
+  /(?:올해|금년)\s*(?:안에|안으로|내로|내에|말?까지|가기\s*전|지나기\s*전|남은)|연말\s*(?:까지|전|안에)|\brest\s+of\s+(?:the|this)\s+year\b|\b(?:by|before)\s+(?:the\s+)?(?:year\s*['’]?s?\s+end|end\s+of\s+(?:the|this)\s+year|(?:the|this)\s+year\s+(?:ends|is\s+(?:over|out))|new\s+years?\b)/i
 /** 여러 해를 통째로 — '2030년대', 'the 2030s'. */
 const DECADE = /(?<!\d)(20[2-9]0)(?:\s*년대|s\b)/i
 /** 명절의 앞과 뒤 — '추석 전에', '설 지나고', 'after thanksgiving'. */

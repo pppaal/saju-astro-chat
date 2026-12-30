@@ -13,6 +13,7 @@ import {
   ASKS_WHEN,
   askingPart,
   mentionedMonths,
+  withoutAgeNow,
   YEARS_FROM_LAST,
   yearsAskedFor,
   type AgePeople,
@@ -217,7 +218,7 @@ const QUARREL = re(
   '\\b(?:fight(?:s|ing)?|fought|argu(?:e|es|ed|ing|ments?)|quarrel\\w*|bicker\\w*|clash\\w*|conflicts?|disagree\\w*|make\\s+up(?!\\s+my))\\b'
 )
 /** 긴 메모는 '다퉜어요'도, 흔히 잘못 치는 '싸웟'도 알아듣는다. */
-const QUARREL_LONG = re(QUARREL.source, '다퉜|싸웟')
+const QUARREL_LONG = re(QUARREL.source, '다퉜|싸웟|티격태격')
 const FITS = re(
   '잘\\s?맞|궁합|어울',
   '\\b(?:fit|match|compatib\\w*|good\\s+(?:together|for\\s+each))\\b'
@@ -255,10 +256,14 @@ const JUST_NOW =
 /** 지금 가진 것을 부르는 말 — '지금 남자친구', '지금 다니는 회사'. '지금 집 사도 될까요?' 의 지금은 때다. */
 const MINE_NOW =
   '\\s*(?:다니|만나|사귀|사는\\s|하는\\s*일|하고\\s*있|(?:남|여)(?:자\\s?친구|친)|남편|아내|애인|사람|파트너|학교|부서|팀|상사|(?:회사|직장|직업|일자리|집|동네|가게)(?![을를은도]?\\s*(?:구|찾|사[도야고면려는]|살|알아|계약|차|열)))'
+/** 지금이 그때인지 묻는 말 — '지금이 이직할 때인가요?', 'Is now a good time to move?'. '언제'가 아니라 요 두세 달을 묻는다. */
+const IS_IT_NOW =
+  /지금이\s*(?:딱\s*)?(?:적기|(?:좋은|맞는|적절한|(?:[^\s.?!]{1,8}\s+)?[^\s.?!]{0,6}[할갈살볼쉴꿀길릴열])\s*(?:때|시기|타이밍))|\b(?:is|would)\s+(?:right\s+)?now\s+(?:be\s+)?(?:really\s+)?(?:an?|the|my)\s+(?:[a-z]+\s+)?(?:time|moment)\b/i
 /** 요즘의 형편 — 언제인지 묻는 말('지금 스물아홉인데 언제 결혼할까요?')에서는 배경일 뿐이다. */
 const THESE_DAYS = re(
   `${START}지금(?!까지|부터|껏|${MINE_NOW})|요즘|요새|최근`,
-  '\\b(?:these\\s+days|lately|recently|currently(?!\\s+(?:an?|work\\w*|employed|dating|seeing|in|with|living|married|single|engaged|studying|doing)\\b)|at\\s+the\\s+moment)\\b|(?<!,\\s)\\bnow\\s*(?:[?.!]|$)'
+  '\\b(?:these\\s+days|lately|recently|currently(?!\\s+(?:an?|work\\w*|employed|dating|seeing|in|with|living|married|single|engaged|studying|doing)\\b)|at\\s+the\\s+moment)\\b|(?<!,\\s)\\bnow\\s*(?:[?.!]|$)',
+  IS_IT_NOW.source
 )
 /** 할지 말지를 묻나 — '요즘 이직 생각이 있어요. 해도 될까요?'. 답은 좋은 철이라 요즘은 사정일 뿐이다. */
 const DECIDES =
@@ -274,7 +279,7 @@ const TEST =
   /시험|면접|고시|수능|오디션|입시|\b(?:exams?|tests?|interview\w*|finals|auditions?|midterms?)\b/i
 /** 손님이 찾아오는 일을 여나 — 긴 메모만 읽는다. */
 const SHOP = re(
-  `${START}(?:가게|[카까]페|식당|매장|점포|장사|공방|학원|미용실|쇼핑몰)|창업|개업`,
+  `${START}(?:가게|[카까]페|식당|매장|점포|장사|공방|학원|미용실|쇼핑몰)|창업|개업|매출|손님`,
   '\\b(?:shop|store|cafe|café|restaurant|bakery|salon|studio|food\\s+truck|start(?:ing)?\\s+(?:a|my)\\s+(?:own\\s+|small\\s+)?business)(?![a-z])'
 )
 /** 빌리는 자리 — 긴 메모만 읽는다. */
@@ -284,29 +289,47 @@ const PREMISES = re(
 )
 /** 두 사람이 함께 살 집 — 긴 메모만 읽는다. */
 const ONE_HOME = re(
-  '(?<!집을?\\s*)(?:같이|함께)\\s*살(?!면서|다가)|동거|살림[을]?\\s*합|신혼\\s?집|합가',
+  '(?<!집을?\\s*)(?:같이|함께)\\s*(?:살(?!면서|다가)|사는\\s*(?:거|것|게|건))|동거|살림[을]?\\s*합|신혼\\s?집|합가',
   '\\b(?:mov(?:e|ing)\\s+in|liv(?:e|ing)\\s+together)\\b'
 )
 /** 며칠 안에 할 작은 일 — '답장할까요?', 'Should I answer?', 'a good time to text him'. 긴 메모만 읽는다. */
 const REACH_OUT =
-  '(?:answer|reply|respond|text|call|message|write|apologi[sz]e|reach\\s+out|ask|tell|say|invite|talk\\s+to|confess|contact|make\\s+(?:a|the\\s+first)\\s+move)'
+  '(?:answer|reply|respond|text|call|message|dm|write|send\\s+(?:him|her|them|(?:(?:my|this|that|an?|the)\\s+)?(?:crush|ex|guy|girl|boyfriend|girlfriend))\\s+(?:an?\\s+|the\\s+|my\\s+)?(?:message|text|dm|letter|note)|hit\\s+(?:him|her|them)\\s+up|apologi[sz]e|reach\\s+out|ask|tell|say|invite|talk\\s+to|confess|contact|make\\s+(?:a|the\\s+first)\\s+move)'
 const SMALL_STEP = re(
-  '답장|답을?\\s*(?:해|할|보내|줘|줄)|연락(?!처)|전화|문자|카톡|메시지|사과(?=[를할하해]|\\s*(?:해|할|하))|미안하다|(?:말|얘기|이야기)[을를]?\\s*(?:걸|꺼내|해\\s*(?:볼|도)|할까)|물어\\s*(?:볼|봐)|고백|만나자고|올려\\s*(?:달라|주)|협상',
-  `\\b(?:(?:should|can|do|could)\\s+i\\s+(?:just\\s+|even\\s+|still\\s+)?${REACH_OUT}|(?:time|day|moment|want|going|like|trying|wait)\\s+to\\s+${REACH_OUT}(?!\\s+off)|(?:text|call|write|message)\\s+(?:him|her|them)?\\s*back|say(?:ing)?\\s+sorry)\\b`
+  `답장|답을?\\s*(?:해|할|보내|줘|줄)|연락(?!처)|전화|문자|카톡|메시지|디엠|${START}톡(?=[을를도은]?\\s*(?:(?:먼저|좀|한번)\\s*)*(?:보내|보낼|할|해|하|넣|남[기길]|날리|줄|줘|주|와|올|오))`,
+  '사과(?=[를할하해]|\\s*(?:해|할|하))|미안하다|(?:말|얘기|이야기)[을를]?\\s*(?:걸|꺼내|해\\s*(?:볼|도)|할까)|물어\\s*(?:볼|봐)|고백|만나자고|올려\\s*(?:달라|주)|협상',
+  `\\b(?:(?:should|can|do|could)\\s+i\\s+(?:just\\s+|even\\s+|still\\s+)?${REACH_OUT}|(?:time|day|moment|want|going|like|trying|wait|ok(?:ay)?|fine|wise|smart|weird|idea|better)\\s+to\\s+${REACH_OUT}(?!\\s+off)|(?:text|call|write|message)\\s+(?:him|her|them)?\\s*back|say(?:ing)?\\s+sorry)\\b`
+)
+const OTHER_ONE = '(?:he|she|they|him|her|(?:boy|girl)friend|crush|bf|gf|partner|ex)'
+const WILL = '(?:(?:will|is|ever|even|finally|actually|really|just|going|gonna|to)\\s+){0,4}'
+/** 그 사람이 할 큰일 — '걔는 언제 고백할까요?', 'When will he ask me out?'. 내가 할 작은 일이 아니라 앞으로의 철에 있다. */
+const THEIR_MOVE = re(
+  '고백[을를]?\\s*(?:받|해\\s?(?:줄|주|올|오))',
+  `(?:걔|쟤|그\\s?(?:사람|애|분|남자|여자)|${START}(?:상대|남자|여자|오빠|누나|언니|형|썸[남녀])(?:분|쪽|애)?)[가이은는도]?\\s*(?:(?:나|저|날|절)(?:한테|에게|를)?\\s*)?(?:(?:언제쯤?|먼저|나|저|나한테|저한테)\\s*){0,3}고백`,
+  `\\b${OTHER_ONE}\\s+${WILL}(?:ask\\s+(?:me|us)|propose|confess|tell\\s+me|say\\s+(?:it|he|she|i\\s+love)|make\\s+(?:a|the\\s+first|his|her)\\s+move)\\b`
+)
+/** 그 사람의 연락 — 'When will he text me?' 는 '언제 연락 올까요?' 와 같은 말이다. */
+const THEIR_WORD = new RegExp(
+  `\\b${OTHER_ONE}\\s+${WILL}(?:text|call|message|dm|repl(?:y|ies)|respond|answer|write|reach\\s+out|get\\s+back\\s+to|contact)(?:\\s+(?:me|us|back|to\\s+me|first|again|soon)\\b|\\s*(?:[?.!]|$))|\\bhear\\s+(?:back\\s+|anything\\s+)?from\\s+(?:him|her|them)\\b`,
+  'i'
 )
 /** 하려는 일이라고 앞에서 말했나 — '내일 고백하려고 해요. 괜찮을까요?'. 온 전화를 말한 것은 아니다. */
 const MEANS_TO =
   /(?:하|보내|걸|꺼내|말하|만나)(?:려고|려는|려\s*하|고\s*싶)|[할낼걸]까\s*(?:해|하|생각)|\b(?:want|going|like|trying|planning)\s+to\b/i
 /** 마음에 둔 사람에게 하는 작은 일 — 다른 이야기가 없으면 사랑 이야기다. */
-const TO_SOMEONE =
-  /연락(?!처)|답장|카톡|만나자고|\b(?:text|call|message|write|tell|ask|answer|see)\s+(?:to\s+)?(?:him|her)\b/i
+const TO_SOMEONE = re(
+  `연락(?!처)|답장|카톡|문자|디엠|${START}톡(?=[을를도이]?\\s)|만나자고`,
+  '\\b(?:text|call|message|dm|write|send|tell|ask|answer|see)\\s+(?:to\\s+)?(?:him|her)\\b',
+  THEIR_WORD.source,
+  THEIR_MOVE.source
+)
 /** 헤어진 사람과 다시 만날까 — 그 답은 요 며칠이 아니라 앞으로의 철에 있다. */
 const REUNION =
-  /재회|다시\s*(?:만[나날]|사귀|시작|잘\s*[되될해]|합)|돌아[올와오]|\b(?:back\s+together|com(?:e|ing)\s+back|get\s+(?:him|her)\s+back|back\s+with)\b/i
+  /재회|재결합|다시\s*(?:만[나날]|사귀|시작|잘\s*[되될해]|합)|돌아[올와오]|\b(?:back\s+together|com(?:e|ing)\s+back|get\s+(?:him|her)\s+back|back\s+with|way\s+back|reunion)\b/i
 /** 언제부터 나아지는지 묻는 말 — 답이 앞으로 세 해 안에 있으란 법이 없다. 긴 메모만 읽는다. */
 const EASIER = re(
   '(?:편해|나아|좋아)[지질져진]|풀[리릴려린]|(?:트[이일]|트여)|숨통|안정\\s*[을이]?\\s*(?:되|될|돼|찾)|자리[를]?\\s*잡|여유[가]?\\s*생[기길긴]|(?:벗어|빠져)\\s*나|고생[은이]?\\s*(?:끝|언제)|좋은\\s*날',
-  '\\b(?:(?:gets?|getting|be|become|feel)\\s+(?:any\\s+|a\\s+(?:bit|little)\\s+|much\\s+)?(?:better|easier|lighter|less\\s+tight)|improves?|eases?\\s+(?:up|off)|turns?\\s+around|picks?\\s+up|on\\s+my\\s+feet|stable|stability|catch\\s+a\\s+break|luck\\s+(?:change|turn))\\b'
+  '\\b(?:(?:gets?|getting|be|become|feel)\\s+(?:any\\s+|a\\s+(?:bit|little)\\s+|much\\s+)?(?:better|easier|lighter|less\\s+tight)|improves?|eases?\\s+(?:up|off)|turns?\\s+around|picks?\\s+up|on\\s+my\\s+feet|stable|stability|catch\\s+a\\s+break|luck\\s+(?:change|turn)|(?:rough|bad|hard|tough)\\s+(?:patch|time|spell|streak)s?\\s+(?:(?:going\\s+to|gonna|ever|finally|be)\\s+){0,2}(?:end|last|over|pass))\\b'
 )
 /** 오늘 운세는 평생의 풀이가 아니다 — 사주나 차트를 봐 달라는 말이면 풀이다. */
 const READ_ALL = /사주|팔자|차트|풀이|\b(?:charts?|reading|saju)\b/i
@@ -320,6 +343,11 @@ const PARTING = re(
   `헤어(?:질|져|지[는고면자려기])|이별|이혼|별거|갈라\\s?[서설]|그만\\s*만나|(?:정리|끝)(?:할까|낼까|내야|해야)|${START}바람[을은]?\\s*(?:[^\\s]{1,3}\\s*)?[피폈핀]|외도|불륜`,
   '\\b(?:break(?:ing)?\\s+(?:up|it\\s+off)|split(?:ting)?\\s+up|divorc\\w*|separat(?:e|ed|ing|ion)|leav(?:e|ing)\\s+(?:him|her|them|my\\s+(?:husband|wife|boyfriend|girlfriend|partner))|end(?:ing)?\\s+(?:it|things|(?:the|this|our|my)\\s+(?:relationship|marriage))|cheat(?:s|ed|ing|er)?|affairs?)\\b'
 )
+/** 이미 헤어진 사이 — 다시 만날지 물으면 헤어지기 좋은 때로 읽힐 말이 아니다. */
+const PARTED =
+  /헤어[졌진]|이혼했|\b(?:(?<!should\s)(?:we|he|she|they)\s+(?:(?:just|recently|both)\s+)?(?:split|separated|divorced)|broke\s+up|left\s+me)\b/i
+const isParting = (text: string): boolean =>
+  PARTING.test(text) && !WED_AGAIN.test(text) && !(REUNION.test(text) && PARTED.test(text))
 /** 이미 한 결정을 돌아보는 말 — '2015년에 이직한 거 잘한 거야?'. 앞으로의 때는 답이 아니다. */
 const LOOKS_BACK =
   /[한진된은간]\s*(?:거|게|것|걸|선택|결정)[은이을]?\s*(?:정말\s*|진짜\s*)?(?:잘|옳|맞|실수|후회|괜찮)|(?:선택|결정|실수|인연|운명|잘못)이었|잘한\s*(?:거|걸|선택|결정)/
@@ -377,7 +405,7 @@ function soloKind(text: string, years: readonly number[], long = false): Seen | 
   if (hit) {
     // 부부의 일이면 짝을 만날 때는 세지 않는다.
     const together = hit === 'love' || hit === 'wedding'
-    const parting = together && !again && PARTING.test(text)
+    const parting = together && (long ? isParting(text) : PARTING.test(text))
     // 허리나 두통에 때를 주면 그때 낫는다는 말이 된다.
     if (long && hit === 'health' && ACHES.test(text)) return seen('health', true, true)
     return seen(hit, together ? married || parting : bets, parting || (!together && bets))
@@ -430,13 +458,16 @@ const WEDDED = re(
   '주년|기념일',
   "\\bwe(?:['’]re|\\s+are|\\s+got|\\s+were|['’]ve\\s+been)\\s+(?:already\\s+|just\\s+)?married\\b"
 )
+/** 다른 사람이 생겼는지 묻는 말 — 때를 고르지 않는다. */
+const SOMEONE_ELSE =
+  /(?:다른|딴)\s*(?:여자|남자|사람)[가이]?\s*(?:있|생긴|생겼)|\b(?:(?:seeing|sleeping\s+with|talking\s+to|is\s+there)\s+(?:someone|somebody)\s+else|(?:another|other)\s+(?:woman|man|girl|guy))\b/i
 /** 긴 메모의 두 사람 — 가족과 아이, 돈 거는 일, 헤어짐에는 때를 고르지 않는다. */
 function longPairKind(text: string, when: boolean, dated: boolean): Seen | null {
   const owner = whose(text, theirs)
   const about = coupleTopic(text)
   if (owner === 'family') return { ...seen('couple', true), about: 'family' }
   if (owner === 'other') return seen('couple', true)
-  const parting = PARTING.test(text) && !WED_AGAIN.test(text)
+  const parting = isParting(text) || SOMEONE_ELSE.test(text)
   // 'Should we get married in 2027?' 도 'Is 2027 a good year to get married?' 처럼 결혼할 때를 묻는다.
   const dates = when || (dated && !WEDDED.test(text))
   if (dates && !parting && LONG.wedding.test(text)) return { kind: 'wedding' }
@@ -444,7 +475,8 @@ function longPairKind(text: string, when: boolean, dated: boolean): Seen | null 
   if (quarrel && !parting && !FITS.test(text))
     return { kind: 'quarrel', ...(about === 'money' ? { about } : {}) }
   const bets = BETS.test(text)
-  const whole = LIFE_TOGETHER.test(text) || WHOLE_LONG.test(text)
+  // '궁합 좀 봐주세요' 는 '우리 궁합 어때요?' 와 같은 말이다.
+  const whole = LIFE_TOGETHER.test(text) || (WHOLE_LONG.test(text) && !FITS.test(text))
   if (![PAIR_LONG, LONG.wedding, LONG.love].some((words) => words.test(text)))
     if (!parting && !quarrel && !about && !bets && !whole) return null
   const topic = parting ? undefined : bets ? 'money' : about
@@ -547,7 +579,7 @@ const OF_US = re(
   LONG.love.source,
   ONE_HOME.source,
   '사이(?=[가는도]|\\s)|관계|(?:저희|우리)\\s*괜찮|오래\\s?(?:갈|가|만날|함께)|잘\\s?(?:살|지낼)|계속\\s*(?:만나|사귀|함께)',
-  '\\b(?:(?:we|it|this)\\s+(?:ever\\s+|really\\s+)?last|(?:are|will)\\s+we\\s+(?:be\\s+)?(?:ok|okay|fine|good)|relationship|between\\s+us|work\\s+out|stay\\s+together|make\\s+it(?:\\s+work)?)\\b'
+  '\\b(?:(?:we|it|this)\\s+(?:ever\\s+|really\\s+)?last|(?:are|will)\\s+we\\s+(?:be\\s+)?(?:ok|okay|fine|good)|relationship|between\\s+us|work\\s+out|stay\\s+(?:together|close)|make\\s+it(?:\\s+work)?|surviv\\w*|(?:long\\s+)?distance)\\b'
 )
 const isPlain = ({ kind, about, whole, noTimes, still }: Seen, asking: string): boolean =>
   kind === 'couple' && !about && !whole && !noTimes && !still && !OF_US.test(asking)
@@ -622,7 +654,9 @@ function timeOf(text: string, before: Asked | null, opts: AskOptions): AskedTime
       ...(far ? { far } : {}),
     }
   }
-  const years = yearsAskedFor(text, { birthYear, ages, currentYear, last })
+  const births = [birthYear, ...(ages?.partner ? [ages.partner] : [])]
+  const said = withoutAgeNow(text, births, currentYear)
+  const years = yearsAskedFor(said, { birthYear, ages, currentYear, last })
   return { years: years.length ? years : newYearIn(text, today) }
 }
 /** 동안이 한 달 넘게 든 해들 — '여섯 달 안에' 를 12월 말에 물으면 이듬해다. */
@@ -642,7 +676,7 @@ const withoutTimes = (text: string): string =>
 const ofTest = (asking: string, story: string): boolean => TEST.test(story) && RESULT.test(asking)
 /** 긴 메모: 묻는 마디가 언제인지 묻나 — '며칠 전에 엄마랑 싸웠어요' 는 때를 묻지 않는다. */
 const whenAsked = (asking: string): boolean =>
-  asksWhen(asking.replace(DAYS_AGO, ' ')) || MORE_WHEN.test(asking)
+  !IS_IT_NOW.test(asking) && (asksWhen(asking.replace(DAYS_AGO, ' ')) || MORE_WHEN.test(asking))
 /**
  * 긴 메모: 물은 달을 읽을 글 — '다음 달에 계약이 끝나요. 언제 이사할까요?' 의 다음 달은 사정이라 물은 때가 아니다. 그때 하려는
  * 일이면('다음 달에 이사하려고 해요. 언제가 좋을까요?') 그달도 답이다.
@@ -768,8 +802,9 @@ function askOf(text: string, thread: Thread, opts: AskOptions): Asked | null {
   const passing = ofTest(asking, story) ? null : decides ? MONTH_AWAY : alike ? MONTH_PAST : null
   const since = passing ? cause.replace(passing, ' ') : cause
   const near = nearWords.test(asking) || !!time.near || (!quarrel && nearWords.test(since))
-  const step =
-    !!long && (SMALL_STEP.test(asking) || (bare && MEANS_TO.test(story) && SMALL_STEP.test(story)))
+  const isStep = (part: string) =>
+    (SMALL_STEP.test(part) && !THEIR_MOVE.test(part)) || THEIR_WORD.test(part)
+  const step = !!long && (isStep(asking) || (bare && MEANS_TO.test(story) && isStep(story)))
   // 어느 달이나 반년의 운세는 평생의 풀이가 아니다 — 그때의 줄만 댄다.
   const reads = found.kind === 'whole' || found.kind === 'year'
   if (long && !pair && reads && !near && (months || within))
@@ -820,13 +855,15 @@ function askOf(text: string, thread: Thread, opts: AskOptions): Asked | null {
   if (!long) return ask
   const also = pair ? undefined : alsoAsked(text.replace(MET_AT, ' '), ask.kind)
   const settled = past || !!found.still || !open || ['whole', 'who', 'year'].includes(ask.kind)
+  /** '지난주에 헤어졌는데 돌아올까요?' — 헤어진 것은 지난주지만 돌아올 때는 앞으로의 철이다. */
+  const justNow = (part: string) => JUST_NOW.test(part) && !REUNION.test(asking)
   const nowAsked =
     !settled &&
     (near ||
       drifting ||
-      JUST_NOW.test(since) ||
+      justNow(since) ||
       (!alike && !decides && THESE_DAYS.test(since)) ||
-      (!when && (JUST_NOW.test(asking) || THESE_DAYS.test(asking))))
+      (!when && (justNow(asking) || THESE_DAYS.test(asking))))
   /** 두 사람의 앞날 전체 — 해나 달을 짚었거나 지금 일이면 그때가 답이다. */
   const whole = !!found.whole && !past && !near && !nowAsked && open
   const later =
