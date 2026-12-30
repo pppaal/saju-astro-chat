@@ -971,18 +971,22 @@ Three short comics a day, one per series: Jess and her tarot cards, the twelve a
 zodiac in one house, the planets and their victim Max. The words are written by the social writer; every picture is
 drawn by our own code from the script, so there is no image model and no picture is stored.
 
-| `SOCIAL_TOONS` | What happens                                                                              |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| unset, `off`   | The posts of §1–§18. No comic is made, drawn or posted.                                   |
-| `hold`         | The comics are made every morning and wait on `/admin/social`. Nothing goes out untapped. |
-| `auto`         | The comics are made and posted. **빼기** takes one out.                                   |
+| `SOCIAL_TOONS` | What happens                                                                                                                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unset, `off`   | The posts of §1–§18. No comic is made, drawn or posted.                                                                                                                                                     |
+| `hold`         | The starter comics of the first week, looked at and approved before they were put into the code, go out by themselves. Every comic the writer makes waits on `/admin/social` and goes out only after a tap. |
+| `auto`         | The comics are made and posted. **빼기** takes one out.                                                                                                                                                     |
 
 `SOCIAL_TOONS_START` (`YYYY-MM-DD`, US Eastern) is day 1. Until that day, and as long as it is empty or not
-a date, the old posts go on. On comics days the old generator, its judge and its pictures are not called.
-Stories, replies, insights, learning, the pause buttons and the daily limits stay as they are.
+a date, the old posts go on. Choose tomorrow or later: the comics of a day are made in the drafts runs (08:35 to
+10:35 UTC), so a start date set after that has no comics on its first day (the log says so once). On comics days the old generator, its judge and its pictures are not called.
+Stories (also in `hold`), replies, insights, learning, the pause buttons and the daily limits stay as they are.
 
-**Order for the first time:** set `SOCIAL_TOONS=hold` and the start date, look at the comics of the first
-days on `/admin/social`, tap **올려도 돼요**, and change to `auto` when they are good enough without a look.
+**Order for the first time:** set `SOCIAL_TOONS=hold` and the start date. The first week goes out without a
+tap. From the first comic of the writer on (day 8), look at the comics on `/admin/social`, tap **올려도 돼요**,
+and change to `auto` when they are good enough without a look. Which comics wait is said once a day in the error
+log (first publish run, 12:05 UTC) and all day long in the status box of `/admin/social`. A starter comic whose
+text somebody changed waits for a tap, too.
 
 ### What goes out when
 
@@ -1010,7 +1014,13 @@ passes the text rules and the layout check, repeats no comic of the last 30 days
 once. Otherwise the place stays empty; nothing half finished is stored or posted. After the last run of the
 morning an empty place raises the usual alarm (§6: error log and HTTP 500): `no_drafts`,
 `platform_starved:ig|threads` or `toon_missing:instagram:sky`. No alarm when social AI was switched off on
-purpose. The writer's calls run through the same ledger and caps as before (kinds `draft`, `judge`, `safety`).
+purpose. The writer's calls run through the same ledger and caps as before (kinds `draft`, `judge`, `safety`),
+and the cron pays for at most three failed tries per place and day; the button in the admin has no such limit.
+
+A comic that was taken out and replaced is remembered for 60 days, so it does not come back on the other platform.
+The publish cron says once a day what went wrong: a comic a platform refused (with the platform's words), no comics
+on a comics day, comics that wait for a tap. A run that was cut off while posting leaves a mark: the post shows
+**올라갔는지 확인해 주세요**, is not sent again and counts for the daily limit.
 
 What the writer is held to by code (`writer/validate.ts`, `writer/repeats.ts`), besides the text rules:
 
@@ -1033,7 +1043,8 @@ random id, only comics, 404 for everything else; `/story` gives the first pictur
 The part **만화** shows the comics of a day with all pictures (swipe), their text and their state: 기다리는 중,
 올릴 예정, 올라감. **올려도 돼요** and **빼기** can be changed until the comic is out. What is said about an
 Instagram comic counts for Threads two days later, too. **빈자리에 새 만화 만들기** makes new ones for empty
-places and for comics that were taken out.
+places and for comics that were taken out (not for a day that is over). Both answers are kept in the action log. On
+comics days the social agent reports the hours and numbers of the comics and refuses to make extra drafts.
 
 ### Stop
 
