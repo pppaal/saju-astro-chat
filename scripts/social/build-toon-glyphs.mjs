@@ -367,10 +367,14 @@ const lines = [
   '}',
   '',
 ]
+/** Plain ASCII in the file, so no tool can mangle the accented letters. */
+const plain = (text) =>
+  text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
 for (const [name, file] of Object.entries(fonts)) {
   const f = build(file)
   lines.push(
-    `export const ${name}: ToonFont = JSON.parse(\n  ${JSON.stringify(JSON.stringify(f))}\n) as ToonFont`,
+    `export const ${name}: ToonFont = JSON.parse(\n  ${plain(JSON.stringify(JSON.stringify(f)))}\n) as ToonFont`,
     ''
   )
   process.stdout.write(
