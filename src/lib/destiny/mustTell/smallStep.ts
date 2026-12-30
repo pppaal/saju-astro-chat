@@ -2,7 +2,7 @@
  * 작은 일 — 답장, 전화, 사과, 물어보기. 며칠 안에 할 일인데 때를 달로만 적으면 답이 '힘든 달이니 두 주 뒤에'라고 한다.
  * 앞으로 열흘의 일진에서 가장 나은 날과 피할 날을 하나씩 고른다. 날은 누구에게 하는 일이냐에 따라 다르다: 가까운 사람은
  * 일주, 일터는 월주, 부모와 어른은 연주와 견준다(일주로만 고르면 어머니께 여쭐 날에 연주와 부딪히는 날을 권한다). 고른 날의
- * 힘든 점과 피할 날의 좋은 점도 적는다. 순수.
+ * 힘든 점과 피할 날의 좋은 점도 적고, 일터나 어른 일로 고른 날이라도 일주와 부딪히면 그것도 적는다. 순수.
  */
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
 import { monthWindows } from '@/lib/calendar-engine/periodPillars'
@@ -77,7 +77,11 @@ function daysFor(people: readonly TellPerson[], pillar: SheetPillar, lang: Sheet
     .map((ymd) => dayOf(people, pillar, ymd, lang))
   const first = (xs: typeof open, by: (a: Day, b: Day) => number): Day | undefined =>
     [...xs].sort((a, b) => by(a, b) || a.ymd.localeCompare(b.ymd))[0]
-  const best = first(open, (a, b) => b.result - a.result || a.minus.length - b.minus.length)!
+  // 일주와 부딪히는 날인가 — 이 관계의 날을 고르는 데에는 셈이 같을 때만 끼고, 고른 날이면 힘든 점으로 적는다.
+  const others = pillar === 'day' ? [] : people.filter((p) => !p.shaky.includes('day'))
+  const beside = (d: Day) => dayOf(others, 'day', d.ymd, lang).minus.filter((x) => !x.month)
+  const against = (d: Day) => [...d.minus, ...beside(d)]
+  const best = first(open, (a, b) => b.result - a.result || against(a).length - against(b).length)!
   // 그 달 내내 힘든 것만으로는 어느 하루를 피할 까닭이 되지 않는다.
   const skip = first(
     open.filter((d) => d.result < best.result && d.minus.some((x) => !x.month)),
@@ -88,11 +92,12 @@ function daysFor(people: readonly TellPerson[], pillar: SheetPillar, lang: Sheet
   const other = (label: string, xs: readonly Met[]) =>
     xs.length ? `, ${label}: ${why(xs, lang)}` : ''
   const reason = why(best.plus, lang)
-  const clear = best.minus.length ? '' : L(lang, 'nothing against it', '걸리는 것이 없음')
+  const hard = against(best)
+  const clear = hard.length ? '' : L(lang, 'nothing against it', '걸리는 것이 없음')
   return [
     `${L(lang, 'best day in the next ten', '앞으로 열흘 가운데 가장 나은 날')} ${name(best)}` +
       (reason || clear ? `, ${reason || clear}` : '') +
-      other(L(lang, 'hard side', '힘든 점'), best.minus),
+      other(L(lang, 'hard side', '힘든 점'), hard),
     skip && skip.result < 0
       ? `${L(lang, 'day to skip', '피할 날')} ${name(skip)}, ${why(skip.minus, lang)}` +
         other(L(lang, 'good side', '좋은 점'), skip.plus)

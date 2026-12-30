@@ -424,6 +424,9 @@ describeRealEphemeris('the facts and times for every part of life', () => {
             told += 1
             expect(step.best.hard, `${label} ${text}`).not.toBe('')
           }
+          // Nor does a day for work or for elders keep quiet about what it has against whoever is closest.
+          if (isAgainst(step.best.ymd, pillars.day!))
+            expect(step.best.hard, `${label} ${text}`).toContain('(일 ')
           if (pillar === 'month') {
             expect(isWeekend(step.best.ymd), text).toBe(false)
             expect(step.skip ? isWeekend(step.skip.ymd) : false, text).toBe(false)
