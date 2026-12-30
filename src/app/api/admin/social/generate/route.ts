@@ -63,6 +63,11 @@ export const POST = withApiMiddleware(
       /* body 없음 — 오늘 날짜로 */
     }
 
+    // 지난 만화 날에는 새로 만들지 않는다 — 올라가지도 않을 그림에 돈만 든다.
+    if (toonDay(date) && date < socialDayKey()) {
+      return apiError(ErrorCodes.BAD_REQUEST, 'day_is_over')
+    }
+
     const lockKey = `social:lock:drafts-cron:${date}`
     const lock = await cacheSetNx(lockKey, String(start), RUN_LOCK_TTL_SECONDS)
     try {

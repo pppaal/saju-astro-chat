@@ -48,8 +48,17 @@ function modeLine(v: ToonDayView): string {
   if (v.day === null) return `만화는 ${koDay(v.start)}부터 나가요. 그날까지는 예전 글이 나가요.`
   if (!v.autoPublish) return '자동 게시가 꺼져 있어서 지금은 아무것도 올라가지 않아요.'
   return v.mode === 'hold'
-    ? '"올려도 돼요"를 누른 만화만 올라가요.'
+    ? '미리 보신 첫 일주일 만화는 저절로 올라가요. 새로 만든 만화는 "올려도 돼요"를 눌러야 올라가요.'
     : '저절로 올라가요. 싫은 만화만 빼 주세요.'
+}
+
+/** 만화가 하나도 없는 날에 — 아직인지, 못 만든 것인지. */
+function emptyLine(v: ToonDayView): string {
+  if (v.date < socialDayKey()) return '이 날은 만화가 없었어요.'
+  if (v.day === null || !v.runsOver) {
+    return '이 날 만화는 아직 없어요. 매일 한국 시각 저녁 5시 반에서 7시 반 사이에 만들어져요.'
+  }
+  return '오늘 만화를 만들지 못했어요. 아래 단추로 다시 만들어 볼 수 있어요.'
 }
 
 export default function ToonPanel({
@@ -68,6 +77,8 @@ export default function ToonPanel({
 }) {
   const [view, setView] = useState<ToonDayView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** 답이 저장되지 않은 만화 */
+  const [unsaved, setUnsaved] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const wanted = useRef(date)
 
@@ -80,6 +91,7 @@ export default function ToonPanel({
       if (!res.ok) throw new Error('failed')
       setView(json?.data?.toons ?? null)
       setError(null)
+      setUnsaved(null)
     } catch {
       if (wanted.current === d) setError('만화를 불러오지 못했어요.')
     }
@@ -92,6 +104,7 @@ export default function ToonPanel({
   const choose = async (comic: ToonView, choice: 'ok' | 'drop') => {
     if (!view) return
     setBusy(comic.id)
+    setUnsaved(null)
     try {
       const res = await fetch('/api/admin/social/toons', {
         method: 'POST',
@@ -102,21 +115,26 @@ export default function ToonPanel({
       const next = json?.data?.toons
       if (!res.ok || !next) throw new Error('failed')
       if (wanted.current === next.date) setView(next)
-      setError(null)
     } catch {
-      setError('저장하지 못했어요. 다시 눌러 주세요.')
+      setUnsaved(comic.id)
     } finally {
       setBusy(null)
     }
   }
 
+  const notRead = error ? (
+    <p role="alert" className="mt-2 text-sm text-rose-700">
+      {error}{' '}
+      <button type="button" onClick={() => void load(date)} className="min-h-11 px-1 underline">
+        다시 읽기
+      </button>
+    </p>
+  ) : null
+
   if (!view) {
-    return error ? (
-      <div className="mb-6 rounded-xl border border-stone-200 bg-white p-4 text-sm text-rose-700">
-        {error}{' '}
-        <button type="button" onClick={() => void load(date)} className="underline">
-          다시 읽기
-        </button>
+    return notRead ? (
+      <div className="mb-6 rounded-xl border border-stone-200 bg-white px-4 pb-4 pt-2">
+        {notRead}
       </div>
     ) : null
   }
@@ -143,11 +161,11 @@ export default function ToonPanel({
         </div>
       </div>
       <p className="mt-1 text-sm text-stone-600">{modeLine(view)}</p>
-      {error ? <p className="mt-2 text-sm text-rose-700">{error}</p> : null}
+      {notRead}
 
       {view.comics.length === 0 ? (
         <p className="mt-4 rounded-lg bg-stone-50 px-4 py-6 text-center text-sm text-stone-500">
-          이 날 만화는 아직 없어요. 매일 한국 시각 저녁 6시 반쯤 만들어져요.
+          {emptyLine(view)}
         </p>
       ) : (
         (['instagram', 'threads'] as const).map((on) => {
@@ -166,7 +184,13 @@ export default function ToonPanel({
               </p>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {comics.map((c) => (
-                  <ToonCard key={c.id} comic={c} busy={busy === c.id} onChoose={choose} />
+                  <ToonCard
+                    key={c.id}
+                    comic={c}
+                    busy={busy === c.id}
+                    unsaved={unsaved === c.id}
+                    onChoose={choose}
+                  />
                 ))}
               </div>
             </div>
@@ -193,7 +217,7 @@ function DayButton({ onClick, children }: { onClick: () => void; children: strin
     <button
       type="button"
       onClick={onClick}
-      className="min-h-9 rounded-full bg-stone-100 px-3 text-xs font-medium text-stone-700 hover:bg-stone-200"
+      className="min-h-11 rounded-full bg-stone-100 px-3 text-xs font-medium text-stone-700 hover:bg-stone-200"
     >
       {children}
     </button>
@@ -203,10 +227,12 @@ function DayButton({ onClick, children }: { onClick: () => void; children: strin
 function ToonCard({
   comic,
   busy,
+  unsaved,
   onChoose,
 }: {
   comic: ToonView
   busy: boolean
+  unsaved: boolean
   onChoose: (comic: ToonView, choice: 'ok' | 'drop') => Promise<void>
 }) {
   const [shown, setShown] = useState(1)
@@ -261,18 +287,33 @@ function ToonCard({
             href={comic.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-medium text-sky-700 underline"
+            className="py-2 text-xs font-medium text-sky-700 underline"
           >
             올라간 글 보기
           </a>
         ) : null}
+        {comic.story ? (
+          <a
+            href={comic.story}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="py-2 text-xs font-medium text-sky-700 underline"
+          >
+            스토리 그림 보기
+          </a>
+        ) : null}
         <details className="text-xs text-stone-600">
-          <summary className="cursor-pointer select-none py-1">같이 올라가는 글</summary>
+          <summary className="cursor-pointer select-none py-2">같이 올라가는 글</summary>
           <p className="mt-1 whitespace-pre-wrap break-words">
             {comic.caption}
             {comic.tags.length > 0 ? `\n\n${comic.tags.join(' ')}` : ''}
           </p>
         </details>
+        {unsaved ? (
+          <p role="alert" className="text-xs text-rose-700">
+            저장하지 못했어요. 다시 눌러 주세요.
+          </p>
+        ) : null}
         {open ? (
           <div className="mt-auto flex gap-2 pt-1">
             <button

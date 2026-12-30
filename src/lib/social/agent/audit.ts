@@ -160,6 +160,8 @@ export function summarizeAction(
     case 'social.agent.resume':
     case 'social.pause.clear':
       return `${scopeKo(targetId ?? '')} 재개`
+    case 'social.toon.choose':
+      return `만화 ${meta.choice === 'drop' ? '빼기' : '올려도 돼요'} (${str(meta.date)})`
     case 'social.agent.publish_request':
       return `게시 확인 카드 생성 (${strList(meta.platforms).map(platformKo).join('·')})`
     case 'social.publish_card.confirm':

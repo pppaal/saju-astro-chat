@@ -41,10 +41,16 @@ vi.mock('@/lib/social/spend', () => ({
   getSocialBudget: vi.fn(async () => ({ mode: 'full', reason: 'ok' })),
 }))
 vi.mock('@/lib/social/generateDrafts', () => ({ fillDailyDrafts: vi.fn() }))
+vi.mock('@/lib/auth/adminAudit', () => ({
+  logAdminAction: vi.fn(async () => undefined),
+  getAdminActionHistory: vi.fn(async () => []),
+}))
 
 import { POST as generate } from '@/app/api/admin/social/generate/route'
 import { GET, POST } from '@/app/api/admin/social/toons/route'
 import { isAdminUser } from '@/lib/auth/admin'
+import { logAdminAction } from '@/lib/auth/adminAudit'
+import { summarizeAction } from '@/lib/social/agent/audit'
 import { getServerSession } from '@/lib/auth/session'
 import { fillDailyDrafts } from '@/lib/social/generateDrafts'
 import { drafts, resetFixture, writer } from '../../../../lib/social/toon-pipeline/fixture'
@@ -93,6 +99,18 @@ describe('/api/admin/social/toons', () => {
     expect(res.status).toBe(200)
     expect((await res.json()).data.toons.comics[0]).toMatchObject({ id: first.id, choice: 'ok' })
     expect(drafts(DATE).find((d) => d.id === first.id)?.status).toBe('approved')
+    // who said it stays in the action log
+    const [entry] = vi.mocked(logAdminAction).mock.calls[0]
+    expect(entry).toMatchObject({
+      action: 'social.toon.choose',
+      targetId: first.id,
+      adminEmail: 'admin@example.com',
+      success: true,
+      metadata: { date: DATE, choice: 'ok', via: 'button' },
+    })
+    expect(summarizeAction(entry.action, first.id, entry.metadata ?? {})).toBe(
+      '만화 올려도 돼요 (2027-01-20)'
+    )
   })
 
   it.each([
@@ -130,6 +148,13 @@ describe('the button that makes new ones', () => {
     const now = drafts(DATE).map((d) => d.id)
     expect(now).not.toContain(gone.id)
     for (const d of rest) expect(now).toContain(d.id)
+  })
+
+  it('a comics day that is over gets no new comics: nobody would see them', async () => {
+    vi.stubEnv('SOCIAL_TOONS_START', '2026-01-01')
+    const res = await generate(post({ date: '2026-01-05' }, `${URL_}/../generate`))
+    expect(res.status).toBe(400)
+    expect(writer.writeToonPost).not.toHaveBeenCalled()
   })
 
   it('a day before the start: the old posts', async () => {

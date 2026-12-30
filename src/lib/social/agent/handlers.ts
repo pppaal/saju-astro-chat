@@ -80,6 +80,14 @@ import {
 } from '@/lib/social/schedule'
 import { getSocialBudget, type SocialBudget } from '@/lib/social/spend'
 import { buildSocialStatus } from '@/lib/social/status'
+import { toonDay } from '@/lib/social/toon/pipeline/config'
+import { waitingToons } from '@/lib/social/toon/pipeline/day'
+import {
+  TOON_SLOT_HOURS_UTC,
+  pickNextToonDraft,
+  toonDailyLimit,
+  toonDueCount,
+} from '@/lib/social/toon/pipeline/pick'
 import {
   draftAngle,
   draftCategory,
@@ -506,11 +514,11 @@ const getSpend: Handler<'get_spend'> = async (_input, ctx) => {
 }
 
 function slotTimesEt(
-  platform: AutoPublishPlatform,
+  hoursUtc: readonly number[],
   now: Date
 ): Array<{ hm: string; ordinal: number }> {
   const base = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  return PLATFORM_SLOT_HOURS_UTC[platform]
+  return hoursUtc
     .map((h) => ({
       hm: zonedParts(new Date(base + h * 3_600_000), ET_TIME_ZONE).hm,
       ordinal: socialDayHourOrdinal(h),
@@ -530,20 +538,26 @@ const getSchedule: Handler<'get_schedule'> = async (_input, ctx) => {
   const nowOrdinal = socialDayHourOrdinal(now.getUTCHours())
   const out: Record<string, unknown> = {}
   const summary: string[] = []
+  // On comics days (SOCIAL_TOONS) the comics have their own hours, limits and order.
+  const toons = toonDay(date)
+  if (toons) {
+    const waiting = await waitingToons(date, now).catch(() => [])
+    out.comics = {
+      mode: toons.mode,
+      day: toons.day,
+      waiting: waiting.map((c) => `${c.on}: ${c.title}`),
+    }
+  }
   for (const p of ['threads', 'instagram'] as const) {
-    const limit = platformDailyLimit(p)
-    const slots = slotTimesEt(p, now)
+    const limit = toons ? toonDailyLimit(p) : platformDailyLimit(p)
+    const slots = slotTimesEt((toons ? TOON_SLOT_HOURS_UTC : PLATFORM_SLOT_HOURS_UTC)[p], now)
     const next = slots.find((s) => s.ordinal > nowOrdinal)
     const eff = effectivePause(pause, p)
     let nextDraft: Record<string, unknown> | null = null
     try {
-      const d = await pickNextPlatformDraft(
-        date,
-        locales.length > 0 ? locales : ['en'],
-        p,
-        now,
-        focus
-      )
+      const d = toons
+        ? (await pickNextToonDraft(date, p, toons)).draft
+        : await pickNextPlatformDraft(date, locales.length > 0 ? locales : ['en'], p, now, focus)
       if (d) nextDraft = { id: d.id, category: draftCategory(d), hook: d.hook }
     } catch {
       nextDraft = null
@@ -552,7 +566,7 @@ const getSchedule: Handler<'get_schedule'> = async (_input, ctx) => {
     out[p] = {
       limit,
       slots_et: slots.map((s) => s.hm),
-      due_now: duePublishCount(p, now, limit),
+      due_now: toons ? toonDueCount(p, now) : duePublishCount(p, now, limit),
       published,
       forfeited: await readForfeit(p, date),
       next_slot_et: next ? next.hm : null,
@@ -1033,6 +1047,12 @@ const generateDrafts: Handler<'generate_drafts'> = async (input, ctx) => {
   }
   const now = nowOf(ctx)
   const date = socialDayKey(now)
+  if (toonDay(date)) {
+    return fail(
+      'comics_day',
+      'Only comics are posted today, so an extra draft would never go out. New comics are made with the button in the comics part of the social screen.'
+    )
+  }
   const paused = await isPaused('drafts', now)
   if (paused.paused) {
     return fail(

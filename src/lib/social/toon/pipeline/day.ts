@@ -7,6 +7,7 @@ import { socialDayKey } from '../../dayKey'
 import { getDrafts, hasPublishRecord, mutateWithRetry } from '../../draftStore'
 import { autoPublishLocales } from '../../publish'
 import { markerMapKey, readPublishMarkers } from '../../publish/marker'
+import { draftRunsDoneFor } from '../../schedule'
 import type { SocialPostDraft, SocialToon } from '../../types'
 import { TOON_SERIES, type ToonSeries } from '../types'
 import {
@@ -18,7 +19,7 @@ import {
   type ToonMode,
 } from './config'
 import { toonAllowed } from './pick'
-import { toonPictureUrls } from './urls'
+import { TOON_STORY_PART, toonPictureUrl, toonPictureUrls } from './urls'
 
 /**
  * waiting = needs the owner's tap · planned = will be posted · posted · dropped = the owner took it out
@@ -35,6 +36,8 @@ export interface ToonView {
   caption: string
   tags: string[]
   pictures: string[]
+  /** the 9:16 picture that goes into the Story once the comic is out (Instagram only) */
+  story?: string
   state: ToonState
   /** address of the post */
   url?: string
@@ -52,6 +55,8 @@ export interface ToonDayView {
   day: number | null
   /** SOCIAL_AUTO_PUBLISH: without it nothing is posted by itself */
   autoPublish: boolean
+  /** the runs that make the comics of this day are over: what is missing now stays missing */
+  runsOver: boolean
   comics: ToonView[]
 }
 
@@ -86,6 +91,9 @@ export async function readToonDay(date: string, now: Date = new Date()): Promise
       caption: v?.caption ?? '',
       tags: v?.hashtags ?? [],
       pictures: toonPictureUrls({ date: d.date, id: d.id, pictures: d.toon.pictures }),
+      ...(d.toon.on === 'instagram'
+        ? { story: toonPictureUrl(d.date, d.id, TOON_STORY_PART) }
+        : {}),
       state,
       ...(url ? { url } : {}),
       ...(v?.publishError ? { failed: true } : {}),
@@ -100,8 +108,19 @@ export async function readToonDay(date: string, now: Date = new Date()): Promise
     start: toonStart(),
     day: plan?.day ?? null,
     autoPublish: autoPublishLocales().length > 0,
+    runsOver: draftRunsDoneFor(date, now),
     comics: comics.sort((a, b) => rank(a) - rank(b)),
   }
+}
+
+/** The comics of a day that go out only after a tap of the owner. */
+export async function waitingToons(
+  date: string,
+  now: Date = new Date()
+): Promise<Array<Pick<ToonView, 'on' | 'title'>>> {
+  if (toonDay(date)?.mode !== 'hold') return []
+  const { comics } = await readToonDay(date, now)
+  return comics.filter((c) => c.state === 'waiting').map(({ on, title }) => ({ on, title }))
 }
 
 /** The owner's answer on one draft. A post that is out stays as it is; only the answer is kept. */

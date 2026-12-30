@@ -14,6 +14,7 @@ import {
   type ApiContext,
 } from '@/lib/api/middleware'
 import { logger } from '@/lib/logger'
+import { actorFromContext, auditAgentAction } from '@/lib/social/agent/audit'
 import { socialDayKey } from '@/lib/social/dayKey'
 import { chooseToon, readToonDay } from '@/lib/social/toon/pipeline/day'
 
@@ -35,11 +36,20 @@ export const GET = withApiMiddleware(async (req: NextRequest, _context: ApiConte
   return apiSuccess({ toons: await readToonDay(date) })
 }, GUARD)
 
-export const POST = withApiMiddleware(async (req: NextRequest, _context: ApiContext) => {
+export const POST = withApiMiddleware(async (req: NextRequest, context: ApiContext) => {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return apiError(ErrorCodes.VALIDATION_ERROR, 'invalid_payload')
   const { date, id, choice } = parsed.data
   const result = await chooseToon(date, id, choice)
+  await auditAgentAction({
+    ctx: actorFromContext(req, context),
+    action: 'social.toon.choose',
+    targetId: id,
+    via: 'button',
+    success: result === 'saved',
+    metadata: { date, choice },
+    ...(result === 'saved' ? {} : { errorMessage: result }),
+  })
   if (result === 'not_found') return apiError(ErrorCodes.NOT_FOUND, 'comic_not_found')
   if (result === 'not_saved') return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'not_saved')
   logger.info('[admin/social/toons] choice saved', { date, id, choice })

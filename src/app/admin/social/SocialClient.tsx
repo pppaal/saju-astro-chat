@@ -461,7 +461,7 @@ export default function SocialClient() {
             <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
               ⚡ 완전 자동 발행 켜짐 ({autoPublish.join(', ').toUpperCase()}) —{' '}
               {status?.toons?.mode === 'hold'
-                ? '만화는 "올려도 돼요"를 누른 것만 올라갑니다'
+                ? '새로 만든 만화는 "올려도 돼요"를 눌러야 올라갑니다'
                 : '매일 아침 승인 없이 게시됩니다'}
             </p>
           ) : null}
@@ -901,7 +901,25 @@ function StatusPanel({ status }: { status: SocialStatus }) {
             ? ` · 시리즈: ${SERIES_LABEL[status.seriesToday] ?? status.seriesToday}`
             : ''}
         </p>
-        {status.drafts.starved?.length ? (
+        {status.toons?.waiting?.length ? (
+          <p
+            className="mt-0.5 text-xs font-semibold text-amber-800"
+            data-testid="status-toons-waiting"
+          >
+            기다리는 만화 {status.toons.waiting.length}편 —{' '}
+            {status.toons.waiting
+              .map((c) => `${c.on === 'instagram' ? '인스타그램' : '쓰레드'} "${c.title}"`)
+              .join(', ')}
+            {'. 아래 만화 칸에서 "올려도 돼요"를 눌러야 올라가요.'}
+          </p>
+        ) : null}
+        {status.drafts.starved?.length && status.toons ? (
+          <p className="mt-0.5 text-xs font-semibold text-red-700" data-testid="status-starved">
+            ⚠️ 오늘 만화가 없는 곳:{' '}
+            {status.drafts.starved.map((p) => (p === 'ig' ? 'Instagram' : 'Threads')).join(', ')}
+            {'. 만화 칸에서 "빈자리에 새 만화 만들기"를 눌러 주세요.'}
+          </p>
+        ) : status.drafts.starved?.length ? (
           <p className="mt-0.5 text-xs font-semibold text-red-700" data-testid="status-starved">
             ⚠️ 오늘 나갈 초안이 없는 플랫폼:{' '}
             {status.drafts.starved.map((p) => (p === 'ig' ? 'Instagram' : 'Threads')).join(', ')} —

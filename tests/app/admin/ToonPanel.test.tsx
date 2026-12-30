@@ -28,6 +28,7 @@ const day = (over: Partial<ToonDayView> = {}): ToonDayView => ({
   start: TODAY,
   day: 1,
   autoPublish: true,
+  runsOver: false,
   comics: [comic()],
   ...over,
 })
@@ -52,7 +53,7 @@ describe('ToonPanel', () => {
     expect(within(box).getAllByRole('img')).toHaveLength(3)
     expect(screen.getByText('기다리는 중')).toBeTruthy()
     expect(screen.getByText(/It was the printer\./)).toBeTruthy()
-    expect(screen.getByText('"올려도 돼요"를 누른 만화만 올라가요.')).toBeTruthy()
+    expect(screen.getByText(/첫 일주일 만화는 저절로 올라가요\. 새로 만든 만화는/)).toBeTruthy()
   })
 
   it.each([
@@ -76,8 +77,36 @@ describe('ToonPanel', () => {
     const button = await screen.findByRole('button', { name: '올려도 돼요' })
     mockFetch.mockResolvedValueOnce(reply(null, false))
     fireEvent.click(button)
-    expect(await screen.findByText('저장하지 못했어요. 다시 눌러 주세요.')).toBeTruthy()
-    expect(screen.getByText('기다리는 중')).toBeTruthy()
+    // said inside the card he touched, also to a screen reader
+    const said = await screen.findByRole('alert')
+    expect(said.textContent).toBe('저장하지 못했어요. 다시 눌러 주세요.')
+    expect(said.closest('article')).toBe(screen.getByText('기다리는 중').closest('article'))
+    mockFetch.mockResolvedValueOnce(reply(day({ comics: [comic({ state: 'planned' })] })))
+    fireEvent.click(button)
+    expect(await screen.findByText('올릴 예정')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a failed reading of another day can be tried again', async () => {
+    mockFetch.mockResolvedValueOnce(reply(day()))
+    const props = { onDate: vi.fn(), onMakeNew: vi.fn(), making: false, date: TODAY }
+    const { rerender } = render(<ToonPanel refresh={0} {...props} />)
+    await screen.findByText('기다리는 중')
+    mockFetch.mockResolvedValueOnce(reply(null, false))
+    rerender(<ToonPanel refresh={1} {...props} />)
+    const again = await screen.findByRole('button', { name: '다시 읽기' })
+    mockFetch.mockResolvedValueOnce(reply(day({ comics: [comic({ state: 'planned' })] })))
+    fireEvent.click(again)
+    expect(await screen.findByText('올릴 예정')).toBeTruthy()
+    expect(screen.queryByText('만화를 불러오지 못했어요.')).toBeNull()
+  })
+
+  it('the picture for the Story can be looked at, too', async () => {
+    const story = `/api/social/toon/${TODAY}/ig-sky/story`
+    mockFetch.mockResolvedValue(reply(day({ comics: [comic({ story })] })))
+    show()
+    const link = await screen.findByRole('link', { name: '스토리 그림 보기' })
+    expect(link.getAttribute('href')).toBe(story)
   })
 
   it('a posted comic has no buttons any more, only the link and "not on Threads"', async () => {
@@ -106,7 +135,10 @@ describe('ToonPanel', () => {
     [{ start: null, day: null, comics: [] }, /SOCIAL_TOONS_START/],
     [{ start: '2099-01-04', day: null, comics: [] }, /1월 4일부터 나가요/],
     [{ autoPublish: false }, /자동 게시가 꺼져 있어서/],
-    [{ mode: 'auto' as const }, /저절로 올라가요/],
+    [{ mode: 'auto' as const }, /싫은 만화만 빼 주세요/],
+    [{ comics: [] }, /아직 없어요/],
+    [{ comics: [], runsOver: true }, /오늘 만화를 만들지 못했어요/],
+    [{ date: '2026-01-05', comics: [], runsOver: true }, /이 날은 만화가 없었어요/],
   ])('says how things stand: %j', async (over, text) => {
     mockFetch.mockResolvedValue(reply(day(over)))
     show()

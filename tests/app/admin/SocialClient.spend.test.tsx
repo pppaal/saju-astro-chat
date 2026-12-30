@@ -203,4 +203,20 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     expect(warn).toHaveTextContent('오늘 나갈 초안이 없는 플랫폼: Instagram')
     expect(screen.getByText(/나갈 초안 Threads 9 · IG 0/)).toBeInTheDocument()
   })
+
+  it('comics: names the ones that wait for a tap; an empty day has its own words', async () => {
+    const waiting = [
+      { on: 'instagram', title: 'Moon at the desk' },
+      { on: 'threads', title: 'The Ox waits' },
+    ]
+    const drafts = { total: 0, byAngle: { A: 0, B: 0 }, template: 0, starved: ['ig', 'threads'] }
+    serve(status({ toons: { mode: 'hold', day: 8, waiting }, drafts }), [])
+    render(<SocialClient />)
+    const line = await screen.findByTestId('status-toons-waiting')
+    expect(line).toHaveTextContent('기다리는 만화 2편')
+    expect(line).toHaveTextContent('인스타그램 "Moon at the desk", 쓰레드 "The Ox waits"')
+    const starved = screen.getByTestId('status-starved')
+    expect(starved).toHaveTextContent('오늘 만화가 없는 곳: Instagram, Threads')
+    expect(starved).toHaveTextContent('빈자리에 새 만화 만들기')
+  })
 })
