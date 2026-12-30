@@ -100,8 +100,8 @@ describe('parseCandidate', () => {
     ],
     [
       'a ground of its own',
-      panels(...Array(3).fill({ ...close({ who: 'ox', face: 'calm' }), ground: 'blue' })),
-      'unknown_ground:blue',
+      panels(...Array(3).fill({ ...close({ who: 'ox', face: 'calm' }), ground: 'purple' })),
+      'unknown_ground:purple',
     ],
     [
       'two panels',
@@ -156,6 +156,82 @@ describe('parseCandidate', () => {
     expect(problems(twelve(eleven))).toEqual(['missing:lines.pig'])
     expect(problems(twelve({ ...lines, pig: lines.dog }))).toEqual(['same_line_twice'])
     expect(problems(twelve({ ...lines, cat: lines.dog }))).toEqual(['unknown_who:thirteenth'])
+  })
+
+  describe('pictures that would come twice', () => {
+    const tiger = (face: string) => close({ who: 'tiger', face })
+    const cover = (who: string, face: string) => ({ ground: 'red', actors: [{ who, face }] })
+    const three = [tiger('angry'), tiger('shock'), close({ who: 'ox', face: 'calm' })]
+
+    it('takes a cover of its own, but not the first panel once more', () => {
+      const r = parse(strip({ panels: three, cover: cover('tiger', 'panic') }))
+      expect(r.ok && r.candidate.script).toMatchObject({ cover: cover('tiger', 'panic') })
+      expect(problems(parse(strip({ panels: three, cover: cover('tiger', 'angry') })))).toEqual([
+        'cover_shown_twice',
+      ])
+      expect(
+        problems(parse(strip({ panels: three, cover: { ground: 'red', actors: [] } })))
+      ).toEqual(['too_few:actors'])
+    })
+
+    it('refuses one face alone twice, and a swipe with nothing but letters', () => {
+      expect(problems(parse(panels(...three, tiger('shock'))))).toEqual(['same_face_twice'])
+      const clock = { scene: 'title', ground: 'black', big: '3 HOURS LATER' }
+      expect(problems(parse(panels(...three, clock)))).toEqual(['picture_without_a_picture'])
+    })
+
+    it('leaves one pair of hearts in the eyes and makes the others happy', () => {
+      const r = parse(
+        panels(
+          close({ who: 'pig', face: 'love' }),
+          close({ who: 'dog', face: 'love' }),
+          close({ who: 'ox', face: 'calm' })
+        )
+      )
+      const faces =
+        r.ok && r.candidate.script.format === 'strip'
+          ? r.candidate.script.panels.map((p) => (p.scene === 'close' ? p.actor.face : ''))
+          : r
+      expect(faces).toEqual(['love', 'happy', 'calm'])
+    })
+  })
+
+  it('reads the words on a thing and the stamp on a photo', () => {
+    const photo = (over: Record<string, unknown>) => ({
+      scene: 'stage',
+      ground: 'night',
+      actors: [
+        { who: 'tiger', face: 'shock', prop: 'thermostat', propText: '84' },
+        { who: 'rat', face: 'smug' },
+      ],
+      photo: '3:12 AM',
+      ...over,
+    })
+    const rest = [close({ who: 'ox', face: 'calm' }), close({ who: 'dog', face: 'cry' })]
+    const r = parse(panels(photo({}), ...rest))
+    expect(r.ok && r.candidate.script).toMatchObject({
+      panels: [{ photo: '3:12 AM', actors: [{ arms: 'hold', propText: '84' }, {}] }, {}, {}],
+    })
+    if (r.ok) {
+      expect(spokenLines(r.candidate.script)).toEqual(['3:12 AM', '84', 'Oh.', 'Oh.'])
+      expect(readAloud(r.candidate.script)).toContain(
+        'A photo, stamped "3:12 AM": The Tiger, shocked, with the thermostat that says "84"'
+      )
+    }
+    const talking = photo({ lines: [{ who: 'rat', text: 'Ha.' }] })
+    expect(problems(parse(panels(talking, ...rest)))).toEqual(['too_many:lines'])
+    const mug = close({ who: 'ox', face: 'calm', prop: 'mug', propText: 'BOSS' })
+    expect(problems(parse(panels(mug, ...rest)))).toEqual(['words_on_nothing'])
+  })
+
+  it('has one kind for all twelve', () => {
+    const raw = JSON.parse(exampleJson(4))
+    const kind = (k: unknown) => parseCandidate({ ...raw, kind: k }, 'animals', 'twelve')
+    const got = kind('search')
+    expect(got.ok && got.candidate.script).toMatchObject({ kind: 'search' })
+    expect(got.ok && readAloud(got.candidate.script)).toContain('types into a search bar')
+    expect(kind('say').ok && kind(undefined).ok).toBe(true)
+    expect(problems(kind('sung'))).toEqual(['unknown_kind:sung'])
   })
 
   it('takes a second line for the star of the twelve, but not the same words again', () => {

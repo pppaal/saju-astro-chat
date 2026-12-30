@@ -4,7 +4,7 @@
 // check and for the description that is read to people who cannot see the picture.
 
 import { TOON_ANIMALS } from '../types'
-import type { ToonActor, ToonLine, ToonPanel, ToonScript, ToonWho } from '../types'
+import type { ToonActor, ToonLine, ToonPanel, ToonScript, ToonTwelveKind, ToonWho } from '../types'
 import { TOON_BIBLE, capital } from './bible'
 import { MAJOR_CARDS } from './brief'
 
@@ -36,7 +36,7 @@ const PROP_WORDS: Record<NonNullable<ToonActor['prop']>, string> = {
   phone: 'a phone',
   mug: 'a mug',
   card: 'a card',
-  key: 'a key',
+  key: 'a bunch of keys',
   list: 'a list',
   clock: 'a clock',
   calendar: 'a calendar',
@@ -49,6 +49,11 @@ const PROP_WORDS: Record<NonNullable<ToonActor['prop']>, string> = {
   lantern: 'a lantern',
   box: 'a box',
   cake: 'a birthday cake',
+  sandwich: 'a sandwich',
+  note: 'a sheet of paper',
+  medal: 'a gold medal',
+  thermostat: 'the thermostat',
+  essay: 'a phone with one endless message',
 }
 const PLACE_WORDS: Partial<Record<NonNullable<ToonPanel['place']>, string>> = {
   bed: 'in bed',
@@ -56,7 +61,16 @@ const PLACE_WORDS: Partial<Record<NonNullable<ToonPanel['place']>, string>> = {
   kitchen: 'in the kitchen',
   office: 'at the office',
   street: 'in the street',
+  bus: 'on the bus',
+  door: 'at the front door',
   party: 'at a party',
+}
+
+const KIND_WORDS: Record<ToonTwelveKind, string> = {
+  say: 'Every animal says one line',
+  search: 'What each of them types into a search bar',
+  text: 'The message each of them sends',
+  note: 'A line about each of them',
 }
 
 const nameOf = (who: ToonWho): string => capital(TOON_BIBLE[who].name)
@@ -71,7 +85,11 @@ function actorWords(a: ToonActor): string {
           ? 'himself'
           : 'itself'
     ),
-    a.prop ? `with ${PROP_WORDS[a.prop]}` : a.arms ? (ARM_WORDS[a.arms] ?? '') : '',
+    a.prop
+      ? `with ${PROP_WORDS[a.prop]}${a.propText ? ` that says "${a.propText}"` : ''}`
+      : a.arms
+        ? (ARM_WORDS[a.arms] ?? '')
+        : '',
   ].filter(Boolean)
   return `${nameOf(a.who)}, ${more.join(', ')}`
 }
@@ -90,6 +108,10 @@ export function panelWords(p: ToonPanel): string {
   const place = p.place ? (PLACE_WORDS[p.place] ?? '') : ''
   switch (p.scene) {
     case 'stage':
+      if (p.photo)
+        return `A photo, stamped "${p.photo}": ${p.actors.map(actorWords).join('; ')}${
+          place ? `, ${place}` : ''
+        }.`
       return `${p.actors.map(actorWords).join('; ')}${place ? `, ${place}` : ''}.${
         p.sfx ? ` Sound: ${p.sfx}.` : ''
       }${andLines(p.lines)}`
@@ -119,7 +141,11 @@ export function panelWords(p: ToonPanel): string {
 
 /** The whole comic in words, one line per picture. */
 export function readAloud(script: ToonScript): string {
-  const head = `Huge words on the first picture: "${script.hook}"`
+  const cast =
+    script.format === 'strip' && script.cover
+      ? ` with ${script.cover.actors.map(actorWords).join('; ')}`
+      : ''
+  const head = `Huge words on the first picture: "${script.hook}"${cast}`
   switch (script.format) {
     case 'strip':
       return [head, ...script.panels.map((p, i) => `Picture ${i + 1}: ${panelWords(p)}`)].join('\n')
@@ -127,7 +153,7 @@ export function readAloud(script: ToonScript): string {
       return `${head}\nOne picture: ${panelWords(script.panel)}`
     case 'twelve':
       return [
-        `${head}\nOne picture, twelve small faces:`,
+        `${head}\nTwo pictures, six animals each. ${KIND_WORDS[script.kind ?? 'say']}:`,
         ...TOON_ANIMALS.map((a) => `${nameOf(a)}: "${script.lines[a].text}"`),
         ...(script.star && script.starLine
           ? [
@@ -152,10 +178,15 @@ export function readAloud(script: ToonScript): string {
 function panelTexts(p: ToonPanel): string[] {
   switch (p.scene) {
     case 'stage':
-      return [...(p.sfx ? [p.sfx] : []), ...p.lines.map((l) => l.text)]
+      return [
+        ...(p.sfx ? [p.sfx] : []),
+        ...(p.photo ? [p.photo] : []),
+        ...p.actors.flatMap((a) => (a.propText ? [a.propText] : [])),
+        ...p.lines.map((l) => l.text),
+      ]
     case 'close':
     case 'card':
-      return p.lines.map((l) => l.text)
+      return [...(p.actor?.propText ? [p.actor.propText] : []), ...p.lines.map((l) => l.text)]
     case 'chat':
       return [p.title, ...p.messages.map((m) => m.text)]
     case 'split':

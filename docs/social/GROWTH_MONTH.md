@@ -967,7 +967,7 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
 
 ## 19. Automatic comics (switch `SOCIAL_TOONS`)
 
-Three short comics a day, one per series: Jess and her tarot cards, the twelve animals of the Chinese
+Three short comics a day, one per series: Jess and her tarot cards, the twelve animals of the Korean
 zodiac in one house, the planets and their victim Max. The words are written by the social writer; every picture is
 drawn by our own code from the script, so there is no image model and no picture is stored.
 
@@ -1011,6 +1011,18 @@ once. Otherwise the place stays empty; nothing half finished is stored or posted
 morning an empty place raises the usual alarm (§6: error log and HTTP 500): `no_drafts`,
 `platform_starved:ig|threads` or `toon_missing:instagram:sky`. No alarm when social AI was switched off on
 purpose. The writer's calls run through the same ledger and caps as before (kinds `draft`, `judge`, `safety`).
+
+What the writer is held to by code (`writer/validate.ts`, `writer/repeats.ts`), besides the text rules:
+
+- every picture shows somebody or something; a picture with nothing but words is refused
+- the first picture does not come again inside the comic, and not on another comic for some days
+- one face alone is not shown twice, and hearts for eyes come once a comic
+- themes, props and faces that the last comics of all three series used up are named to the writer as worn out
+  (`writer/worn.ts`)
+
+What a stranger needs is in the picture: every person but Jess and Max wears a name on a strip of tape at the
+first showing (`stage/names.ts`), the animals with their birth years. The last picture says only
+`destinypal.com`; the longer address is in the caption.
 
 The pictures are served by `GET /api/social/toon/<date>/<draft id>/<number>` (JPEG, cached for a day,
 random id, only comics, 404 for everything else; `/story` gives the first picture on a 9:16 sheet for the

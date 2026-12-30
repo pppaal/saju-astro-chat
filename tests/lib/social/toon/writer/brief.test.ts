@@ -119,7 +119,7 @@ describe('facts of the day', () => {
 })
 
 describe('kinds of comics', () => {
-  it('about half of all comics are strips; twelve only for animals, pick only for tarot', () => {
+  it('more than half of all comics are strips; twelve only for animals, pick only for tarot', () => {
     const count: Record<string, number> = {}
     for (const d of days('2027-01-01', 240)) {
       for (const s of TOON_SERIES) {
@@ -131,8 +131,8 @@ describe('kinds of comics', () => {
     }
     const share = count.strip / (240 * 3)
     expect(share).toBeGreaterThan(0.42)
-    expect(share).toBeLessThan(0.58)
-    expect(count.twelve).toBeGreaterThan(60)
+    expect(share).toBeLessThan(0.62)
+    expect(count.twelve).toBeGreaterThan(50)
     expect(count.pick).toBeGreaterThan(40)
   })
   it('never the same kind in all three series on one day', () => {

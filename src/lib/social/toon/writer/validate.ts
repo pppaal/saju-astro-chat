@@ -13,12 +13,14 @@ import {
   TOON_LIMITS,
   TOON_PLACES,
   TOON_PROPS,
+  TOON_TWELVE_KINDS,
   TOON_WHO,
 } from '../types'
 import type {
   ToonActor,
   ToonAnimal,
   ToonArms,
+  ToonCover,
   ToonFace,
   ToonFormat,
   ToonGround,
@@ -39,6 +41,8 @@ import { NOT_ON_SOLEMN_DAYS, quietDay } from './brief'
 import { FACT_MAX, THREADS_MAX } from './prompt'
 import { spokenLines } from './readAloud'
 import { textHits, zodiacMistakes } from './textRules'
+import { WRITABLE } from './writable'
+import { actorsIn, coverKey, faceKey, panelsOf } from './worn'
 
 const L = TOON_LIMITS
 const VOICES: readonly ToonVoice[] = ['say', 'shout', 'think', 'whisper']
@@ -73,9 +77,13 @@ const ALIASES: Readonly<Record<string, string>> = {
   cup: 'mug',
   lamp: 'lantern',
   clipboard: 'list',
-  paper: 'list',
-  letter: 'list',
+  paper: 'note',
+  letter: 'note',
+  ticket: 'note',
+  sign: 'note',
+  keys: 'key',
   birthday_cake: 'cake',
+  front_door: 'door',
   sofa: 'couch',
   none: 'plain',
 }
@@ -159,6 +167,8 @@ function actor(v: unknown): ToonActor {
   if (!prop && arms === 'hold') arms = undefined
   if (arms) out.arms = arms
   if (prop) out.prop = prop
+  const written = optionalText(r.propText, L.propText, 'prop_text')
+  if (written) out.propText = prop && WRITABLE.includes(prop) ? written : fail('words_on_nothing')
   const look = optionalName(r.look, LOOKS, 'look')
   if (look) out.look = look
   return out
@@ -194,16 +204,18 @@ function panel(v: unknown): ToonPanel {
       const actors = items(r.actors, L.stageActors.min, L.stageActors.max, 'actors').map(actor)
       if (new Set(actors.map((a) => a.who)).size !== actors.length) fail('twice_in_one_panel')
       const sfx = optionalText(r.sfx, L.sfx, 'sfx')
+      const photo = optionalText(r.photo, L.photo, 'photo')
       return {
         scene,
         ...base,
         actors,
         lines: lines(
           r.lines,
-          L.panelLines,
+          photo ? 0 : L.panelLines,
           actors.map((a) => a.who)
         ),
-        ...(sfx ? { sfx } : {}),
+        ...(sfx && !photo ? { sfx } : {}),
+        ...(photo ? { photo } : {}),
       }
     }
     case 'close': {
@@ -286,6 +298,14 @@ function twelveLines(v: unknown): ToonTwelve['lines'] {
   return out
 }
 
+function cover(v: unknown): ToonCover | undefined {
+  if (v === undefined || v === null) return undefined
+  const r = record(v, 'cover')
+  const actors = items(r.actors, 1, 2, 'actors').map(actor)
+  if (new Set(actors.map((a) => a.who)).size !== actors.length) fail('twice_in_one_panel')
+  return { ground: name<ToonGround>(r.ground, TOON_GROUNDS, 'ground'), actors }
+}
+
 function script(r: Raw, series: ToonSeries, format: ToonFormat): ToonScript {
   if (r.format !== undefined && name(r.format, [format], 'format') !== format) fail('wrong_format')
   const base = {
@@ -294,23 +314,28 @@ function script(r: Raw, series: ToonSeries, format: ToonFormat): ToonScript {
     hook: text(r.hook, L.hook, 'hook'),
   }
   switch (format) {
-    case 'strip':
+    case 'strip': {
+      const front = cover(r.cover)
       return {
         ...base,
         format,
+        ...(front ? { cover: front } : {}),
         panels: items(r.panels, L.stripPanels.min, L.stripPanels.max, 'panels').map(panel),
       }
+    }
     case 'spot':
       return { ...base, format, panel: panel(r.panel) }
     case 'twelve': {
       const star = optionalName<ToonAnimal>(r.star, TOON_ANIMALS, 'who')
       const said = twelveLines(r.lines)
+      const kind = optionalName(r.kind, TOON_TWELVE_KINDS, 'kind')
       const line = star ? optionalText(r.starLine, L.line, 'star_line') : undefined
       const face = star ? optionalName<ToonFace>(r.starFace, TOON_FACES, 'face') : undefined
       return {
         ...base,
         format,
         lines: said,
+        ...(kind && kind !== 'say' ? { kind } : {}),
         ...(star ? { star } : {}),
         // the same words once more are no second joke: the stage repeats them by itself
         ...(star && line && line.toLowerCase() !== said[star].text.toLowerCase()
@@ -332,6 +357,61 @@ function script(r: Raw, series: ToonSeries, format: ToonFormat): ToonScript {
       return { ...base, format, question: text(r.question, L.pickQuestion, 'question'), cards }
     }
   }
+}
+
+/** Drawings that would come twice, and pictures with nothing to see. */
+function copies(s: ToonScript): string[] {
+  if (s.format !== 'strip') return []
+  const out: string[] = []
+  // a swipe for a clock is a wasted swipe
+  if (s.panels.some((p) => p.scene === 'title' && !p.actor)) out.push('picture_without_a_picture')
+  if (s.cover && coverKey(s) === faceKey(actorsIn(s.panels[0]))) out.push('cover_shown_twice')
+  // one face, alone, twice in one comic: the reader thinks the swipe did not work
+  const alone = s.panels
+    .filter((p) => !(p.scene === 'stage' && p.photo))
+    .map(actorsIn)
+    .filter((a) => a.length === 1 && !a[0].prop)
+    .map(faceKey)
+  if (new Set(alone).size !== alone.length) out.push('same_face_twice')
+  return out
+}
+
+/** Hearts in the eyes only once: the second pair is only happy. A slip of the pen, not a reason to refuse. */
+function fewerHearts(s: ToonScript): ToonScript {
+  let hearts = 0
+  const calm = <T extends ToonActor>(a: T): T =>
+    a.face === 'love' && hearts++ > 0 ? { ...a, face: 'happy' } : a
+  const inPanel = (p: ToonPanel): ToonPanel => {
+    switch (p.scene) {
+      case 'stage':
+        return { ...p, actors: p.actors.map(calm) }
+      case 'close':
+        return { ...p, actor: calm(p.actor) }
+      case 'split':
+        return {
+          ...p,
+          halves: [
+            { ...p.halves[0], actor: calm(p.halves[0].actor) },
+            { ...p.halves[1], actor: calm(p.halves[1].actor) },
+          ],
+        }
+      case 'card':
+      case 'title':
+        return p.actor ? { ...p, actor: calm(p.actor) } : p
+      case 'chat':
+        return p
+    }
+  }
+  if (s.format === 'strip') {
+    // the story keeps its hearts, the cover gives them up
+    const panels = s.panels.map(inPanel)
+    return {
+      ...s,
+      ...(s.cover ? { cover: { ...s.cover, actors: s.cover.actors.map(calm) } } : {}),
+      panels,
+    }
+  }
+  return s.format === 'spot' ? { ...s, panel: inPanel(s.panel) } : s
 }
 
 const wordCount = (s: string): number => s.split(/\s+/).filter(Boolean).length
@@ -356,10 +436,11 @@ export function scriptProblems(s: ToonScript, opts: { date?: string } = {}): str
   if (solemn && s.format !== 'twelve' && cast.some((w) => NOT_ON_SOLEMN_DAYS.has(w))) {
     out.add('not_on_a_solemn_day')
   }
-  const panels = s.format === 'strip' ? s.panels : s.format === 'spot' ? [s.panel] : []
+  const panels = panelsOf(s)
   if (panels.some((p) => panelWordCount(p) > PANEL_WORDS_MAX && p.scene !== 'chat')) {
     out.add('too_many_words')
   }
+  for (const p of copies(s)) out.add(p)
   const drawn = [s.hook, ...spokenLines(s)]
   if (s.format !== 'pick' && spokenLines(s).length === 0) out.add('nobody_speaks')
   if (/\.\.\.$|[,;:]$/.test(s.hook)) out.add('hook_unfinished')
@@ -398,7 +479,7 @@ export function parseCandidate(
   const hook = isRaw(raw) && typeof raw.hook === 'string' ? tidy(raw.hook).slice(0, 60) : undefined
   try {
     const r = record(raw, 'script')
-    const s = script(r, series, format)
+    const s = fewerHearts(script(r, series, format))
     const candidate: ToonCandidate = {
       script: s,
       fact: text(r.fact, FACT_MAX, 'fact'),

@@ -1,7 +1,7 @@
 // src/lib/social/toon/writer/repeats.ts
 //
 // Is this comic one we have shown already? Compared are the words: hook, name, last line, all words
-// together, and the texts under the picture. The six examples of the instruction count as shown, so the
+// together, and the texts under the picture. The examples of the instruction count as shown, so the
 // writer cannot hand them back.
 
 import { SIMILARITY_THRESHOLD, contentTokens } from '../../repeatGuard'
@@ -10,6 +10,7 @@ import { factOf } from './captions'
 import { TOON_EXAMPLES } from './examples'
 import type { ToonPost } from './index'
 import { spokenLines } from './readAloud'
+import { LATELY, coverKey } from './worn'
 
 export interface ShownComic {
   script: ToonScript
@@ -63,5 +64,11 @@ export const shownOf = (p: ToonPost): ShownComic => ({
 /** Likenesses with anything shown lately and with the examples. */
 export function repeatProblems(c: ShownComic, recent: readonly ToonPost[]): string[] {
   const shown = [...recent.map(shownOf), ...TOON_EXAMPLES]
-  return [...new Set(shown.flatMap((s) => sameAs(c, s)))]
+  const out = shown.flatMap((s) => sameAs(c, s))
+  // the same face under another hook: in the feed it is the same post again
+  const cover = c.script.format === 'strip' ? coverKey(c.script) : null
+  if (cover && recent.slice(0, LATELY).some((p) => coverKey(p.script) === cover)) {
+    out.push('same_cover')
+  }
+  return [...new Set(out)]
 }

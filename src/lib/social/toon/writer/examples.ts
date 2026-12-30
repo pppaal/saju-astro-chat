@@ -15,12 +15,13 @@ export interface ToonExample {
 
 export const TOON_EXAMPLES: readonly ToonExample[] = [
   {
-    why: 'A scream, manners, a long worry, a silence, two short lines. The card keeps its true meaning (change) and the change is a password.',
+    why: 'The cover shows the one everybody fears, and he waves. Then a scream, manners, a long worry, a silence, two short lines. The card keeps its true meaning (change), and the change is a password that we can read on his list.',
     script: {
       format: 'strip',
       series: 'tarot',
       title: 'Death has one small thing',
       hook: 'I DREW DEATH',
+      cover: { ground: 'night', actors: [{ who: 'death', face: 'happy', arms: 'wave' }] },
       panels: [
         {
           scene: 'card',
@@ -58,17 +59,20 @@ export const TOON_EXAMPLES: readonly ToonExample[] = [
           scene: 'stage',
           ground: 'sand',
           actors: [
-            { who: 'death', face: 'deadpan', arms: 'hold', prop: 'list' },
+            {
+              who: 'death',
+              face: 'calm',
+              arms: 'hold',
+              prop: 'note',
+              propText: '1234',
+            },
             { who: 'jess', face: 'dead_inside' },
           ],
-          lines: [
-            { who: 'death', text: 'Your password.' },
-            { who: 'death', text: "It's 'password1'." },
-          ],
+          lines: [{ who: 'death', text: 'Your password.' }],
         },
       ],
     },
-    fact: "True thing: the Death card almost never means death. It means something is over. 'password1' has been over since 2014.",
+    fact: "True thing: the Death card almost never means death. It means something is over. '1234' has been over since 2014.",
     threads:
       'drew the death card, screamed, said sorry. he was very polite about it. he would like to talk about my password.',
   },
@@ -79,6 +83,7 @@ export const TOON_EXAMPLES: readonly ToonExample[] = [
       series: 'animals',
       title: 'The Goat sends a message',
       hook: 'WE NEED TO TALK',
+      cover: { ground: 'red', actors: [{ who: 'goat', face: 'calm' }] },
       panels: [
         {
           scene: 'chat',
@@ -113,10 +118,9 @@ export const TOON_EXAMPLES: readonly ToonExample[] = [
             { who: 'monkey', text: 'Knows about which one?' },
           ],
         },
-        { scene: 'title', ground: 'black', big: '2 HOURS LATER', sub: '11 confessions' },
         {
           scene: 'chat',
-          ground: 'sand',
+          ground: 'blue',
           title: 'HOUSE (12)',
           me: 'goat',
           messages: [
@@ -192,12 +196,13 @@ export const TOON_EXAMPLES: readonly ToonExample[] = [
     threads: '"no worries if not" is the loudest sentence in the english language.',
   },
   {
-    why: 'Twelve tiny scenes. Each line can only belong to this one animal, and every line sounds different.',
+    why: 'Twelve text messages, one voice for all. Each line can only belong to this one animal, and every line sounds different.',
     script: {
       format: 'twelve',
       series: 'animals',
       title: 'How your animal says sorry',
       hook: 'HOW YOUR ANIMAL SAYS SORRY',
+      kind: 'text',
       star: 'dragon',
       starLine: 'I forgive you for noticing.',
       starFace: 'calm',
@@ -226,8 +231,8 @@ export const TOON_EXAMPLES: readonly ToonExample[] = [
       format: 'pick',
       series: 'tarot',
       title: 'Why are you still awake',
-      hook: 'PICK ONE. NOT THAT ONE.',
-      question: 'WHY ARE YOU STILL AWAKE?',
+      hook: 'WHY ARE YOU STILL AWAKE?',
+      question: 'PICK ONE. NOT THAT ONE.',
       cards: [
         {
           card: 9,
@@ -249,5 +254,64 @@ export const TOON_EXAMPLES: readonly ToonExample[] = [
     fact: 'The Moon card is about things that look bigger at night. That sentence from 2016, for example.',
     threads:
       'it is 1 am and your brain would like to discuss something you said to a coworker in 2016.',
+  },
+  {
+    why: 'Three panels and out. We read the box and the page number, so the time that passes needs no picture of its own. The question at the end is the whole joke, and he does not see a problem.',
+    script: {
+      format: 'strip',
+      series: 'sky',
+      title: 'Some assembly',
+      hook: "WE DON'T NEED THE MANUAL",
+      cover: {
+        ground: 'yellow',
+        actors: [
+          { who: 'mars', face: 'smug' },
+          { who: 'max', face: 'worried' },
+        ],
+      },
+      panels: [
+        {
+          scene: 'stage',
+          ground: 'green',
+          place: 'door',
+          actors: [{ who: 'mars', face: 'grin', arms: 'hold', prop: 'box', propText: 'SHELF' }],
+          lines: [{ who: 'mars', text: 'Ten minutes!', voice: 'shout' }],
+        },
+        {
+          scene: 'stage',
+          ground: 'cream',
+          actors: [
+            {
+              who: 'max',
+              face: 'suspicious',
+              arms: 'hold',
+              prop: 'note',
+              propText: 'PAGE 1 OF 64',
+            },
+            { who: 'mars', face: 'angry', arms: 'crossed' },
+          ],
+          lines: [
+            { who: 'max', text: 'It says two people.' },
+            { who: 'mars', text: "I'm two people." },
+          ],
+        },
+        {
+          scene: 'stage',
+          ground: 'blue',
+          actors: [
+            { who: 'mars', face: 'happy' },
+            { who: 'max', face: 'dead_inside' },
+          ],
+          lines: [
+            { who: 'box', text: 'Five hours later' },
+            { who: 'mars', text: 'Done!' },
+            { who: 'max', text: 'Why does the shelf have a door?' },
+          ],
+        },
+      ],
+    },
+    fact: 'There were eleven screws left over. Mars says those are the spares.',
+    threads:
+      'it came with a tiny wrench, four extra screws and the end of a conversation we will not have again.',
   },
 ]

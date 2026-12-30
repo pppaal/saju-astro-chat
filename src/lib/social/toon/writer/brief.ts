@@ -639,8 +639,8 @@ export function toonBrief(date: string, series: ToonSeries): string {
 /** About half strips. The offsets keep the three series from showing the same kind on the same day. */
 const FORMAT_CYCLE: Record<ToonSeries, readonly ToonFormat[]> = {
   tarot: ['strip', 'spot', 'strip', 'pick', 'strip', 'pick', 'strip', 'spot'],
-  animals: ['twelve', 'strip', 'spot', 'strip', 'twelve', 'strip', 'twelve', 'strip'],
-  sky: ['strip', 'spot'],
+  animals: ['spot', 'strip', 'twelve', 'strip', 'spot', 'strip', 'twelve', 'strip'],
+  sky: ['strip', 'strip', 'strip', 'spot'],
 }
 
 /** The kind of comic of a day. */

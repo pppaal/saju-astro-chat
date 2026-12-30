@@ -256,7 +256,7 @@ export const JOKE_ENGINES: readonly string[] = [
   'CONFESSIONS: people admit things that nobody knew yet.',
   'THE WRONG EXPERT: the worst possible person for the job is very sure about it.',
   'THE POLITE MONSTER: the scary one has the best manners in the room.',
-  'LATER: big letters, "3 HOURS LATER". Everything is different, or nothing at all.',
+  'LATER: a small box says "Three hours later". Everything is different, or nothing at all.',
   'THE QUIET ONE KNOWS: the person who said nothing says the last line.',
   'GOOD ADVICE, WRONG REASON: the advice is right, the motive is selfish.',
   'PHYSICIAN, HEAL THYSELF: they do the exact thing they have just forbidden.',

@@ -21,7 +21,12 @@ export const strip = (over: Record<string, unknown> = {}): Record<string, unknow
       ],
       lines: [{ who: 'rabbit', text: 'I looked at it. Once.' }],
     },
-    { scene: 'title', ground: 'black', big: '3 HOURS LATER' },
+    {
+      scene: 'title',
+      ground: 'black',
+      big: 'EVERYBODY OUT!',
+      actor: { who: 'tiger', face: 'panic' },
+    },
     {
       scene: 'close',
       ground: 'pink',

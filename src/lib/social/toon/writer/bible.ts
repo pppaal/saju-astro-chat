@@ -128,7 +128,7 @@ export const TOON_BIBLE: Record<ToonWho, ToonPersona> = {
   rat: {
     name: 'the Rat',
     they: 'she',
-    look: 'a small rat with huge ears and a striped shirt',
+    look: 'a small rat with huge ears and a black striped shirt',
     voice: 'quick, whispering, always a step ahead',
     wants: 'a good deal, and to have known first',
     joke: 'knew it yesterday; saves every coupon, box and bag',
@@ -208,7 +208,7 @@ export const TOON_BIBLE: Record<ToonWho, ToonPersona> = {
   monkey: {
     name: 'the Monkey',
     they: 'he',
-    look: 'a grinning monkey, already up to something',
+    look: 'a sand-colored monkey with big round ears and a paper-white face, already up to something',
     voice: 'quick, pleased with himself',
     wants: 'to see your face when you find out',
     joke: 'pranks that hit himself; sends it to the wrong chat',
@@ -289,7 +289,7 @@ export const TOON_BIBLE: Record<ToonWho, ToonPersona> = {
   mars: {
     name: 'Mars',
     they: 'he',
-    look: 'a red planet with a headband and thick eyebrows',
+    look: 'a red planet with a headband, thick eyebrows and a gym top',
     voice: 'gym voice, every sentence is a set',
     wants: 'somebody to disagree',
     joke: 'starts arguments with doors, menus and yoga; is sweet when he wins',
@@ -299,7 +299,7 @@ export const TOON_BIBLE: Record<ToonWho, ToonPersona> = {
   jupiter: {
     name: 'Jupiter',
     they: 'he',
-    look: 'a huge striped planet with open arms',
+    look: 'a huge striped planet with a red storm on the forehead, a mustache, a bow tie and a plaid jacket',
     voice: 'the generous uncle, always one plan more',
     wants: 'everybody at the same table',
     joke: 'says yes to everything, for you too',
@@ -354,10 +354,10 @@ export const SERIES_FRAMES: Record<ToonSeries, SeriesFrame> = {
     idea: 'The people on the tarot cards talk back, like tired friends, to a woman who asks them the same thing every night.',
     page: () => 'destinypal.com/tarot/daily',
     siteLines: () => [
-      'One card a day, free: {page}',
+      'One card a day: {page}',
       'Your card is waiting. It has time: {page}',
       'One card. ONE. {page}',
-      'Free card of the day, no sign-up: {page}',
+      'The card of the day lives here: {page}',
     ],
   },
   animals: {
@@ -368,15 +368,15 @@ export const SERIES_FRAMES: Record<ToonSeries, SeriesFrame> = {
       date <= GOAT_PAGE_UNTIL
         ? [
             'Your birth year lives here too: {page}',
-            'What the Goat has planned, free: {page}',
-            'The year of the Goat, free: {page}',
-            'Free, and the Ox has checked it: {page}',
+            'What the Goat has planned: {page}',
+            'More about the year of the Goat: {page}',
+            'The Ox has checked this page twice: {page}',
           ]
         : [
-            'Your own month, free: {page}',
-            'What kind of day is it for you? Free: {page}',
-            'The Ox put your days in a list. Free: {page}',
-            'Free, and the Ox has checked it: {page}',
+            'Your own month: {page}',
+            'What kind of day is it for you? {page}',
+            'The Ox put your days in a list: {page}',
+            'The Ox has checked this page twice: {page}',
           ],
   },
   sky: {
@@ -384,9 +384,9 @@ export const SERIES_FRAMES: Record<ToonSeries, SeriesFrame> = {
     idea: 'The planets are colleagues with bad habits. Mercury is blamed for everything by a human called Max.',
     page: () => 'destinypal.com/compatibility/free',
     siteLines: () => [
-      'Two charts, one free look: {page}',
-      'Free chart check for two: {page}',
-      'You and that one person, free: {page}',
+      'Two people, two charts: {page}',
+      'Bring two birthdays: {page}',
+      'You and that one person: {page}',
       'Mercury approves this link: {page}',
     ],
   },
@@ -403,6 +403,7 @@ export function castOf(script: ToonScript): ToonWho[] {
     for (const c of script.cards) seen.add(c.actor.who)
     return [...seen]
   }
+  if (script.format === 'strip') for (const a of script.cover?.actors ?? []) seen.add(a.who)
   for (const p of script.format === 'strip' ? script.panels : [script.panel]) {
     if (p.scene === 'stage') for (const a of p.actors) seen.add(a.who)
     else if (p.scene === 'split') for (const h of p.halves) seen.add(h.actor.who)
