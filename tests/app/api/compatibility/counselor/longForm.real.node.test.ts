@@ -137,7 +137,7 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
       for (const row of ['saju months', 'Zi Wei months'])
         expect(sent.userPrompt, `${name} ${row}`).toContain(`\n${name} ${row}: `)
     expect(sent.userPrompt).toMatch(
-      /\n- How each of them treats a partner: Zi Wei Leo Spouse Palace/
+      /\n- Marriage: [^\n]*Zi Wei Leo Spouse Palace: [^\n]*June Spouse Palace: /
     )
     expect(sent.userPrompt.trimEnd().endsWith('Should we get married next year?')).toBe(true)
     expect(whole(sent)).not.toMatch(/[가-힣]|\{[AB]\}/)

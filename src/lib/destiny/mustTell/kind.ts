@@ -266,6 +266,12 @@ const DECIDES =
 const HOW_TO = /어떻|어떡|왜|뭘|뭐|무엇|\b(?:what|how|why)\b/i
 /** 한 달 앞뒤의 일 — 묻게 된 사정일 뿐, 며칠 안의 일이 아니다. */
 const MONTH_AWAY = /(?:이번|다음|지난|저번)\s*달|한\s*달|\b(?:this|next|last|a)\s+month\b/gi
+const MONTH_PAST = /(?:지난|저번)\s*달|한\s*달\s*전|\blast\s+month\b|\ba\s+month\s+ago\b/gi
+/** 시험이나 면접의 결과를 묻나 — 그 시험이 있는 달이나 요 두세 달이 답이다. */
+const RESULT =
+  /합격|붙[을었]|결과|[될되]까요?\s*[?.!]*$|\b(?:pass|results?|get\s+(?:it|in|the\s+(?:job|offer|part))|do\s+(?:well|ok|okay|good))\b/i
+const TEST =
+  /시험|면접|고시|수능|오디션|입시|\b(?:exams?|tests?|interview\w*|finals|auditions?|midterms?)\b/i
 /** 손님이 찾아오는 일을 여나 — 긴 메모만 읽는다. */
 const SHOP = re(
   `${START}(?:가게|[카까]페|식당|매장|점포|장사|공방|학원|미용실|쇼핑몰)|창업|개업`,
@@ -632,6 +638,8 @@ const yearsIn = ({ from, through }: DayRange): number[] => {
 const withoutTimes = (text: string): string =>
   YEARS_FROM_LAST.reduce((rest, [words]) => rest.replace(words, ' '), withoutLimit(text))
 
+/** '다음 달에 시험이 있어요. 붙을까요?' — 앞 문장의 시험이 어떻게 될지 묻나. */
+const ofTest = (asking: string, story: string): boolean => TEST.test(story) && RESULT.test(asking)
 /** 긴 메모: 묻는 마디가 언제인지 묻나 — '며칠 전에 엄마랑 싸웠어요' 는 때를 묻지 않는다. */
 const whenAsked = (asking: string): boolean =>
   asksWhen(asking.replace(DAYS_AGO, ' ')) || MORE_WHEN.test(asking)
@@ -642,7 +650,9 @@ const whenAsked = (asking: string): boolean =>
 export function textOfTimes(text: string): string {
   const { asking, story } = askedIn(trim(text))
   const beside = !!story && whenAsked(asking) && namesTopic(asking) && !MEANS_TO.test(story)
-  return beside ? `${story.replace(MONTH_AWAY, ' ')}\n${asking}` : text
+  if (beside) return `${story.replace(MONTH_AWAY, ' ')}\n${asking}`
+  // '3월에 시험이에요. 붙을까요?' 는 그 3월을 묻는다 — 물음표가 있으면 앞 문장의 달은 사정으로 읽힌다.
+  return ofTest(asking, story) ? text.replace(/[?？]/g, '.') : text
 }
 
 /** 질문 하나의 종류. */
@@ -755,7 +765,8 @@ function askOf(text: string, thread: Thread, opts: AskOptions): Asked | null {
   const ahead = LIFE_TOGETHER.test(asking) || (AHEAD.test(asking) && EASIER.test(asking))
   const decides = DECIDES.test(asking) && !HOW_TO.test(asking)
   const cause = when || ahead || !(bare || quarrel || alike) ? '' : story
-  const since = alike || decides ? cause.replace(MONTH_AWAY, ' ') : cause
+  const passing = ofTest(asking, story) ? null : decides ? MONTH_AWAY : alike ? MONTH_PAST : null
+  const since = passing ? cause.replace(passing, ' ') : cause
   const near = nearWords.test(asking) || !!time.near || (!quarrel && nearWords.test(since))
   const step =
     !!long && (SMALL_STEP.test(asking) || (bare && MEANS_TO.test(story) && SMALL_STEP.test(story)))

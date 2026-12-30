@@ -3,7 +3,7 @@
  * 같은 바람을 다른 낱말로 물어도 같은 주제이고, 때를 고르지 않는 일(아이, 몸, 헤어짐)은 어떻게 말해도 고르지 않는다.
  */
 import { describe, expect, it } from 'vitest'
-import { readAsks, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { readAsks, type TellAsk, textOfTimes } from '@/lib/destiny/mustTell/kind'
 
 const solo = { pair: false, birthYear: 1990, today: '2026-12-25', long: true }
 const pair = { ...solo, pair: true, ages: { self: 1990, partner: 1992 } }
@@ -760,6 +760,21 @@ describe('상대가 달라졌어도 다른 것을 물으면 그것이 답이다'
   ] as const)('사람이 달라진 것이 아니다: %s: %s → %s', (people, question, kind) =>
     expect(sorted(people, question)).toBe(kind)
   )
+})
+
+describe('앞 문장에 말한 시험의 때가 곧 묻는 때다', () => {
+  it.each([
+    ['I have an exam next month. Will I pass?', 'study no times now'],
+    ['Will I pass my exam next month?', 'study no times now'],
+    ['지난달에 이직했어요. 잘 다닐 수 있을까요?', 'work now'],
+    ['My lease ends next month. When should I move?', 'moving when place'],
+  ])('%s → %s', (question, kind) => expect(sorted('1', question)).toBe(kind))
+  it.each([
+    ['3월에 시험이에요. 붙을까요?', '3월에 시험이에요. 붙을까요.'],
+    ['I have an exam in March. Will I pass?', 'I have an exam in March. Will I pass.'],
+    // 시험이 아닌 사정의 달은 묻는 때가 아니다.
+    ['3월에 군대에 가요. 기다릴 수 있을까요?', '3월에 군대에 가요. 기다릴 수 있을까요?'],
+  ])('달을 읽을 글: %s', (question, read) => expect(textOfTimes(question)).toBe(read))
 })
 
 describe('사정과 묻는 것이 다르면 묻는 것이 이긴다', () => {
