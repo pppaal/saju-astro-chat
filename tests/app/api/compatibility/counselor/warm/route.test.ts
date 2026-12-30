@@ -9,7 +9,9 @@ import { NextRequest } from 'next/server'
 const h = vi.hoisted(() => ({ context: vi.fn(), sheet: vi.fn() }))
 // Sign-in, the other-site check and the limit are the shared door (tests/lib/api).
 vi.mock('@/lib/api/middleware', () => ({
-  initializeApiContext: h.context,
+  withApiMiddleware:
+    (handler: (req: Request) => Promise<Response>, options: object) => async (req: Request) =>
+      (await h.context(req, options)).error ?? handler(req),
   createAuthenticatedGuard: (options: object) => options,
 }))
 vi.mock('@/lib/compatibility/coupleSheetStore', () => ({ ensureCoupleSheet: h.sheet }))
@@ -56,7 +58,11 @@ describe('/api/compatibility/counselor/warm', () => {
     h.context.mockResolvedValueOnce({ error: new Response(null, { status: 401 }) })
     expect((await post(BODY)).status).toBe(401)
     expect(h.sheet).not.toHaveBeenCalled()
-    expect(h.context.mock.calls[0][1]).toMatchObject({ limit: 12, requireCredits: false })
+    expect(h.context.mock.calls[0][1]).toMatchObject({
+      limit: 12,
+      requireCredits: false,
+      maxBodyBytes: 64 * 1024,
+    })
   })
 
   it.each([

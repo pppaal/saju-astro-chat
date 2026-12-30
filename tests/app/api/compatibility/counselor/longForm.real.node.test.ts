@@ -30,6 +30,7 @@ vi.mock('@/lib/llm/claudeSSE', () => ({ streamClaudeAsSSE: h.stream }))
 vi.mock('@/lib/api/middleware', () => ({
   initializeApiContext: async () => ({ context: { userId: 'user-1', locale: 'en' } }),
   createAuthenticatedGuard: () => ({}),
+  withApiMiddleware: (handler: (req: Request) => unknown) => handler,
 }))
 vi.mock('@/lib/cache/redis-cache', async (original) => ({
   ...(await original<typeof import('@/lib/cache/redis-cache')>()),
