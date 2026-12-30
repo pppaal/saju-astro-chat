@@ -140,7 +140,8 @@ const pizza = (): string =>
   dot(2, -26, 10, RED)
 
 const laptop = (): string =>
-  shape(roundRect(-104, -94, 208, 136, 12), GREEN, 8) +
+  // pink: nobody wears a plain pink front, so the lid never melts into a sweater
+  shape(roundRect(-104, -94, 208, 136, 12), PINK, 8) +
   star(0, -26, 28) +
   shape('M-122 40L122 40L114 62L-114 62Z', SAND, 7)
 
@@ -209,6 +210,33 @@ const box = (): string =>
   fill('M-14 -52L14 -52L14 -8L6 -14L0 -8L-6 -14L-14 -8Z', RED) +
   line('M46 26L46 46M36 34L46 24L56 34', INK, 6)
 
+const cake = (): string =>
+  [-52, 0, 52]
+    .map(
+      (x) =>
+        bar(`M${x} -84L${x} -116`, INK, 19) +
+        bar(`M${x} -84L${x} -116`, x ? RED : WHITE, 8) +
+        shape(
+          `M${x} -156C${x + 14} -140 ${x + 13} -124 ${x} -122C${x - 13} -124 ${x - 14} -140 ${x} -156Z`,
+          SAND,
+          5
+        )
+    )
+    .join('') +
+  shape(roundRect(-96, -78, 192, 122, 12), WHITE, 8) +
+  shape(
+    'M-96 -62C-96 -88 96 -88 96 -62L96 -36C96 -18 74 -18 72 -34C70 -50 52 -48 50 -32C48 -12 26 -12 24 -32C22 -46 2 -46 0 -32C-2 -16 -22 -16 -24 -32C-26 -48 -46 -48 -48 -30C-50 -10 -72 -12 -74 -32C-76 -46 -96 -40 -96 -48Z',
+    PINK,
+    7
+  ) +
+  // the writing: nobody can read it, and somebody already has
+  line(
+    'M-66 16C-58 2 -50 2 -48 14C-46 26 -36 24 -32 12M-20 18C-14 2 -4 4 -4 16M10 16C16 2 28 2 28 16M42 18C48 4 58 4 62 16',
+    RED,
+    6
+  ) +
+  shape('M-120 42L120 42L108 62L-108 62Z', SAND, 7)
+
 export const PROPS: Record<ToonProp, PropArt> = {
   phone: { draw: phone, box: { x: -46, y: -128, w: 92, h: 158 }, held: 'up' },
   mug: { draw: mug, box: { x: -46, y: -132, w: 116, h: 152 }, held: 'up' },
@@ -225,4 +253,5 @@ export const PROPS: Record<ToonProp, PropArt> = {
   megaphone: { draw: megaphone, box: { x: -40, y: -114, w: 134, h: 146 }, held: 'up' },
   lantern: { draw: lantern, box: { x: -42, y: 0, w: 84, h: 122 }, held: 'hang' },
   box: { draw: box, box: { x: -114, y: -88, w: 228, h: 158 }, held: 'front' },
+  cake: { draw: cake, box: { x: -122, y: -160, w: 244, h: 224 }, held: 'front' },
 }

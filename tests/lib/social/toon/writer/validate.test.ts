@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { TOON_EXAMPLES } from '@/lib/social/toon/writer/examples'
 import { exampleJson } from '@/lib/social/toon/writer/prompt'
+import { readAloud, spokenLines } from '@/lib/social/toon/writer/readAloud'
 import { textHits, dayMistakes, zodiacMistakes } from '@/lib/social/toon/writer/textRules'
 import { parseCandidate, scriptsIn, tidy } from '@/lib/social/toon/writer/validate'
 import type { ParsedCandidate } from '@/lib/social/toon/writer/validate'
@@ -155,6 +156,22 @@ describe('parseCandidate', () => {
     expect(problems(twelve(eleven))).toEqual(['missing:lines.pig'])
     expect(problems(twelve({ ...lines, pig: lines.dog }))).toEqual(['same_line_twice'])
     expect(problems(twelve({ ...lines, cat: lines.dog }))).toEqual(['unknown_who:thirteenth'])
+  })
+
+  it('takes a second line for the star of the twelve, but not the same words again', () => {
+    const raw = JSON.parse(exampleJson(4))
+    const twelve = (over: Record<string, unknown>) =>
+      parseCandidate({ ...raw, ...over }, 'animals', 'twelve')
+    const said = (r: ParsedCandidate) =>
+      r.ok && r.candidate.script.format === 'twelve' ? r.candidate.script.starLine : r
+    expect(said(twelve({ starLine: 'I practiced that.' }))).toBe('I practiced that.')
+    expect(said(twelve({ starLine: raw.lines[raw.star].text.toUpperCase() }))).toBeUndefined()
+    expect(said(twelve({ starLine: undefined }))).toBeUndefined()
+    expect(problems(twelve({ starLine: 'too long '.repeat(9) }))).toEqual(['too_long:star_line'])
+
+    const { script } = TOON_EXAMPLES[4]
+    expect(spokenLines(script)).toContain('I forgive you for noticing.')
+    expect(readAloud(script)).toContain('Next picture: The Dragon')
   })
 
   it('wants three different cards', () => {

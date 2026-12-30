@@ -156,6 +156,15 @@ const COVER_GROUNDS: Record<ToonSeries, readonly ToonGround[]> = {
 
 const COVER_ARMS: ReadonlySet<string> = new Set(['hands_up', 'facepalm', 'shrug'])
 
+/** Somebody who holds the same thing in at least three pictures: the thing is part of the joke. */
+function runningProp(s: ToonStrip, who: ToonWho): Pick<ToonActor, 'arms' | 'prop'> | null {
+  const held = s.panels.flatMap(actorsOf).filter((a) => a.who === who && a.prop)
+  const first = held[0]
+  return first && held.length >= 3 && held.every((a) => a.prop === first.prop)
+    ? { arms: first.arms, prop: first.prop }
+    : null
+}
+
 interface CoverCast {
   actors: ToonActor[]
   ground: ToonGround
@@ -199,11 +208,15 @@ function coverCast(s: ToonStrip, roll: () => number): CoverCast {
   const list = [...seen.values()].sort((a, b) => b.count - a.count || a.first - b.first)
   // two faces only when the story really has two people
   const main = list.slice(0, 2).filter((x, i) => i === 0 || x.count * 1.6 >= list[0].count)
-  const actors = main.map(({ best }) => ({
-    who: best.who,
-    face: best.face,
-    arms: main.length === 1 && best.arms && COVER_ARMS.has(best.arms) ? best.arms : undefined,
-  }))
+  const actors = main.map(({ best }): ToonActor => {
+    const held = runningProp(s, best.who)
+    const arms = best.arms && COVER_ARMS.has(best.arms) ? best.arms : undefined
+    return {
+      who: best.who,
+      face: best.face,
+      ...(held ?? { arms: main.length === 1 ? arms : undefined }),
+    }
+  })
   // who hangs from the ceiling needs the place of the letters
   const fit = actors.filter((a) => !figure(a, 0, 0, 1).art.hangs)
   const cast = fit.length ? fit : actors.slice(0, 1)
@@ -229,34 +242,37 @@ function hookCover(hook: string, cast: CoverCast, full: Box, roll: () => number)
   const layers = people2layers(
     { ground: cast.ground, place: 'rays', actors: cast.actors, lines: [] },
     input,
-    cast.actors.length === 1
-      ? {
-          scales: [2.7, 2.5, 2.3, 2.1, 1.95, 1.8, 1.65, 1.5, 1.35, 1.2, 1.05],
-          seats: [36, 70, 110, 160, 210],
-          spots: [[[0.5, 0]], [[0.45, 0]], [[0.55, 0]]],
-          ceiling: rest.y,
-          poster: true,
-        }
-      : {
-          scales: [2.05, 1.9, 1.78, 1.66, 1.55, 1.44, 1.33, 1.22, 1.1, 0.98],
-          seats: [36, 80, 130, 190],
-          spots: [
-            [
-              [0.27, 0],
-              [0.74, 24],
+    // hands and what they hold need more room than faces alone
+    cast.actors.some((a) => a.prop)
+      ? { ceiling: rest.y }
+      : cast.actors.length === 1
+        ? {
+            scales: [2.7, 2.5, 2.3, 2.1, 1.95, 1.8, 1.65, 1.5, 1.35, 1.2, 1.05],
+            seats: [36, 70, 110, 160, 210],
+            spots: [[[0.5, 0]], [[0.45, 0]], [[0.55, 0]]],
+            ceiling: rest.y,
+            poster: true,
+          }
+        : {
+            scales: [2.05, 1.9, 1.78, 1.66, 1.55, 1.44, 1.33, 1.22, 1.1, 0.98],
+            seats: [36, 80, 130, 190],
+            spots: [
+              [
+                [0.27, 0],
+                [0.74, 24],
+              ],
+              [
+                [0.27, 24],
+                [0.74, 0],
+              ],
+              [
+                [0.25, 0],
+                [0.76, 60],
+              ],
             ],
-            [
-              [0.27, 24],
-              [0.74, 0],
-            ],
-            [
-              [0.25, 0],
-              [0.76, 60],
-            ],
-          ],
-          ceiling: rest.y,
-          poster: true,
-        }
+            ceiling: rest.y,
+            poster: true,
+          }
   )
   return {
     ...layers,
@@ -266,6 +282,18 @@ function hookCover(hook: string, cast: CoverCast, full: Box, roll: () => number)
 }
 
 /* ------------------------------------------------------------------ twelve */
+
+/** Birth years of every animal, `rats` being years of the Rat. */
+const born = (rats: readonly number[]) =>
+  Object.fromEntries(
+    TOON_ANIMALS.map((who, i) => [who, rats.map((year) => year + i).join('  ')])
+  ) as Record<ToonAnimal, string>
+/** Two years in the small pictures, so that a stranger finds the own one; four beside the star. */
+export const YEARS = born([1984, 1996])
+export const BORN = born([1960, 1972, 1984, 1996])
+const YEAR_NOTE = 'Born in January or early February? Look one animal back.'
+const YEAR_SIZE = 21
+const YEAR_GAP = 7
 
 interface CellFit {
   s: number
@@ -277,15 +305,22 @@ interface CellFit {
 }
 
 /** Head at the lower left, words at the upper right, name at the lower right. */
-function cellLayout(who: ToonAnimal, cell: Box, text: string, name: Block): CellFit | null {
+function cellLayout(
+  who: ToonAnimal,
+  cell: Box,
+  text: string,
+  name: Block,
+  years: Block
+): CellFit | null {
   let best: CellFit | null = null
   const f0 = figure({ who, face: 'calm' }, 0, 0, 1)
   const h0 = headBox(f0)
+  const low = name.h + years.h + YEAR_GAP
   const nameBox: Box = {
-    x: right(cell) - name.w - 16,
-    y: bottom(cell) - name.h - 14,
-    w: name.w + 10,
-    h: name.h + 8,
+    x: right(cell) - Math.max(name.w, years.w) - 16,
+    y: bottom(cell) - low - 12,
+    w: Math.max(name.w, years.w) + 10,
+    h: low + 6,
   }
   for (const s of [0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5])
     for (const seat of [8, 20, 34])
@@ -345,8 +380,9 @@ function twelveGrid(s: ToonTwelve, full: Box): Layers {
     const line0 = s.lines[who]
     const { text, lost } = cleanText('talk', line0?.text ?? '')
     if (lost.length) problems.push(`${who}: no letter for ${lost.join(' ')}`)
-    const name = block('shout', [who.toUpperCase()], 36)
-    const fit = cellLayout(who, cell, text || '...', name)
+    const name = block('shout', [who.toUpperCase()], 34)
+    const years = block('talk', [YEARS[who]], YEAR_SIZE)
+    const fit = cellLayout(who, cell, text || '...', name, years)
     if (!fit) problems.push(`${who}: text does not fit: "${text}"`)
     const f = figure(
       { who, face: line0?.face ?? 'calm' },
@@ -365,11 +401,18 @@ function twelveGrid(s: ToonTwelve, full: Box): Layers {
       ink += bubbles.shapes
       words += bubbles.text
     }
-    words += letters(name, right(cell) - 12, bottom(cell) - 12 - name.h, {
-      align: 'right',
-      fill: INK,
-      edge: { color: PAPER, width: 5.5 },
-    })
+    const base = bottom(cell) - 10 - years.h
+    words +=
+      letters(name, right(cell) - 12, base - YEAR_GAP - name.h, {
+        align: 'right',
+        fill: INK,
+        edge: { color: PAPER, width: 5.5 },
+      }) +
+      letters(years, right(cell) - 14, base, {
+        align: 'right',
+        fill: INK,
+        edge: { color: PAPER, width: 5 },
+      })
   })
   let grid = `M${full.x} ${top}H${right(full)}`
   for (let r = 1; r < 4; r++) grid += `M${full.x} ${top + r * h}H${right(full)}`
@@ -391,26 +434,42 @@ const STAR_ARMS: Partial<Record<ToonFace, ToonActor['arms']>> = {
 
 function twelveStar(s: ToonTwelve, star: ToonAnimal, full: Box, roll: () => number): Layers {
   const area = safe(full)
-  const word = s.lines[star]
+  const text = s.starLine ?? s.lines[star].text
+  const face = s.starFace ?? s.lines[star].face
+  const loud = text === text.toUpperCase() && /[A-Z]{2}/.test(text)
   const name = poster(
     `The ${star}`,
     { x: area.x, y: area.y + 6, w: area.w, h: 190 },
     { ground: 'red', turn: -3, max: 210, min: 80 }
   )
-  const y = bottom(name.box)
+  // everybody looks for the own year first, and in January the own year may still be the one before
+  const years = block('shout', [BORN[star]], 46)
+  const note = block('talk', [YEAR_NOTE], 25)
+  const under = bottom(name.box) + 6
+  const y = under + years.h + 12 + note.h + 14
   const layers = people2layers(
     {
       ground: 'red',
       place: 'rays',
-      actors: [{ who: star, face: word.face, arms: STAR_ARMS[word.face] }],
-      lines: [{ who: star, text: word.text }],
+      actors: [{ who: star, face, arms: STAR_ARMS[face] }],
+      lines: [{ who: star, text, ...(loud ? { voice: 'shout' as const } : {}) }],
     },
     { full, area: { x: full.x, y, w: full.w, h: bottom(full) - y }, roll, mood: () => 'calm' },
     { ceiling: y }
   )
   return {
     ...layers,
-    letters: name.svg + layers.letters,
+    letters:
+      name.svg +
+      letters(years, full.x + full.w / 2, under, {
+        fill: PAPER,
+        edge: { color: INK, width: 6 },
+      }) +
+      letters(note, full.x + full.w / 2, under + years.h + 12, {
+        fill: PAPER,
+        edge: { color: INK, width: 5 },
+      }) +
+      layers.letters,
     problems: [...name.problems, ...layers.problems],
   }
 }

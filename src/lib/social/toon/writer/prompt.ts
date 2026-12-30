@@ -90,7 +90,7 @@ const FORMATS = [
   '',
   'format "strip": "panels": 3 to 6 panels. Four or five are best.',
   'format "spot": "panel": one single panel. Two lines are best, three are the limit.',
-  `format "twelve": "lines": one line of at most ${L.twelveLine} characters and a face for each of the twelve animals; "star": the animal with the best line. Hook: the theme.`,
+  `format "twelve": "lines": one line of at most ${L.twelveLine} characters and a face for each of the twelve animals; "star": the animal with the best line; "starLine": at most ${L.line} characters, what this animal says on the second picture, where it stands alone and large: the joke BEHIND its line, never the same words; "starFace": its face there. Hook: the theme.`,
   `format "pick": "hook": a short, bossy or cheeky invitation to pick a card, new every time, never just "PICK ONE."; "question": at most ${L.pickQuestion} characters, in capitals; "cards": exactly three, each with card (0 to 21), answer (at most ${L.pickAnswer} characters) and actor. The answers catch the reader at something; they never say what is going to happen. Do not repeat the name of the card in the answer.`,
   '',
   'A panel is one of these:',

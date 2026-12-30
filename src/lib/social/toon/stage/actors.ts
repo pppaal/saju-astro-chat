@@ -95,6 +95,9 @@ export function armsOf(actor: ToonActor, art: ToonCharacter, toward: 1 | -1): Ar
 export const keepBoxes = (f: Figure): Box[] =>
   armsOf(f.actor, f.art, f.toward).keep.map((b) => boxOf(f, b))
 
+/** What stands beside the body and belongs to it: a flag, a dog, a sword. */
+export const asideBoxes = (f: Figure): Box[] => (f.art.aside ?? []).map((b) => boxOf(f, b))
+
 export const figure = (
   actor: ToonActor,
   x: number,

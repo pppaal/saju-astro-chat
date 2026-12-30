@@ -75,6 +75,7 @@ const ALIASES: Readonly<Record<string, string>> = {
   clipboard: 'list',
   paper: 'list',
   letter: 'list',
+  birthday_cake: 'cake',
   sofa: 'couch',
   none: 'plain',
 }
@@ -303,7 +304,19 @@ function script(r: Raw, series: ToonSeries, format: ToonFormat): ToonScript {
       return { ...base, format, panel: panel(r.panel) }
     case 'twelve': {
       const star = optionalName<ToonAnimal>(r.star, TOON_ANIMALS, 'who')
-      return { ...base, format, lines: twelveLines(r.lines), ...(star ? { star } : {}) }
+      const said = twelveLines(r.lines)
+      const line = star ? optionalText(r.starLine, L.line, 'star_line') : undefined
+      const face = star ? optionalName<ToonFace>(r.starFace, TOON_FACES, 'face') : undefined
+      return {
+        ...base,
+        format,
+        lines: said,
+        ...(star ? { star } : {}),
+        // the same words once more are no second joke: the stage repeats them by itself
+        ...(star && line && line.toLowerCase() !== said[star].text.toLowerCase()
+          ? { starLine: line, ...(face ? { starFace: face } : {}) }
+          : {}),
+      }
     }
     case 'pick': {
       const cards = items(r.cards, 3, 3, 'cards').map((x): ToonPick['cards'][number] => {

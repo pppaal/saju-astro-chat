@@ -143,4 +143,5 @@ export const queen: ToonCharacter = {
   skin: INK,
   hand: 'glove',
   busy: 'left',
+  aside: [{ x: SWORD_X - 46, y: -258, w: 92, h: 300 }],
 }

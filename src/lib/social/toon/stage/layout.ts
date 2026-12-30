@@ -5,7 +5,17 @@
 // is a price: big heads and big letters are cheap, long tails, hidden hands and cut props are expensive.
 // We try many arrangements and take the cheapest. Same script, same picture.
 import type { Box, ToonLine } from '../types'
-import { faceOval, headBox, headOval, keepBoxes, armsOf, tips, type Figure } from './actors'
+import {
+  armsOf,
+  asideBoxes,
+  faceOval,
+  headBox,
+  headOval,
+  keepBoxes,
+  spot,
+  tips,
+  type Figure,
+} from './actors'
 import { PAD, tailFrom, tailPoints, type Bubble, type BubbleKind, type Tail } from './bubbles'
 import {
   bottom,
@@ -92,14 +102,17 @@ interface Scene {
   faces: Oval[]
   keeps: Box[]
   tips: ReturnType<typeof tips>[]
+  mouths: Array<[number, number]>
   setup: Setup
 }
 
 const sceneOf = (setup: Setup): Scene => ({
   heads: setup.figures.map((f) => headOval(f)),
   faces: setup.figures.map(faceOval),
-  keeps: setup.figures.flatMap(keepBoxes),
+  // the dog on somebody's shoulder must not look like the one who speaks
+  keeps: setup.figures.flatMap((f) => [...keepBoxes(f), ...asideBoxes(f)]),
   tips: setup.figures.map(tips),
+  mouths: setup.figures.map((f) => spot(f, ...f.art.mouth)),
   setup,
 })
 
@@ -147,7 +160,9 @@ function bestTail(b: Box, who: number, s: Scene): { tail: Tail; price: number } 
     let price =
       Math.max(0, 46 - len) * 0.8 +
       Math.max(0, len - 80) * 0.26 +
-      (tip.kind === 'side' ? 0 : tip.kind === 'chin' ? 9 : 16)
+      (tip.kind === 'side' ? 0 : tip.kind === 'chin' ? 9 : 16) +
+      // sideways over somebody's head the tail points at nobody
+      (tip.kind === 'top' && (tail.side === 'left' || tail.side === 'right') ? 14 : 0)
     // a tail that runs almost flat along the edge of its bubble looks broken
     const lean =
       tail.side === 'top' || tail.side === 'bottom'
@@ -155,6 +170,10 @@ function bestTail(b: Box, who: number, s: Scene): { tail: Tail; price: number } 
         : Math.abs(tail.to[1] - tail.from[1]) / (Math.abs(tail.to[0] - tail.from[0]) + 1)
     if (lean > 2.6) continue
     price += Math.max(0, lean - 0.9) * 16
+    // from right below the mouth the tail goes straight up, not around the cheek
+    const [mouthX, mouthY] = s.mouths[who]
+    if (tip.kind === 'side' && tail.side === 'top' && b.y > mouthY)
+      if (b.x + 30 < mouthX && right(b) - 30 > mouthX) price += 26
     const points = tailPoints(tail)
     let ok = true
     points.forEach(([x, y], i) => {
@@ -406,6 +425,21 @@ function placeSfx(
 
 const FONT_PRICE = 2.9
 
+/** A few words alone in a picture are the punch line: they may be much larger. */
+const PUNCH = { sizes: [78, 70, 62, ...SIZES], letters: 22, price: 0.9 } as const
+
+/** What small letters cost, and which sizes are tried. */
+function sizesFor(list: readonly Wish[], sfx: boolean): Array<{ size: number; price: number }> {
+  if (list.length === 1 && !sfx && list[0].text.length <= PUNCH.letters)
+    return PUNCH.sizes.map((size) => ({
+      size,
+      price:
+        (PUNCH.sizes[0] - Math.max(size, SIZES[0])) * PUNCH.price +
+        Math.max(0, SIZES[0] - size) * FONT_PRICE,
+    }))
+  return SIZES.map((size) => ({ size, price: list.length ? (SIZES[0] - size) * FONT_PRICE : 0 }))
+}
+
 export interface Task {
   lines: readonly ToonLine[]
   sfx?: string
@@ -420,14 +454,11 @@ export function solve(task: Task): Solved {
   const first = sorted[0]
   const list = wishes(task.lines, first.figures, problems)
   // every pair of arrangement and letter size, the most promising first
+  const sizes = sizesFor(list, Boolean(task.sfx))
   const tries = sorted
     .flatMap((setup) => {
       const scene = sceneOf(setup)
-      return SIZES.map((size) => ({
-        scene,
-        size,
-        floor: setup.price + (list.length ? (SIZES[0] - size) * FONT_PRICE : 0),
-      }))
+      return sizes.map(({ size, price }) => ({ scene, size, floor: setup.price + price }))
     })
     .sort((a, b) => a.floor - b.floor)
   let best: Solved | null = null
@@ -542,6 +573,10 @@ export function peoplePrice(
         )
         price += (over / (Math.min(h.w * h.h, other.w * other.h) || 1)) * (poster ? 90 : 160)
         if (near < 1.06) price += 300
+        // a horn or a hat in front of somebody's eyes (who stands lower stands in front)
+        const [eyes, front] = f.y > g.y ? [face2, h] : [face, other]
+        const b = { x: eyes.x - eyes.rx, y: eyes.y - eyes.ry, w: 2 * eyes.rx, h: 2 * eyes.ry }
+        price += (common(b, front) / (b.w * b.h)) * (poster ? 170 : 60)
       }
     })
     // hands in front of somebody else's face

@@ -113,6 +113,7 @@ export const TOON_PROPS = [
   'megaphone',
   'lantern',
   'box',
+  'cake',
 ] as const
 export type ToonProp = (typeof TOON_PROPS)[number]
 
@@ -241,8 +242,11 @@ export interface ToonSpot extends ScriptBase {
 export interface ToonTwelve extends ScriptBase {
   format: 'twelve'
   lines: Record<ToonAnimal, { text: string; face: ToonFace }>
-  /** the one with the red ground */
+  /** the one with the red ground, alone on the second picture */
   star?: ToonAnimal
+  /** what the star says there: the joke behind its line. Without it the line of the grid is repeated. */
+  starLine?: string
+  starFace?: ToonFace
 }
 
 /** Three cards face down, then one picture per card. */
@@ -307,6 +311,8 @@ export interface ToonCharacter {
   hand: 'hand' | 'paw' | 'hoof' | 'wing' | 'bone' | 'glove'
   /** this side always holds something in `body` (the Queen's sword): the stage draws only the other arm */
   busy?: 'left' | 'right'
+  /** things of the body that stand beside it (a flag, a lantern, the sword): a tarot card keeps clear of them */
+  aside?: readonly Box[]
   /** arms of its own, drawn on the body when the actor's arms are 'rest' (the Hanged Man: hands behind the back) */
   restArms?: () => string
   /** upside down (the Hanged Man): the stage hangs them from the top edge */

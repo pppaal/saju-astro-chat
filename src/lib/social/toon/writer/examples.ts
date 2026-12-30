@@ -199,6 +199,8 @@ export const TOON_EXAMPLES: readonly ToonExample[] = [
       title: 'How your animal says sorry',
       hook: 'HOW YOUR ANIMAL SAYS SORRY',
       star: 'dragon',
+      starLine: 'I forgive you for noticing.',
+      starFace: 'calm',
       lines: {
         rat: { text: "Here's a coupon.", face: 'smug' },
         ox: { text: 'Noted. Rule 31.', face: 'deadpan' },

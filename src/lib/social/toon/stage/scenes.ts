@@ -36,6 +36,7 @@ import type {
   ToonWho,
 } from '../types'
 import {
+  asideBoxes,
   drawBody,
   drawFront,
   drawHead,
@@ -98,7 +99,13 @@ function compose(
   const speaker = figures.findIndex((f) => f.actor.who === extra.lines[0]?.who)
   const main = figures[Math.max(0, speaker)]
   const focus: [number, number] = main ? [faceOval(main).x, faceOval(main).y] : middle(input.area)
-  const scenery = drawPlace(place, { ground, focus, roll: input.roll })
+  const above = { ...input.full, h: input.area.y - input.full.y }
+  const scenery = drawPlace(place, {
+    ground,
+    focus,
+    roll: input.roll,
+    covered: [...solved.bubbles.map((b) => b.box), ...(above.h > 20 ? [above] : [])],
+  })
   const looks = figures.map((f, i) => {
     if (extra.target) return lookOf(f, extra.target)
     if (figures.length < 2) return lookOf(f)
@@ -202,7 +209,10 @@ function hides(f: Figure, card: Box): number {
   const body: Box = f.art.hangs
     ? { x: f.x - w, y: -200, w: 2 * w, h: 200 + f.y }
     : { x: f.x - w, y: f.y + 20 * f.s, w: 2 * w, h: 900 }
-  const all = [headBox(f), body, ...keepBoxes(f)].reduce((sum, b) => sum + common(b, card), 0)
+  const all = [headBox(f), body, ...keepBoxes(f), ...asideBoxes(f)].reduce(
+    (sum, b) => sum + common(b, card),
+    0
+  )
   return all / (card.w * card.h)
 }
 
@@ -272,7 +282,7 @@ export function cardScene(
                   peoplePrice([f], area, 1.75) * 0.9 +
                   (0.84 - share) * 190 +
                   over * 90 +
-                  hides(f, box) * 120 +
+                  hides(f, box) * 190 +
                   (side < 0 ? 0 : 4) +
                   Math.abs(low - 0.5) * 3,
                 card: { x, y, h, turn },

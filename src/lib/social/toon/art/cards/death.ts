@@ -270,4 +270,5 @@ export const death: ToonCharacter = {
   sleeve: INK,
   skin: PAPER,
   hand: 'bone',
+  aside: [{ x: 122, y: -232, w: 108, h: 130 }],
 }

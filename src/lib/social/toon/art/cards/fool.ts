@@ -177,4 +177,8 @@ export const fool: ToonCharacter = {
   sleeve: PAPER,
   skin: PAPER,
   hand: 'hand',
+  aside: [
+    { x: -188, y: -106, w: 128, h: 150 },
+    { x: 100, y: -164, w: 110, h: 146 },
+  ],
 }

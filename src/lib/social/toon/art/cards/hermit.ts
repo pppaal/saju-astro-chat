@@ -137,4 +137,5 @@ export const hermit: ToonCharacter = {
   sleeve: PAPER,
   skin: PAPER,
   hand: 'hand',
+  aside: [{ x: 98, y: -202, w: 92, h: 126 }],
 }

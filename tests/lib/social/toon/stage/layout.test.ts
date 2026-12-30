@@ -9,13 +9,14 @@ vi.mock('@/lib/logger', () => ({
 import { logger } from '@/lib/logger'
 import { ART } from '@/lib/social/toon/art'
 import { toonLayoutProblems, toonPictureCount } from '@/lib/social/toon/stage'
-import { faceOval, headBox, tips } from '@/lib/social/toon/stage/actors'
+import { asideBoxes, faceOval, headBox, tips } from '@/lib/social/toon/stage/actors'
 import { bottom, boxInOval, inside, right, touches } from '@/lib/social/toon/stage/geometry'
 import { SIZES, solve } from '@/lib/social/toon/stage/layout'
-import { layoutPage, siteLine } from '@/lib/social/toon/stage/pages'
+import { BORN, YEARS, layoutPage, siteLine } from '@/lib/social/toon/stage/pages'
 import { peopleSetups } from '@/lib/social/toon/stage/people'
 import { blockHeight, breaks, cleanText, textWidth } from '@/lib/social/toon/stage/text'
-import { TOON_WHO, type ToonStrip } from '@/lib/social/toon/types'
+import { TOON_ANIMALS, TOON_WHO, type ToonStrip } from '@/lib/social/toon/types'
+import { animalOfYear } from '@/lib/social/toon/writer/brief'
 import { TOON_EXAMPLES } from '@/lib/social/toon/writer/examples'
 import { diceOf, randomPanel, randomScript, words } from './randomScripts'
 
@@ -67,6 +68,20 @@ describe('bubbles', () => {
       })
     }
     expect(solved).toBeGreaterThan(panels.length * 0.95)
+  })
+
+  it('never lets the dog speak for the Fool', () => {
+    for (const face of ['grin', 'happy', 'shock'] as const) {
+      const r = solve({
+        lines: [{ who: 'fool', text: 'I own ONE shoe!' }],
+        area: AREA,
+        setups: peopleSetups([{ who: 'fool', face }], AREA, { ceiling: 18 }),
+      })
+      const dog = asideBoxes(r.setup.figures[0])
+      expect(dog.length).toBeGreaterThan(0)
+      const [x, y] = r.bubbles[0].tail?.to ?? [0, 0]
+      for (const b of dog) expect(touches(b, { x, y, w: 1, h: 1 })).toBe(false)
+    }
   })
 
   it('points every tail at the one who speaks', () => {
@@ -131,6 +146,16 @@ describe('address under the last picture', () => {
     expect(siteLine('sky', NOW)).toBe('destinypal.com/compatibility/free')
     expect(siteLine('animals', new Date('2027-02-06T12:00:00Z'))).toBe('destinypal.com/2027')
     expect(siteLine('animals', new Date('2027-02-08T12:00:00Z'))).toBe('destinypal.com/calendar')
+  })
+})
+
+describe('birth years on the twelve', () => {
+  it('are the years of that animal', () => {
+    for (const who of TOON_ANIMALS) {
+      const years = `${YEARS[who]}  ${BORN[who]}`.split(/\s+/).map(Number)
+      expect(years).toHaveLength(6)
+      for (const y of years) expect(animalOfYear(y), String(y)).toBe(who)
+    }
   })
 })
 

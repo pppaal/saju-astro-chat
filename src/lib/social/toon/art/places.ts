@@ -2,7 +2,7 @@
 //
 // Where a panel happens. Few large shapes in a slightly darker tone of the ground, so the faces stay the
 // strongest thing in the picture. Field: 800 x 1000. `back` lies behind the people, `front` before their bodies.
-import type { ToonGround, ToonPlace } from '../types'
+import type { Box, ToonGround, ToonPlace } from '../types'
 import {
   GREEN,
   INK,
@@ -56,7 +56,15 @@ export interface PlaceInput {
   /** the middle of the rays: the most important face */
   focus: readonly [number, number]
   roll: () => number
+  /** bubbles and big letters: a small thing half hidden behind them is left out */
+  covered?: readonly Box[]
 }
+
+/** A small thing on the wall, or nothing when words lie on it. */
+const seen = (p: PlaceInput, b: Box, draw: () => string): string =>
+  p.covered?.some((c) => c.x < b.x + b.w && b.x < c.x + c.w && c.y < b.y + b.h && b.y < c.y + c.h)
+    ? ''
+    : draw()
 
 const star4 = (x: number, y: number, r: number, f: string): string =>
   fill(
@@ -140,11 +148,20 @@ function couch(p: PlaceInput): PlaceArt {
   return {
     back:
       // a picture on the wall and a lamp
-      shape(roundRect(84, 96, 150, 116, 4), PAPER, 7) +
-      line('M96 190L140 140L168 170L190 150L222 190', INK, 5) +
-      dot(196, 128, 10, RED) +
-      line('M700 1000L700 250', INK, 9) +
-      shape('M650 250L750 250L724 158L676 158Z', SAND, 7) +
+      seen(
+        p,
+        { x: 84, y: 96, w: 150, h: 116 },
+        () =>
+          shape(roundRect(84, 96, 150, 116, 4), PAPER, 7) +
+          line('M96 190L140 140L168 170L190 150L222 190', INK, 5) +
+          dot(196, 128, 10, RED)
+      ) +
+      seen(
+        p,
+        { x: 650, y: 158, w: 100, h: 92 },
+        () =>
+          line('M700 1000L700 250', INK, 9) + shape('M650 250L750 250L724 158L676 158Z', SAND, 7)
+      ) +
       shape(
         'M-30 1000L-30 690C-30 610 30 590 120 590L680 590C770 590 830 610 830 690L830 1000Z',
         c,
@@ -171,23 +188,32 @@ function kitchen(p: PlaceInput): PlaceArt {
     back:
       line(tiles, t, 6) +
       fill('M0 548L800 548L800 562L0 562Z', t) +
-      shape('M30 262L330 262L330 280L30 280Z', INK, 5) +
-      jar(48, 92, SAND) +
-      jar(128, 70, RED) +
-      jar(206, 104, PAPER) +
+      seen(
+        p,
+        { x: 30, y: 140, w: 300, h: 140 },
+        () =>
+          shape('M30 262L330 262L330 280L30 280Z', INK, 5) +
+          jar(48, 92, SAND) +
+          jar(128, 70, RED) +
+          jar(206, 104, PAPER)
+      ) +
       // the fridge with its note
       shape(roundRect(560, 150, 260, 900, 22), PAPER, 9) +
       line('M562 430L820 430M592 330L592 396M592 466L592 560', INK, 8) +
-      at(
-        690,
-        260,
-        1,
+      seen(
+        p,
+        { x: 640, y: 206, w: 100, h: 104 },
         () =>
-          shape('M-46 -40L44 -44L48 40L-42 46Z', SAND, 5) +
-          line('M-26 -14L24 -16M-24 8L12 6', INK, 5),
-        5
-      ) +
-      dot(690, 214, 9, RED),
+          at(
+            690,
+            260,
+            1,
+            () =>
+              shape('M-46 -40L44 -44L48 40L-42 46Z', SAND, 5) +
+              line('M-26 -14L24 -16M-24 8L12 6', INK, 5),
+            5
+          ) + dot(690, 214, 9, RED)
+      ),
     front: '',
     frontTop: 1000,
   }
@@ -201,9 +227,14 @@ function office(p: PlaceInput): PlaceArt {
     back:
       shape(roundRect(444, 92, 316, 330, 4), t, 8) +
       line(blinds, isDarkGround(p.ground) ? PAPER : INK, 5) +
-      oval(150, 180, 66, PAPER, 9) +
-      line('M150 180L150 138M150 180L180 196', RED, 8) +
-      line('M150 126L150 132M150 228L150 234M96 180L102 180M198 180L204 180', INK, 6) +
+      seen(
+        p,
+        { x: 84, y: 114, w: 132, h: 132 },
+        () =>
+          oval(150, 180, 66, PAPER, 9) +
+          line('M150 180L150 138M150 180L180 196', RED, 8) +
+          line('M150 126L150 132M150 228L150 234M96 180L102 180M198 180L204 180', INK, 6)
+      ) +
       // a plant that gets no light
       shape('M34 1000L48 760L172 760L186 1000Z', RED, 8) +
       shape('M108 764C60 700 40 620 52 560C96 600 116 680 112 764Z', GREEN, 7) +

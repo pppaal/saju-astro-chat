@@ -48,6 +48,7 @@ const PROP_WORDS: Record<NonNullable<ToonActor['prop']>, string> = {
   megaphone: 'a megaphone',
   lantern: 'a lantern',
   box: 'a box',
+  cake: 'a birthday cake',
 }
 const PLACE_WORDS: Partial<Record<NonNullable<ToonPanel['place']>, string>> = {
   bed: 'in bed',
@@ -128,6 +129,14 @@ export function readAloud(script: ToonScript): string {
       return [
         `${head}\nOne picture, twelve small faces:`,
         ...TOON_ANIMALS.map((a) => `${nameOf(a)}: "${script.lines[a].text}"`),
+        ...(script.star && script.starLine
+          ? [
+              `Next picture: ${actorWords({
+                who: script.star,
+                face: script.starFace ?? script.lines[script.star].face,
+              })}: "${script.starLine}"`,
+            ]
+          : []),
       ].join('\n')
     case 'pick':
       return [
@@ -164,7 +173,10 @@ export function spokenLines(script: ToonScript): string[] {
     case 'spot':
       return panelTexts(script.panel)
     case 'twelve':
-      return TOON_ANIMALS.map((a) => script.lines[a].text)
+      return [
+        ...TOON_ANIMALS.map((a) => script.lines[a].text),
+        ...(script.starLine ? [script.starLine] : []),
+      ]
     case 'pick':
       return [script.question, ...script.cards.map((c) => c.answer)]
   }
