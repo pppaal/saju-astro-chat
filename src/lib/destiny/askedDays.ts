@@ -448,6 +448,8 @@ function holidays(text: string, { today, over }: DayOptions): AskedDay[] {
       .map((y) => h.day(y))
       .find((d) => d && (said || shift !== undefined || (back ? d <= today : d >= today)))
     if (!day) return []
+    // 며칠 지난 뒤의 'last Christmas' 는 이번인지 작년인지 알 수 없다 — 날을 대지 않는다.
+    if (!said && /\blast\s+$/i.test(before) && addDaysYmd(day, 30) >= today) return []
     const until =
       /^\s*(?:전|이전)(?![가-힣]*[날야])/.test(after) || /\b(?:before|by)\s+$/i.test(before)
     const [b, a] = back ? [1, 1] : until ? ONE_BEFORE : NEAR

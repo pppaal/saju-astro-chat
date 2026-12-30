@@ -86,8 +86,8 @@ export function buildPriorDatesLine(
   )
   const head =
     lang === 'ko'
-      ? '[앞 답에서 이미 말한 때] 좋은 때, 조심할 때, 할 일의 날은 아래와 같게 둔다. 다른 일을 물으면 그 일의 때를 새로 말해도 되지만 아래와 부딪치지 않게 한다. 하나라도 바꾸면 바꾼다고 말하고 까닭을 적는다.'
-      : '[Dates you already gave] Keep the same good time, careful time and task date. A different matter may have its own time, as long as it does not clash with these. If you change one, say that you are changing it and why.'
+      ? '[앞 답에서 이미 말한 때] 좋은 때, 조심할 때, 할 일의 날은 아래와 같게 둔다. 다른 일을 물으면 그 일의 때를 새로 말해도 되지만 아래와 부딪치지 않게 한다. 하나라도 바꾸면 바꾼다고 말하고 까닭을 적는다. 앞 답이 질문을 잘못 알아들은 거라면 아래는 버리고 물은 일에 새로 답한다.'
+      : '[Dates you already gave] Keep the same good time, careful time and task date. A different matter may have its own time, as long as it does not clash with these. If you change one, say that you are changing it and why. If they say you misunderstood, drop these and answer what they did ask.'
   // 긴 답은 같은 때를 처음부터 다시 풀 자리가 넉넉해서, 이어지는 답이 앞의 답과 닮아졌다.
   const again = !isLong()
     ? ''

@@ -39,6 +39,8 @@ describe('buildPriorDatesLine', () => {
     const line = buildPriorDatesLine([user('Should I?'), answer(EN)], 'en')
     expect(line.split('\n')[0]).toMatch(/^\[Dates you already gave\] Keep the same good time/)
     expect(line.split('\n')[0]).toContain('A different matter may have its own time')
+    // 앞 답이 잘못 알아들었다고 바로잡으면 그 때에 묶이지 않는다.
+    expect(line.split('\n')[0]).toContain('If they say you misunderstood, drop these')
     expect(line).toContain('- Your good time is March 6 to April 4, 2027.')
     expect(line).toContain('- Go easy from October 8 to November 6.')
     expect(line).toContain('- By Tuesday, December 29, write down the three numbers')

@@ -186,6 +186,8 @@ export const GROUPS: readonly AskedGroup[] = [
       ['my husband was born march 3 1990, are we ok', ''],
       ['we met on june 5 2024. will it last?', ''],
       ['he proposed last christmas, say yes?', ''],
+      // 크리스마스 며칠 뒤의 'last christmas' 는 이번인지 작년인지 알 수 없다.
+      ['anyway last christmas he asked me to marry him and i said yes, so are we?', ''],
       ['offer expires jan 5 when do i answer', ''],
       ['whats my luck in 2027 month by month', ''],
       ['good days this month', ''],
