@@ -66,6 +66,8 @@ import {
   storySlotPhase,
   type IgStoryFrame,
 } from './schedule'
+import { withTarotStoryDraft } from './toon/pipeline/tarotStory'
+import { TOON_STORY_PART, toonPictureUrl } from './toon/pipeline/urls'
 import { draftAngle, draftCategory, type SocialCategory, type SocialPostDraft } from './types'
 import { oneAnimalTexts } from './publicTextRules'
 import { textProblem } from './visualText'
@@ -392,6 +394,18 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
     (a, b) => weekListRank(a) - weekListRank(b) || kindRank(a) - kindRank(b) || atMs(b) - atMs(a)
   )
   for (const d of ordered) {
+    // 만화 — 첫 그림(후크가 크게 있는 표지)을 9:16 종이에 그대로 올린다.
+    if (d.toon) {
+      const toonHook = firstOk([d.hook], holiday)
+      if (!toonHook) continue
+      return {
+        kind: 'ready',
+        frame: 'newpost',
+        url: toonPictureUrl(d.date, d.id, TOON_STORY_PART),
+        source: d.id,
+        texts: [toonHook],
+      }
+    }
     const kind = igMediaKind(d)
     const cover = kind === 'carousel' && d.slides?.[0]?.kind === 'cover' ? d.slides[0] : null
     const cat = draftCategory(d)
@@ -458,7 +472,9 @@ function tarotCardOf(d: SocialPostDraft): string | null {
 }
 
 function tarotFrame(input: StoryBuildInput): StoryBuild {
-  const { date, drafts, markers } = input
+  const { date, markers } = input
+  // 만화는 타로 카드 한 장의 글이 아니다 — 저녁 스토리의 카드로도, "오늘 나간 카드"로도 세지 않는다.
+  const drafts = input.drafts.filter((d) => !d.toon)
   const holiday = artFactsFor(date).holiday
   // 그날 IG 피드(릴스·캐러셀·단일)에 나간 카드는 저녁 스토리에 다시 쓰지 않는다 — 피드와 "새 글" 스토리에서
   // 이미 본 그림이다. 저녁 슬롯(01–03 UTC)엔 그날 피드 슬롯(15·19·23 UTC)이 다 지나 있어 같은 날이면 같은
@@ -690,8 +706,12 @@ async function runInner(opts: {
   const paused = await isPaused('instagram', now)
   if (paused.paused) return empty('paused')
 
-  const drafts = await getDrafts(date)
-  const markers = await readPublishMarkers(drafts, ['instagram'])
+  const stored = await getDrafts(date)
+  const markers = await readPublishMarkers(stored, ['instagram'])
+  // 만화 날엔 타로 초안이 없다 — 저녁 타로 스토리는 그날의 카드로 만든 고정 문구를 쓴다(AI 없음).
+  const drafts = due.some((x) => x.frame === 'tarot')
+    ? await withTarotStoryDraft(date, stored)
+    : stored
   const out: StoryFrameOutcome[] = []
   let posted = 0
   let tried = 0

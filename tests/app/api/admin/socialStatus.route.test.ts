@@ -507,4 +507,14 @@ describe('GET /api/admin/social/status', () => {
     expect(status.budget.agent).toMatchObject({ allowed: false })
     expect(status.budget.byKind.agent).toBe(0)
   })
+
+  it('comics days (SOCIAL_TOONS): the numbers are those of the comics; other days have no such field', async () => {
+    expect((await (await GET(get())).json()).data.status).not.toHaveProperty('toons')
+    process.env.SOCIAL_TOONS = 'hold'
+    process.env.SOCIAL_TOONS_START = '2026-12-08'
+    const { status } = (await (await GET(get())).json()).data
+    expect(status.toons).toEqual({ mode: 'hold', day: 2 })
+    // 13:30 ET = 18:30 UTC — Instagram 15 passed, Threads 13 and 17 passed
+    expect(status.schedule).toMatchObject({ threadsLimit: 3, igLimit: 3, threadsDue: 2, igDue: 1 })
+  })
 })

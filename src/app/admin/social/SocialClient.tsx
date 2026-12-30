@@ -6,6 +6,7 @@
 // 발행된 Threads·IG 게시물은 insights API 로 조회수·좋아요를 수집해 카드에 표시한다.
 // 그 아래 주간 브리핑 카드·최근 7일 게시물 지표 표·쓰레드 계정 표(InsightsPanels.tsx),
 // 틱톡·쇼츠 수동 업로드용 숏폼 영상 키트(ShortVideoKitPanel.tsx).
+// 자동 만화(SOCIAL_TOONS)는 자기 칸(ToonPanel.tsx)에만 나온다 — 아래 초안 목록에는 넣지 않는다.
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -33,6 +34,7 @@ import CrisisReplyTemplate from './CrisisReplyTemplate'
 import HiddenCommentsPanel from './HiddenCommentsPanel'
 import SelfLinkPanel from './SelfLinkPanel'
 import ShortVideoKitPanel from './ShortVideoKitPanel'
+import ToonPanel from './ToonPanel'
 import type { SelfLinkView } from '@/lib/social/selfLinkReply'
 import { PostMetricsTable, ThreadsAccountTable, WeeklyBriefCard } from './InsightsPanels'
 
@@ -214,7 +216,10 @@ type CategoryFilter = SocialCategory | 'all'
 
 export default function SocialClient() {
   const [date, setDate] = useState(() => socialDayKey())
-  const [drafts, setDrafts] = useState<SocialPostDraft[]>([])
+  const [allDrafts, setDrafts] = useState<SocialPostDraft[]>([])
+  // 만화는 만화 칸에서만 — 아래 목록·탭 숫자에는 넣지 않는다.
+  const drafts = useMemo(() => allDrafts.filter((d) => !d.toon), [allDrafts])
+  const [toonRefresh, setToonRefresh] = useState(0)
   const [dates, setDates] = useState<string[]>([])
   const [publishConfigured, setPublishConfigured] = useState<SocialPlatform[]>([])
   const [autoPublish, setAutoPublish] = useState<string[]>([])
@@ -238,6 +243,8 @@ export default function SocialClient() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const toonDay =
+    allDrafts.some((d) => d.toon) || (Boolean(status?.toons) && date === status?.dayKey)
 
   const load = useCallback(async (d: string) => {
     setLoading(true)
@@ -310,7 +317,9 @@ export default function SocialClient() {
     if (
       force &&
       !window.confirm(
-        '이 날짜의 미발행 초안을 버리고 새로 생성합니다 (발행된 초안·조회수 기록은 보존). 계속할까요?'
+        toonDay
+          ? '뺀 만화와 빈자리를 새 만화로 채워요. 몇 분 걸려요. 계속할까요?'
+          : '이 날짜의 미발행 초안을 버리고 새로 생성합니다 (발행된 초안·조회수 기록은 보존). 계속할까요?'
       )
     ) {
       return
@@ -332,6 +341,7 @@ export default function SocialClient() {
       }
       setDrafts(json?.data?.drafts ?? [])
       await load(date)
+      setToonRefresh((n) => n + 1)
       await loadStatus()
     } catch {
       setError('생성 중 오류가 발생했어요.')
@@ -449,8 +459,10 @@ export default function SocialClient() {
           </p>
           {autoPublish.length > 0 ? (
             <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
-              ⚡ 완전 자동 발행 켜짐 ({autoPublish.join(', ').toUpperCase()}) — 매일 아침 승인 없이
-              게시됩니다
+              ⚡ 완전 자동 발행 켜짐 ({autoPublish.join(', ').toUpperCase()}) —{' '}
+              {status?.toons?.mode === 'hold'
+                ? '만화는 "올려도 돼요"를 누른 것만 올라갑니다'
+                : '매일 아침 승인 없이 게시됩니다'}
             </p>
           ) : null}
           <p className="mt-1.5">
@@ -604,6 +616,15 @@ export default function SocialClient() {
         ))}
       </div>
 
+      {/* ===== 자동 만화 (SOCIAL_TOONS 가 켜졌거나 그날 만화가 있을 때만) ===== */}
+      <ToonPanel
+        date={date}
+        onDate={setDate}
+        refresh={toonRefresh}
+        making={generating}
+        onMakeNew={() => void generate(true)}
+      />
+
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         <CategoryTab
           active={category === 'all'}
@@ -655,9 +676,11 @@ export default function SocialClient() {
         <div className="py-16 text-center text-sm text-stone-400">불러오는 중…</div>
       ) : visibleDrafts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-stone-300 py-16 text-center text-sm text-stone-500">
-          {drafts.length === 0
-            ? '이 날짜의 초안이 없어요. 상단 "이 날짜 초안 생성"을 눌러 초안을 만드세요.'
-            : '이 카테고리의 초안이 없어요. (구버전 초안은 타로로 분류됩니다)'}
+          {drafts.length === 0 && toonDay
+            ? '이 날은 만화만 나가요. 위의 만화 칸을 봐 주세요.'
+            : drafts.length === 0
+              ? '이 날짜의 초안이 없어요. 상단 "이 날짜 초안 생성"을 눌러 초안을 만드세요.'
+              : '이 카테고리의 초안이 없어요. (구버전 초안은 타로로 분류됩니다)'}
         </div>
       ) : (
         <div className="space-y-6">

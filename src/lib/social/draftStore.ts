@@ -143,7 +143,7 @@ export async function mutateDrafts(
  * mutateDrafts + 재시도 — 락 경합/읽기 실패로 mutator 가 아예 못 돈 경우만 잠시
  * 후 다시 시도한다(mutator 가 돌고 null 을 돌려준 "변경 없음"은 재시도 안 함).
  */
-async function mutateWithRetry(
+export async function mutateWithRetry(
   date: string,
   mutator: (drafts: SocialPostDraft[]) => SocialPostDraft[] | null
 ): Promise<{ saved: SocialPostDraft[] | null; seen: SocialPostDraft[] | null }> {

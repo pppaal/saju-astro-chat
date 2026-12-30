@@ -16,8 +16,10 @@ import {
   draftCategory,
   type SocialPlatform,
   type SocialPostDraft,
+  type SocialToon,
   type SocialVariant,
 } from '../types'
+import { toonPictureUrls } from '../toon/pipeline/urls'
 import { instagramPublishHashtags, threadsTopicTag } from './tags'
 import type { PublishInput } from './types'
 
@@ -75,6 +77,33 @@ export function publishCardImage(draft: SocialPostDraft): string | undefined {
   })
 }
 
+/** Meta 의 alt_text 상한. */
+const ALT_TEXT_MAX = 1000
+
+/**
+ * 만화(toon) 초안의 입력 — 그림 전부를 한 게시물로(두 장부터 캐러셀, 한 장이면 단일 이미지). 캐러셀일 때는
+ * imageUrl 을 주지 않는다: 어댑터가 첫 장만 올리는 폴백을 하지 않게(반쪽 만화는 올리지 않는다).
+ */
+function toonPublishInput(
+  draft: SocialPostDraft & { toon: SocialToon },
+  variant: SocialVariant,
+  platform: SocialPlatform
+): PublishInput {
+  const category = draftCategory(draft)
+  const urls = toonPictureUrls({ date: draft.date, id: draft.id, pictures: draft.toon.pictures })
+    .map(absoluteImageUrl)
+    .filter((u): u is string => Boolean(u))
+  const altText = draft.toon.post.altText.trim().slice(0, ALT_TEXT_MAX)
+  return {
+    caption: variant.caption,
+    verbatim: true,
+    hashtags: platform === 'instagram' ? instagramPublishHashtags(variant.hashtags, category) : [],
+    ...(urls.length >= 2 ? { carouselImageUrls: urls } : { imageUrl: urls[0] }),
+    ...(altText ? { altText } : {}),
+    ...(platform === 'threads' ? { topicTag: threadsTopicTag(category) } : {}),
+  }
+}
+
 /**
  * 어댑터 입력 조립 — 저장된 초안(예전 프롬프트로 만든 것 포함)도 여기서 발행 규칙을 탄다:
  * IG 해시태그 ≤ 5(타로는 #koreanastrology 제외), Threads 는 모델 태그 대신 카테고리 고정
@@ -85,6 +114,7 @@ export function buildPublishInput(
   variant: SocialVariant,
   platform: SocialPlatform
 ): PublishInput {
+  if (draft.toon) return toonPublishInput({ ...draft, toon: draft.toon }, variant, platform)
   const category = draftCategory(draft)
   const hashtags =
     platform === 'instagram'

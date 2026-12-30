@@ -114,6 +114,25 @@ async function createContainer(
   return { ok: false, error: lastErr }
 }
 
+/**
+ * alt_text(만화만)를 단 이미지 컨테이너. 거절되면 alt_text 없이 한 번 더 — 읽어 주는 글 때문에 게시물이
+ * 통째로 실패하지 않게(컨테이너는 게시 전이라 중복이 아니다). altText 가 없으면 createContainer 그대로.
+ */
+async function createImageContainer(
+  c: Creds,
+  params: Record<string, string>,
+  label: string,
+  altText: string | undefined
+): Promise<ContainerResult> {
+  if (!altText) return createContainer(c, params, label)
+  const withAlt = await createContainer(c, { ...params, alt_text: altText }, label)
+  if (withAlt.ok) return withAlt
+  logger.warn('[publish/instagram] container rejected with alt_text, retrying without it', {
+    error: withAlt.error,
+  })
+  return createContainer(c, params, label)
+}
+
 type PublishOutcome =
   | { ok: true; id?: string; attempt: number }
   // definitive = Meta 가 모든 시도를 HTTP 오류 응답으로 거절함(게시 안 됨이 확실).
@@ -157,9 +176,15 @@ function fail(error: string, uncertain = false): PublishResult {
 async function publishSingleImage(
   c: Creds,
   imageUrl: string,
-  caption: string
+  caption: string,
+  altText?: string
 ): Promise<PublishResult> {
-  const created = await createContainer(c, { image_url: imageUrl, caption }, 'container')
+  const created = await createImageContainer(
+    c,
+    { image_url: imageUrl, caption },
+    'container',
+    altText
+  )
   if (!created.ok) return fail(created.error)
   const pub = await publishContainer(c, created.id, PUBLISH_RETRY_DELAYS_MS)
   if (!pub.ok) return fail(pub.error, !pub.definitive)
@@ -255,15 +280,17 @@ type CarouselOutcome =
 async function publishCarousel(
   c: Creds,
   imageUrls: string[],
-  caption: string
+  caption: string,
+  altText?: string
 ): Promise<CarouselOutcome> {
   // 1) 자식 컨테이너 — 순서 보장을 위해 순차 생성.
   const children: string[] = []
   for (let i = 0; i < imageUrls.length; i++) {
-    const child = await createContainer(
+    const child = await createImageContainer(
       c,
       { image_url: imageUrls[i], is_carousel_item: 'true' },
-      `carousel item ${i + 1}`
+      `carousel item ${i + 1}`,
+      i === 0 ? altText : undefined
     )
     if (!child.ok) return { ok: false, error: child.error, fallbackSafe: true }
     children.push(child.id)
@@ -395,7 +422,7 @@ export const instagramAdapter: PublishAdapter = {
       }
 
       if (carousel) {
-        const out = await publishCarousel(c, carousel, caption)
+        const out = await publishCarousel(c, carousel, caption, input.altText)
         if (out.ok) return out.result
         if (!out.fallbackSafe) return fail(out.error, true)
         if (!input.imageUrl) return fail(out.error)
@@ -405,7 +432,7 @@ export const instagramAdapter: PublishAdapter = {
         return await publishSingleImage(c, input.imageUrl, caption)
       }
 
-      return await publishSingleImage(c, input.imageUrl!, caption)
+      return await publishSingleImage(c, input.imageUrl!, caption, input.altText)
     } catch (error) {
       // 네트워크 예외 — 게시 단계였다면 실제로 나갔을 수 있다(결과 불명 → 자동 재시도 금지).
       logger.error('[publish/instagram] failed', { error })

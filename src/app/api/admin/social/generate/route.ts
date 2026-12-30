@@ -5,6 +5,7 @@
 // 나머지 슬롯을 새로 만들어 교체한다. 마감 안에 못 끝낸 슬롯은 부분 결과로
 // 돌려주고, 다시 누르면 나머지를 채운다. 초안 크론과 같은 실행 락을 써서 크론과
 // 겹쳐 같은 슬롯에 Claude 비용을 두 번 쓰지 않는다.
+// 만화 날(SOCIAL_TOONS)에는 그날 만화의 빈 자리를 채운다 — force 는 "빼기"한 만화도 새로 만든다.
 
 import { NextRequest } from 'next/server'
 import {
@@ -19,6 +20,8 @@ import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { getDrafts } from '@/lib/social/draftStore'
 import { socialDayKey } from '@/lib/social/dayKey'
 import { fillDailyDrafts, type FillReport } from '@/lib/social/generateDrafts'
+import { toonDay } from '@/lib/social/toon/pipeline/config'
+import { fillToonDay, type ToonFillReport } from '@/lib/social/toon/pipeline/make'
 import type { SocialPostDraft } from '@/lib/social/types'
 import { logger } from '@/lib/logger'
 
@@ -31,6 +34,7 @@ const FILL_DEADLINE_MS = 240_000
 // 진행 중인 Claude 호출은 이때 abort — maxDuration 300 안에서 응답이 나간다.
 const FILL_CALL_DEADLINE_MS = 280_000
 const RUN_LOCK_TTL_SECONDS = 290
+const TOON_WRITER_DEADLINE_MS = 220_000
 
 interface GenerateResult {
   date: string
@@ -38,6 +42,8 @@ interface GenerateResult {
   drafts: SocialPostDraft[]
   /** 이번 요청의 채움 리포트 — 락에 막혀 건너뛰었으면 null. */
   fill: FillReport | null
+  /** 만화 날의 채움 리포트 (그날은 fill 이 null) */
+  toons?: ToonFillReport
   skipped?: 'locked'
 }
 
@@ -72,6 +78,23 @@ export const POST = withApiMiddleware(
           drafts,
           fill: null,
           skipped: 'locked',
+        }
+        return apiSuccess(result)
+      }
+      if (toonDay(date)) {
+        const toons = await fillToonDay(date, {
+          deadlineMs: start + TOON_WRITER_DEADLINE_MS,
+          replaceDropped: force,
+        })
+        if (toons.total === 0) {
+          return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'generation_unavailable')
+        }
+        const result: GenerateResult = {
+          date,
+          created: toons.created > 0,
+          drafts: await getDrafts(date),
+          fill: null,
+          toons,
         }
         return apiSuccess(result)
       }

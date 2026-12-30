@@ -26,6 +26,9 @@
 // 타로 날 저녁 타로(01–03 UTC). 하루 2~3장(SOCIAL_IG_STORIES_PER_DAY, SOCIAL_IG_STORIES=off 로 끔).
 // 피드 상한(IG 3)에 들어가지 않고, 실패해도 피드·응답 코드에 영향이 없다. 크론 항목은 늘리지 않는다.
 //
+// 만화 날(SOCIAL_TOONS, toon/pipeline/config.ts): 고르기·몫만 만화 것으로 바뀐다(toon/pipeline/pick.ts) —
+// IG 15·19·23 UTC, Threads 13·17·01 UTC, 실행마다 플랫폼별 1건. 정지·forfeit·락·마커는 그대로.
+//
 // Vercel cron: vercel.json — 매일 위 9개 시각의 5분. 보안은 다른 cron 과 동일.
 
 import { NextResponse } from 'next/server'
@@ -57,7 +60,9 @@ import {
   publishedPlatformCount,
   type AutoPublishPlatform,
 } from '@/lib/social/schedule'
-import type { SocialCategory } from '@/lib/social/types'
+import { toonDay, type ToonDay } from '@/lib/social/toon/pipeline/config'
+import { MAX_TOONS_PER_RUN, pickNextToonDraft, toonDueCount } from '@/lib/social/toon/pipeline/pick'
+import type { SocialCategory, SocialPostDraft } from '@/lib/social/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -108,6 +113,11 @@ async function publishedCountFor(date: string, platform: AutoPublishPlatform): P
   return publishedPlatformCount(drafts, platform, markers)
 }
 
+/** 지금까지 나갔어야 할 수 — 만화 날은 만화 슬롯으로 센다. */
+function dueCount(platform: AutoPublishPlatform, now: Date, toons: ToonDay | null): number {
+  return toons ? toonDueCount(platform, now) : duePublishCount(platform, now)
+}
+
 /** 오늘(ET) 초안이 하나라도 있는지. 읽기 실패는 true(기존 사유 유지). */
 async function dayHasDrafts(date: string): Promise<boolean> {
   try {
@@ -127,15 +137,16 @@ async function forfeitWhilePaused(
   platform: AutoPublishPlatform,
   date: string,
   now: Date,
-  paused: EffectivePause
+  paused: EffectivePause,
+  toons: ToonDay | null
 ): Promise<number> {
   if (paused.by === 'unknown') return readForfeit(platform, date)
-  const due = duePublishCount(platform, now)
+  const due = dueCount(platform, now, toons)
   const sinceMs = paused.since ? Date.parse(paused.since) : NaN
   // 정지가 오늘(ET) 시작됐으면 그때의 몫부터, 어제 이전이거나 모르면 오늘 0 부터.
   const dueAtStart =
     Number.isFinite(sinceMs) && sinceMs <= now.getTime() && socialDayKey(new Date(sinceMs)) === date
-      ? duePublishCount(platform, new Date(sinceMs))
+      ? dueCount(platform, new Date(sinceMs), toons)
       : 0
   const already = await publishedCountFor(date, platform)
   const cap = Math.max(0, due - already)
@@ -155,14 +166,15 @@ async function publishBatchFor(
   locales: Array<'ko' | 'en'>,
   now: Date,
   deadline: number,
-  focus: readonly SocialCategory[] = []
+  focus: readonly SocialCategory[] = [],
+  toons: ToonDay | null = null
 ): Promise<PlatformOutcome> {
-  const due = duePublishCount(platform, now)
+  const due = dueCount(platform, now, toons)
 
   // 일시정지 — 배치 시작에 한 번. 읽지 못해도 멈춘다(pause.ts fail mode).
   const paused = await isPaused(platform, now)
   if (paused.paused) {
-    const forfeited = await forfeitWhilePaused(platform, date, now, paused)
+    const forfeited = await forfeitWhilePaused(platform, date, now, paused, toons)
     logger.info('[Cron social-publish] paused', { date, platform, by: paused.by, forfeited })
     return {
       platform,
@@ -184,7 +196,7 @@ async function publishBatchFor(
   let pausedBy: PlatformOutcome['by']
   let pausedUntil: string | null | undefined
 
-  while (published < MAX_PUBLISH_PER_RUN) {
+  while (published < (toons ? MAX_TOONS_PER_RUN : MAX_PUBLISH_PER_RUN)) {
     // 매 회 다시 센다 — 어드민 수동 발행이 끼어들어도 슬롯 몫을 넘지 않게.
     const already = await publishedCountFor(date, platform)
     if (already >= effectiveDue) {
@@ -197,7 +209,17 @@ async function publishBatchFor(
       reason = 'deadline'
       break
     }
-    const draft = await pickNextPlatformDraft(date, locales, platform, now, focus)
+    let draft: SocialPostDraft | null
+    if (toons) {
+      const pick = await pickNextToonDraft(date, platform, toons)
+      if (!pick.draft) {
+        if (published === 0) reason = pick.reason
+        break
+      }
+      draft = pick.draft
+    } else {
+      draft = await pickNextPlatformDraft(date, locales, platform, now, focus)
+    }
     if (!draft) {
       // 오늘 초안이 아예 없으면(초안 크론이 정지 등으로 건너뜀) 구분해서 알린다 —
       // 어드민 [이 날짜 초안 생성]으로 채울 수 있다.
@@ -207,14 +229,17 @@ async function publishBatchFor(
     // 게시 직전 재확인 — 실행 도중 걸린 정지도 다음 게시부터 막는다.
     const again = await isPaused(platform)
     if (again.paused) {
-      await forfeitWhilePaused(platform, date, now, again)
+      await forfeitWhilePaused(platform, date, now, again, toons)
       reason = 'paused'
       pausedBy = again.by
       pausedUntil = again.until
       logger.info('[Cron social-publish] paused mid-run', { date, platform, by: again.by })
       break
     }
-    const { results } = await publishAndRecord(draft, [platform])
+    // 만화는 고른 그대로일 때만 — 고르는 사이 오너가 "빼기"를 눌렀으면 올리지 않는다.
+    const { results } = toons
+      ? await publishAndRecord(draft, [platform], { expectUpdatedAt: draft.updatedAt })
+      : await publishAndRecord(draft, [platform])
     const r = results.find((x) => x.platform === platform)
     const ok = Boolean(r?.ok)
     logger.info('[Cron social-publish] published', {
@@ -284,12 +309,21 @@ async function handle(request: Request): Promise<NextResponse> {
   try {
     const outcomes: PlatformOutcome[] = []
     let anyThrew = false
+    const toons = toonDay(date)
     // 이번 주 방향의 집중 카테고리 — 읽지 못하면 없음(기존 순서).
     const focus = (await getDirection(now))?.focusCategories ?? []
     for (const platform of targets) {
       try {
         outcomes.push(
-          await publishBatchFor(platform, date, locales, now, start + START_DEADLINE_MS, focus)
+          await publishBatchFor(
+            platform,
+            date,
+            locales,
+            now,
+            start + START_DEADLINE_MS,
+            focus,
+            toons
+          )
         )
       } catch (error) {
         // 한 플랫폼 실패가 다른 플랫폼 발행을 막지 않게 — 초안은 남아 다음
@@ -299,7 +333,7 @@ async function handle(request: Request): Promise<NextResponse> {
         outcomes.push({
           platform,
           published: 0,
-          due: duePublishCount(platform, now),
+          due: dueCount(platform, now, toons),
           error: 'publish_failed',
         })
       }

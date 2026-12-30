@@ -1,0 +1,149 @@
+// src/lib/social/toon/pipeline/day.ts
+//
+// What the owner sees of one day of comics, and the two buttons he has. Texts of the screen live in
+// src/app/admin/social/ToonPanel.tsx; here are only states.
+
+import { socialDayKey } from '../../dayKey'
+import { getDrafts, hasPublishRecord, mutateWithRetry } from '../../draftStore'
+import { autoPublishLocales } from '../../publish'
+import { markerMapKey, readPublishMarkers } from '../../publish/marker'
+import type { SocialPostDraft, SocialToon } from '../../types'
+import { TOON_SERIES, type ToonSeries } from '../types'
+import {
+  THREADS_DELAY_DAYS,
+  shiftDate,
+  toonDay,
+  toonMode,
+  toonStart,
+  type ToonMode,
+} from './config'
+import { toonAllowed } from './pick'
+import { toonPictureUrls } from './urls'
+
+/**
+ * waiting = needs the owner's tap · planned = will be posted · posted · dropped = the owner took it out
+ * check = the platform did not say whether it went out, it is not tried again · no = will not be posted
+ * (the day is over, or the comics are switched off)
+ */
+export type ToonState = 'waiting' | 'planned' | 'posted' | 'dropped' | 'check' | 'no'
+
+export interface ToonView {
+  id: string
+  on: SocialToon['on']
+  series: ToonSeries
+  title: string
+  caption: string
+  tags: string[]
+  pictures: string[]
+  state: ToonState
+  /** address of the post */
+  url?: string
+  /** the last try failed (it is tried again while the state is 'planned') */
+  failed?: boolean
+  choice?: SocialToon['choice']
+}
+
+export interface ToonDayView {
+  date: string
+  /** the switch today: null = off */
+  mode: ToonMode | null
+  start: string | null
+  /** 1 = first day; null = not a comics day */
+  day: number | null
+  /** SOCIAL_AUTO_PUBLISH: without it nothing is posted by itself */
+  autoPublish: boolean
+  comics: ToonView[]
+}
+
+export async function readToonDay(date: string, now: Date = new Date()): Promise<ToonDayView> {
+  const drafts = (await getDrafts(date)).filter(
+    (d): d is SocialPostDraft & { toon: SocialToon } => d.toon !== undefined
+  )
+  const markers = await readPublishMarkers(drafts, ['instagram', 'threads'])
+  const plan = toonDay(date)
+  const over = date < socialDayKey(now)
+  const comics = drafts.map((d): ToonView => {
+    const v = d.variants.find((x) => x.platform === d.toon.on)
+    const marker = markers.get(markerMapKey(d.id, d.toon.on))
+    const url = v?.publishedUrl ?? marker?.url
+    const state: ToonState =
+      v?.publishedAt || v?.externalId || v?.publishedUrl || marker
+        ? 'posted'
+        : d.toon.choice === 'drop' || d.status === 'rejected'
+          ? 'dropped'
+          : v?.publishUncertain
+            ? 'check'
+            : !plan || over
+              ? 'no'
+              : toonAllowed(d, plan.mode)
+                ? 'planned'
+                : 'waiting'
+    return {
+      id: d.id,
+      on: d.toon.on,
+      series: d.toon.series,
+      title: d.toon.post.script.title,
+      caption: v?.caption ?? '',
+      tags: v?.hashtags ?? [],
+      pictures: toonPictureUrls({ date: d.date, id: d.id, pictures: d.toon.pictures }),
+      state,
+      ...(url ? { url } : {}),
+      ...(v?.publishError ? { failed: true } : {}),
+      ...(d.toon.choice ? { choice: d.toon.choice } : {}),
+    }
+  })
+  const rank = (c: ToonView) =>
+    (c.on === 'instagram' ? 0 : TOON_SERIES.length) + TOON_SERIES.indexOf(c.series)
+  return {
+    date,
+    mode: toonMode(),
+    start: toonStart(),
+    day: plan?.day ?? null,
+    autoPublish: autoPublishLocales().length > 0,
+    comics: comics.sort((a, b) => rank(a) - rank(b)),
+  }
+}
+
+/** The owner's answer on one draft. A post that is out stays as it is; only the answer is kept. */
+function withChoice(d: SocialPostDraft, choice: 'ok' | 'drop'): SocialPostDraft {
+  if (!d.toon) return d
+  return {
+    ...d,
+    toon: { ...d.toon, choice },
+    ...(hasPublishRecord(d)
+      ? {}
+      : { status: choice === 'ok' ? ('approved' as const) : ('rejected' as const) }),
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+/**
+ * The two buttons. The answer on an Instagram comic counts for its Threads post two days later as well: a
+ * Threads draft that exists already is changed here, a later one takes the answer over when it is made.
+ */
+export async function chooseToon(
+  date: string,
+  id: string,
+  choice: 'ok' | 'drop'
+): Promise<'saved' | 'not_found' | 'not_saved'> {
+  const found: { toon?: SocialToon; ran: boolean } = { ran: false }
+  const { saved } = await mutateWithRetry(date, (drafts) => {
+    found.ran = true
+    const hit = drafts.find((d) => d.id === id && d.toon)
+    found.toon = hit?.toon
+    return hit ? drafts.map((d) => (d === hit ? withChoice(d, choice) : d)) : null
+  })
+  if (!saved) return found.ran && !found.toon ? 'not_found' : 'not_saved'
+  const comic = found.toon
+  if (comic?.on === 'instagram') {
+    const isTwin = (d: SocialPostDraft) => d.toon?.comic === comic.comic && !hasPublishRecord(d)
+    const later = shiftDate(date, THREADS_DELAY_DAYS)
+    if ((await getDrafts(later)).some(isTwin)) {
+      const twin = await mutateWithRetry(later, (drafts) =>
+        drafts.some(isTwin) ? drafts.map((d) => (isTwin(d) ? withChoice(d, choice) : d)) : null
+      )
+      if (!twin.saved) return 'not_saved'
+    }
+  }
+  return 'saved'
+}

@@ -19,6 +19,7 @@ export interface PublishInput {
   /**
    * 캐러셀 슬라이드 절대 JPEG URL(2~10장, 전부 1080x1350). 있고 videoUrl 이 없으면
    * Instagram 은 CAROUSEL 로 발행한다(실패 시 같은 호출에서 단일 이미지로 폴백).
+   * Threads 는 만화(toon)만 이 값을 받는다 — 그때는 imageUrl 이 없어 폴백도 없다(반쪽 만화 금지).
    */
   carouselImageUrls?: string[]
   /**
@@ -26,6 +27,10 @@ export interface PublishInput {
    * (publish/tags.ts). 없으면 Threads 어댑터는 hashtags[0] 을 쓴다(예전 호출부 호환).
    */
   topicTag?: string
+  /** 그림을 읽어 주는 글(만화만) — 첫 장의 alt_text. 거절되면 이것 없이 한 번 더 만든다. */
+  altText?: string
+  /** 만화 — 오너가 어드민에서 본 글 그대로 올린다(본문 주소를 지우는 백스톱을 거치지 않는다). */
+  verbatim?: boolean
 }
 
 /** 실제로 게시된 미디어 종류. */
@@ -70,7 +75,7 @@ export interface PublishAdapter {
 
 // Threads 게시글 문자 상한(공식 500). 안전 여백으로 480 을 실사용 상한으로.
 export const THREADS_MAX_CHARS = 500
-const THREADS_SAFE_CHARS = 480
+export const THREADS_SAFE_CHARS = 480
 // 쓰레드는 해시태그 도배가 스팸처럼 보인다(인스타 문법). 태그는 최대 1개만
 // 남긴다 — 인스타는 발행 시점에 3~5개로 정리된 태그(publish/tags.ts)를 composeText 가
 // 그대로 붙이므로 영향 없음.
@@ -95,7 +100,7 @@ function stripUrls(text: string): string {
 /** 캡션 + 해시태그를 한 덩어리 텍스트로. (Instagram 용 — 태그 그대로 유지, 본문 URL 은 제거) */
 export function composeText(input: PublishInput): string {
   const tags = input.hashtags.length ? `\n\n${input.hashtags.join(' ')}` : ''
-  return `${stripUrls(input.caption)}${tags}`.trim()
+  return `${input.verbatim ? input.caption : stripUrls(input.caption)}${tags}`.trim()
 }
 
 /**
@@ -108,7 +113,7 @@ export function composeTextForThreads(input: PublishInput): {
   trimmed: boolean
 } {
   // 쓰레드 정규화: 본문 URL 제거 + 해시태그 1개로 제한.
-  const caption = stripUrls(input.caption.trim())
+  const caption = input.verbatim ? input.caption.trim() : stripUrls(input.caption.trim())
   const hashtags = input.hashtags.slice(0, THREADS_MAX_HASHTAGS)
   const sanitized = caption !== input.caption.trim() || hashtags.length < input.hashtags.length
 

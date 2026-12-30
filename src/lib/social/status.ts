@@ -42,6 +42,8 @@ import {
   type SocialBudget,
 } from './spend'
 import { activeSeries, socialSeriesEnabled } from './series'
+import { toonDay, type ToonMode } from './toon/pipeline/config'
+import { toonDailyLimit, toonDueCount } from './toon/pipeline/pick'
 import { readStoryStatus, type IgStoryStatus } from './stories'
 import { draftAngle, type SocialPostDraft, type SocialSeries } from './types'
 import { carouselsPerDay, kineticReelsPerDay } from './visuals'
@@ -100,6 +102,8 @@ export interface SocialStatus {
     threadsPublished: number
     igPublished: number
   }
+  /** 만화 날이면 스위치와 며칠째인지 — 그날은 예전 글 대신 만화만 올라간다. 아니면 없음. */
+  toons?: { mode: ToonMode; day: number }
   /** 일시정지 상태 (pause.ts). 읽지 못하면 readable:false — 게시·답글은 멈춘 것으로 표시. */
   pause: PauseStateView
   /** 이번 주 방향 (direction.ts). 없으면 null. */
@@ -182,7 +186,7 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
   const byAngle = { A: 0, B: 0 }
   for (const d of drafts) {
     const slides = d.slideImageUrls?.length ?? 0
-    if (slides >= 2) carousels += 1
+    if (slides >= 2 && !d.toon) carousels += 1
     if (d.videoUrl) {
       if (d.videoKind === 'kinetic') kinetic += 1
       else kenBurns += 1 // 'kenburns' 또는 구버전(종류 기록 없음) = 카드 줌 릴스
@@ -261,8 +265,12 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
   const starved = draftRunsDoneFor(dayKey, now)
     ? starvedPlatforms(counted.drafts.byPlatform, counted.drafts.total)
     : []
-  const threadsLimit = platformDailyLimit('threads')
-  const igLimit = platformDailyLimit('instagram')
+  const toons = toonDay(dayKey)
+  const limitOf = toons ? toonDailyLimit : platformDailyLimit
+  const threadsLimit = limitOf('threads')
+  const igLimit = limitOf('instagram')
+  const dueOf = (platform: 'threads' | 'instagram', limit: number): number =>
+    toons ? toonDueCount(platform, now) : duePublishCount(platform, now, limit)
   const [threadsForfeited, igForfeited] = await Promise.all([
     safe('forfeit.threads', () => readForfeit('threads', dayKey), 0),
     safe('forfeit.instagram', () => readForfeit('instagram', dayKey), 0),
@@ -293,13 +301,14 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     schedule: {
       threadsLimit,
       igLimit,
-      threadsDue: Math.max(0, duePublishCount('threads', now, threadsLimit) - threadsForfeited),
-      igDue: Math.max(0, duePublishCount('instagram', now, igLimit) - igForfeited),
+      threadsDue: Math.max(0, dueOf('threads', threadsLimit) - threadsForfeited),
+      igDue: Math.max(0, dueOf('instagram', igLimit) - igForfeited),
       threadsForfeited,
       igForfeited,
       threadsPublished: publishedPlatformCount(drafts, 'threads'),
       igPublished: publishedPlatformCount(drafts, 'instagram'),
     },
+    ...(toons ? { toons } : {}),
     pause,
     direction,
     governor,
