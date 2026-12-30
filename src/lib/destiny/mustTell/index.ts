@@ -11,8 +11,8 @@
  *             새 질문의 주제에서 아직 하지 않은 이야기. 긴 메모만 아는 낱말은 moreWords.ts, '언제까지'로 말한 때는
  *             limits.ts
  *
- * 메모는 저장하지 않는다(menu.ts 의 글은 sheetStore 가 하루 저장한다). 앞 질문의 메모는 그 질문에서 다시 만들어, 이미 있던 주제와 사실을 뺀다. 순수: '지금'은
- * opts.now 로만 들어온다.
+ * 메모는 저장하지 않는다(menu.ts 의 글은 sheetStore 가 하루 저장한다). 앞 질문의 메모는 그 질문에서 다시 만들어, 이미
+ * 있던 주제와 사실을 뺀다. 순수: '지금'은 opts.now 로만 들어온다.
  */
 import { askedSpan } from '@/lib/destiny/askedSpan'
 import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
