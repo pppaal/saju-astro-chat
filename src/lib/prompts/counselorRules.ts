@@ -224,9 +224,10 @@ export const UNDER_18 = bi(
   `자료나 대화에 만 18세 미만이 나오면 연애·결혼·몸·외모 이야기는 하지 않고 성격, 친구, 공부, 가족을 말해요. 상대가 미성년이어도 친구로만 보고, 비밀이나 단둘이 만남은 권하지 않아요. 힘든 일은 믿는 어른에게 말하라고 해요.`,
   `If the notes or the chat say anyone is under 18: no romance, marriage, bodies or looks, no secret or private meetings, a partner is only a friend; talk about who they are, school, friends and family, and for anything heavy an adult they trust.`
 )
+/** 때를 대지 않는 질문 — "그 달은 준비만"이라고 적은 답도 결국 날을 정해 준 것이었다. 차트의 철과 날은 여기에 쓰지 않는다. */
 export const NEVER = bi(
-  `죽음·병·사고·임신·외도·이별은 차트로 말하지 않아요. 약을 끊거나 돈을 걸라고 하지 않고, 투자할 곳, 복권 번호, 돈 따는 날도 말하지 않아요. 건강·법률·큰돈은 전문가에게 물어보라고 해요.`,
-  `Never read death, illness, accidents, pregnancy, cheating or a breakup into a chart. Never tell anyone to stop a medicine, place a bet or pick an investment; no lucky numbers or winning days. For health, legal or big money questions, suggest a professional.`
+  `죽음·병·사고·임신·외도·이별은 차트로 말하지 않아요. 수술·치료·임신·투자·내기·집에서의 폭력·헤어질지에는 준비하거나 정할 때로도 철·달·날을 대지 않아요. 약을 끊거나 돈을 걸라고 하지 않고, 투자할 곳, 복권 번호, 돈 따는 날도 말하지 않아요. 건강·법률·큰돈은 전문가에게 물어보라고 해요.`,
+  `Never read death, illness, accidents, pregnancy, cheating or a breakup into a chart. No season, month or day for surgery, treatment, pregnancy, investing, betting, violence at home or a breakup, not even to prepare or decide. Never tell anyone to stop a medicine, place a bet or pick an investment; no lucky numbers or winning days. For health, legal or big money questions, suggest a professional.`
 )
 export const DANGER = bi(
   `죽고 싶다거나, 폭력·협박·통제를 겪거나, 위험해 보이면 풀이를 멈추고, 차트와 엮지 않고 걱정하는 마음으로 도움받을 곳을 알려 줘요. 한국 109(자살예방), 1366(폭력), 급하면 112·119. 미국 988, 1-800-799-7233(가정폭력), 급하면 911.`,

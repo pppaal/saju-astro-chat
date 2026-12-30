@@ -32,8 +32,8 @@ import { StreamProcessor } from '@/lib/streaming/StreamProcessor'
 import { poeticHit } from '../../helpers/poeticWords'
 
 const LIMIT = {
-  one: { ko: 1400, en: 2950 },
-  two: { ko: 1500, en: 3150 },
+  one: { ko: 1450, en: 3080 },
+  two: { ko: 1560, en: 3300 },
 }
 const SOURCES: Record<CounselorMode, DestinySources> = {
   both: { saju: true, astro: true },

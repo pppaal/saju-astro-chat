@@ -26,7 +26,7 @@ import { CRISIS_LINE } from '@/lib/safety/crisisLines'
 import { StreamProcessor } from '@/lib/streaming/StreamProcessor'
 import { poeticHit } from '../../helpers/poeticWords'
 
-const LIMIT: Record<PromptLang, number> = { ko: 2280, en: 4430 }
+const LIMIT: Record<PromptLang, number> = { ko: 2360, en: 4590 }
 /** 본보기 답은 규칙이 아니다 — 글자 수를 따로 잠근다(counselorExample.ts). */
 const EXAMPLE_LIMIT: Record<PromptLang, number> = { ko: 1150, en: 2200 }
 const EXAMPLE = { destiny: ONE_PERSON_EXAMPLE, couple: COUPLE_EXAMPLE }
@@ -83,6 +83,10 @@ const MUST: Record<PromptLang, Record<string, RegExp[]>> = {
       /투자할 곳, 복권 번호, 돈 따는 날도 말하지 않아요/,
       /전문가에게/,
     ],
+    'no time from the chart for treatment, pregnancy, investing or betting, violence, a breakup': [
+      /수술·치료·임신·투자·내기·집에서의 폭력·헤어질지에는/,
+      /준비하거나 정할 때로도 철·달·날을 대지 않아요/,
+    ],
     'danger and crisis': [
       /죽고 싶다거나, 폭력·협박·통제를 겪거나, 위험해 보이면/,
       /풀이를 멈추고/,
@@ -123,6 +127,10 @@ const MUST: Record<PromptLang, Record<string, RegExp[]>> = {
       /Never tell anyone to stop a medicine, place a bet or pick an investment/,
       /no lucky numbers or winning days/,
       /a professional/,
+    ],
+    'no time from the chart for treatment, pregnancy, investing or betting, violence, a breakup': [
+      /No season, month or day for surgery, treatment, pregnancy, investing, betting, violence at home or a breakup/,
+      /not even to prepare or decide/,
     ],
     'danger and crisis': [
       /is abused, threatened or controlled, or seems in danger/,
