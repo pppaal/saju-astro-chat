@@ -10,10 +10,12 @@ import type {
 } from '@/lib/destiny/counselorContextCache'
 import { resolveUserTz, type DestinySources } from '@/lib/destiny/counselorRequest'
 import { lastAndNextCivilBirthday, ymdInTz } from '@/lib/destiny/fullDate'
+import { buildSoloMenu } from '@/lib/destiny/mustTell/soloMenu'
 import { personNeeds } from '@/lib/destiny/rawTables/manifest'
 import { buildRawTables, rawBirthStamp } from '@/lib/destiny/rawTables/person'
 import { sheetYoung, type SheetPerson } from '@/lib/destiny/sheetRows'
 import { sheetFingerprint, sheetKeys, storedSheet } from '@/lib/destiny/sheetStore'
+import { without } from '@/lib/destiny/rawTables/whole'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { defaultLatitudeFor, defaultLongitudeFor } from '@/lib/saju/timezone'
@@ -66,27 +68,38 @@ export async function ensureSheetContext(
   const person = sheetPersonOf(body)
   const viewerTimeZone = resolveUserTz(body)
   const who = [userId, sheetFingerprint(person), rawBirthStamp(person, { now, viewerTimeZone })]
-  const ziwei = isLong()
+  const long = isLong()
+  const ziwei = long
   const keys = sheetKeys(
     'one',
     lang,
-    { ...sources, ziwei },
+    { ...sources, ziwei, menu: long },
     {
       birth: who,
       today: [...who, ymdInTz(now, viewerTimeZone)],
     }
   )
   const opts = { now, viewerTimeZone, lang, ziwei }
-  const { birth, today, unavailable, missing } = await storedSheet(keys, {
+  const { birth, today, menu, unavailable, missing } = await storedSheet(keys, {
     people: [person],
     lang,
     sources,
     make: (on) => buildRawTables(person, { ...opts, sources: on }),
     needs: (on) => personNeeds(person, { ...opts, sources: on }),
+    ...(long
+      ? {
+          menu: (sheet, withZiwei) =>
+            buildSoloMenu(person, {
+              ...opts,
+              sources: without(sources, sheet.unavailable),
+              ziwei: withZiwei,
+            }),
+        }
+      : {}),
   })
   return {
     stableContext: birth,
-    dailyContext: today,
+    dailyContext: menu ? `${today}\n\n${menu}` : today,
     ...(unavailable.length ? { unavailable } : {}),
     ...(missing ? { missing } : {}),
   }

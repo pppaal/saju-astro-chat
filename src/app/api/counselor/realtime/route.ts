@@ -437,11 +437,11 @@ export async function POST(req: NextRequest) {
       })
     }
   }
-  // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 질문 바로 앞에 싣는다. 못 만들어도 답은
-  // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
+  // 짧은 답에서만 — 이 질문에서 빠지면 안 되는 이야기를 코드가 고른다(mustTell). 질문 바로 앞에 싣는다. 못 만들어도 답은
+  // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다. 긴 답은 질문을 가리지 않고 생활의 모든 부분을
+  // 첫 블록에 싣고(mustTell/menu) 무엇이 답인지는 AI 가 고른다.
   let notes = ''
-  const readable = readableFor(missingTables)
-  if (sheet && readable.tell) {
+  if (sheet && !isLong(form) && readableFor(missingTables).tell) {
     const before = body.messages.slice(0, -1)
     try {
       notes = await buildMustTell(sheetPersonOf(body), {
@@ -452,8 +452,6 @@ export async function POST(req: NextRequest) {
         viewerTimeZone: resolveUserTz(body),
         lang,
         sources: turnSources,
-        long: isLong(form),
-        ziwei: readable.ziwei,
       })
     } catch (err) {
       logger.warn('[counselor/realtime] must-tell list failed', { err: failedAt(err) })

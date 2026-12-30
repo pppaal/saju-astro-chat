@@ -5,7 +5,8 @@
  *   kind.ts   무엇을 묻나(낱말)          points.ts  그 질문의 주제와 사실
  *   facts.ts  사실 한 줄과 그 차례       times.ts   앞으로 세 해의 계절을 세어 좋은 때 둘, 조심할 때 하나
  *   text.ts   한국어와 영어의 낱말       두 사람은 src/lib/compatibility/coupleMustTell.ts
- *   long.ts   긴 답의 메모(COUNSELOR_FORM=long): 자미두수, 때마다 그 안의 달과 쓸 수 있는 동안(longTimes.ts), 세 해 뒤의
+ *   menu.ts   긴 답의 재료(COUNSELOR_FORM=long): 질문을 읽지 않고 생활의 모든 부분을 한꺼번에 — soloMenu.ts
+ *   long.ts   질문을 읽던 긴 메모 — menu.ts 가 대신해 이제 테스트만 부른다: 자미두수, 때마다 그 안의 달과 쓸 수 있는 동안(longTimes.ts), 세 해 뒤의
  *             해와 10년들(longYears.ts), 열흘 안의 작은 일(smallStep.ts), 이름마다 일상의 뜻(plain.ts), 이어 물으면
  *             새 질문의 주제에서 아직 하지 않은 이야기. 긴 메모만 아는 낱말은 moreWords.ts, '언제까지'로 말한 때는
  *             limits.ts
@@ -27,6 +28,8 @@ import { timeLines, type TimesTopic } from '@/lib/destiny/mustTell/times'
 import { monthRange } from '@/lib/destiny/sheetExtras'
 import { sheetYoung, type SheetOptions, type SheetPerson } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
+
+export { failedAt } from '@/lib/destiny/mustTell/failed'
 
 /** 일이나 돈과 함께 '내가 뭘 잘하나'를 물었을 때 더하는 주제 — 사람 사이나 하루 습관은 묻지 않았다. */
 const STRENGTH_TOPICS: ReadonlySet<string> = new Set(['inner', 'mind', 'pull', 'stars'])
@@ -60,10 +63,6 @@ export const answeredQuestions = (
     })
     .map((t) => t.content ?? '')
     .filter((text, i, all) => i >= all.length - QUESTIONS_BACK || isViolent(text))
-
-/** 메모를 못 만들었을 때 기록에 남기는 말 — 오류의 글에는 생일이 들 수 있어 종류와 자리만. */
-export const failedAt = (err: unknown): string =>
-  err instanceof Error ? `${err.name} ${err.stack?.match(/\bat\s.+/)?.[0] ?? ''}`.trim() : 'unknown'
 
 /** 질문 하나가 메모에 대는 것. */
 export interface TellPlan {

@@ -6,7 +6,8 @@
  * 보고, 상했으면 버리고 새로 만든다. 저장소가 읽히지 않아도 만든 글을 돌려준다.
  */
 import type { CounselorSheet } from '@/lib/destiny/counselorSheet'
-import { gapsIn, newGaps } from '@/lib/destiny/rawTables/check'
+import { failedAt } from '@/lib/destiny/mustTell/failed'
+import { gapsIn, newGaps, readableFor } from '@/lib/destiny/rawTables/check'
 import { tableNames, wholeSheet, without, type SheetPlan } from '@/lib/destiny/rawTables/whole'
 import type { SheetPerson } from '@/lib/destiny/sheetRows'
 import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
@@ -17,9 +18,10 @@ import { ZIWEI_ENGINE_VERSION } from '@/lib/ziwei'
 /**
  * 표의 글이 바뀌면(rawTables · coupleRawTables · sheetRows · sheetWords) 올린다 — CACHE_VERSIONING.md.
  * v2: 뜻을 풀어 쓴 짧은 사실지에서 계산 원본 표로. v3: 한국어 표의 이름 '연주(프로펙션)'를 '프로펙션'으로(사주의
- * 연주와 헷갈렸다), 자미두수 표, 0개로 센 오행이 지지 안에 숨어 있으면 그 말. v4: 유월 표가 월운 표와 같은 날까지.
+ * 연주와 헷갈렸다), 자미두수 표, 0개로 센 오행이 지지 안에 숨어 있으면 그 말. v4: 유월 표가 월운 표와 같은 날까지. v5:
+ * 긴 답의 오늘 부분에 생활의 부분마다 골라 둔 사실과 때(mustTell/menu)가 함께 있다.
  */
-export const SHEET_STORE_VERSION = 'v4'
+export const SHEET_STORE_VERSION = 'v5'
 const FAILED_TTL_SEC = 60
 
 export interface SheetKeys {
@@ -34,7 +36,7 @@ const withZiwei = ({ saju, astro, ziwei }: { saju: boolean; astro: boolean; ziwe
 export function sheetKeys(
   kind: 'one' | 'two',
   lang: 'ko' | 'en',
-  sources: { saju: boolean; astro: boolean; ziwei?: boolean },
+  sources: { saju: boolean; astro: boolean; ziwei?: boolean; menu?: boolean },
   rest: { birth: readonly string[]; today: readonly string[] }
 ): SheetKeys {
   const key = (part: keyof SheetKeys) =>
@@ -43,7 +45,7 @@ export function sheetKeys(
       SHEET_STORE_VERSION,
       ENGINE_VERSION_TAG,
       lang,
-      `s${sources.saju ? 1 : 0}${sources.astro ? 1 : 0}${withZiwei(sources) ? `z${ZIWEI_ENGINE_VERSION}` : ''}`,
+      `s${sources.saju ? 1 : 0}${sources.astro ? 1 : 0}${withZiwei(sources) ? `z${ZIWEI_ENGINE_VERSION}` : ''}${sources.menu ? 'm' : ''}`,
       ...rest[part],
     ].join(':')
   return { birth: key('birth'), today: key('today') }
@@ -97,16 +99,35 @@ async function stored(keys: SheetKeys, plan: SheetPlan): Promise<CounselorSheet 
   return null
 }
 
-export async function storedSheet(keys: SheetKeys, plan: SheetPlan): Promise<CounselorSheet> {
+/** 고른 사실과 때 — 만들지 못해도 답은 간다. 빠진 표가 있으면 적지 않는다: 없는 표의 자리를 말하게 된다. */
+async function menuOf(sheet: CounselorSheet, make: MenuMaker | undefined): Promise<string | null> {
+  const readable = readableFor(sheet.missing ?? [])
+  if (!make || !readable.tell) return ''
+  try {
+    return await make(sheet, readable.ziwei)
+  } catch (err) {
+    logger.warn('[sheetStore] the facts and times failed', { err: failedAt(err) })
+    return null
+  }
+}
+type MenuMaker = (sheet: CounselorSheet, ziwei: boolean) => Promise<string>
+
+export async function storedSheet(
+  keys: SheetKeys,
+  plan: SheetPlan & { menu?: MenuMaker }
+): Promise<CounselorSheet> {
   const copy = await quiet('read', () => stored(keys, plan))
   if (copy) return copy
 
   const same = running.get(keys.today)
   if (same) return same
   const work = (async () => {
-    const sheet = await wholeSheet(plan)
+    const tables = await wholeSheet(plan)
+    const menu = await menuOf(tables, plan.menu)
+    const sheet: CounselorSheet = menu ? { ...tables, menu } : tables
     const { birth, ...day } = sheet
-    const ttl = (whole: number) => (day.unavailable.length || day.missing ? FAILED_TTL_SEC : whole)
+    const ttl = (whole: number) =>
+      day.unavailable.length || day.missing || menu === null ? FAILED_TTL_SEC : whole
     await Promise.all([
       quiet('write', () => cacheSet(keys.birth, birth, ttl(CACHE_TTL.NATAL_CHART))),
       quiet('write', () => cacheSet(keys.today, day, ttl(CACHE_TTL.CALENDAR_DATA))),

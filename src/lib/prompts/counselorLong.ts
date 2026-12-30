@@ -4,9 +4,10 @@
  *
  * 물은 것에만 답하고, 답은 늘 같은 차례다(주인 결정, 2026-12-27): 분명한 답 → 왜 그런지 → 때 → 해 볼 일 → 한 문장 요약.
  * 처음 긴 부탁은 "관련된 것을 다 찾아" 생활의 부분별로 묶으라고 했는데, 가게를 물어도 집과 쉬는 시간까지 나오고 제목이
- * 매번 달라서 아무 말이나 하는 것처럼 읽혔다. 길이는 까닭의 수와 까닭마다의 깊이가 만든다 — 글자 수로 적지 않는다. 그
- * 질문에 쓸 사실, 때, 그때의 날과 달은 코드가 골라 질문 바로 앞에 적는다(destiny/mustTell). 답에 흠이 보이면 줄을 더하지
- * 말고 표나 그 목록을 고친다. 글은 tests/lib/prompts/counselorLong.test.ts 가 한 글자까지 잠근다.
+ * 매번 달라서 아무 말이나 하는 것처럼 읽혔다. 길이는 까닭의 수와 까닭마다의 깊이가 만든다 — 글자 수로 적지 않는다.
+ * 무엇을 묻는지는 AI 가 알아듣는다. 코드는 생활의 모든 부분마다 사실과 때를 셈해 표 뒤에 적어 두고(mustTell/menu.ts),
+ * 거기서 무엇을 쓸지는 그 머리말이 말한다. 답에 흠이 보이면 줄을 더하지 말고 표나 그 글을 고친다. 글은
+ * tests/lib/prompts/counselorLong.test.ts 가 한 글자까지 잠근다.
  *
  * Order: language line, the four paragraphs, the sentences for this case (two people, one system,
  * what is missing), the safety list. The first and the last part are the same lines as in the short

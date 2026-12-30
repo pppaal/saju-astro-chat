@@ -43,6 +43,8 @@ import {
 } from '@/lib/destiny/mustTell/facts'
 import { readAsks, type CoupleTopic, type TellAsk } from '@/lib/destiny/mustTell/kind'
 import { writeLongList } from '@/lib/destiny/mustTell/long'
+import { laterCycles } from '@/lib/destiny/mustTell/longYears'
+import { writeMenu, type MenuPart } from '@/lib/destiny/mustTell/menu'
 import type { Point } from '@/lib/destiny/mustTell/points'
 import { ziweiFacts } from '@/lib/destiny/mustTell/ziwei'
 import { both, halves, type TopicKey } from '@/lib/destiny/mustTell/text'
@@ -66,6 +68,8 @@ const DAY_FIRST: readonly SheetPillar[] = ['day', 'month', 'time', 'year']
 const QUARREL = ['천간충', '지지충', '지지형', '원진', '지지해']
 /** 왜 싸우는지 물으면 두 차트 사이의 각을 이만큼 — 그 질문의 답이 거기 있다. */
 const CLASHES = 4
+/** 앞으로의 10년은 저마다 셋까지. */
+const TEN_YEARS = 3
 
 type Maybe = Fact | null
 
@@ -416,4 +420,63 @@ export async function buildCoupleMustTell(
     )
   }
   return writeList([a, b], { now: asks.now, before: fresh ? null : asks.before }, plan, lang)
+}
+
+/**
+ * 두 사람 상담의 재료(destiny/mustTell/menu.ts) — 둘 사이의 모든 부분을 한꺼번에. 질문은 읽지 않는다. 한 사람이라도 만
+ * 18세 미만이면 ''.
+ */
+export async function buildCoupleMenu(
+  input: CoupleInput,
+  opts: CoupleOptions & { lang: SheetLang; ziwei?: boolean }
+): Promise<string> {
+  const { now, lang, ziwei } = opts
+  const viewerTimeZone = zoneOf(input, opts)
+  if ([input.a, input.b].some((p) => sheetYoung(p, { now, viewerTimeZone }))) return ''
+  const own = { ...personOptions(input, opts), long: true, ziwei }
+  const [a, b] = await Promise.all([
+    loadTellPerson(input.a, { ...own, name: NAME.A }),
+    loadTellPerson(input.b, { ...own, name: NAME.B }),
+  ])
+  const love = readsAsCouple(input, opts)
+  const wed = love && !NOT_TO_BE_WED.includes(input.relation ?? '')
+  const points = couplePoints(a, b, { love, long: true, lang })
+  const { about } = points
+  const elsewhere = new Set(['quarrel', 'shared', 'cycle'])
+  const home = points.couple.filter(([key]) => key === 'shared')
+  const parts: MenuPart[] = [
+    {
+      part: 'between',
+      points: points.couple.filter(([key]) => !elsewhere.has(key)),
+      ...(love ? { topic: 'love' } : {}),
+    },
+    {
+      part: 'arguing',
+      points: points.quarrel.filter(([key]) => key === 'clash'),
+      hard: love ? 'love' : 'general',
+    },
+    ...(wed
+      ? [
+          {
+            part: 'marriage' as const,
+            points: points.wedding(true).filter(([key]) => key !== 'cycle'),
+            topic: 'wedding' as const,
+          },
+        ]
+      : []),
+    { part: 'home', points: [...home, ...about.moving.slice(-2, -1)], topic: 'moving' },
+    { part: 'money', points: [points.purses], topic: 'money' },
+    { part: 'work', points: about.work.slice(0, 1), topic: 'work' },
+    { part: 'study', points: about.study },
+    { part: 'family', points: about.family },
+    {
+      part: 'life',
+      points: [
+        ...points.couple.filter(([key]) => key === 'cycle'),
+        laterCycles([a, b], { most: TEN_YEARS, after: false }, lang),
+      ],
+      topic: 'general',
+    },
+  ]
+  return writeMenu([a, b], parts, lang)
 }

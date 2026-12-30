@@ -25,6 +25,7 @@ import {
 } from '@/lib/destiny/mustTell/text'
 import {
   countOne,
+  countSeasons,
   deciding,
   firstDay,
   nameOf,
@@ -340,6 +341,8 @@ interface Sided extends DayRange {
   chart?: string
   /** 어느 달이 어느 기둥에 닿나('癸卯 day') — 두 사람에게 같은 달이면 한 번만 적는다(together). */
   month?: string
+  /** 가까운 사람과의 일인가 — 다툼에는 이런 것만 말한다(hardAhead). */
+  close?: boolean
 }
 const sidedText = ({ who, when, says }: Sided): string => `${who}${when && `${when} `}${says}`
 const gather = (xs: readonly Sided[], keyOf: (x: Sided) => string): Sided[][] => {
@@ -385,6 +388,8 @@ const grouped = (xs: readonly Sided[], lang: SheetLang): string[] =>
   gather(together(xs, lang), (x) => x.who + x.says).map((all) =>
     sidedText({ ...all[0], when: [...new Set(all.map((x) => x.when))].join('·') })
   )
+/** 마음, 말, 사랑, 화 — 이 자리에 힘든 각이 닿으면 가까운 사람과 부딪힌다. */
+const CLOSE: ReadonlySet<string> = new Set(['Moon', 'Mercury', 'Venus', 'Mars'])
 /**
  * 한 동안의 양쪽 — 느린 행성의 도움 되는 각, 일주와의 합, 월주와의 충과 형, 그 일에 닿는 궁의 화록과 화기. all 이면 '쓸 수
  * 있는 동안'에는 없는 것까지: 일주와 부딪히는 달과 힘든 각. papers 면 서류와 약속에 걸리는 것을 어느 궁에서든. near 면 힘든
@@ -413,7 +418,10 @@ function sidesIn(
     who: string,
     own: DayRange,
     [what, says]: readonly [what: string, says: string],
-    { paper = false, ...more }: Pick<Sided, 'paper' | 'bare' | 'plain' | 'chart' | 'month'> = {}
+    {
+      paper = false,
+      ...more
+    }: Pick<Sided, 'paper' | 'bare' | 'plain' | 'chart' | 'month' | 'close'> = {}
   ) => {
     const from = own.from > span.from ? own.from : span.from
     const through = own.through < span.through ? own.through : span.through
@@ -447,6 +455,7 @@ function sidesIn(
         when: dayText(h.ymd, form ?? formOf(p, matter.topic), lang),
         says: contactSays(h, lang),
         paper,
+        close: CLOSE.has(h.target),
       })
     }
     for (const w of monthsOf(p, span))
@@ -458,6 +467,7 @@ function sidesIn(
         const own = { from: w.startDate, through: w.endDate }
         const parts = {
           month: `${w.stem}${w.branch} ${pillar}`,
+          close: pillar === 'day',
           ...(plain ? { plain, chart } : {}),
         }
         if (pillar === 'day' && isJoining(r.kind)) during(plus, 1, who, own, text, parts)
@@ -468,7 +478,11 @@ function sidesIn(
       const paper = papers && x.id === 'ji' && PAPERS.has(x.star)
       if (!paper && !seats.includes(x.palace)) continue
       const rank = paper || (matter.place && x.palace === 'property') ? 0 : 1
-      during(x.id === 'lu' ? plus : minus, rank, who, x, [x.text, x.text], { paper, bare: x.bare })
+      during(x.id === 'lu' ? plus : minus, rank, who, x, [x.text, x.text], {
+        paper,
+        bare: x.bare,
+        close: x.palace === 'spouse',
+      })
     }
   }
   return { plus, minus }
@@ -1113,6 +1127,96 @@ export function longSpan(
       .filter((x) => firstDay(people[0], x) >= from && x.through <= through)
       .map(seasonKey),
   }
+}
+
+// ─── 모든 철 ──────────────────────────────────────────────────────────────────────────
+
+/** 세 해의 철마다 이 주제에 어느 쪽인가 — 고른 때와 같은 셈이라 AI가 어느 철을 말해도 고른 때와 어긋나지 않는다. */
+export function seasonStandings(
+  people: readonly TellPerson[],
+  topic: TimesTopic,
+  lang: SheetLang
+): string {
+  const { today } = people[0].view
+  const sides = new Map<string, string[]>()
+  for (const s of countSeasons(people, topic)) {
+    const side = standing(people, s, topic, lang)
+    sides.set(side, [...(sides.get(side) ?? []), seasonText(s, today, lang)])
+  }
+  return [...sides].map(([side, names]) => `${side}: ${names.join(', ')}`).join(' // ')
+}
+
+/** 가까운 네 철 — 거의 한 해. 사람들이 묻는 때는 대개 이 안에 있다. */
+const NEAR_SEASONS = 4
+export const nearSeasons = (today: string): string[] =>
+  seasonsFrom(today).slice(0, NEAR_SEASONS).map(seasonKey)
+
+/**
+ * 가까운 철 하나하나의 양쪽 까닭 — 고른 때가 아닌 철은 어느 쪽인지만 있고 까닭이 없어서, 답이 원래 표를 다시 뒤져 스스로
+ * 때를 골랐다. told 는 이미 까닭까지 적은 철들.
+ */
+export function nearRows(
+  people: readonly TellPerson[],
+  topic: TimesTopic,
+  told: ReadonlySet<string>,
+  lang: SheetLang
+): Array<[string, string]> {
+  const { today } = people[0].view
+  const near = new Set(nearSeasons(today))
+  return countSeasons(people, topic)
+    .filter((s) => near.has(seasonKey(s)) && !told.has(seasonKey(s)))
+    .map((s) => {
+      const [good, hard] = [s.plus, s.minus].map((hits) => deciding(people, s, hits, lang))
+      return [
+        seasonText(s, today, lang),
+        lineOf([
+          standing(people, s, topic, lang),
+          good ? `${helpfulThen(lang)}: ${good}` : '',
+          hard ? `${hardThen(lang)}: ${hard}` : '',
+        ]),
+      ]
+    })
+}
+
+/** 가까운 한 해에 가까운 사람과 부딪히기 쉬운 달과 날 — 때를 고르지 않는 부분(다툼)이 언제 부딪히기 쉬운지 말하게. 없으면 ''. */
+export function hardAhead(
+  people: readonly TellPerson[],
+  topic: TimesTopic,
+  lang: SheetLang
+): string {
+  const { today } = people[0].view
+  const through = seasonsFrom(today)[NEAR_SEASONS - 1].through
+  const { minus } = sidesIn(people, { from: today, through }, { topic }, null, lang, { all: true })
+  return grouped(
+    minus.filter((x) => x.close).sort((a, b) => a.from.localeCompare(b.from)),
+    lang
+  ).join(', ')
+}
+
+/**
+ * 이 철들 안의 달과 정확한 날 — 여러 주제가 같은 철을 골라도 한 번만, 이어진 철은 한 덩이로 적는다(경계의 달이 두 번
+ * 나오지 않는다).
+ */
+export function seasonDetails(
+  people: readonly TellPerson[],
+  keys: ReadonlySet<string>,
+  lang: SheetLang
+): string[] {
+  const { today } = people[0].view
+  const runs: Season[][] = []
+  let last: Season | null = null
+  for (const s of seasonsFrom(today)) {
+    if (keys.has(seasonKey(s))) {
+      if (last && runs.length) runs[runs.length - 1].push(s)
+      else runs.push([s])
+      last = s
+    } else last = null
+  }
+  return runs.map((run) => {
+    const names = [run[0], ...run.slice(1).slice(-1)].map((s) => seasonText(s, today, lang))
+    const span = { from: spanOf(people, run[0]).from, through: run[run.length - 1].through }
+    return detail(names.join(' ~ '), people, span, null, lang)
+  })
 }
 
 // ─── 질문이 짚은 달 ──────────────────────────────────────────────────────────────────────

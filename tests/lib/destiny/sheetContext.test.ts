@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   }),
   once: vi.fn(async (_key: string, _value: string, _ttl: number): Promise<boolean | null> => null),
   build: vi.fn(),
+  menu: vi.fn(async (_person: unknown, _opts: unknown): Promise<string> => 'MENU'),
   /** Tables that cannot be made, each with how many calculations it fails. */
   lost: {} as Record<string, number>,
 }))
@@ -28,6 +29,8 @@ vi.mock('@/lib/destiny/rawTables/person', async (original) => ({
   ...(await original<typeof import('@/lib/destiny/rawTables/person')>()),
   buildRawTables: h.build,
 }))
+// The facts and times of a long answer (that text is tested in counselorMenu.real.node.test.ts).
+vi.mock('@/lib/destiny/mustTell/soloMenu', () => ({ buildSoloMenu: h.menu }))
 // A small list in the place of the real one (that one is tested in rawManifest.real.node.test.ts).
 const TABLES = [
   { table: 'natal', part: 'birth', system: 'saju', base: true, opens: 'NATAL' },
@@ -70,7 +73,7 @@ const keys = () => h.set.mock.calls.map(([key]) => key)
 const ttls = () => h.set.mock.calls.map(([, , ttl]) => ttl)
 const BIRTH = 'NATAL\n\nYEARS\n\nCHART'
 const TODAY = 'DAYS\n\nSKY'
-const WHOLE = { stableContext: BIRTH, dailyContext: TODAY }
+const WHOLE = { stableContext: BIRTH, dailyContext: `${TODAY}\n\nMENU` }
 
 beforeEach(() => {
   store.clear()
@@ -97,7 +100,7 @@ describe('the stored tables of one person', () => {
     expect(ttls()).toEqual([2592000, 86400])
     const [birth, today] = keys()
     for (const key of [birth, today]) {
-      expect(key).toContain(`:${SHEET_STORE_VERSION}:${ENGINE_VERSION_TAG}:en:s11z1:user-1:`)
+      expect(key).toContain(`:${SHEET_STORE_VERSION}:${ENGINE_VERSION_TAG}:en:s11z1m:user-1:`)
       expect(key.length).toBeLessThan(512)
       expect(key).not.toMatch(/\s/)
     }
@@ -165,16 +168,11 @@ describe('the stored tables of one person', () => {
     await ensure()
     vi.unstubAllEnvs()
     expect(asked()).toEqual([true, false])
-    expect(keys().map((k) => /:s11(z\d+)?:/.exec(k)?.[1])).toEqual([
-      'z1',
-      'z1',
-      undefined,
-      undefined,
-    ])
-    // One system alone has no Zi Wei: both forms read the same stored text.
+    expect(keys().map((k) => /:s11([a-z\d]*):/.exec(k)?.[1])).toEqual(['z1m', 'z1m', '', ''])
+    // One system alone has no Zi Wei.
     h.set.mockClear()
     await ensure({}, NOW, 'en', { saju: true, astro: false })
-    expect(keys()[0]).toContain(':s10:')
+    expect(keys()[0]).toContain(':s10m:')
   })
 
   it('a store that throws costs no answer', async () => {
@@ -198,6 +196,36 @@ describe('the stored tables of one person', () => {
     expect([...h.get.mock.calls, ...h.set.mock.calls].flat().join(' ')).not.toContain(
       'counselor:sheet'
     )
+  })
+})
+
+describe('the facts and times of a long answer', () => {
+  it('stand after the tables of the day, are made once and kept with them', async () => {
+    expect((await ensure()).dailyContext).toBe(`${TODAY}\n\nMENU`)
+    expect((await ensure()).dailyContext).toBe(`${TODAY}\n\nMENU`)
+    expect(h.menu).toHaveBeenCalledTimes(1)
+    expect(h.menu.mock.calls[0][1]).toMatchObject({ lang: 'en', sources: BOTH, ziwei: true })
+  })
+
+  it('are not in the short form, and the two never read the text of the other', async () => {
+    const saju = { saju: true, astro: false }
+    await ensure({}, NOW, 'en', saju)
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
+    const short = await ensure({}, NOW, 'en', saju)
+    vi.unstubAllEnvs()
+    expect(short.dailyContext).toBe('DAYS')
+    expect(h.menu).toHaveBeenCalledTimes(1)
+  })
+
+  it('a failure costs no answer, is tried again after 60 seconds and says no birth data', async () => {
+    h.menu.mockRejectedValueOnce(new Error('no pillars for 1991-04-12'))
+    expect(await ensure()).toEqual({ ...WHOLE, dailyContext: TODAY })
+    expect(ttls()).toEqual([60, 60])
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('facts and times failed'),
+      expect.anything()
+    )
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toMatch(/1991|04-12/)
   })
 })
 
@@ -248,8 +276,10 @@ describe('a table that is not there', () => {
   it('a birth table: that system is left out, as when it cannot be calculated at all', async () => {
     h.lost = { chart: 2 }
     const { stableContext, dailyContext, unavailable, ...rest } = await ensure()
-    expect([stableContext, dailyContext]).toEqual(['NATAL\n\nYEARS', 'DAYS'])
+    expect([stableContext, dailyContext]).toEqual(['NATAL\n\nYEARS', 'DAYS\n\nMENU'])
     expect(unavailable).toEqual(['astro'])
+    // The facts and times say nothing of the system that is left out.
+    expect(h.menu.mock.calls[0][1]).toMatchObject({ sources: { saju: true, astro: false } })
     expect(rest).toEqual({})
     expect(ttls()).toEqual([60, 60])
     expect(errors()).toHaveLength(1)

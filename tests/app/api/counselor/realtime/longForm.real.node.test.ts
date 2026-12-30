@@ -149,17 +149,17 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
       maxTotalOutputChars: 60_000,
       deadlineAt: Date.now() + SOFT_STOP_MS,
     })
-    // The days inside the times, the list, the question last.
-    const [days, list, question] = [
+    // The facts and times of every part of life are in the stored block, the question alone comes after it.
+    const [menu, days] = [
+      '[Facts and times, part by part]',
       '[MONTHS AND DAYS TO CHOOSE FROM]',
-      '[Facts for this question]',
-      'Should I change jobs next year?',
-    ].map((x) => sent.userPrompt.indexOf(x))
-    expect(days).toBeGreaterThan(0)
-    expect(list).toBeGreaterThan(days)
-    expect(question).toBeGreaterThan(list)
+    ].map((x) => sent.cachedUserContext.indexOf(x))
+    expect(days).toBeGreaterThan(sent.cachedUserContext.indexOf('[ZI WEI MONTHS]'))
+    // The months the parts point back to stand above them.
+    expect(menu).toBeGreaterThan(days)
+    expect(sent.cachedUserContext).toMatch(/\n- Core nature: Saju [^\n]+ \/ Zi Wei Life Palace: /)
+    expect(sent.userPrompt).not.toMatch(/\n- |\[Facts for/)
     expect(sent.userPrompt.trimEnd().endsWith('next year?')).toBe(true)
-    expect(sent.userPrompt).toMatch(/\n- Core nature: Saju [^\n]+ \/ Zi Wei Life Palace: /)
     const all = `${sent.systemPrompt}\n${sent.cachedUserContext}\n${sent.userPrompt}`
     expect(all).not.toMatch(/[가-힣]/)
     // Charged once, with the price of one question.
@@ -172,7 +172,7 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     const sent = await send('내년에 이직해도 될까요?', { lang: 'ko' })
     expect(sent.systemPrompt).toContain('자미두수')
     expect(sent.cachedUserContext).toMatch(/\n\[자미두수 명반\]/)
-    expect(sent.userPrompt).toMatch(/\[이 질문에 쓸 사실\][^\n]*\n- /)
+    expect(sent.cachedUserContext).toMatch(/\n\[부분마다 뽑아 둔 사실과 때\]/)
   }, 30_000)
 
   it('the way back sends no Zi Wei and the old length', async () => {
@@ -198,7 +198,9 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     expect(tables(noTime.cachedUserContext).filter((t) => t.startsWith('ZI WEI'))).toEqual([])
     // Said once, so that the answer does not make one up.
     expect(noTime.cachedUserContext).toMatch(/Birth time unknown/)
-    expect(noTime.userPrompt).not.toMatch(/Zi Wei/)
+    expect(noTime.cachedUserContext.match(/.*Zi Wei.*/g)).toEqual([
+      'No Zi Wei Dou Shu chart: it needs the birth time.',
+    ])
   }, 60_000)
 
   it('without the Zi Wei tables the rest answers as before, and nothing is said about them', async () => {
@@ -209,8 +211,8 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
       expect.arrayContaining(['SAJU BIRTH CHART', 'WESTERN BIRTH CHART'])
     )
     expect(tables(sent.cachedUserContext).filter((t) => t.startsWith('ZI WEI'))).toEqual([])
-    expect(sent.userPrompt).toContain('[Facts for this question]')
-    expect(sent.userPrompt).not.toMatch(/Zi Wei (?:Life|Career|period|months)/)
+    expect(sent.cachedUserContext).toContain('[Facts and times, part by part]')
+    expect(sent.cachedUserContext).not.toMatch(/Zi Wei (?:Life|Career|period|months)/)
     // The birth is not written to the log.
     expect(JSON.stringify(warn.mock.calls)).not.toContain('1996')
   }, 30_000)
@@ -235,60 +237,23 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     )
     expect(later.priorTurns.slice(0, 2)).toEqual(next.priorTurns)
     expect(later.cachedUserContext).toBe(next.cachedUserContext)
-    // The month they name leads, then their matter again with other facts than the first list.
-    expect(next.userPrompt).toMatch(/\n- The month they ask about \(March 2027\): /)
-    expect(next.userPrompt).not.toMatch(/\n- (?:Core nature|Good time)/)
-  }, 60_000)
-
-  it('a follow-up that asks when gets other times than the answer before', async () => {
-    const asked = 'Should I open my own shop next summer? I would need a loan too.'
-    const listOf = (sent: Sent) =>
-      sent.userPrompt
-        .slice(sent.userPrompt.indexOf('[Facts for this question]'))
-        .split('\n')
-        .filter((row) => row.startsWith('- '))
-    const first = listOf(await send(asked))
-    // The season they name leads, with both of their matters after it.
-    expect(first[0]).toMatch(/^- The time they ask about: June to August 2027.* \/ hard then: /)
-    expect(first.join('\n')).toMatch(/\n- Work and talent: [\s\S]*\n- Money: /)
-    const sent = await send([
-      { role: 'user', content: asked, sources: BOTH },
-      { role: 'assistant', content: LONG_ANSWER, sources: BOTH },
-      { role: 'user', content: 'So when does money get easier?', sources: BOTH },
-    ])
-    const next = listOf(sent)
-    const topics = (rows: string[]) => rows.map((r) => r.split(': ')[0])
-    // Money leads although the first answer had it too, with facts it did not have.
-    expect(topics(next)[0]).toBe('- Money')
-    const facts = (rows: string[]) =>
-      rows
-        .filter((r) => /^- (?:Money|Work and talent): /.test(r))
-        .flatMap((r) => r.replace(/^- [^:]+: /, '').split(/ \/ |, (?![^(]*\))/))
-        .map((f) => f.replace(/^(?:Saju|Astrology|Zi Wei) /, ''))
-    expect(facts(next).length).toBeGreaterThan(1)
-    expect(facts(next).filter((f) => facts(first).includes(f))).toEqual([])
-    // The answer may lie past the three years with exact days: ten years, both halves of each.
-    expect(topics(next).join()).toMatch(/- The years after that/)
-    const years = sent.userPrompt.match(/\n20\d\d, age \d+ \| year .* \| hard: /g)
-    expect(years?.length).toBeGreaterThan(6)
-    const seasons = (rows: string[]) =>
-      rows
-        .filter((r) => /\btime(?: |:)[^:]*:? /i.test(r) && !/ten-year/.test(r))
-        .map((r) => r.split(/: | \/ /)[1])
-    expect(seasons(next).length).toBeGreaterThan(0)
-    expect(next.join('\n')).toMatch(/\n- Another good time 1: /)
-    expect(seasons(next).filter((s) => seasons(first).includes(s))).toEqual([])
     // The dates of the answer they have read go along, named as read.
-    expect(sent.userPrompt).toMatch(
+    expect(next.userPrompt).toMatch(
       /\[Dates you already gave\][^\n]*They have read these[^\n]*\n(?:- [^\n]*\n)*- Sign between October 8/
     )
   }, 60_000)
 
-  it('something that happened last week gets the best near day, then the next two or three months', async () => {
-    const sent = await send('My ex texted me last week. Should I answer?')
-    expect(sent.userPrompt).toMatch(
-      /\[Facts for this question\][^\n]*\n- A small step[^\n]*\n- The next two or three months: now to February 2027/
-    )
-    expect(sent.userPrompt).not.toContain('[MONTHS AND DAYS TO CHOOSE FROM')
-  }, 30_000)
+  it('no wording of a question changes what the AI gets: it reads the question itself', async () => {
+    const asked = [
+      'Should I change jobs next year?',
+      'why is my bank account always empty lol, when can I breathe',
+      'my ex texted me last week. do I answer?',
+      'hm',
+    ]
+    const sent: Sent[] = []
+    for (const q of asked) sent.push(await send(q))
+    expect(new Set(sent.map((s) => s.cachedUserContext)).size).toBe(1)
+    // What stands before the question is the same as well.
+    expect(new Set(sent.map((s, i) => s.userPrompt.replace(asked[i], ''))).size).toBe(1)
+  }, 60_000)
 })

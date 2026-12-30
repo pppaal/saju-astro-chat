@@ -154,15 +154,17 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   made, saju and astrology answer alone.
 - `COUNSELOR_FORM=sheet` sends the same tables without Zi Wei and asks for a short
   answer.
-- `src/lib/destiny/mustTell/` picks what the answer must not leave out and puts it
-  right before the question. In the long form it also gives, for every named good
-  or careful time, all its months and all exact contacts, for and against. A season
-  the question names comes first; a question about something of now gets the next
-  two or three months; a follow-up gets no time that was given before. Every fact
-  is written as what it means in daily life, with the chart name in brackets
-  (`plain.ts`). Months and days to choose from go along only when the question
-  asks for a time; a small step (a reply, a call) gets one day of the next ten
-  (`smallStep.ts`).
+- `src/lib/destiny/mustTell/` writes facts and times for the answer. In the long form
+  it does not read the question: `menu.ts` writes them for every part of life at once
+  (love, work, money, health, moving and so on; for two people also what they argue
+  about), and the model works out what is being asked and takes the strongest lines
+  from the parts that answer it. Code still picks every time: good and careful ones,
+  the coming four seasons for and against, on which side each season of three years
+  is, and the years after that. The months and exact contacts inside those times
+  stand once above the parts. Every fact is written as what it means in daily life,
+  with the chart name in brackets (`plain.ts`). The text is the same for every
+  question, so it is stored and cached with the part of the day. In the form `sheet`
+  the list is made for the question and goes right before it.
 - The tables hold values and names, no advice. What they mean for the person is
   left to the model.
 - `src/lib/destiny/sheetContext.ts` and `src/lib/compatibility/coupleSheetStore.ts`

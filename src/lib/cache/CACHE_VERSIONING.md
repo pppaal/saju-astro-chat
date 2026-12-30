@@ -111,18 +111,20 @@ every value in the table.
 
 With `COUNSELOR_FORM=long` (the default) or `sheet` both counselors read the calculated tables instead of the
 blocks above. They are kept in a store of their own, so neither form ever reads the text of the other one:
-`counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}[z{ZIWEI_ENGINE_VERSION}]:…`
-(`src/lib/destiny/sheetStore.ts`); the `z` is there when the Zi Wei tables are (form `long` with both systems). The birth part (30 days) also carries the last year of the year table
+`counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}[z{ZIWEI_ENGINE_VERSION}][m]:…`
+(`src/lib/destiny/sheetStore.ts`); the `z` is there when the Zi Wei tables are (form `long` with both systems), the `m` when the part of the day also holds the facts and times for every part of life (form `long`). The birth part (30 days) also carries the last year of the year table
 and an under-18 mark (`rawBirthStamp`, for two people `coupleRawBirthStamp` with the relation), the part of
 the day (1 day) the viewer's date and what is missing; tables that miss a side or one table are kept 60
 seconds. A copy that does not hold what `rawTables/manifest.ts` lists is thrown away on reading. Bump `vN`
 when a line of any table changes for the same engine output.
 
-| Version | Change                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| v1      | First version, for one person and for two: a short sheet in plain words.                                                       |
-| v2      | The calculated tables themselves (`src/lib/destiny/rawTables/`, `src/lib/compatibility/coupleRawTables.ts`) replace the sheet. |
-| v3      | Korean name of the yearly-house table changed; Zi Wei tables (`src/lib/destiny/rawTables/ziwei.ts`) in the form `long`.        |
+| Version | Change                                                                                                                                                                                  |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1      | First version, for one person and for two: a short sheet in plain words.                                                                                                                |
+| v2      | The calculated tables themselves (`src/lib/destiny/rawTables/`, `src/lib/compatibility/coupleRawTables.ts`) replace the sheet.                                                          |
+| v3      | Korean name of the yearly-house table changed; Zi Wei tables (`src/lib/destiny/rawTables/ziwei.ts`) in the form `long`.                                                                 |
+| v4      | The Zi Wei months run to the same day as the saju months.                                                                                                                               |
+| v5      | In the form `long` the part of the day also holds the facts and times for every part of life (`src/lib/destiny/mustTell/menu.ts`); a line in them that changes needs a new version too. |
 
 ### Compat block format versions (`COMPAT_TIMING_FORMAT_VERSION`, `COMPAT_YEARS_FORMAT_VERSION`)
 

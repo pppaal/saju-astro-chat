@@ -20,6 +20,32 @@ export const LONG_HEAD: Pair = {
   en: "[Facts for this question] Use every line that helps answer what they asked, and leave out every line that doesn't. One chart name per point is enough. The person asking can't see this list.",
 }
 
+/** 모든 부분을 한꺼번에 실은 재료의 첫 줄 — 질문은 AI 가 읽고 고른다(menu.ts). */
+export const MENU_HEAD: Pair = {
+  ko: '[부분마다 뽑아 둔 사실과 때] 생활의 모든 부분에서 미리 골라 둔 것이에요. 질문이 정말 무엇을 묻는지 읽고, 거기에 답이 되는 부분에서 힘 있는 줄만 골라 써요. 나머지는 맞는 말이라도 꺼내지 마세요. 때는 여기서 이미 셌으니 새로 고르지 말고, 어느 철이 어떤지도 여기 적힌 대로만 말해요. 지금 어떻게 할지 물으면 가까운 철부터, 먼 때는 물은 일이 그만큼 먼 일일 때만 말해요. 지난 일을 물으면 앞으로의 때를 권하지 않아요. 묻는 사람은 이 글을 못 봐요.',
+  en: "[Facts and times, part by part] Picked out ahead of time for every part of life. Read what the question is really asking, and take only the strongest lines from the parts that answer it. Leave the rest out, even when it's true. The times are already worked out, so don't pick others, and call a season good or difficult only as it is written here. If they ask what to do now, start with the nearest seasons, and name a time far ahead only when what they ask about is that far off. If they ask about something in the past, don't recommend a time ahead. The person asking can't see this.",
+}
+
+const PART = {
+  self: p('Who they are', '타고난 모습'),
+  love: p('Love', '사랑'),
+  marriage: p('Marriage', '결혼'),
+  work: p('Work and business', '일과 사업'),
+  money: p('Money', '돈'),
+  study: p('Study and exams', '공부와 시험'),
+  health: p('Health and rest', '건강과 쉼'),
+  home: p('Moving and home', '이사와 사는 곳'),
+  family: p('Family', '가족'),
+  friends: p('Friends and other people', '친구와 사람들'),
+  life: p('Life as a whole', '인생 전체'),
+  soon: p('Something going on now, or a small step', '지금 벌어진 일이나 작은 일'),
+  between: p('Between the two', '두 사람 사이'),
+  arguing: p('Arguing', '다툼'),
+} satisfies Record<string, Pair>
+/** 생활의 한 부분. */
+export type PartKey = keyof typeof PART
+export const partName = (key: PartKey, lang: SheetLang): string => PART[key][lang]
+
 const TOPIC = {
   nature: p('Core nature', '타고난 나'),
   inner: p('Inner self', '속마음'),

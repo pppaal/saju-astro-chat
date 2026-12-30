@@ -520,8 +520,9 @@ export async function POST(req: NextRequest) {
 
     // 두 번 세어도 없는 표 — 덧붙는 표 뒤에서 이름을 말한다(원본 표에서만).
     const missingTables: MissingTable[] = []
+    const callerName = await getUserDisplayName(context.userId)
     const { cachedUserContext, skyDetail, unavailable } = sheet
-      ? await ensureCoupleSheet(turnInput).then((s) => {
+      ? await ensureCoupleSheet({ ...turnInput, asker: callerName }).then((s) => {
           missingTables.push(...s.missing)
           return { cachedUserContext: s.text, skyDetail: '', unavailable: s.unavailable }
         })
@@ -543,7 +544,6 @@ export async function POST(req: NextRequest) {
     // (b) 이름 변경시 다음 세션 캐시 무효화. 이제 휘발성 userPrompt
     // prefix 라 차트 데이터만으로 캐시 안정.
     // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다).
-    const callerName = await getUserDisplayName(context.userId)
     const callerLine = callerName ? `${coupleCallerLine(callerName, lang, isLong(form))}\n\n` : ''
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
@@ -587,11 +587,10 @@ export async function POST(req: NextRequest) {
     const switched = switchedSources(before, sources)
     const scopeLine =
       sheet && sources.saju !== sources.astro && switched ? buildScopeLine(sources, lang) : ''
-    // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 못 만들어도 답은 간다. 빠진
-    // 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
+    // 짧은 답에서만 — 이 질문에서 빠지면 안 되는 이야기를 코드가 고른다(mustTell). 못 만들어도 답은 간다. 빠진 표가
+    // 있으면 메모도 없다: 없는 표의 자리를 말하게 된다. 긴 답은 둘 사이의 모든 부분을 첫 블록에 싣는다(mustTell/menu).
     let notes = ''
-    const readable = readableFor(missingTables)
-    if (sheet && readable.tell) {
+    if (sheet && !isLong(form) && readableFor(missingTables).tell) {
       try {
         notes = await buildCoupleSheetNotes({
           ...turnInput,
@@ -600,8 +599,6 @@ export async function POST(req: NextRequest) {
           fresh: switched,
           sources: without(sources, unavailable ?? []),
           asker: callerName,
-          long: isLong(form),
-          ziwei: readable.ziwei,
         })
       } catch (err) {
         logger.warn('[compat counselor] must-tell list failed', { err: failedAt(err) })

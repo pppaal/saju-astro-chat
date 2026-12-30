@@ -25,6 +25,8 @@ export interface CounselorSheet {
   birth: string
   /** 오늘과 그 뒤 — 하루 동안 같다. */
   today: string
+  /** 생활의 부분마다 골라 둔 사실과 때(mustTell/menu) — 긴 답에만. 오늘 부분과 같이 하루 동안 같다. */
+  menu?: string
   unavailable: SheetSource[]
   /** 이번에 없는 표 — 저장소가 잠깐만 두고(sheetStore), 질문 옆의 한 줄이 상담에게 알린다(missingNote). */
   missing?: MissingTable[]
