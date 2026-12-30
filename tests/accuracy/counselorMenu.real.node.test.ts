@@ -294,6 +294,15 @@ describeRealEphemeris('the facts and times for every part of life', () => {
     expect(reasons).toBeGreaterThan(20)
   }, 120_000)
 
+  it('two people: where the days were not counted, it says so for the days that suit both', async () => {
+    const ko = await two('lover')
+    expect(ko).toContain('두 사람이 함께 좋은 날은 세지 않음, 주 단위로만 말하기')
+    expect(ko).not.toContain('하루하루를 다 세지는')
+    const en = await two('lover', { lang: 'en' })
+    expect(en).toContain('days good for both of them were not worked out, name only the weeks')
+    expect(en).not.toContain('not all checked')
+  }, 60_000)
+
   it('two people: when they clash easily in the coming year, without the months at work', async () => {
     const dates = (menu: string) => textOf(partsOf(menu)['다툼'], '가까운 한 해에 부딪히기 쉬운 때')
     const lovers = dates(await two('lover'))
