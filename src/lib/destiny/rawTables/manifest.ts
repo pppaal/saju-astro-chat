@@ -195,7 +195,7 @@ function natalRows(p: SheetPerson, lang: SheetLang): RowNeed[] {
       has: [L(lang, ' | strength: ', ' | 신강약: ')],
       label: L(lang, 'strength', '신강약'),
     }),
-    line(L(lang, 'Elements counted: ', '오행: '), {
+    line(L(lang, 'Elements counted ', '오행('), {
       has: SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} `),
     }),
     line(L(lang, 'Helpful element: ', '용신: ')),

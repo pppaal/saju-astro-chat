@@ -240,7 +240,8 @@ export function natalTable(v: SheetView, lang: SheetLang): string[] {
         geokguk ? `${L(lang, 'structure', '격국')}: ${structureName(geokguk, lang)}` : ''
       ),
     ].join(' | '),
-    `${L(lang, 'Elements counted', '오행')}: ${SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} ${fiveElements[e]}${hiddenElement(v, e, lang)}`).join(', ')}`,
+    // 몇 개부터 많은지도 적는다 — 수만 적으면 답이 하나뿐인 것을 '많다'고 하기도 한다.
+    `${L(lang, 'Elements counted (3 or more is a lot, 1 is little)', '오행(3 이상이면 많고 1이면 적음)')}: ${SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} ${fiveElements[e]}${hiddenElement(v, e, lang)}`).join(', ')}`,
     ...sheetLine('helpful element', () => usefulLine(v, lang)),
     ...sheetLine('void letters', () => voidLine(v, lang)),
     ...sheetLine(

@@ -496,6 +496,23 @@ describeRealEphemeris('raw tables of one person', () => {
         }
   })
 
+  it('the elements are the letters counted, with what is a lot and what is little beside them', () => {
+    let read = 0
+    for (const m of made.filter((x) => x.mode !== 'astro')) {
+      const letters = Object.entries(natalOf(m.c))
+        .filter(([place]) => place !== 'time' || !m.c.person.birthTimeUnknown)
+        .flatMap(([, pair]) => [ref.ELEMENT_OF_STEM[pair[0]], ref.ELEMENT_OF_BRANCH[pair[1]]])
+      const count = (name: string) => letters.filter((x) => x === name).length
+      const line = rows(m.en, 'natal').find((l) => l.startsWith('Elements counted'))!
+      expect(line).toMatch(/^Elements counted \(3 or more is a lot, 1 is little\): Wood \d/)
+      for (const [, name, n] of line.matchAll(/(Wood|Fire|Earth|Metal|Water) (\d)/g))
+        expect(Number(n), `${name} ${about(m)}`).toBe(count(name))
+      expect(rows(m.ko, 'natal').join('\n')).toMatch(/\n오행\(3 이상이면 많고 1이면 적음\): 목 \d/)
+      read++
+    }
+    expect(read).toBeGreaterThan(20)
+  })
+
   it('unknown birth time: the pillars and helpful elements of every other hour are in that line', async () => {
     const unknown = sheetCases(200, 77).filter((c) => c.person.birthTimeUnknown)
     let changed = 0

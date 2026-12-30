@@ -166,7 +166,10 @@ export function notInTables(list: string, tables: string, today: string): string
     [
       /^(?:오행|elements) ((?:\S+ \d ?){5})$/,
       ([, x], w) =>
-        row(w, `(?:오행|Elements counted): ${x.trim().replace(/(\d) /g, '$1, ')}(?:$| )`),
+        row(
+          w,
+          `(?:오행|Elements counted) ?\\(.*?\\): ${x.trim().replace(/(\d) /g, '$1, ')}(?:$| )`
+        ),
     ],
     [
       /^(지금 |다음 )?대운 (\d{4}년.*)~(\d{4}년.*?) (\S\S\(\S+\)) (.+)$|^(next )?ten-year cycle( now)? (.+ \d{4}) to (.+ \d{4}) (\S\S .+? .+? \S+) (.+)$/,
@@ -318,7 +321,7 @@ export function notInTables(list: string, tables: string, today: string): string
       ([, a, el, b, same, n]) =>
         el === same &&
         row(a as Owner, `(?:용신|Helpful element): ${el}`) &&
-        row(b as Owner, `(?:오행|Elements counted): (?:.*, )?${el} ${n}(?:,|$| )`),
+        row(b as Owner, `(?:오행|Elements counted) ?\\(.*?\\): (?:.*, )?${el} ${n}(?:,|$| )`),
     ],
     [
       /^(\{[AB]\})의 (.+)은 (\{[AB]\})의 (\d+)하우스$|^(\{[AB]\})'s (.+) in (\{[AB]\})'s house (\d+)$/,
