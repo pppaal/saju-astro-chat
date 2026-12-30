@@ -39,10 +39,25 @@ export function toonDueCount(platform: AutoPublishPlatform, now: Date): number {
   return Math.min(toonDailyLimit(platform), passed)
 }
 
-/** In 'hold' nothing goes out without the owner's tap; in 'auto' everything he did not take out. */
+/**
+ * A comic of the starter pack, word for word as the owner saw and approved it before it was put into the
+ * code. Once somebody changed the text, it is a text the owner has not seen.
+ */
+function seenByOwner(draft: SocialPostDraft): boolean {
+  const { toon } = draft
+  if (toon?.source !== 'starter') return false
+  const text = toon.on === 'instagram' ? toon.post.igCaption : toon.post.threadsText
+  return draft.variants.find((v) => v.platform === toon.on)?.caption === text
+}
+
+/**
+ * May this comic go out? In 'hold' only what the owner has seen: the starter pack, and what got a tap.
+ * In 'auto' everything that was not taken out.
+ */
 export function toonAllowed(draft: SocialPostDraft, mode: ToonMode): boolean {
   if (!draft.toon || draft.toon.choice === 'drop' || draft.status === 'rejected') return false
-  return mode === 'auto' || draft.toon.choice === 'ok' || draft.status === 'approved'
+  if (mode === 'auto' || seenByOwner(draft)) return true
+  return draft.toon.choice === 'ok' || draft.status === 'approved'
 }
 
 export type ToonPick =

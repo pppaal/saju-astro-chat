@@ -20,7 +20,7 @@ const DATE = '2027-01-20'
 function mk(
   on: SocialToon['on'],
   series: ToonSeries,
-  over: { choice?: 'ok' | 'drop'; comic?: string } = {}
+  over: { choice?: 'ok' | 'drop'; comic?: string; source?: SocialToon['source'] } = {}
 ): SocialPostDraft {
   return buildToonDraft({
     date: DATE,
@@ -74,6 +74,21 @@ describe('hold and auto', () => {
   it('hold: nothing without the tap of the owner', async () => {
     putDrafts(DATE, day())
     expect(await pick('instagram', 'hold')).toEqual({ draft: null, reason: 'waiting_for_owner' })
+    expect(await pick('threads', 'hold')).toEqual({ draft: null, reason: 'waiting_for_owner' })
+  })
+
+  it('hold: the starter comics he has seen go out, those of the writer wait', async () => {
+    const seen = mk('threads', 'animals', { source: 'starter' })
+    putDrafts(DATE, [mk('threads', 'tarot'), seen, mk('threads', 'sky')])
+    expect((await pick('threads', 'hold')).draft?.id).toBe(seen.id)
+    putDrafts(DATE, [out(seen), mk('threads', 'sky')])
+    expect(await pick('threads', 'hold')).toEqual({ draft: null, reason: 'waiting_for_owner' })
+    // his "no" wins, and a text somebody changed is a text he has not seen
+    putDrafts(DATE, [mk('threads', 'animals', { source: 'starter', choice: 'drop' })])
+    expect((await pick('threads', 'hold')).draft).toBeNull()
+    putDrafts(DATE, [
+      { ...seen, variants: seen.variants.map((v) => ({ ...v, caption: 'New words.' })) },
+    ])
     expect(await pick('threads', 'hold')).toEqual({ draft: null, reason: 'waiting_for_owner' })
   })
 
