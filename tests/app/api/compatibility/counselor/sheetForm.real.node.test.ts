@@ -155,7 +155,8 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     const { systemPrompt, cachedUserContext, priorTurns, userPrompt } = await send(
       'Should we get married next year?'
     )
-    expect(systemPrompt.length).toBeLessThan(3_300)
+    // The safety line is one text in every form; since it also forbids dates for surgery and the like it is longer.
+    expect(systemPrompt.length).toBeLessThan(3_400)
     expect(systemPrompt).toMatch(
       /^You're a counselor who has read Korean saju and Western astrology charts for years\. /m
     )
