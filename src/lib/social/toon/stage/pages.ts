@@ -249,7 +249,7 @@ function hookCover(hook: string, cast: CoverCast, full: Box, roll: () => number)
         ? {
             scales: [2.7, 2.5, 2.3, 2.1, 1.95, 1.8, 1.65, 1.5, 1.35, 1.2, 1.05],
             seats: [36, 70, 110, 160, 210],
-            spots: [[[0.5, 0]], [[0.45, 0]], [[0.55, 0]]],
+            spots: [[[0.5, 0]], [[0.45, 0]], [[0.55, 0]], [[0.4, 0]], [[0.6, 0]]],
             ceiling: rest.y,
             poster: true,
           }

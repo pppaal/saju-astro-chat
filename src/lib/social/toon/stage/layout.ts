@@ -560,6 +560,12 @@ export function peoplePrice(
     price +=
       (Math.max(0, area.x - (f.x - l * f.s)) + Math.max(0, f.x + r * f.s - right(area))) *
       (poster ? 0.1 : figures.length > 2 ? 0.16 : 0.3)
+    // half a flag at the edge is only a black bar: who stands alone has the room to show it or lose it
+    if (figures.length === 1)
+      for (const b of asideBoxes(f)) {
+        const seen = Math.max(0, Math.min(right(b), right(area)) - Math.max(b.x, area.x)) / b.w
+        price += 4 * seen * (1 - seen) * (poster ? 45 : 20)
+      }
     const mine = headOval(f)
     figures.forEach((g, j) => {
       if (j <= i) return
