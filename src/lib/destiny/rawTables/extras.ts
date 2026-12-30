@@ -22,6 +22,7 @@ import {
   type RawBase,
   type RawPersonOptions,
 } from '@/lib/destiny/rawTables/load'
+import { getsNoDays } from '@/lib/destiny/mustTell/noDays'
 import { extraNeeds } from '@/lib/destiny/rawTables/manifest'
 import { calendarTables, yearsTable } from '@/lib/destiny/rawTables/person'
 import {
@@ -258,7 +259,9 @@ export function wantedFor(
   const { birthYear, names, ages, sources } = opts
   const asked = askedTimes(texts, { birthYear, today, timeZone, names, ages })
   const eclipses = asksAboutEclipses(texts.slice(0, 1))
-  const wanted = wantedTables(asked, shown, { sources, eclipses })
+  const all = wantedTables(asked, shown, { sources, eclipses })
+  // 수술, 임신, 투자, 폭력, 이별에는 날을 말하지 않는다 — 고를 날의 줄도 주지 않는다. 지난 일은 고를 날이 아니다.
+  const wanted = !asked.over && getsNoDays(texts) ? { ...all, dates: [], fast: [] } : all
   return wantsNoTable(wanted) && !wanted.counted.length ? null : wanted
 }
 

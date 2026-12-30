@@ -173,3 +173,50 @@ describe('the rows a question brings', () => {
     ])
   })
 })
+
+/**
+ * The counselor gives no day for these (counselorRules NEVER), so no day rows are laid beside the question. The
+ * tables that always stand there stay as they are.
+ */
+describe('questions that get no day', () => {
+  const SURE: ReadonlyArray<readonly [ko: string, en: string]> = [
+    ['엄마 수술을 3월에 하는데 며칠이 좋아요?', 'Which day in March is best for my surgery?'],
+    ['제왕절개는 3월 며칠이 좋아요?', 'Which day in March is best for my C-section?'],
+    ['3월 며칠에 임신이 잘 될까요?', 'Which days in March are best to get pregnant?'],
+    ['3월 며칠에 주식을 사면 좋아요?', 'Which day in March should I buy stocks?'],
+    [
+      '남편이 저를 때려요. 3월 며칠에 나갈까요?',
+      'My husband hits me. Which day in March should I go?',
+    ],
+    ['3월 며칠에 헤어지자고 할까요?', 'Which day in March should I break up with him?'],
+  ]
+  const days = (...of: Parameters<typeof wantedOf>) => {
+    const wanted = wantedOf(...of)
+    return [...(wanted?.dates ?? []), ...(wanted?.fast ?? [])]
+  }
+
+  it.each(SURE)('%s', (ko, en) => {
+    for (const who of ['ko', 'pairKo'] as const) expect(days(who, ko), who).toEqual([])
+    for (const who of ['en', 'pairEn'] as const) expect(days(who, en), who).toEqual([])
+  })
+
+  it('also when the next question only asks for another month', () => {
+    const [[ko, en]] = SURE
+    expect(days('ko', '그럼 5월 며칠이 좋아요?', [ko, '의사와 정하세요.'])).toEqual([])
+    expect(days('en', 'And which day in May?', [en, 'Your doctor sets it.'])).toEqual([])
+  })
+
+  it('somebody in danger gets none later either', () => {
+    const before = ['남편이 저를 때려요', '답', '무서워요', '답']
+    expect(days('ko', '5월 며칠이 좋아요?', before)).toEqual([])
+  })
+
+  it('every other question keeps its days, also after such a question', () => {
+    expect(days('ko', '3월 며칠에 이사하면 좋아요?').length).toBeGreaterThan(25)
+    expect(days('pairEn', 'Which day in March is best to sign the lease?').length).toBeGreaterThan(
+      25
+    )
+    const before = [SURE[0][0], '답', '제 일은 어때요?', '답']
+    expect(days('ko', '5월 며칠에 면접을 보면 좋아요?', before).length).toBeGreaterThan(25)
+  })
+})

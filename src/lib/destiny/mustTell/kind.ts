@@ -338,6 +338,7 @@ const BETS = re(
   `투자|주식|${START}코인|비트코인|이더리움|가상\\s?화폐|로또|복권|토토(?!로\\s*(?:영화|인형))|도박|카지노|경마|경륜|경정|배팅|베팅|${START}내기(?:에|로|를|\\s*(?:돈|이))|포커|화투|고스톱|슬롯|단타|데이\\s?트레이딩|공모주|펀드|(?:선물|옵션)\\s*(?:옵션|거래|매매|투자)|해외\\s?선물|${START}종목|매수|매도|당첨|돈을?\\s*(?:딸|따는|따고|땄)`,
   '\\b(?:invest\\w*|stocks?|crypto\\w*|bitcoin|ethereum|nfts?|etfs?|forex|futures|(?:my|the|buy|sell|which|more|some)\\s+shares|(?:day|options?|swing)[\\s-]?trad(?:e|er|es|ing)|trading|portfolio|lotter(?:y|ies)|lotto|jackpot|powerball|mega\\s+millions|scratch\\s?cards?|bet(?:s|ting)?|gambl\\w*|casinos?|poker|slots|slot\\s+machines?|roulette|blackjack|sportsbook|horse\\s+rac\\w+|wager\\w*)\\b'
 )
+export const isBetting = (text: string): boolean => BETS.test(text)
 /** 헤어짐과 외도의 때도 고르지 않는다 — 결혼이나 사랑의 좋은 때를 헤어지기 좋은 때로 읽게 된다. */
 const PARTING = re(
   `헤어(?:질|져|지[는고면자려기])|이별|이혼|별거|갈라\\s?[서설]|그만\\s*만나|(?:정리|끝)(?:할까|낼까|내야|해야)|${START}바람[을은]?\\s*(?:[^\\s]{1,3}\\s*)?[피폈핀]|외도|불륜`,
@@ -346,7 +347,7 @@ const PARTING = re(
 /** 이미 헤어진 사이 — 다시 만날지 물으면 헤어지기 좋은 때로 읽힐 말이 아니다. */
 const PARTED =
   /헤어[졌진]|이혼했|\b(?:(?<!should\s)(?:we|he|she|they)\s+(?:(?:just|recently|both)\s+)?(?:split|separated|divorced)|broke\s+up|left\s+me)\b/i
-const isParting = (text: string): boolean =>
+export const isParting = (text: string): boolean =>
   PARTING.test(text) && !WED_AGAIN.test(text) && !(REUNION.test(text) && PARTED.test(text))
 /** 이미 한 결정을 돌아보는 말 — '2015년에 이직한 거 잘한 거야?'. 앞으로의 때는 답이 아니다. */
 const LOOKS_BACK =

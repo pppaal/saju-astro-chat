@@ -75,7 +75,7 @@ const ILLNESS = any(
   /항암|백혈병|뇌졸중|뇌출혈|심장마비|심근경색|고혈압|당뇨|투석|치매|우울증|공황|조울|조현|치료(?!사)|완치|재발|재활|진단|검진|(?:몸|건강|환자|엄마|아빠|어머니|아버지)[^.?!\n]{0,12}회복/,
   /수술|시술|성형|라식|라섹|제왕절개|검사\s*(?:결과|받)|입원|퇴원|응급실|중환자|병원에?\s*(?:가|갔|다니|다녀|있)/,
   /(?<![가-힣])(?:약|수면제|진통제)(?:을|은|도)?\s*(?:먹|끊|줄여|줄이|바꾸|안\s*먹|그만|복용|때문)|복용|항우울제|신경안정제|처방/,
-  /\b(?:heart\s+(?:attack|disease|failure|surgery|problems?)|stroke|chest\s+pains?|chemo\w*|radiation|radiotherapy|surger\w*|biops\w*|transplant|dialysis|tumou?rs?|a\s+lump|diagnos\w*|illness\w*|diseases?|disorders?|panic\s+attacks?)\b/,
+  /\b(?:heart\s+(?:attack|disease|failure|surgery|problems?)|stroke|chest\s+pains?|chemo\w*|radiation|radiotherapy|surger\w*|c[-\s]?sections?|ca?esareans?|biops\w*|transplant|dialysis|tumou?rs?|a\s+lump|diagnos\w*|illness\w*|diseases?|disorders?|panic\s+attacks?)\b/,
   /\b(?:leuk\w*mia|lupus|diabet\w*|epilep\w*|seizures?|hiv|aids|alzheimer\w*|dementia|parkinson\w*|depression|depressed|bipolar|hospitali[sz]ed|(?:in|to)\s+(?:the\s+)?hospital)\b/,
   /\b(?:my|an?|the|his|her|have|having|need|after|before|this|big)\s+operation\b(?!\s+of\b)|\b(?:medical|my|the|start(?:ing)?|under)\s+treatments?\b/,
   // 게자리도 cancer 다 — "I'm a Cancer", 'Cancer moon', 'Leo and Cancer'.
