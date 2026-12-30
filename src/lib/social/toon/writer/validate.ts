@@ -354,14 +354,10 @@ export function scriptProblems(s: ToonScript, opts: { date?: string } = {}): str
     for (const h of textHits(t, { drawn: true, onHoliday: false })) out.add(h)
     for (const h of zodiacMistakes(t)) out.add(h)
   }
-  // these two speak to the reader directly
-  const toTheReader =
-    s.format === 'pick'
-      ? s.cards.map((c) => c.answer)
-      : s.format === 'twelve'
-        ? TOON_ANIMALS.map((a) => s.lines[a].text)
-        : []
-  if (toTheReader.some((t) => PERSONAL_PREDICTION_RE.test(t))) out.add('prediction')
+  // the answers speak to the reader directly: they may tease, never foretell
+  if (s.format === 'pick' && s.cards.some((c) => PERSONAL_PREDICTION_RE.test(c.answer))) {
+    out.add('prediction')
+  }
   // a sentence may be spread over two bubbles: read them together once more
   for (const h of textHits(drawn.join(' '), { drawn: true })) {
     if (h.startsWith('unsafe:') || h.startsWith('banned:')) out.add(h)

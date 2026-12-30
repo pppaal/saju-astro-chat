@@ -189,6 +189,19 @@ describe('the shelf', () => {
     }
   })
 
+  it('never proposes the same way to turn a joke twice on one day', () => {
+    for (const d of days('2027-01-01', 60)) {
+      const ways = TOON_SERIES.flatMap((s) =>
+        [0, 1, 2].flatMap((call) =>
+          startersFor(d, s, 'strip', call).map((l) => l.split('turn it: ')[1])
+        )
+      )
+      expect(ways).toHaveLength(18)
+      expect(new Set(ways).size).toBe(18)
+    }
+    expect(startersFor('2027-01-01', 'sky', 'spot', 0).join()).not.toMatch(/HOURS LATER/)
+  })
+
   it('gives the three series different everyday moments on one day', () => {
     for (const d of days('2027-01-01', 60)) {
       const shared = TOON_SERIES.filter((s) =>

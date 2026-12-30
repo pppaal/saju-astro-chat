@@ -16,7 +16,7 @@ import {
 } from '../types'
 import type { ToonFormat, ToonSeries, ToonWho } from '../types'
 import type { ToonPost } from './index'
-import { SERIES_CAST, SERIES_FRAMES, TOON_BIBLE, castOf, personaLine } from './bible'
+import { SERIES_CAST, SERIES_FRAMES, TOON_BIBLE, capital, castOf, personaLine } from './bible'
 import {
   MAJOR_CARDS,
   NOT_ON_SOLEMN_DAYS,
@@ -109,6 +109,7 @@ const FORMATS = [
   `T: ${list(TOON_PROPS)}`,
   `G: ${list(TOON_GROUNDS)}. Change it from panel to panel. night or black for 2 AM, red for the one loudest panel.`,
   `P: ${list(TOON_PLACES)} (optional)`,
+  'Nothing else can be drawn. A thing, a person or a place that is not on these lists can be talked about, but the joke must not need to see it.',
   'All words together in one panel: at most 16, fewer is better. Only a chat may have more.',
   '',
   'Under the picture, for each script:',
@@ -206,13 +207,18 @@ export function startersFor(
       return `${q} Cards that have a face: ${cards.join(', ')}.`
     })
   }
+  // no way of turning twice on one day; some need more than one picture
+  const ways =
+    format === 'spot'
+      ? JOKE_ENGINES.filter((w) => !/^(?:LATER|ESCALATION|THE SILENT PICTURE)/.test(w))
+      : JOKE_ENGINES
   const engine = (k: number) =>
-    takeFromShelf(JOKE_ENGINES, n * 6 + SERIES_INDEX[series] * 2 + call * 2 + k + round * 11, 1)[0]
+    takeFromShelf(ways, n * 18 + SERIES_INDEX[series] * 6 + call * 2 + k + round * 11, 1)[0]
   if (call >= 2) {
     const [a, b] = pairOfDay(date, series, round)
     return [
       `Something out of FACTS that nobody would expect to be funny. Way to turn it: ${engine(0)}`,
-      `${TOON_BIBLE[a].name} (${a}) and ${TOON_BIBLE[b].name} (${b}) want two different things from the same evening. Way to turn it: ${engine(1)}`,
+      `${capital(TOON_BIBLE[a].name)} (${a}) and ${TOON_BIBLE[b].name} (${b}) want two different things from the same evening. Way to turn it: ${engine(1)}`,
     ]
   }
   const own = OWN_MOMENTS[series]
