@@ -139,8 +139,8 @@ async function fromStarter(job: Job, on: SocialToon['on'], day: number): Promise
   const said = job.recent.find((r) => r.comic === comic && r.choice)?.choice
   if (said === 'drop') return null
   const replaced = await cacheGetResult<string>(droppedKey(comic))
+  if (replaced.hit) return null
   if (replaced.error) throw replaced.error
-  if (replaced.data) return null
   const seen = job.recent.filter((r) => r.on === on)
   const why = toonRepeats(post, seen, comic) ?? (await toonPostProblems(post, job.date))[0]
   if (why) {
