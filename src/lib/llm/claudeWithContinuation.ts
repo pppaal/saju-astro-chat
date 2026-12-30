@@ -140,6 +140,7 @@ export async function streamClaudeWithContinuation(
           abortSignal,
           onStreamComplete: (info) => {
             stopReason = info.stopReason
+            baseOpts.onStreamComplete?.(info)
           },
         }
 

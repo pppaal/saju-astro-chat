@@ -198,6 +198,14 @@ function thinkingConfig(
 // 직접 쓰지 말고 feature 라벨을 넘긴다.
 export const PREMIUM_CLAUDE_MODEL: ClaudeModel = 'claude-sonnet-4-6'
 
+/** 스트림 부름 하나가 쓴 토큰. 도중에 끊기면 알게 된 데까지다. */
+export interface ClaudeStreamUsage {
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite: number
+}
+
 export interface CallClaudeOptions {
   /** 정적인 시스템 프롬프트. 자동으로 cache_control: ephemeral 마킹됨. */
   systemPrompt: string
@@ -253,7 +261,7 @@ export interface CallClaudeOptions {
    * 스트림 종료 시 stop_reason 등 메타 정보 콜백. continuation 판단용.
    * stopReason 값: 'end_turn' | 'max_tokens' | 'stop_sequence' | null
    */
-  onStreamComplete?: (info: { stopReason: string | null }) => void
+  onStreamComplete?: (info: { stopReason: string | null; usage: ClaudeStreamUsage }) => void
   /**
    * External AbortSignal — typically `req.signal` from the route handler.
    * When this aborts (client disconnects), we abort the upstream Anthropic
@@ -1076,7 +1084,15 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
         // continuation 판단용 메타 콜백 — close 전에 호출 (consumer 가 다음
         // round 결정 가능). 콜백 에러는 절대 stream 깨지 않도록 swallow.
         try {
-          onStreamComplete?.({ stopReason: capturedStopReason })
+          onStreamComplete?.({
+            stopReason: capturedStopReason,
+            usage: {
+              input: inputTokens,
+              output: outputTokens,
+              cacheRead: cacheReadTokens,
+              cacheWrite: cacheCreateTokens,
+            },
+          })
         } catch {
           /* never break the stream on callback error */
         }

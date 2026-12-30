@@ -406,7 +406,7 @@ describe('callClaudeStream (SSE streaming)', () => {
     await collectStream(stream)
 
     expect(onStreamComplete).toHaveBeenCalledTimes(1)
-    expect(onStreamComplete).toHaveBeenCalledWith({ stopReason: 'max_tokens' })
+    expect(onStreamComplete.mock.calls[0][0]).toMatchObject({ stopReason: 'max_tokens' })
   })
 
   it('reports stopReason null when no message_delta arrives', async () => {
@@ -419,7 +419,7 @@ describe('callClaudeStream (SSE streaming)', () => {
     const stream = await callClaudeStream({ systemPrompt: 's', userPrompt: 'u', onStreamComplete })
     await collectStream(stream)
 
-    expect(onStreamComplete).toHaveBeenCalledWith({ stopReason: null })
+    expect(onStreamComplete.mock.calls[0][0]).toMatchObject({ stopReason: null })
   })
 
   it('a throwing onStreamComplete never breaks the stream', async () => {
@@ -900,7 +900,10 @@ describe('counselor model switch — request bodies and SSE handling', () => {
       })
     )
     expect(text).toBe('Hello world')
-    expect(onStreamComplete).toHaveBeenCalledWith({ stopReason: 'end_turn' })
+    expect(onStreamComplete).toHaveBeenCalledWith({
+      stopReason: 'end_turn',
+      usage: { input: 40, output: 9, cacheRead: 0, cacheWrite: 0 },
+    })
   })
 
   it('logs a refusal stop with its category and reports stopReason "refusal" (no extra request)', async () => {
@@ -933,7 +936,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
       })
     )
     expect(text).toBe('')
-    expect(onStreamComplete).toHaveBeenCalledWith({ stopReason: 'refusal' })
+    expect(onStreamComplete.mock.calls[0][0]).toMatchObject({ stopReason: 'refusal' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith(
       '[counselor.realtime] Claude stream refusal',

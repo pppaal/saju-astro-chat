@@ -5,8 +5,20 @@
  * 사용처: counselor chat-stream, 다른 streaming endpoint.
  */
 
-import { callClaudeStream, type CallClaudeOptions } from '@/lib/llm/claude'
+import { callClaudeStream, type CallClaudeOptions, type ClaudeStreamUsage } from '@/lib/llm/claude'
 import { streamClaudeWithContinuation } from '@/lib/llm/claudeWithContinuation'
+
+/** 답 하나가 어떻게 끝났나 — 수뿐이고 글은 없다. */
+export interface AnswerEnd {
+  /** 'cut' = 도중에 끊긴 답, 'empty' = 한 글자도 나가지 않은 답. */
+  end: 'whole' | 'cut' | 'empty'
+  chars: number
+  /** 부르고 나서 첫 글자가 나가기까지(ms). */
+  firstMs: number | null
+  /** 끝까지 읽은 모델 부름의 수(이어쓰기 포함)와 그 모두가 쓴 토큰. */
+  calls: number
+  tokens: ClaudeStreamUsage
+}
 
 export interface ClaudeSSEOptions extends CallClaudeOptions {
   additionalHeaders?: Record<string, string>
@@ -54,6 +66,11 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
    */
   gate?: (source: ReadableStream<string>) => ReadableStream<string>
   /**
+   * 답이 끝나면 한 번 — 세는 데만 쓴다(counselor/answerLog). 저장과 환불이 끝난 뒤, 흐름을 닫기 전에 부른다(닫힌 뒤엔
+   * 함수가 멈출 수 있다). 여기서 던진 예외는 무시한다.
+   */
+  onEnd?: (end: AnswerEnd) => void
+  /**
    * 라우트의 `req.signal` 을 넘기면 클라이언트 연결이 끊겼을 때 (탭 닫기,
    * 컴포넌트 unmount, 사용자 abort) 업스트림 Anthropic fetch 도 같이 abort
    * 해서 출력 토큰 비용이 끝까지 청구되는 걸 막는다. 빠뜨리면 SSE Response
@@ -81,9 +98,25 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     maxTotalOutputChars,
     deadlineAt,
     gate,
+    onEnd,
     abortSignal,
-    ...claudeOpts
+    ...plainOpts
   } = opts
+  const calledAt = Date.now()
+  let firstMs: number | null = null
+  let calls = 0
+  const tokens: ClaudeStreamUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+  const claudeOpts: CallClaudeOptions = onEnd
+    ? {
+        ...plainOpts,
+        onStreamComplete: (info) => {
+          calls++
+          for (const key of Object.keys(tokens) as Array<keyof ClaudeStreamUsage>)
+            tokens[key] += info.usage[key]
+          plainOpts.onStreamComplete?.(info)
+        },
+      }
+    : plainOpts
 
   // Pipeline controller: aborted by EITHER the route's request signal (client
   // disconnect) OR our own SSE stream cancel() below (framework dropped the
@@ -123,6 +156,14 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
 
   const encoder = new TextEncoder()
   let fullText = ''
+  const ended = (cut: boolean) => {
+    try {
+      const end = !fullText.trim() ? 'empty' : cut ? 'cut' : 'whole'
+      onEnd?.({ end, chars: fullText.length, firstMs, calls, tokens })
+    } catch {
+      /* 세는 일이 답을 깨지 않게 */
+    }
+  }
   // 클라이언트 연결이 끊겼는지 (cancel() 또는 enqueue 실패로 감지). keep 모드면
   // 이게 true 여도 생성은 계속하고, 화면 전송(enqueue)만 건너뛴다.
   let clientGone = false
@@ -192,6 +233,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
           if (done) break
           const chunk = transform ? transform(value) : value
           fullText += chunk
+          if (chunk) firstMs ??= Date.now() - calledAt
           safeEnqueue(`data: ${JSON.stringify({ content: chunk, done: false })}\n\n`)
         }
 
@@ -240,6 +282,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
             ...(producedNothing ? { error: 'empty_response' } : {}),
           })}\n\n`
         )
+        ended(truncated)
         stopHeartbeat()
         streamClosed = true
         try {
@@ -279,6 +322,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         } catch {
           /* client gone */
         }
+        ended(true)
         stopHeartbeat()
         streamClosed = true
         try {

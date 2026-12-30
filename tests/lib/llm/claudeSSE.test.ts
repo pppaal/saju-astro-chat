@@ -320,4 +320,81 @@ describe('streamClaudeAsSSE — counselor model stream (real claude.ts parser)',
     expect(onFailure).toHaveBeenCalledTimes(1)
     expect(onComplete).not.toHaveBeenCalled()
   })
+
+  describe('onEnd (the counts of one answer)', () => {
+    const answer = (text: string, stop: string, output: number) =>
+      upstream([
+        {
+          type: 'message_start',
+          message: {
+            usage: {
+              input_tokens: 10,
+              cache_read_input_tokens: 500,
+              cache_creation_input_tokens: 7,
+            },
+          },
+        },
+        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+        { type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: output } },
+        { type: 'message_stop' },
+      ])
+    const send = async (over: object = {}) => {
+      const order: string[] = []
+      const onEnd = vi.fn(() => void order.push('end'))
+      const res = await streamClaudeAsSSE({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        feature: 'counselor.realtime',
+        enableContinuation: true,
+        onComplete: () => void order.push('saved'),
+        onFailure: () => void order.push('refunded'),
+        onEnd,
+        ...over,
+      })
+      return { body: await readBody(res), order, onEnd }
+    }
+
+    it('comes once, after the answer is saved, with the tokens of every round', async () => {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(answer('First half. ', 'max_tokens', 90))
+        .mockResolvedValueOnce(answer('Second half.', 'end_turn', 30)) as unknown as typeof fetch
+      const { order, onEnd } = await send()
+      expect(order).toEqual(['saved', 'end'])
+      expect(onEnd).toHaveBeenCalledTimes(1)
+      expect(onEnd).toHaveBeenCalledWith({
+        end: 'whole',
+        chars: 'First half. Second half.'.length,
+        firstMs: expect.any(Number),
+        calls: 2,
+        tokens: { input: 20, output: 120, cacheRead: 1000, cacheWrite: 14 },
+      })
+    })
+
+    it('says when the answer was cut off or empty', async () => {
+      global.fetch = vi.fn(async () => answer('Half', 'max_tokens', 9)) as unknown as typeof fetch
+      const cut = await send({ maxContinuations: 0 })
+      expect(cut.order).toEqual(['saved', 'end'])
+      expect(cut.onEnd).toHaveBeenCalledWith(expect.objectContaining({ end: 'cut', chars: 4 }))
+      global.fetch = vi.fn(async () => answer('', 'refusal', 0)) as unknown as typeof fetch
+      const empty = await send()
+      expect(empty.order).toEqual(['refunded', 'end'])
+      expect(empty.onEnd).toHaveBeenCalledWith(
+        expect.objectContaining({ end: 'empty', chars: 0, firstMs: null })
+      )
+    })
+
+    it('changes nothing that goes out, even when it throws', async () => {
+      global.fetch = vi.fn(async () => answer('Whole.', 'end_turn', 5)) as unknown as typeof fetch
+      const plain = await send({ onEnd: undefined })
+      const thrown = await send({
+        onEnd: () => {
+          throw new Error('log')
+        },
+      })
+      expect(thrown.body).toBe(plain.body)
+      expect(thrown.order).toEqual(['saved'])
+    })
+  })
 })
