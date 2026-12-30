@@ -129,7 +129,24 @@ export interface DateSpan {
   readonly to: string | null
 }
 
-export function lunarYearSpan(year: number, calendar: LunarCalendar): DateSpan {
+/**
+ * A lunar year always has the same span and the same months, and one stored text of the counselor
+ * asks for them hundreds of times. The table ends in 2050, so this stays small. Errors are not kept.
+ */
+const YEAR_SPANS = new Map<string, DateSpan>()
+const MONTH_SPANS = new Map<string, ReadonlyMap<number, DateSpan>>()
+function kept<T>(known: Map<string, T>, key: string, make: () => T): T {
+  const before = known.get(key)
+  if (before !== undefined) return before
+  const made = make()
+  known.set(key, made)
+  return made
+}
+
+export const lunarYearSpan = (year: number, calendar: LunarCalendar): DateSpan =>
+  kept(YEAR_SPANS, `${year} ${calendar}`, () => yearSpan(year, calendar))
+
+function yearSpan(year: number, calendar: LunarCalendar): DateSpan {
   const from = isoOfDayNumber(lunarNewYear(year, calendar))
   const next = lunarToSolar(year + 1, 1, 1)
   return {
@@ -142,7 +159,15 @@ export function lunarYearSpan(year: number, calendar: LunarCalendar): DateSpan {
  * Solar dates of each effective month of a lunar year. A leap month adds its days to the month the
  * leap rule gives them to. Lunar 2050 has no 12th month here, because the table ends before it.
  */
-export function effectiveMonthSpans(
+export const effectiveMonthSpans = (
+  year: number,
+  options: Pick<ZiweiOptions, 'lunarCalendar' | 'leapMonth'>
+): ReadonlyMap<number, DateSpan> =>
+  kept(MONTH_SPANS, `${year} ${options.lunarCalendar} ${options.leapMonth}`, () =>
+    monthSpans(year, options)
+  )
+
+function monthSpans(
   year: number,
   options: Pick<ZiweiOptions, 'lunarCalendar' | 'leapMonth'>
 ): ReadonlyMap<number, DateSpan> {
