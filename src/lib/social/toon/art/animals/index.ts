@@ -6,7 +6,7 @@
 
 import type { Box, ToonAnimal, ToonCharacter } from '../../types'
 import { INK, PAPER, RED } from '../kit'
-import { BODY, DEFS, GOAT_PLAID, MONKEY_STRIPES, PIG_DOTS, RAT_STRIPES } from './bodies'
+import { BODY, DEFS, GOAT_PLAID, MONKEY_STRIPES, PIG_DOTS, RAT_CHECK } from './bodies'
 import { HEAD } from './heads'
 
 const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
@@ -17,7 +17,7 @@ const REST: Record<ToonAnimal, Rest> = {
     headBox: box(-154, -202, 316, 244),
     mouth: [0, -18],
     shoulder: [66, 74],
-    sleeve: RAT_STRIPES,
+    sleeve: RAT_CHECK,
     skin: PAPER,
     hand: 'paw',
   },

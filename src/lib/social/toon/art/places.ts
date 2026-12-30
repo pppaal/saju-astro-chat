@@ -334,12 +334,12 @@ function door(p: PlaceInput): PlaceArt {
       line('M-10 880L810 880', INK, 7) +
       shape('M60 1000L60 150L430 150L430 1000Z', lit ? SAND : PAPER, 10) +
       shape(roundRect(96, 186, 298, 760, 3), lit ? '#4c5b60' : '#c9dadd', 7) +
+      // a low hedge across the street: a round tree would sit on somebody's head like a hat
       shape(
-        'M150 700C120 640 150 590 200 600C220 550 300 560 300 612C350 620 350 690 310 700Z',
+        'M97 858L97 806C112 778 146 776 160 796C178 770 220 770 234 794C252 768 296 768 308 794C324 774 372 776 393 806L393 858Z',
         GREEN,
         6
       ) +
-      line('M230 700L230 880', INK, 9) +
       line('M96 860L394 860', INK, 6) +
       // the door leaf stands into the room
       shape('M430 150L560 96L560 1000L430 1000Z', RED, 9) +

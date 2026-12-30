@@ -7,6 +7,7 @@ import {
   GREEN,
   INK,
   PAPER,
+  PINK,
   RED,
   SAND,
   at,
@@ -26,7 +27,7 @@ import {
 import { edge } from './mood'
 
 export const GOAT_PLAID = 'url(#goat-plaid)'
-export const RAT_STRIPES = 'url(#rat-stripes)'
+export const RAT_CHECK = 'url(#rat-check)'
 export const MONKEY_STRIPES = 'url(#monkey-stripes)'
 export const PIG_DOTS = 'url(#pig-dots)'
 
@@ -48,7 +49,13 @@ export const DEFS: Partial<Record<ToonAnimal, string>> = {
       `<path d="M59.5 34V84M34 59.5H84" stroke="${INK}" stroke-width="4"/>`,
     'rotate(8)'
   ),
-  rat: pattern('rat-stripes', 30, 36, rect(30, 36, PAPER) + rect(30, 17, INK)),
+  // a checked shirt, never stripes
+  rat: pattern(
+    'rat-check',
+    40,
+    40,
+    rect(40, 40, PINK) + `<path d="M0 20H40M20 0V40" stroke="${INK}" stroke-width="3.5"/>`
+  ),
   monkey: pattern('monkey-stripes', 30, 44, rect(30, 44, PAPER) + rect(30, 18, RED)),
   pig: pattern(
     'pig-dots',
@@ -257,7 +264,7 @@ export const BODY: Record<ToonAnimal, () => string> = {
   rat: () =>
     from58(
       () =>
-        shape(SMALL, RAT_STRIPES) +
+        shape(SMALL, RAT_CHECK) +
         // one coupon always shows
         at(
           34,

@@ -128,7 +128,7 @@ export const TOON_BIBLE: Record<ToonWho, ToonPersona> = {
   rat: {
     name: 'the Rat',
     they: 'she',
-    look: 'a small rat with huge ears and a black striped shirt',
+    look: 'a small rat with huge ears and a checked shirt, a coupon always sticking out',
     voice: 'quick, whispering, always a step ahead',
     wants: 'a good deal, and to have known first',
     joke: 'knew it yesterday; saves every coupon, box and bag',

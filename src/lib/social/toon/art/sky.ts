@@ -410,14 +410,6 @@ const marsBody = (): string =>
     9
   )
 
-/** The arrow of his old astronomical symbol sticks out of the head like a stubborn cowlick. */
-const MARS_ARROW: readonly string[] = [
-  chain([
-    [66, -172, 17],
-    [126, -232, 15],
-  ]),
-  'M84 -262L164 -272L154 -192L136 -210L102 -244Z',
-]
 const MARS_BAND = 'M-113 -178C-60 -204 60 -204 113 -178L123 -136C60 -166 -60 -166 -123 -136Z'
 const MARS = circle(0, -104, 120)
 /** The white polar cap, as on the real one. */
@@ -436,11 +428,10 @@ const marsHead = (face: ToonFace, look: Look): string => {
     turn: 8,
   })
   return (
-    union(MARS_ARROW, RED, 8) +
     shape(MARS, RED) +
     inside('mars-disc', MARS, shape(MARS_CAP, WHITE, 6)) +
     shape(MARS, 'none') +
-    // sweatband from the gym
+    // sweatband from the gym; nothing stands up behind it
     shape(MARS_BAND, PAPER) +
     inside('mars-band', MARS_BAND, line('M-130 -150C-60 -184 60 -184 130 -150', RED, 15)) +
     shape(MARS_BAND, 'none') +
@@ -671,15 +662,15 @@ const moonHead = (face: ToonFace, look: Look): string => {
 const sunBody = (): string =>
   shape(torso(116), WHITE) +
   shape('M-40 -10C-34 40 34 40 40 -10L30 -18L-30 -18Z', RED, 7) +
-  // a shirt with the only word he needs
+  // a shirt with the only word he needs, high on the chest: no waving arm and no name tape lies on it
   [
-    [INK, 34],
-    [RED, 20],
+    [INK, 28],
+    [RED, 15],
   ]
     .map(
       ([color, k]) =>
-        bar('M-82 214L-76 112L-46 170L-16 112L-10 214', String(color), Number(k)) +
-        bar('M80 112L30 112L30 214L82 214M30 163L70 163', String(color), Number(k))
+        bar('M-72 156L-68 80L-45 124L-22 80L-18 156', String(color), Number(k)) +
+        bar('M52 80L14 80L14 156L53 156M14 118L45 118', String(color), Number(k))
     )
     .join('')
 
@@ -790,7 +781,7 @@ export const PLANETS: Record<ToonPlanet, ToonCharacter> = {
   mars: person(
     marsBody,
     marsHead,
-    { x: -126, y: -278, w: 296, h: 298 },
+    { x: -126, y: -236, w: 252, h: 256 },
     [108, 70],
     [0, -34],
     RED,
