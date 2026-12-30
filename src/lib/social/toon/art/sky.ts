@@ -41,7 +41,6 @@ const faces = (own: Partial<Record<ToonFace, Partial<FacePlan>>>): Faces => {
 
 /** He is offended before anybody has said a word. */
 const MERCURY_PLAN = faces({
-  worried: { brows: ['low', 'low'] },
   deadpan: { brows: ['low', 'low'] },
 })
 /** Never quite pleased: the brows stay straight. */
@@ -171,6 +170,8 @@ const ringHalf = (front: boolean): string => {
 }
 
 const saturnBody = (): string =>
+  // a paper edge, so that black clothes stay readable on dark grounds
+  line(torso(116), PAPER, 20) +
   shape(torso(116), INK) +
   both(
     () =>
@@ -494,6 +495,8 @@ const jupiterBody = (): string =>
       oval(0, 0, 14, RED, 7)
   )
 
+const JUPITER_HAT =
+  'M-84 4C-70 -4 -60 -2 -50 0C-54 -58 -34 -70 0 -70L22 -66L58 -62L50 0C60 -2 70 -4 84 4C70 26 40 28 0 28C-40 28 -70 26 -84 4Z'
 const JUPITER = circle(0, -112, 170, 128)
 const jupiterHead = (face: ToonFace, look: Look): string => {
   const f = faceParts(JUPITER_PLAN[face], look, {
@@ -542,6 +545,7 @@ const jupiterHead = (face: ToonFace, look: Look): string => {
       -222,
       1,
       () =>
+        line(JUPITER_HAT, PAPER, 20) +
         shape('M-50 6C-56 -58 -34 -70 0 -70C34 -70 56 -58 50 6Z', INK) +
         line('M-36 -12C-38 -38 -28 -52 -12 -56', PAPER, 5) +
         shape('M14 -4L22 -66L58 -62L48 2Z', WHITE, 6) +

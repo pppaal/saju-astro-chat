@@ -52,6 +52,8 @@ const face = (mood: ToonFace, look: Look): string => {
   })
   const t = f.turn
   return (
+    // a paper edge, so that black hair stays readable on dark grounds
+    line(HAIR + BEARD, PAPER, 22) +
     both(
       () =>
         shape('M66 -104C97 -122 99 -54 66 -62Z', PAPER) +
@@ -79,7 +81,7 @@ const head = (mood: ToonFace, look: Look): string => at(0, 6, SIZE, () => face(m
 export const MAX: ToonCharacter = {
   body,
   head,
-  headBox: { x: -120, y: -288, w: 236, h: 327 },
+  headBox: { x: -128, y: -294, w: 246, h: 340 },
   mouth: [0, -10],
   shoulder: [88, 68],
   sleeve: GREEN,
