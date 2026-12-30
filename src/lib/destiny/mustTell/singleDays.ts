@@ -2,17 +2,20 @@
  * 고른 동안의 하루하루 — 동안은 느린 행성과 달로만 고르므로 그 안의 어느 날은 일진이 일지와 부딪힌다. 말해 주지 않으면 답이 두
  * 사람 모두에게 부딪히는 일요일에 결혼하라고 한다. 동안마다 뺄 날 몇(일진의 지지가 일지와 충, 형, 파)과 누구의 날인지, 고를 날
  * 두셋을 적는다. 고를 날은 아무의 뺄 날도 아니고 일간과도 부딪히지 않고, 그 사람의 달력(liveDays.ts)도 힘들다고 하지 않는
- * 날이다. 고를 날이 없는 동안은 없다고 적는다 — 말이 없으면 답이 스스로 하루를 고른다. 순수.
+ * 날이다. 일주만 보면 일을 묻는 답에 일터와 부딪히는 날을 권하므로, 그 일에 닿는 기둥(beside)과도 견주어 성한 날부터 고르고
+ * 그래도 걸리는 날은 무엇이 걸리는지 적는다. 고를 날이 없는 동안은 없다고 적는다 — 말이 없으면 답이 스스로 하루를 고른다. 순수.
  */
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
 import type { DayRange } from '@/lib/destiny/askedSpan'
 import { addDaysYmd, weekdayOf } from '@/lib/destiny/fullDate'
 import { isJoining, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import { HOLIDAYS } from '@/lib/destiny/mustTell/smallStep'
+import { meetingPlain } from '@/lib/destiny/mustTell/plain'
 import { dayText } from '@/lib/destiny/mustTell/text'
+import { nameOf } from '@/lib/destiny/mustTell/times'
 import { periodRelations } from '@/lib/destiny/periodFacts'
 import { L } from '@/lib/destiny/rawTables/words'
-import type { SheetLang } from '@/lib/destiny/sheetWords'
+import type { SheetLang, SheetPillar } from '@/lib/destiny/sheetWords'
 
 /** 일진의 지지와 일지 사이에서 그날을 빼는 관계 — 무거운 것부터. */
 const AGAINST = ['지지충', '지지형', '지지파']
@@ -42,15 +45,34 @@ interface Day {
   letters: number
   /** 먼저 고르는 요일인가. */
   first: boolean
+  /** 고르더라도 말해야 하는 것 — 일지와의 가벼운 관계와, 그 일에 닿는 다른 기둥과의 부딪힘. */
+  hard: string[]
+}
+/** 어느 요일이 먼저인가와, 일주 말고 또 견줄 기둥(일이면 월주, 두루 보면 연주까지). */
+export interface DayKind {
+  first: FirstDays
+  beside: readonly SheetPillar[]
 }
 
-function dayOf(people: readonly TellPerson[], ymd: string, first: FirstDays): Day {
+function dayOf(
+  people: readonly TellPerson[],
+  ymd: string,
+  { first, beside }: DayKind,
+  lang: SheetLang
+): Day {
   const { stem, branch } = dayPillarOf(ymd)
-  const met = people.flatMap((p) =>
+  const all = people.flatMap((p) =>
     periodRelations(p.view.saju!.natal, stem, branch)
-      .filter((r) => r.natalPillar === 'day' && r.kind !== '공망')
-      .map((r) => ({ p, kind: r.kind, weight: AGAINST.indexOf(r.kind) }))
+      .filter((r) => r.kind !== '공망')
+      .map((r) => ({
+        p,
+        kind: r.kind,
+        pillar: r.natalPillar as SheetPillar,
+        weight: AGAINST.indexOf(r.kind),
+      }))
   )
+  const met = all.filter((x) => x.pillar === 'day')
+  const near = all.filter((x) => beside.includes(x.pillar) && !x.p.shaky.includes(x.pillar))
   const against = met.filter((x) => x.weight >= 0)
   const weekend = [0, 6].includes(new Date(ymd).getUTCDay())
   return {
@@ -58,8 +80,15 @@ function dayOf(people: readonly TellPerson[], ymd: string, first: FirstDays): Da
     who: people.filter((p) => against.some((x) => x.p === p)),
     weight: Math.min(...against.map((x) => x.weight)),
     open: !against.length && met.every((x) => x.kind !== '천간충'),
-    letters: met.reduce((n, x) => n + (isJoining(x.kind) ? 1 : -1), 0),
+    letters: [...met, ...near].reduce((n, x) => n + (isJoining(x.kind) ? 1 : -1), 0),
     first: !first || weekend === (first === 'weekend'),
+    hard: [
+      ...new Set(
+        [...met, ...near]
+          .filter((x) => !isJoining(x.kind))
+          .map((x) => nameOf(x.p) + meetingPlain(x.kind, x.pillar, lang))
+      ),
+    ],
   }
 }
 const daysOf = ({ from, through }: DayRange): string[] => {
@@ -115,7 +144,10 @@ function daysToPick(
       const helps = tones.filter((tone) => tone === 'positive').length
       return [{ ...d, result: helps + d.letters + Number(span.helped.has(d.ymd)) }]
     })
-    const best = good.sort((a, b) => b.result - a.result || byDay(a, b))
+    // 걸리는 것이 없는 날이 먼저다 — 합 하나가 부딪힘 하나를 지우지 않는다.
+    const best = good.sort(
+      (a, b) => a.hard.length - b.hard.length || b.result - a.result || byDay(a, b)
+    )
     const [first, other] = [true, false].map((x) => best.filter((d) => d.first === x))
     if (best.length) return (first.length ? first : other).slice(0, MOST.pick)
   }
@@ -167,12 +199,12 @@ const noPickText = (counted: boolean, two: boolean, lang: SheetLang): string =>
 export function singleDays(
   people: readonly TellPerson[],
   spans: readonly NamedSpan[],
-  first: FirstDays,
+  kind: DayKind,
   lang: SheetLang
 ): string {
   if (people.some((p) => !p.view.saju)) return ''
   const each = spans.map((span) => {
-    const days = daysOf(span).map((ymd) => dayOf(people, ymd, first))
+    const days = daysOf(span).map((ymd) => dayOf(people, ymd, kind, lang))
     return { span, out: daysOut(days, span), pick: daysToPick(people, days, span) }
   })
   const out = each.flatMap((x) => x.out.slice(0, MOST.out))
@@ -185,12 +217,18 @@ export function singleDays(
     const name = these.length < each.length ? `${which}: ` : ''
     return name + noPickText(counted, people.length > 1, lang)
   })
+  const hard = [...pick]
+    .sort(byDay)
+    .flatMap((d) => (d.hard.length ? `${dayText(d.ymd, lang)} ${d.hard.join('·')}` : []))
   const more = each.some((x) => x.out.length > MOST.out) ? L(lang, ', among others', ' 등') : ''
   return [
     out.length
       ? `${L(lang, 'days to leave out (day letters against them)', '일진이 맞지 않아 뺄 날')}: ${ownersText(people, out, lang)}${more}`
       : '',
     pick.length ? `${L(lang, 'days to pick', '고를 날')}: ${datesText(pick, true, lang)}` : '',
+    hard.length
+      ? `${L(lang, 'hard side of the days to pick', '고른 날의 힘든 점')}: ${hard.join(', ')}`
+      : '',
     ...without,
   ]
     .filter(Boolean)

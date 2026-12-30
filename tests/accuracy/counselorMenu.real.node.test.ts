@@ -15,6 +15,9 @@ const { describeRealEphemeris } = await import('../helpers/realEphemeris')
 const { buildSoloMenu } = await import('@/lib/destiny/mustTell/soloMenu')
 const { buildCoupleMenu } = await import('@/lib/compatibility/coupleMustTell')
 const { LiveDays } = await import('@/lib/destiny/mustTell/liveDays')
+const { collectSajuFacts } = await import('@/lib/destiny/sajuFacts')
+const { loadTellPerson } = await import('@/lib/destiny/mustTell/facts')
+const { smallStep } = await import('@/lib/destiny/mustTell/smallStep')
 type SheetPerson = import('@/lib/destiny/sheetRows').SheetPerson
 
 // Made-up births.
@@ -103,6 +106,50 @@ const seasonAt = (ymd: string) => {
   const [y, m] = ymd.split('-').map(Number)
   const names = ['겨울', '봄', '여름', '가을']
   return `${m < 3 ? y - 1 : y} ${names[Math.floor((m % 12) / 3)]}`
+}
+
+// ─── the letters of a day, written here and not taken from the code ───────────────────
+
+const BRANCHES = '子丑寅卯辰巳午未申酉戌亥'
+const at = (ymd: string, cycle: number) =>
+  ((((Date.parse(ymd) - Date.parse('2027-08-22')) / 86_400_000 + 9) % cycle) + cycle) % cycle
+/** 22 August 2027 is a 癸酉 day. */
+const lettersOf = (ymd: string) => ['甲乙丙丁戊己庚辛壬癸'[at(ymd, 10)], BRANCHES[at(ymd, 12)]]
+const AGAINST =
+  '甲庚 乙辛 丙壬 丁癸 子午 丑未 寅申 卯酉 辰戌 巳亥 寅巳 巳申 丑戌 戌未 子卯 辰辰 午午 酉酉 亥亥 子酉 丑辰 寅亥 卯午 戌未'.split(
+    ' '
+  )
+/** A day against this pillar: its stem clashes, or its branch clashes with, punishes or breaks the branch. */
+const isAgainst = (ymd: string, pillar: { stem: string; branch: string }) => {
+  const [stem, branch] = lettersOf(ymd)
+  return AGAINST.some((x) =>
+    [
+      stem + pillar.stem,
+      pillar.stem + stem,
+      branch + pillar.branch,
+      pillar.branch + branch,
+    ].includes(x)
+  )
+}
+const pillarsOf = (p: SheetPerson) =>
+  collectSajuFacts({
+    birthDate: p.birthDate,
+    birthTime: p.birthTime,
+    birthTimeUnknown: p.birthTimeUnknown,
+    gender: p.sex ?? 'male',
+    timezone: p.timeZone,
+    longitude: p.longitude,
+  }).pillars
+const isWeekend = (ymd: string) => [0, 6].includes(new Date(ymd).getUTCDay())
+/** The best day and the day to skip of one line about a small step, each with its good and its hard side. */
+const stepOf = (text: string) => {
+  const day = (label: string) => {
+    const said = text.split(' / ').find((x) => x.startsWith(label))
+    if (!said) return null
+    const [good, hard = ''] = said.split(/, 힘든 점: /)
+    return { ymd: /\d{4}-\d\d-\d\d/.exec(said)![0], good, hard, said }
+  }
+  return { best: day('앞으로 열흘 가운데 가장 나은 날')!, skip: day('피할 날') }
 }
 
 describeRealEphemeris('the facts and times for every part of life', () => {
@@ -353,4 +400,159 @@ describeRealEphemeris('the facts and times for every part of life', () => {
     expect(friends).not.toMatch(/연애|결혼|배우자|좋아하는 사람/)
     expect(await two('friend', { lang: 'en' })).not.toMatch(/affection|romance|dating|marriage/i)
   }, 60_000)
+
+  it('a small step has its own day for someone close, for work and for elders, and tells what is against it', async () => {
+    const ROWS = [
+      ['가까운 사람에게', 'day'],
+      ['회사나 상사에게', 'month'],
+      ['부모나 어른에게', 'year'],
+    ] as const
+    let [seen, told, differ] = [0, 0, 0]
+    for (const person of [...PEOPLE, ...CLOSE_CALLS])
+      for (const now of ['2026-12-25T10:00:00Z', '2026-12-30T03:00:00Z', '2027-02-10T03:00:00Z']) {
+        const rows = partsOf(await solo(person, { now: new Date(now) }))[
+          '지금 벌어진 일이나 작은 일'
+        ]
+        const pillars = pillarsOf(person)
+        const best = ROWS.map(([label, pillar]) => {
+          const text = rows.find(([n]) => n.includes(label))?.[1] ?? ''
+          expect(text, label).not.toBe('')
+          const step = stepOf(text)
+          seen += 1
+          // A best day that has letters against this very relation says so.
+          if (isAgainst(step.best.ymd, pillars[pillar]!)) {
+            told += 1
+            expect(step.best.hard, `${label} ${text}`).not.toBe('')
+          }
+          if (pillar === 'month') {
+            expect(isWeekend(step.best.ymd), text).toBe(false)
+            expect(step.skip ? isWeekend(step.skip.ymd) : false, text).toBe(false)
+          }
+          if (step.skip) expect(step.skip.ymd).not.toBe(step.best.ymd)
+          // Never with a day of the ten that has nothing against it left aside.
+          expect(text).toMatch(
+            new RegExp(`\\(${{ day: '일', month: '월', year: '연' }[pillar]} |걸리는 것이 없음`)
+          )
+          return step.best.ymd
+        })
+        if (new Set(best).size > 1) differ += 1
+      }
+    expect(seen).toBe(72)
+    expect(differ).toBeGreaterThan(12)
+    expect(told).toBeLessThan(12)
+  }, 120_000)
+
+  it('the day for the two of them tells what is against either one, by name', async () => {
+    const opts = { now: BASE.now, sources: BOTH, long: true, ziwei: true, lang: 'ko' as const }
+    let [told, clear] = [0, 0]
+    for (const [a, b] of [
+      [pair.a, pair.b],
+      [CLOSE_CALLS[0], CLOSE_CALLS[1]],
+      [PEOPLE[0], PEOPLE[1]],
+    ]) {
+      const people = await Promise.all([
+        loadTellPerson(a, { ...opts, name: '{A}' }),
+        loadTellPerson(b, { ...opts, name: '{B}' }),
+      ])
+      for (let i = 0; i < 90; i += 3) {
+        const today = new Date(Date.parse('2027-01-01') + i * 86_400_000).toISOString().slice(0, 10)
+        const rows = smallStep(
+          people.map((p) => ({ ...p, view: { ...p.view, today } })),
+          'ko'
+        )
+        expect(rows).toHaveLength(1)
+        const { best } = stepOf(rows[0][1])
+        for (const [name, p] of [
+          ['{A}', a],
+          ['{B}', b],
+        ] as const)
+          if (isAgainst(best.ymd, pillarsOf(p).day!)) {
+            told += 1
+            expect(best.hard, rows[0][1]).toContain(name)
+          } else clear += 1
+      }
+    }
+    expect(told).toBeGreaterThan(0)
+    expect(told).toBeLessThan(clear / 20)
+  }, 120_000)
+
+  it('a day to pick for work says what the letters have against work, and for everything against elders too', async () => {
+    let [picked, told] = [0, 0]
+    for (const person of [...PEOPLE, ...CLOSE_CALLS]) {
+      const parts = partsOf(await solo(person))
+      const pillars = pillarsOf(person)
+      for (const [part, keys] of [
+        ['일과 사업', ['month']],
+        ['인생 전체', ['month', 'year']],
+        ['지금 벌어진 일이나 작은 일', ['month', 'year']],
+      ] as const)
+        for (const [name, text] of parts[part]) {
+          const spans = /쓸 수 있는 동안: ([^/|]+)/.exec(text)?.[1]
+          const days = /고를 날: ([^/|]+)/.exec(text)?.[1]
+          if (!spans || !days || /서명/.test(text.split('고를 날: ')[0].split(' / ').at(-1)!))
+            continue
+          const years = [...spans.matchAll(/(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)/g)]
+          const hard = /고른 날의 힘든 점: ([^/|]+)/.exec(text)?.[1] ?? ''
+          let month = ''
+          for (const m of days.matchAll(/(?:(\d+)월 )?(\d+)일\(.\)/g)) {
+            month = m[1] ?? month
+            const tail = `-${month.padStart(2, '0')}-${m[2].padStart(2, '0')}`
+            const ymd = years
+              .flatMap(([, a, b]) =>
+                [a.slice(0, 4) + tail, b.slice(0, 4) + tail].filter((d) => d >= a && d <= b)
+              )
+              .at(0)!
+            picked += 1
+            if (!keys.some((k) => isAgainst(ymd, pillars[k]!))) continue
+            told += 1
+            expect(hard, `${part} ${name} ${ymd}`).toContain(`${Number(month)}월 ${m[2]}일`)
+          }
+        }
+    }
+    expect(picked).toBeGreaterThan(20)
+    // Days with letters against work are the last choice, not every second day.
+    expect(told).toBeLessThan(picked / 3)
+  }, 120_000)
+
+  it('a month told inside a season ends when the month ends, not with the season', async () => {
+    const menus = await everyone()
+    // A Zi Wei month can end on the last day of a calendar month: its own rows name every month in full.
+    const own = menus.flatMap((menu) => menu.match(/^.*유월: .*$/gm) ?? []).join()
+    const ends = new Set([...own.matchAll(/~(\d{4}-\d\d-\d\d)/g)].map((m) => m[1]))
+    let seen = 0
+    for (const menu of menus)
+      for (const [, from, through, says] of menu.matchAll(
+        /(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d) ([가-힣][^,|/·]*\()/g
+      )) {
+        seen += 1
+        if (!ends.has(through))
+          expect(through, `${from}~${through} ${says}`).not.toMatch(
+            /-(?:02-2[89]|05-31|08-31|11-30)$/
+          )
+      }
+    expect(seen).toBeGreaterThan(100)
+  }, 120_000)
+
+  it('the months just ahead say where it stands whether they are good, and that place is there', async () => {
+    for (const menu of await everyone()) {
+      const [[name, text]] = partsOf(menu)['지금 벌어진 일이나 작은 일']
+      expect([name, text]).toEqual([
+        '이 몇 달이 좋은 때인지 조심할 때인지',
+        "위에서 묻는 일이 든 부분의 '철마다' 줄에 적힌 대로",
+      ])
+      for (const { part, every } of timedParts(menu)) expect(every, part).toContain('지금부터')
+    }
+  }, 120_000)
+
+  it('a slow planet told as a reason of a season has the month of its exact day', async () => {
+    let seen = 0
+    for (const menu of await everyone())
+      for (const { rows } of timedParts(menu))
+        for (const [name, text] of rows)
+          for (const [, inside] of text.matchAll(/\(트랜짓 ([^()]*)\)/g)) {
+            seen += 1
+            expect(inside, `${name}: ${inside}`).toMatch(/, 20\d\d년 \d+월/)
+          }
+    expect(seen).toBeGreaterThan(40)
+  }, 120_000)
 })

@@ -13,7 +13,7 @@ import { addDaysYmd } from '@/lib/destiny/fullDate'
 import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
 import { isHard, isJoining, plainAspect, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import { contactPlain, meant, meetingLegend, meetingPlain } from '@/lib/destiny/mustTell/plain'
-import { singleDays, type FirstDays } from '@/lib/destiny/mustTell/singleDays'
+import { singleDays, type DayKind, type FirstDays } from '@/lib/destiny/mustTell/singleDays'
 import {
   dayText as dayName,
   halves,
@@ -330,7 +330,10 @@ const usableSpans = (
   freeDays(people, span, lang)
     .filter((x) => lasts(x, least))
     .map((x) => {
-      const { plus, minus } = sidesIn(people, x, matter, form, lang, { papers: signs(matter) })
+      const { plus, minus } = sidesIn(people, x, matter, form, lang, {
+        papers: signs(matter),
+        cut: { from: x.from > span.from, through: x.through < span.through },
+      })
       return { ...x, plus: grouped(plus, lang), minus: grouped(minus, lang) }
     })
 /** 한 동안의 한 가지 — 몇 가지만 말할 때는 rank 가 작은 것부터. */
@@ -415,12 +418,26 @@ function sidesIn(
     papers = false,
     near = false,
     least = LEAST_OVERLAP,
-  }: { all?: boolean; papers?: boolean; near?: boolean; least?: number } = {}
+    cut = {},
+  }: {
+    all?: boolean
+    papers?: boolean
+    near?: boolean
+    least?: number
+    /** 이 동안의 처음이나 끝이 그달 안의 다른 까닭으로 끊긴 곳인가 — 철이나 물은 때의 끝에서만 달을 제 날짜로 적는다. */
+    cut?: { from?: boolean; through?: boolean }
+  } = {}
 ): { plus: Sided[]; minus: Sided[] } {
   const seats = seatsOf(matter)
+  const { today } = people[0].view
+  const whole = (own: DayRange, { from, through }: DayRange) =>
+    `${cut.from ? from : own.from > today ? own.from : today}~${cut.through ? through : own.through}`
   const plus: Sided[] = []
   const minus: Sided[] = []
-  /** 달은 이 동안에 걸친 날들만 — 끝에 며칠만 걸친 달은 이 동안의 이야기가 아니다. */
+  /**
+   * 끝에 며칠만 걸친 달은 이 동안의 이야기가 아니다. 철이 끝나서 끊긴 달은 제 날짜를 적는다 — 2월 28일에 끝난다고 하면
+   * 3월 7일까지라고 적힌 표와 다른 말이 된다.
+   */
   const during = (
     to: Sided[],
     rank: number,
@@ -441,7 +458,7 @@ function sidesIn(
         rank,
         what: who + what,
         who,
-        when: `${from}~${through}`,
+        when: whole(own, { from, through }),
         says,
         paper,
         ...more,
@@ -582,7 +599,9 @@ function weeksIn(
     from
       .flatMap((x) => stretches(x, turns))
       .map((x) => {
-        const { plus, minus } = sidesIn(people, x, matter, 'day', lang, { all, near: all, papers })
+        const cut = { from: true, through: true }
+        const side = { all, near: all, papers, cut }
+        const { plus, minus } = sidesIn(people, x, matter, 'day', lang, side)
         const wait = daysBetween(x.through, addDaysYmd(span.through, AFTER_SIGNING)) - WAITING.free
         const result = weigh(plus) - weigh(minus) - Math.max(0, Math.ceil(wait / WAITING.month))
         return { ...x, plus, minus, helps: weigh(plus), result }
@@ -630,15 +649,22 @@ const FIRST_DAYS: Partial<Record<TimesTopic, FirstDays>> = {
   work: 'weekday',
   study: 'weekday',
 }
-const firstDays = ({ topic, place }: Matter): FirstDays =>
-  topic === 'work' && place ? null : (FIRST_DAYS[topic] ?? null)
+/** 일주 말고 또 견줄 기둥 — 일은 일터의 월주, 두루 보는 때는 어른의 연주까지. */
+const BESIDE: Partial<Record<TimesTopic, readonly SheetPillar[]>> = {
+  work: ['month'],
+  general: ['month', 'year'],
+}
+const dayKind = ({ topic, place }: Matter): DayKind => ({
+  first: topic === 'work' && place ? null : (FIRST_DAYS[topic] ?? null),
+  beside: BESIDE[topic] ?? [],
+})
 /** 달력에 물어보는 차례 — 먼저 말하는 때부터(n), 한 때에서는 그때, 서명, 이사, 그리고 그때의 다음 동안. */
 const TURN = { time: 0, sign: 1, move: 2, next: 3, apart: 10 }
 /** 이 동안들의 뺄 날과 고를 날(singleDays.ts). papers 면 말과 서류가 막히는 날에서 더 멀리 고른다. */
 const daysIn = (
   people: readonly TellPerson[],
   spans: readonly DayRange[],
-  { first, turn, papers = false }: { first: FirstDays; turn: number; papers?: boolean },
+  { turn, papers = false, ...kind }: DayKind & { turn: number; papers?: boolean },
   lang: SheetLang
 ): string =>
   singleDays(
@@ -659,7 +685,7 @@ const daysIn = (
         turn: turn + i * TURN.next,
       }
     }),
-    first,
+    kind,
     lang
   )
 /**
@@ -715,7 +741,12 @@ function signing(
               '그 앞에 계약하고 서명하기 좋은 때는 없음, 그나마 나은 때'
             ),
           ],
-          daysIn(people, [sign], { first: 'weekday', turn: turn + TURN.sign, papers: true }, lang),
+          daysIn(
+            people,
+            [sign],
+            { ...dayKind(matter), first: 'weekday', turn: turn + TURN.sign, papers: true },
+            lang
+          ),
           lang
         )
       : '',
@@ -730,7 +761,7 @@ function signing(
               '서명하고 나서 결혼 전에 이사하기 좋은 때는 없음, 그나마 나은 때'
             ),
           ],
-          daysIn(people, [move], { first: 'weekend', turn: turn + TURN.move }, lang),
+          daysIn(people, [move], { beside: [], first: 'weekend', turn: turn + TURN.move }, lang),
           lang
         )
       : matter.home
@@ -1009,7 +1040,7 @@ export function longTimes(
           why || (s === least ? leastWhy(lang) : ''),
           other ? `${(isCare ? helpfulThen : hardThen)(lang)}: ${other}` : '',
           usableText(usable[i], lang),
-          daysIn(people, usable[i], { first: firstDays(matter), turn: turnOf(i) }, lang),
+          daysIn(people, usable[i], { ...dayKind(matter), turn: turnOf(i) }, lang),
           inner,
           ...(ahead[i]?.steps ?? []),
         ]),
@@ -1137,7 +1168,7 @@ export function longSpan(
           plus && `${helpfulThen(lang)}: ${plus}`,
           minus && `${hardThen(lang)}: ${minus}`,
           usableText(usable, lang),
-          daysIn(people, usable, { first: firstDays(matter), turn: TURN.time }, lang),
+          daysIn(people, usable, { ...dayKind(matter), turn: TURN.time }, lang),
           inner,
           ...(ahead?.steps ?? []),
         ]),
@@ -1335,9 +1366,7 @@ export function longMonth(
   const usable = counted && matter ? usableOf(people, span, matter, lang, { asked: true }) : []
   const begins = beginning(usable, span.from)
   const ahead = counted && matter ? aheadOf(people, begins, matter, TURN.time, lang) : null
-  const days = matter
-    ? daysIn(people, usable, { first: firstDays(matter), turn: TURN.time }, lang)
-    : ''
+  const days = matter ? daysIn(people, usable, { ...dayKind(matter), turn: TURN.time }, lang) : ''
   return {
     ...(counted && matter ? { result: startIn(people, month, span.from, matter.topic) } : {}),
     lines:

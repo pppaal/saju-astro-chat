@@ -53,6 +53,11 @@ function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: 
   const { today } = people[0].view
   const seasons = new Set<string>()
   const line = ([name, text]: readonly [string, string]) => `- ${name}: ${text}`
+  const block = (part: PartKey, rows: readonly string[]) => {
+    const note = PART_NOTE[part]
+    const all = note ? [line([note[0][lang], note[1][lang]]), ...rows] : rows
+    return rows.length ? [[`## ${partName(part, lang)}`, ...all].join('\n')] : []
+  }
   const blocks = parts.flatMap(({ part, points, topic, hard }) => {
     const book = new Book()
     const facts = points.flatMap(([key, make]) => {
@@ -72,9 +77,7 @@ function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: 
         : []),
       ...(topic ? timesOf(topic, part === 'home') : []),
     ]
-    const note = PART_NOTE[part]
-    if (rows.length && note) rows.unshift(line([note[0][lang], note[1][lang]]))
-    return rows.length ? [[`## ${partName(part, lang)}`, ...rows].join('\n')] : []
+    return block(part, rows)
   })
   /** 한 부분의 때 — 고른 때, 가까운 철마다의 까닭, 모든 철이 어느 쪽인지, 그 뒤의 해들. */
   function timesOf(topic: TimesTopic, place: boolean): string[] {
@@ -99,7 +102,7 @@ function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: 
     detailsText([...seasonDetails(people, seasons, lang), ...years], lang),
     MENU_HEAD[lang],
     ...blocks,
-    [`## ${partName('soon', lang)}`, ...soon].join('\n'),
+    ...block('soon', soon),
   ]
     .filter(Boolean)
     .join('\n\n')

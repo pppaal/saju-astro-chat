@@ -541,6 +541,6 @@ describeRealEphemeris('the hard side of a time told in one line', () => {
     const spring = list(note).find((x) => /March to May 2027/.test(x.text))!
     const hard = /hard inside it: ([^/]+)/.exec(spring.text)![1]
     expect(hard).toMatch(/2027-04-04~2027-05-04 .*\(day 辰 punishment\)/)
-    expect(hard).toMatch(/2027-05-05~2027-05-31 .* at work .*\(month 寅 punishment\)/)
+    expect(hard).toMatch(/2027-05-05~2027-06-05 .* at work .*\(month 寅 punishment\)/)
   }, 1_800_000)
 })

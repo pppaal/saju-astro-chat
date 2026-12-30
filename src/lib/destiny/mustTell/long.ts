@@ -189,7 +189,7 @@ function write(
   times?.seasons.forEach((s) => said.seasons.add(s))
   for (const x of [...asked, ...(times ? [times] : [])])
     x.before?.forEach((s) => said.prepared.add(s))
-  const small = ask.small ? [{ lines: smallStep(people, lang) }] : []
+  const small = ask.small ? [{ lines: smallStep(people, lang).slice(0, 1) }] : []
   said.asks += 1
   // 이 대화에서 고른 때가 든 해는 '나은 해', '힘든 해'로 다시 부르지 않는다.
   const chosen = new Set([...said.seasons].map((s) => Number(s.split('-')[0])))

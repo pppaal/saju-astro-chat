@@ -48,6 +48,14 @@ export const PART_NOTE: Partial<Record<PartKey, readonly [name: Pair, text: Pair
       '이미 곁에 있는 아이나 아랫사람을 대하는 일, 임신이나 출산의 말이 아님'
     ),
   ],
+  // 몇 달의 사실만 있고 어느 쪽인지는 일마다 다르다 — 어디에 적혀 있는지를 알려 준다.
+  soon: [
+    p('Whether these months are good or hard', '이 몇 달이 좋은 때인지 조심할 때인지'),
+    p(
+      "as 'Every season' says above, in the part their question belongs to",
+      "위에서 묻는 일이 든 부분의 '철마다' 줄에 적힌 대로"
+    ),
+  ],
 }
 
 const PART = {
@@ -114,7 +122,15 @@ const TOPIC = {
   keeping: p('Where money stays and where it leaks out', '돈이 남는 곳과 새는 곳'),
   customers: p('Who buys and why they come back', '손님과 다시 오는 까닭'),
   suits: p('What kind of partner suits them', '어떤 사람이 잘 맞나'),
-  smallStep: p('A small step, like a reply, a call or an apology', '답장, 전화, 사과 같은 작은 일'),
+  smallStep: p(
+    'A small step with someone close, like a reply, a call or an apology',
+    '가까운 사람에게 하는 답장, 전화, 사과 같은 작은 일'
+  ),
+  smallStepWork: p(
+    'A small step at work or with a boss (working days only)',
+    '회사나 상사에게 하는 작은 일(평일만)'
+  ),
+  smallStepElders: p('A small step with parents or elders', '부모나 어른에게 하는 작은 일'),
 } satisfies Record<string, Pair>
 /** 주제 — 해마다의 주제는 그 해('2027')다. 사람의 이름은 주제가 되지 않는다: 적어 넣은 말이 항목 이름으로 보인다. */
 export type TopicKey = keyof typeof TOPIC | `${number}`

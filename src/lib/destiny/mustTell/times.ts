@@ -349,8 +349,16 @@ export function deciding(
           `transiting ${body} ${aspect} ${target}`,
           `트랜짓 ${body} ${target} ${aspect}`
         )
+        // 언제인지 적지 않으면 답이 그 철의 아무 달에나 놓는다. 태어난 시간을 모르면 달도 어림이다.
+        const months = [...new Set(h.days.map((ymd) => monthText(ymd, lang)))].map((x) =>
+          p.view.person.birthTimeUnknown ? L(lang, `around ${x}`, `${x}쯤`) : x
+        )
         const text = p.long
-          ? meant(contactPlain({ ...h, easy: !isHardHit(h) }, lang, p.view.who.love), name, lang)
+          ? meant(
+              contactPlain({ ...h, easy: !isHardHit(h) }, lang, p.view.who.love),
+              [name, ...months].join(', '),
+              lang
+            )
           : name
         const rank = [1, TARGETS.indexOf(h.target), h.body === 'Jupiter' ? 0 : 1, who]
         sky.push({ who, rank, text })
