@@ -86,10 +86,7 @@ function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: 
     return [
       ...times.lines,
       ...nearRows(people, matter, { told, signed: times.signed }, lang),
-      [
-        L(lang, 'Every season', '철마다'),
-        seasonStandings(people, topic, times.signed ?? [], lang),
-      ] as const,
+      [L(lang, 'Every season', '철마다'), seasonStandings(people, topic, times, lang)] as const,
       ...laterYears(people, matter, years, lang).lines,
     ].map(line)
   }

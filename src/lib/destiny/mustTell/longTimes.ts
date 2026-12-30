@@ -54,6 +54,8 @@ export interface LongTimes {
   before?: string[]
   /** 고른 때 앞에서 계약하고 서명하라고 한 주들 — 그 주가 든 철이 '조심할 때'면 철마다의 줄이 그 주를 함께 적는다. */
   signed?: DayRange[]
+  /** 좋은 때가 없어 대신 고른 '그나마 나은 때'(seasonKey) — 철마다의 줄도 그렇게 부른다. */
+  least?: string
   /** 권하는 때(첫 번째 좋은 때, 없으면 그나마 나은 때)나 물은 때의 셈 — 어느 쪽이 나은지 견준다. */
   result?: number
 }
@@ -920,6 +922,7 @@ const preparing = (today: string, spans: readonly DayRange[]): string[] =>
     .filter((s) => spans.some((x) => s.from <= x.through && x.from <= s.through))
     .map(seasonKey)
 
+const leastLabel = (lang: SheetLang) => L(lang, 'Least difficult time', '그나마 나은 때')
 const helpfulThen = (lang: SheetLang) => L(lang, 'helpful then', '그때 도움 되는 점')
 const hardThen = (lang: SheetLang) => L(lang, 'hard then', '그때 힘든 점')
 /** 도움 되는 것이 하나도 없어도 고른 까닭 — 힘든 것이 가장 적어서다(pickLongSeasons). */
@@ -952,7 +955,7 @@ export function longTimes(
   const chosen: Chosen[] = [
     ...(opts.hard ? careful : []),
     ...good.map((s, i) => [label(i ? 2 : 1), s, false] as const),
-    ...(least ? [[L(lang, 'Least difficult time', '그나마 나은 때'), least, false] as const] : []),
+    ...(least ? [[leastLabel(lang), least, false] as const] : []),
     ...(opts.hard ? [] : careful),
   ]
   /** 정확한 날은 첫 번째 때에만 — 물은 때가 있으면 그것이 첫 번째다. */
@@ -1027,6 +1030,7 @@ export function longTimes(
       ahead.flatMap((x) => x?.span ?? [])
     ),
     signed,
+    ...(least && { least: seasonKey(least) }),
     result: chosen.flatMap(([, s, isCare]) => (isCare ? [] : resultOf(s)))[0],
   }
 }
@@ -1173,13 +1177,13 @@ const signingIn = (
 export function seasonStandings(
   people: readonly TellPerson[],
   topic: TimesTopic,
-  signed: readonly DayRange[],
+  { signed = [], least }: { signed?: readonly DayRange[]; least?: string },
   lang: SheetLang
 ): string {
   const { today } = people[0].view
   const sides = new Map<string, string[]>()
   for (const s of countSeasons(people, topic)) {
-    const side = standing(people, s, topic, lang)
+    const side = seasonKey(s) === least ? leastLabel(lang) : standing(people, s, topic, lang)
     const sign = goodPart(people, s, topic) ? undefined : signingIn(s, signed, lang)
     const name = seasonText(s, today, lang) + (sign ? ` (${sign})` : '')
     sides.set(side, [...(sides.get(side) ?? []), name])

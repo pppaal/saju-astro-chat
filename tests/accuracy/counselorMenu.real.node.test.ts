@@ -39,6 +39,8 @@ const CLOSE_CALLS = [
   born('1994-04-25', '13:12', 'male'),
   born('2002-10-15', '21:23', 'female'),
   born('1966-03-18', '00:16', 'female'),
+  // No good season in three years: the least difficult one is picked, and it is a careful one by its own count.
+  born('1981-06-10', '05:23', 'male'),
 ]
 const pair = { a: born('1992-06-14', '08:40', 'female'), b: born('1989-11-03', '21:15', 'male') }
 const child = born('2011-03-08', '09:30', 'female')
@@ -126,7 +128,7 @@ describeRealEphemeris('the facts and times for every part of life', () => {
   }, 60_000)
 
   it('a good time is never in a season its own part calls hard, and the hard time never in a good one', async () => {
-    let seen = 0
+    let [seen, least] = [0, 0]
     for (const menu of await everyone()) {
       for (const { part, rows, sides } of timedParts(menu)) {
         // Three years and the season they are in.
@@ -137,8 +139,11 @@ describeRealEphemeris('the facts and times for every part of life', () => {
             ? /좋은 때$/
             : /^조심할 때/.test(name)
               ? /^조심할 때$/
-              : null
+              : /^그나마 나은 때/.test(name)
+                ? /^그나마 나은 때$/
+                : null
           if (!word) continue
+          if (/^그나마/.test(name)) least += 1
           // 'early 2027' is what is left of the winter that began in 2026.
           const said = textOf(rows, name).replace(/^2027년 초/, '2026년 겨울')
           const [[, year, season] = []] = [...said.matchAll(SEASON)]
@@ -148,6 +153,7 @@ describeRealEphemeris('the facts and times for every part of life', () => {
       }
     }
     expect(seen).toBeGreaterThan(40)
+    expect(least).toBeGreaterThan(5)
   }, 120_000)
 
   it('weeks to sign in a season that is hard for the matter itself are named in that season', async () => {
