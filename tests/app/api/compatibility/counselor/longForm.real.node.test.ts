@@ -57,6 +57,7 @@ vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))
 
 const { describeRealEphemeris } = await import('../../../../helpers/realEphemeris')
 const { POST } = await import('@/app/api/compatibility/counselor/route')
+const { POST: warm } = await import('@/app/api/compatibility/counselor/warm/route')
 const { CREDIT_COSTS } = await import('@/lib/config/creditCosts')
 const { rememberAnswer } = await import('@/lib/counselor/priorAnswer')
 const { SOFT_STOP_MS } = await import('@/lib/counselor/streamLimits')
@@ -145,6 +146,30 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
     expect(h.consume.mock.calls[0]).toContain(CREDIT_COSTS.compatibilityTurn)
     expect(h.refund).not.toHaveBeenCalled()
   }, 30_000)
+
+  it('what is counted when the counselor is opened is what the first question reads', async () => {
+    const { name: _leo, ...leo } = LEO
+    const { name: _june, ...june } = JUNE
+    const opened = await warm(
+      new NextRequest('http://localhost/api/compatibility/counselor/warm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          persons: [leo, { ...june, relation: 'lover' }],
+          lang: 'en',
+          sources: BOTH,
+          userTimezone: 'America/Chicago',
+        }),
+      })
+    )
+    expect(await opened.json()).toEqual({ ok: true })
+    const counted = new Map(store)
+    expect(counted.size).toBeGreaterThan(1)
+    await send('When is a good time for a wedding?')
+    expect([...store.keys()].filter((key) => !counted.has(key))).toEqual([])
+    // Read, not written again.
+    for (const [key, value] of counted) expect(store.get(key), key).toBe(value)
+  }, 60_000)
 
   it('home and money are there for both, whatever they ask', async () => {
     const sent = await send('We keep getting grumpy about the same thing. Is this going anywhere?')

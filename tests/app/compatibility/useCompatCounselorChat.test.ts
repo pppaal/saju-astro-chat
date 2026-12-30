@@ -652,3 +652,56 @@ describe('onStreamError', () => {
     expect(() => config.onStreamError(new Error('stream'))).not.toThrow()
   })
 })
+
+describe('counting ahead', () => {
+  const signedIn = (status: string) =>
+    vi.mocked(useSession).mockReturnValue({ status, data: null, update: vi.fn() } as never)
+  const warmed = () =>
+    mockApiFetch.mock.calls.filter(([url]) => url === '/api/compatibility/counselor/warm')
+  const pair = () => [
+    { ...makePersons(1)[0], timeZone: 'Asia/Seoul' },
+    { ...makePersons(2)[1], timeZone: 'Asia/Seoul', relation: 'lover' },
+  ]
+  const BOTH = { saju: true, astro: true }
+
+  it('the tables of the pair are asked for once when the page is open, without names', () => {
+    signedIn('authenticated')
+    const args = makeArgs({ persons: pair(), sources: BOTH })
+    const { rerender } = renderHook((p: typeof args) => useCompatCounselorChat(p), {
+      initialProps: args,
+    })
+    rerender({ ...args, chatTitle: 'Other', persons: pair() })
+    expect(warmed()).toHaveLength(1)
+    const [, init] = warmed()[0]
+    expect(init).toMatchObject({ method: 'POST', suppressAuthModal: true })
+    const body = JSON.parse(init.body)
+    expect(body).toMatchObject({ sources: BOTH, lang: 'ko' })
+    expect(body.persons.map((p: PersonData) => [p.date, p.timeZone, p.relation])).toEqual([
+      ['1990-01-01', 'Asia/Seoul', undefined],
+      ['1990-01-01', 'Asia/Seoul', 'lover'],
+    ])
+    expect(init.body).not.toMatch(/P0|P1/)
+    rerender({ ...args, sources: { saju: true, astro: false } })
+    expect(warmed()).toHaveLength(2)
+  })
+
+  it('not before two people are chosen, not signed out, not while the page still loads', () => {
+    signedIn('authenticated')
+    setup({ persons: makePersons(1) })
+    setup({ persons: pair(), isInitializing: true })
+    signedIn('unauthenticated')
+    setup({ persons: pair() })
+    signedIn('loading')
+    setup({ persons: pair() })
+    expect(warmed()).toHaveLength(0)
+  })
+
+  it('says nothing when it fails', async () => {
+    signedIn('authenticated')
+    mockApiFetch.mockRejectedValue(new Error('offline'))
+    const { args } = setup({ persons: pair() })
+    await act(async () => {})
+    expect(warmed()).toHaveLength(1)
+    expect(args.setError).not.toHaveBeenCalled()
+  })
+})

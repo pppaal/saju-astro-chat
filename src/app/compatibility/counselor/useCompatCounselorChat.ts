@@ -9,7 +9,7 @@
 // result 폴링) / "다시 시도" / 게스트 드래프트 저장은 전부 공용 훅이 소유 —
 // 운명 상담사(useChatApi)와 단일 출처.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { logger } from '@/lib/logger'
 import { apiFetch } from '@/lib/api'
@@ -109,7 +109,8 @@ export function useCompatCounselorChat(
   } = args
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
-  const signInUnknown = useSession().status === 'loading'
+  const signIn = useSession().status
+  const signInUnknown = signIn === 'loading'
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const lang = locale === 'ko' ? 'ko' : 'en'
@@ -148,6 +149,34 @@ export function useCompatCounselorChat(
     },
     []
   )
+
+  // 두 사람이 정해지면 서버가 표를 미리 센다 — 첫 질문이 그 몇 초를 기다리지 않는다. 이름은 보내지 않고, 실패는
+  // 조용히 넘긴다(질문할 때 다시 센다). 같은 두 사람이면 화면을 다시 그려도 한 번만.
+  const warmBody = useMemo(
+    () =>
+      signIn === 'authenticated' && !isInitializing && persons.length >= 2
+        ? JSON.stringify({
+            persons: persons.slice(0, 2).map((p) => ({
+              ...withBirthTimezone(p),
+              name: undefined,
+              city: undefined,
+            })),
+            sources,
+            lang: locale,
+            userTimezone: getUserTimezone(),
+          })
+        : null,
+    [signIn, isInitializing, persons, sources, locale]
+  )
+  useEffect(() => {
+    if (!warmBody) return
+    void apiFetch('/api/compatibility/counselor/warm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: warmBody,
+      suppressAuthModal: true,
+    }).catch(() => {})
+  }, [warmBody])
 
   return useCounselorChat<ChatMessage>({
     namespace: 'compat',
