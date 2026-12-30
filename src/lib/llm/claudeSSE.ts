@@ -49,6 +49,11 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
   /** 이 시각(ms)에 쓰던 답을 멈춘다 — enableContinuation 일 때만(claudeWithContinuation). */
   deadlineAt?: number
   /**
+   * 모델의 글과 화면 사이에 끼우는 문(counselor/answerGate). 화면 · onComplete(저장) · 환불 판단은 모두 문을
+   * 지난 글을 본다. 없으면 모델의 글이 그대로 간다.
+   */
+  gate?: (source: ReadableStream<string>) => ReadableStream<string>
+  /**
    * 라우트의 `req.signal` 을 넘기면 클라이언트 연결이 끊겼을 때 (탭 닫기,
    * 컴포넌트 unmount, 사용자 abort) 업스트림 Anthropic fetch 도 같이 abort
    * 해서 출력 토큰 비용이 끝까지 청구되는 걸 막는다. 빠뜨리면 SSE Response
@@ -75,6 +80,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     maxContinuations,
     maxTotalOutputChars,
     deadlineAt,
+    gate,
     abortSignal,
     ...claudeOpts
   } = opts
@@ -113,7 +119,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         },
       })
     : await callClaudeStream({ ...claudeOpts, abortSignal: pipelineAbort.signal })
-  const reader = tokenStream.getReader()
+  const reader = (gate ? gate(tokenStream) : tokenStream).getReader()
 
   const encoder = new TextEncoder()
   let fullText = ''

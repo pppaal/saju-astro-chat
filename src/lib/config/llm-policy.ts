@@ -184,6 +184,7 @@ export type LlmFeature =
   | 'tarot.daily'
   | 'compatibility.counselor'
   | 'counselor.realtime'
+  | 'counselor.check'
   | 'year.report'
   // 소셜 마케팅 (src/lib/social/llm.ts 만 사용 — 월 예산 가드 경유)
   | 'social.draft'
@@ -308,6 +309,15 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxContinuations: 1,
     maxTotalOutputChars: 60000,
     effort: 'medium',
+  },
+  // 상담 답에서 계산과 어긋난 한 대목을 고쳐 쓰는 작은 부름(counselor/answerGate) — 답 하나에 두 번까지, 문단
+  // 하나만 싣는다. 상담사와 같은 모델이라 말투가 이어진다. cap 4000 은 생각을 끌 수 없는 모델의 최소값이다.
+  'counselor.check': {
+    model: COUNSELOR_MODEL,
+    maxOutputTokens: 4000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 4000,
+    effort: 'low',
   },
   // 신년 리포트(2027 丁未, /api/year-report) — 1회 결제 장문(분량은 yearReport/config 의
   // YEAR_REPORT_LENGTH: v3 본문 길 약 400단어 · 1,100자, 엔진 ref 마다 JSON 필드로 쓴다). SONNET_55

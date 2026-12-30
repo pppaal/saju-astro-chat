@@ -97,6 +97,16 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     })
   })
 
+  it('답을 맞춰 보고 한 대목을 고쳐 쓰는 부름: 상담사와 같은 모델, 이어쓰기 없는 작은 cap', () => {
+    expect(resolveLlmPolicy('counselor.check')).toEqual({
+      model: resolveLlmPolicy('counselor.realtime').model,
+      maxOutputTokens: 4000,
+      maxContinuations: 0,
+      maxTotalOutputChars: 4000,
+      effort: 'low',
+    })
+  })
+
   it('두 상담 라우트는 정책 cap 을 그대로 요청하고, 함수가 죽기 전에 스스로 멈춘다', () => {
     for (const [route, feature] of [
       ['counselor/realtime', 'counselor.realtime'],

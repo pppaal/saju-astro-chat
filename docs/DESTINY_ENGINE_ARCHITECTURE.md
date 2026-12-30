@@ -178,6 +178,17 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   `tests/accuracy/coupleRawTables.real.node.test.ts` read the tables back and
   compare them with an independent calculation.
 
+### Checking a written answer (`COUNSELOR_CHECK`)
+
+- `src/lib/counselor/answerCheck/` -> `checkAnswer(answer, lang, facts, talk)`: a
+  pure comparison of the dates, weekdays, years, ages, pillars, planets, signs,
+  houses and palaces an answer names with the engine output of the same request
+  (`oneFacts`, `coupleFacts` read the structures the tables are written from). Only
+  sure contradictions are returned; it does not judge interpretation.
+- `src/lib/counselor/answerGate/` puts it into the stream (`gate` of
+  `streamClaudeAsSSE`): `count` (default) passes the answer through and logs counts
+  and kinds, `repair` holds each sentence until it is checked, `off` does nothing.
+
 ### Counselor context (the way back, `COUNSELOR_FORM=rules`)
 
 - `src/lib/destiny/counselorContext.ts` -> `buildDestinyContext(birth, now,

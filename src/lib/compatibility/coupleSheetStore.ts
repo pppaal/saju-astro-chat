@@ -11,8 +11,10 @@ import {
   buildCoupleRawExtras,
   buildCoupleRawTables,
   coupleRawBirthStamp,
+  loadCoupleRaw,
 } from '@/lib/compatibility/coupleRawTables'
 import { NAME, type CoupleInput } from '@/lib/compatibility/coupleSheet'
+import { coupleFacts, type AnswerFacts } from '@/lib/counselor/answerCheck'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import type { TellQuestion } from '@/lib/destiny/mustTell'
@@ -168,3 +170,14 @@ export async function buildCoupleSheetNotes(
 /** 이번에 없는 표를 알리는 한 줄 — 없으면 ''. */
 export const coupleMissingNote = (missing: readonly MissingTable[], turn: Turn): string =>
   named(missingNote(missing, turn.lang), turn)
+
+/** 다 쓴 답을 맞춰 볼 두 사람의 자료(counselor/answerGate) — 표를 만든 것과 같은 사람, 같은 때. */
+export async function coupleAnswerFacts(
+  turn: Turn & { asker?: string | null }
+): Promise<AnswerFacts | null> {
+  const m = materials(turn)
+  if (!m || (!m.opts.sources.saju && !m.opts.sources.astro)) return null
+  const place = askersPlace(turn)
+  const seat = place === null ? null : place === NAME.A ? 0 : 1
+  return coupleFacts(await loadCoupleRaw(m.input, m.opts), [turn.names?.[0], turn.names?.[1]], seat)
+}
