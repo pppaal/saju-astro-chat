@@ -72,6 +72,35 @@ describe('GET /api/social/toon', () => {
     expect(meta).toMatchObject({ format: 'jpeg', width: 1080, height: 1920 })
   })
 
+  it('above and below the Story picture is plain paper, also when the cover ends in something dark', async () => {
+    // a name written on a dark strip that touches the lower edge
+    const strip = await sharp({
+      create: { width: 60, height: 20, channels: 3, background: '#1e1a16' },
+    })
+      .png()
+      .toBuffer()
+    const jpg = await sharp({
+      create: { width: 108, height: 135, channels: 3, background: '#e6b84c' },
+    })
+      .composite([{ input: strip, left: 20, top: 115 }])
+      .jpeg()
+      .toBuffer()
+    stage.renderToonPicture.mockResolvedValue(jpg)
+    const res = await get(DATE, draft.id, 'story')
+    const story = Buffer.from(await res.arrayBuffer())
+    for (const top of [0, 1920 - 270]) {
+      const part = await sharp(story)
+        .extract({ left: 0, top, width: 1080, height: 270 })
+        .png()
+        .toBuffer()
+      const { channels } = await sharp(part).stats()
+      for (const c of channels.slice(0, 3)) {
+        expect(c.min).toBeGreaterThan(220)
+        expect(c.max - c.min).toBeLessThan(6)
+      }
+    }
+  })
+
   it.each([
     ['a picture that does not exist', DATE, null, '3'],
     ['a strange part', DATE, null, '../0'],

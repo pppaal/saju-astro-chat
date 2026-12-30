@@ -4,6 +4,7 @@
 // draft, date, id or number gives null.
 
 import { getDrafts } from '../../draftStore'
+import { WHITE as PAPER } from '../art/kit'
 import { loadStage } from './seams'
 import { TOON_STORY_PART } from './urls'
 
@@ -25,11 +26,12 @@ export async function toonPictureJpeg(
   const { renderToonPicture } = await loadStage()
   const jpg = await renderToonPicture(toon.post.script, index, { format: 'jpg' })
   if (!story) return jpg
-  // 9:16 for the Story: the cover in the middle, its own paper above and below, where Instagram puts buttons.
+  // 9:16 for the Story: the cover in the middle, the paper of the page above and below, where Instagram puts
+  // buttons.
   const sharp = (await import('sharp')).default
   return sharp(jpg)
     .resize({ width: STORY.width, height: STORY.height, fit: 'cover' })
-    .extend({ top: STORY.above, bottom: STORY.below, extendWith: 'copy' })
+    .extend({ top: STORY.above, bottom: STORY.below, background: PAPER })
     .jpeg({ quality: 90 })
     .toBuffer()
 }

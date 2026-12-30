@@ -22,7 +22,7 @@ export async function GET(
   { params }: { params: Promise<{ date: string; id: string; part: string }> }
 ): Promise<Response> {
   const limit = await rateLimit(`social:toon:${getClientIp(request.headers)}`, {
-    limit: 120,
+    limit: 60,
     windowSeconds: 60,
   })
   if (!limit.allowed) return new Response('Too many requests', { status: 429, headers: NO_STORE })
