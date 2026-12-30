@@ -39,8 +39,8 @@ export const MORE: Partial<Record<SoloTopic, readonly string[]>> = {
   love: [
     `애정|이성\\s*(?:운|친구|을?\\s*만나|문제|관계)|${START}짝[을이은]?\\s*(?:(?:언제|어디서?)\\s*)?(?:만나|만날|생[기길겨]|나타|있을|있긴)|${START}(?:제|내|저의|나의)\\s*짝|맞선|${START}선\\s?(?:을\\s*)?(?:볼|봤|봐|본|보(?!이|여|다))`,
     `(?:좋아하는|맞는|(?:마음|맘)에\\s*드는|끌리는|관심\\s*(?:있는|가는))\\s*(?:애|분|남자|여자|오빠|누나|형|언니|친구|선배|후배|동료|직원)|소개로\\s*만|소개\\s*(?:받은|해\\s*준)\\s*(?:분|사람|남자|여자)|(?:헤어진|전에\\s*만나던|사귀던|만나는)\\s*(?:사람|남자|여자|애|분|그)|(?<!(?<!남자\\s?|여자\\s?)친구[들를을도]?\\s?(?:[가-힣]{1,3}\\s)?)사[귀겨]|데이트|남사친|여사친|구남친|구여친`,
-    '(?:(?:마음|맘)에\\s*드는|끌리는|관심\\s*(?:있는|가는))\\s*사람|재결합|헤어(?:졌|진\\s*지)|(?:나쁜|이상한)\\s*(?:남자|여자)|(?:나쁜|이상한)\\s*(?:사람|애|놈)[들한테만을를]{0,3}\\s*(?:만|끌|꼬|엮)|똥차|(?:남자|여자)\\s*복',
-    '\\b(?:(?:wrong|bad|toxic|unavailable)\\s+(?:guys?|men|man|women|woman|girls?|boys?|person)|(?:keep|always)\\s+(?:falling\\s+for|attracting|choosing|picking)|fall(?:ing)?\\s+for|reunion|(?:way|chance)\\s+back\\s+(?:for\\s+us|together))\\b',
+    '(?:(?:마음|맘)에\\s*드는|끌리는|관심\\s*(?:있는|가는))\\s*사람|재결합|헤어(?:졌|진\\s*지)|(?:나쁜|이상한)\\s*(?:남자|여자)|(?:나쁜|이상한)\\s*(?:사람|애|놈)[들한테만을를]{0,3}\\s*(?:만|끌|꼬|엮)|똥차(?!\\s*를?\\s*(?:바꾸|바꿀|팔|폐차|고치|고칠|수리))|(?:남자|여자)\\s*복',
+    '\\b(?:(?:wrong|bad|toxic|unavailable)\\s+(?:guys?|men|man|women|woman|girls?|boys?|person)|(?:keep|always)\\s+attracting|fall(?:ing)?\\s+for(?!\\s+(?:(?:an?|another|the|this|every|any|such|their|his|her)\\s+)?(?:scams?|tricks?|traps?|lies?|fakes?|it)\\b)|(?<!\\b(?:family|class|school)\\s)reunion|(?:way|chance)\\s+back\\s+(?:for\\s+us|together))\\b',
     `${START}바람\\s*(?:[을은]\\s*)?(?:났|나서|[피폈핀])|외도|불륜`,
     `(?:좋은|어떤|괜찮은|새로운|새)\\s*(?:사람|분|남자|여자)[을를도이]?\\s*(?:언제\\s*)?만[나날났]|${START}(?:누구|누군가)[을를]?\\s*만[나날]|(?:사람|남자|여자|걔)[은는이가]?\\s*(?:나|저)[를에]\\s*(?:대해\\s*)?어떻게\\s*생각|${START}(?:나|저|절)[를]?\\s*좋아(?:할까|하나|하는\\s*(?:걸까|건가|거|것|지))`,
     '\\b(?:(?:single|alone)\\s+(?:forever|for\\s+(?:life|good|ever)|again)|(?:be|end\\s+up|die|stay)\\s+(?:single|alone)|(?:a|on|first|second|our|my)\\s+dates?(?!\\s+(?:for|of|to|with\\s+destiny))\\s*(?:on|this|with|tonight|tomorrow|night|[?.!]|$)|go(?:ing)?\\s+on\\s+dates?|should\\s+i\\s+date|to\\s+date(?=\\s*(?:[?.!]|$))|ask(?:ed|ing)?\\s+(?:him|her|me|them)\\s+out|situationship|talking\\s+stage)(?![a-z])',
@@ -54,7 +54,7 @@ export const MORE: Partial<Record<SoloTopic, readonly string[]>> = {
     '생활비|형편|용돈|통장|적금|가계부|씀씀이|경제권',
     `금전|횡재|노후\\s*(?:준비|자금|대비|대책)|연금|${START}보증(?=[을을]?\\s*(?:서|섰|선|설|때문))|파산|신용\\s*(?:불량|등급|점수|회복)|한\\s?몫|목돈|떼돈|돈벌이`,
     '\\b(?:loans?|mortgages?|borrow(?:ing)?|bills|expenses|budget(?:ing)?|(?:joint|bank)\\s+accounts?|(?:split|share|pay)\\s+(?:the\\s+|our\\s+)?rent|spend(?:s|ing)?\\s+(?:so\\s+much|too\\s+much|money))\\b',
-    '\\bwallet\\b|돈벼락|살림살이',
+    '(?<!\\b(?:lost|found|dropped|forgot|left|stole)\\s+(?:my|the|his|her)\\s)\\bwallet\\b|돈벼락|살림살이',
     "\\b(?:(?:im|ive\\s+been|still|feel(?:ing)?|we['’]?re|are)\\s+(?:so\\s+|always\\s+)?broke|broke(?=\\s*(?:[?!]|$))|cash|millionaire|(?:a|make|made)\\s+millions?|bankrupt\\w*|credit\\s+(?:cards?|score)|(?:win|won|strike)\\s+(?:it\\s+)?big|windfall|well[\\s-]off|bonus|retirement\\s+(?:savings|fund|money|plan)|save\\s+(?:up|enough)|pay(?:ing)?\\s+(?:it\\s+|them\\s+)?off)\\b|\\${2,}",
   ],
   work: [
@@ -63,7 +63,7 @@ export const MORE: Partial<Record<SoloTopic, readonly string[]>> = {
     `${START}일할\\s*(?:수|때|데)|${START}일은(?:요|\\s*(?:어때|어떨|어떤|어떻))|${START}(?:내|제)\\s+일[은이도]?(?=\\s)|${START}(?:가게|[카까]페|식당|매장|점포)[를을는은도]?\\s*(?:(?:하나|같이|함께|둘이|새로|언제쯤?)\\s*)*(?:열|여는|연다|차[려리릴]|내[고도려면서]|낼|냈|시작|오픈|해(?=도|볼|보|서|요)|하(?:면|고\\s*싶|려|는\\s*[게거것])|할(?=\\s*(?:까|수|지)))|${START}장사(?=[를을는은도]?\\s|[하해할]|$)`,
     `알바|아르바이트|투잡|쓰리잡|자영업|${START}백수|해고|권고\\s*사직|구조\\s*조정|잘(?:렸|릴|리[면는나])|짤(?:렸|릴|리[면는나])|복직|휴직|은퇴|${START}정년|취준|이력서|자소서|${START}인턴(?!넷)|정규직|계약직|스카우트|스카웃|일거리|일감|폐업|${START}가게\\s*(?:문을?\\s*)?(?:닫|접|정리)|밥벌이|생계|(?:뭐|뭘|무엇을)\\s*(?:해\\s*)?먹고\\s*[살사]|먹고\\s*살\\s*(?:길|걱정|수)`,
     `치킨집|빵집|미용실|네일\\s*[샵숍]|편의점|분식집|술집|고깃집|꽃집|피시방|PC방|노래방|공방|${START}(?:샵|숍)[을를]?\\s|스마트\\s*스토어|쇼핑몰|(?:온라인|인터넷)\\s*(?:판매|장사|스토어)|(?:병원|학원|약국|의원)[을를]?\\s*(?:열|차[려리릴]|내[고도려면서]|낼|개원|오픈)|개원|${START}오픈(?=[을를은]?\\s*(?:할|해|하|은|$|[?.!]))|차릴(?=\\s*(?:까|수|때))`,
-    `진급|(?:대리|과장|차장|부장|팀장)\\s*(?:달|될|되|승진)|사표|사직서|때려\\s?[치쳐]|천직|서류[를]?\\s*(?:(?:[^\\s]{1,8}\\s*)?(?:넣|냈)|합격|탈락|통과|붙|떨어)|${START}장사가|매출|손님[이도은]?\\s*(?:(?:뚝|너무|거의|많이|점점)\\s*)*(?:끊|없|줄|안\\s*[와오])|${START}망[할하][까면]`,
+    `진급|(?:대리|과장|차장|부장|팀장)\\s*(?:달|될|되|승진)|사표|사직서|때려\\s?[치쳐]|천직|(?<!(?:이민|유학|비자|대출|이혼|입학|대학원?|학교|전세|보험)\\s*)서류[를]?\\s*(?:(?:[^\\s]{1,8}\\s*)?(?:넣|냈)|합격|탈락|통과|붙|떨어)|${START}장사가|매출|(?<!집에\\s*)손님[이도은]?\\s*(?:(?:뚝|너무|거의|많이|점점)\\s*)*(?:끊|없|줄|안\\s*[와오])|${START}망[할하][까면]`,
     "\\b(?:hand(?:ing|ed)?\\s+in\\s+(?:my|a)\\s+(?:notice|resignation)|(?:two\\s+weeks['’]?|my)\\s+notice|find(?:ing)?\\s+(?:any\\s+|new\\s+|steady\\s+)?work|(?:until|till|before)\\s+i(?:\\W?m|\\s+am)\\s+(?:working|employed)|hire\\s+me|land(?:ing)?\\s+(?:an?|the|this|that)\\s+(?:new\\s+)?(?:offer|gig|role)|job\\s+offers?|(?:get|got)\\s+an\\s+offer|(?:manager|lead|senior|director|supervisor|leadership)\\s+(?:role|position|title))\\b",
     '\\b(?:open|start|run)(?:n?ing)?\\s+(?:up\\s+)?(?:a|an|my|our)\\s+(?:own\\s+|new\\s+|small\\s+|little\\s+)?(?:[a-z]+\\s+)?(?:shop|store|cafe|café|restaurant|bakery|salon|studio|bar|gym|clinic)(?![a-z])',
     '\\bmy\\s+(?:own\\s+)?(?:shop|store|cafe|café|restaurant|bakery|salon)(?![a-z])',

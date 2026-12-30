@@ -1065,6 +1065,15 @@ describe('다른 뜻으로 쓴 말은 따라가지 않는다', () => {
     ['2', '이혼할까요 다시 잘해볼까요', 'couple no times'],
     ['1', 'I broke my phone, should i buy a new one now', 'general now'],
     ['2', 'when will he text me', 'couple when now small'],
+    ['1', '집에 손님이 안 와요 외로워요', 'general'],
+    ['1', 'my family reunion is in june, should i go', 'family'],
+    ['1', 'i lost my wallet, will i find it', 'general'],
+    ['1', 'how do i not fall for a scam again', 'general'],
+    ['1', 'should i keep picking up extra shifts', 'general'],
+    ['1', '내 똥차 바꿀까요', 'general'],
+    ['1', '이민 서류 넣었는데 언제 붙을까요', 'moving when place'],
+    ['1', '올해 남은 연차 언제 쓸까', 'year 2026 when'],
+    ['2', 'we have another girl on the way, are we ready for a second child', 'couple'],
   ] as const)('%s: %s → %s', (people, question, kind) =>
     expect(sorted(people, question)).toBe(kind)
   )

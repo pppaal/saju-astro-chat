@@ -460,7 +460,7 @@ const WEDDED = re(
 )
 /** 다른 사람이 생겼는지 묻는 말 — 때를 고르지 않는다. */
 const SOMEONE_ELSE =
-  /(?:다른|딴)\s*(?:여자|남자|사람)[가이]?\s*(?:있|생긴|생겼)|\b(?:(?:seeing|sleeping\s+with|talking\s+to|is\s+there)\s+(?:someone|somebody)\s+else|(?:another|other)\s+(?:woman|man|girl|guy))\b/i
+  /(?:다른|딴)\s*(?:여자|남자|사람)[가이]?\s*(?:있|생긴|생겼)|\b(?:(?:seeing|sleeping\s+with|talking\s+to|is\s+there)\s+(?:someone|somebody)\s+else|(?:another|other)\s+(?:woman|man|girl|guy)(?!\s+(?:on\s+the\s+way|baby|child)))\b/i
 /** 긴 메모의 두 사람 — 가족과 아이, 돈 거는 일, 헤어짐에는 때를 고르지 않는다. */
 function longPairKind(text: string, when: boolean, dated: boolean): Seen | null {
   const owner = whose(text, theirs)
