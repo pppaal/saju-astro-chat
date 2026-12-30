@@ -47,7 +47,12 @@ interface Habit {
   name: string
   /** how many of the last comics may have it before it is worn */
   most: number
-  has: (s: ToonScript, words: string) => boolean
+  /** the words that give it away, in a comic */
+  re?: RegExp
+  /** the same in an idea on the shelf, which says it more loosely */
+  idea?: RegExp
+  /** what is drawn */
+  drawn?: (s: ToonScript) => boolean
 }
 
 const props = (s: ToonScript): string[] =>
@@ -63,48 +68,49 @@ const HABITS: readonly Habit[] = [
   {
     name: 'phones, texts, emails and chats',
     most: 2,
-    has: (s, w) =>
+    re: /\b(?:texts?|texted|texting|emails?|group chat|message[sd]?|typo|typing)\b/i,
+    idea: /\b(?:phones?|chat|browser|tabs?|type|typing|dots appear|reply|replies|you write|thumbs-up|photo from|laptop|video call|camera on|call me|seen at|voicemail|online|the cart)\b/i,
+    drawn: (s) =>
       panelsOf(s).some((p) => p.scene === 'chat') ||
-      props(s).some((x) => x === 'phone' || x === 'laptop' || x === 'essay') ||
-      /\b(?:texts?|texted|texting|emails?|group chat|message[sd]?|typo|typing)\b/i.test(w),
+      props(s).some((x) => x === 'phone' || x === 'laptop' || x === 'essay'),
   },
   {
     name: 'parties and birthdays',
     most: 1,
-    has: (s, w) =>
-      panelsOf(s).some((p) => p.place === 'party') ||
-      props(s).includes('cake') ||
-      /\b(?:party|parties|birthday)\b/i.test(w),
+    re: /\b(?:party|parties|birthdays?)\b/i,
+    idea: /\bcake\b/i,
+    drawn: (s) => panelsOf(s).some((p) => p.place === 'party') || props(s).includes('cake'),
   },
   {
     name: 'the middle of the night ("2 AM", "3:12 AM")',
     most: 1,
-    has: (_s, w) => /\b(?:1[0-2]|[1-5])(?::\d\d)? ?am\b|midnight/i.test(w),
+    re: /\b(?:1[0-2]|[1-5])(?::\d\d)? ?am\b|midnight/i,
   },
   {
     name: 'staying home, canceled plans, being tired of people',
     most: 1,
-    has: (_s, w) => /cancell?ed|stay(?:ing)? (?:home|in)|no plans|leave the house|nap\b/i.test(w),
+    re: /cancell?ed|stay(?:ing)? (?:home|in)|no plans|leave the house|nap\b/i,
   },
   {
     name: 'exes and "does he miss me"',
     most: 1,
-    has: (_s, w) => /\b(?:ex|exes|miss(?:es)? me|husband|boyfriend|text(?:ed)? him)\b/i.test(w),
+    re: /\b(?:ex|exes|miss(?:es)? me|husband|boyfriend|text(?:ed)? him)\b/i,
+    idea: /\bbreak-up\b/i,
   },
   {
     name: 'Mondays',
     most: 1,
-    has: (_s, w) => /\bmondays?\b/i.test(w),
+    re: /\bmondays?\b/i,
   },
   {
     name: 'time jumps ("40 minutes later")',
     most: 2,
-    has: (_s, w) => /\blater\b/i.test(w),
+    re: /\blater\b/i,
   },
   {
     name: 'the face "love" (hearts in the eyes)',
     most: 2,
-    has: (s) => faces(s).includes('love'),
+    drawn: (s) => faces(s).includes('love'),
   },
 ]
 
@@ -117,10 +123,16 @@ export function wornOut(recent: readonly ToonPost[]): string[] {
     script,
     words: [script.hook, ...spokenLines(script)].join(' '),
   }))
-  return HABITS.filter((h) => last.filter((x) => h.has(x.script, x.words)).length > h.most).map(
-    (h) => h.name
-  )
+  const has = (h: Habit, x: (typeof last)[number]): boolean =>
+    h.re?.test(x.words) === true || h.drawn?.(x.script) === true
+  return HABITS.filter((h) => last.filter((x) => has(h, x)).length > h.most).map((h) => h.name)
 }
+
+/** Does an idea from the shelf ask for one of these habits? Such an idea waits. */
+export const wornIn = (idea: string, worn: readonly string[]): boolean =>
+  HABITS.some(
+    (h) => worn.includes(h.name) && (h.re?.test(idea) === true || h.idea?.test(idea) === true)
+  )
 
 /** The first pictures of the last comics ("max:panic"), so that no face is on two covers in a row. */
 export const lastCovers = (recent: readonly ToonPost[]): string[] => [

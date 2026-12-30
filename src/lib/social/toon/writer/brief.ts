@@ -603,7 +603,7 @@ const TRUTHS: Record<ToonSeries, readonly string[]> = {
 /** True facts for one day and one series, in plain English lines. */
 export function toonBrief(date: string, series: ToonSeries): string {
   const lines: string[] = [
-    `This comic comes out on ${dayLabel(date)}, ${date.slice(0, 4)}, and is shown again ${SHOWN_AGAIN_DAYS} days later on another app. So never write "today", "tonight", "tomorrow" or "this week" about the calendar or the sky. A date is fine.`,
+    `This comic comes out on ${dayLabel(date)}, ${date.slice(0, 4)}, and is shown again ${SHOWN_AGAIN_DAYS} days later on another app. So never write "today", "tonight", "tomorrow" or "this week" about the calendar or the sky, and never which weekday it is. A date is fine.`,
   ]
   const quiet = quietDay(date)
   if (quiet) {
