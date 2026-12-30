@@ -16,7 +16,12 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { KIND_ART_FOLDER } from '@/components/site/kindArtFiles'
 import { INK_FOLDER } from '@/lib/tarot/cardPicture'
-import nextConfig, { ENGINE_TRACE_ROUTES, SWISS_EPHEMERIS_TRACE_FILES } from '../../next.config'
+import nextConfig, {
+  ENGINE_TRACE_ROUTES,
+  SWISS_EPHEMERIS_TRACE_FILES,
+  TOON_CARD_TRACE_FILES,
+  TOON_MAKER_ROUTES,
+} from '../../next.config'
 
 const ROOT = process.cwd()
 const SRC = path.join(ROOT, 'src')
@@ -172,15 +177,21 @@ describe('engine output tracing (Swiss Ephemeris in every engine function)', () 
   })
 
   it('every key ships the native addon and the ephemeris files', () => {
-    const { '/opengraph-image': pictures, ...engine } = includes
+    const { '/opengraph-image': pictures, '/api/social/toon': toon, ...engine } = includes
     // 엔진과 상관없는 둘: 공유 링크의 미리보기가 요청 때 읽는 잉크 카드 그림과 날의 종류 그림.
     expect(pictures).toEqual([
       `./public${INK_FOLDER}/small/*.webp`,
       `./public${KIND_ART_FOLDER}/*-small.webp`,
     ])
+    // 자동 만화의 그림 — 만화 속 타로 카드. 만화를 만드는 두 라우트도 그려 보므로 같은 파일을 싣는다.
+    expect(TOON_CARD_TRACE_FILES).toEqual([`./public${INK_FOLDER}/*.webp`])
+    expect(toon).toEqual([...TOON_CARD_TRACE_FILES])
     expect(Object.keys(engine)).toEqual([...ENGINE_TRACE_ROUTES])
     for (const [key, files] of Object.entries(engine)) {
-      expect(files, key).toEqual([...SWISS_EPHEMERIS_TRACE_FILES])
+      expect(files, key).toEqual([
+        ...SWISS_EPHEMERIS_TRACE_FILES,
+        ...(TOON_MAKER_ROUTES.includes(key) ? TOON_CARD_TRACE_FILES : []),
+      ])
     }
     expect(SWISS_EPHEMERIS_TRACE_FILES.join(' ')).toContain('node_modules/swisseph/build/Release/')
     expect(SWISS_EPHEMERIS_TRACE_FILES.join(' ')).toContain('public/ephe/')

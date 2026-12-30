@@ -17,6 +17,8 @@
 // 먼저 만든 몇 개(시리즈·타로 A/B·사주 A)에서만 고르면 IG 가 같은 소재·카테고리로 쏠린다.
 // 경보: 그날 초안 0 건 → no_drafts(500). 마지막 실행에 한 플랫폼만 나갈 초안 0 건 →
 // platform_starved:ig|threads(500, 비주얼은 돈 뒤).
+// 만화 날(SOCIAL_TOONS)에는 위 생성·비주얼 대신 그날 만화만 만든다(handleToons, 경보는 같다 —
+// 몇 자리만 비면 toon_missing:instagram:sky,…).
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -30,6 +32,8 @@ import { socialDayKey } from '@/lib/social/dayKey'
 import { fillDailyDrafts, moreDraftRunsToday } from '@/lib/social/generateDrafts'
 import { isPaused } from '@/lib/social/pause'
 import { starvedPlatforms } from '@/lib/social/schedule'
+import { toonDay } from '@/lib/social/toon/pipeline/config'
+import { fillToonDay, toonAlarm } from '@/lib/social/toon/pipeline/make'
 import { renderDailyVisuals, type VisualRunReport } from '@/lib/social/visuals'
 
 export const dynamic = 'force-dynamic'
@@ -44,6 +48,8 @@ const FILL_DEADLINE_MS = 200_000
 const FILL_CALL_DEADLINE_MS = 250_000
 const VISUALS_DEADLINE_MS = 275_000
 const RUN_LOCK_TTL_SECONDS = 290
+// 만화 날 — 작가는 이때까지, 그 뒤는 그림 확인과 저장.
+const TOON_WRITER_DEADLINE_MS = 220_000
 // 오너가 일부러 소셜 AI 를 끈 예산 사유(spend.ts evaluateMode) — 초안 0 건이어도 오류가 아니다.
 const OWNER_OFF_REASONS = new Set(['kill_switch', 'budget_zero'])
 
@@ -55,6 +61,35 @@ function validateCronSecret(request: Request): boolean {
     return false
   }
   return timingSafeCompare(authHeader ?? '', `Bearer ${cronSecret}`)
+}
+
+/**
+ * 만화 날(SOCIAL_TOONS=hold|auto, 시작일부터) — 예전 초안·비주얼 대신 그날 만화만 만든다. 경보는 예전과 같다:
+ * 마지막 실행 뒤에도 빈 자리가 있으면 오류 로그 + 500, 오너가 AI 를 끈 날은 경고 + 200.
+ */
+async function handleToons(date: string, start: number): Promise<NextResponse> {
+  const toons = await fillToonDay(date, {
+    deadlineMs: start + TOON_WRITER_DEADLINE_MS,
+    limitTries: true,
+  })
+  if (toons.missing.length > 0 && OWNER_OFF_REASONS.has(toons.budgetReason ?? '')) {
+    logger.warn('[Cron social-drafts] social AI is switched off — comics missing', {
+      date,
+      reason: toons.budgetReason,
+      missing: toons.missing,
+    })
+    return NextResponse.json({ success: true, date, skipped: 'llm_off', toons })
+  }
+  const error = moreDraftRunsToday(start) ? null : toonAlarm(toons)
+  if (error) {
+    logger.error('[Cron social-drafts] comics missing — these slots will not post', {
+      date,
+      error,
+      reasons: toons.reasons,
+    })
+    return NextResponse.json({ success: false, date, error, toons }, { status: 500 })
+  }
+  return NextResponse.json({ success: true, date, toons })
 }
 
 async function handle(request: Request): Promise<NextResponse> {
@@ -89,6 +124,7 @@ async function handle(request: Request): Promise<NextResponse> {
       })
       return NextResponse.json({ success: true, date, skipped: 'paused' })
     }
+    if (toonDay(date)) return await handleToons(date, start)
     // 생성만 담당 — 실제 발행은 social-publish 크론이 하루 상한 내에서 시간
     // 분산으로 처리한다("한 번에 우르르" 방지).
     const moreRuns = moreDraftRunsToday(start)

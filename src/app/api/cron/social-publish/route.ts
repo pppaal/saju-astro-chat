@@ -26,6 +26,9 @@
 // 타로 날 저녁 타로(01–03 UTC). 하루 2~3장(SOCIAL_IG_STORIES_PER_DAY, SOCIAL_IG_STORIES=off 로 끔).
 // 피드 상한(IG 3)에 들어가지 않고, 실패해도 피드·응답 코드에 영향이 없다. 크론 항목은 늘리지 않는다.
 //
+// 만화 날(SOCIAL_TOONS, toon/pipeline/config.ts): 고르기·몫만 만화 것으로 바뀐다(toon/pipeline/pick.ts) —
+// IG 15·19·23 UTC, Threads 13·17·01 UTC, 실행마다 플랫폼별 1건. 정지·forfeit·락·마커는 그대로.
+//
 // Vercel cron: vercel.json — 매일 위 9개 시각의 5분. 보안은 다른 cron 과 동일.
 
 import { NextResponse } from 'next/server'
@@ -38,7 +41,12 @@ import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { socialDayKey } from '@/lib/social/dayKey'
 import { getDrafts } from '@/lib/social/draftStore'
-import { autoPublishLocales, configuredPlatforms, publishAndRecord } from '@/lib/social/publish'
+import {
+  autoPublishLocales,
+  configuredPlatforms,
+  publishAndRecord,
+  recordUnconfirmed,
+} from '@/lib/social/publish'
 import { readPublishMarkers } from '@/lib/social/publish/marker'
 import { getDirection } from '@/lib/social/direction'
 import { runSelfLinkReply, type SelfLinkResult } from '@/lib/social/selfLinkReply'
@@ -57,7 +65,10 @@ import {
   publishedPlatformCount,
   type AutoPublishPlatform,
 } from '@/lib/social/schedule'
-import type { SocialCategory } from '@/lib/social/types'
+import { sayToonNews } from '@/lib/social/toon/pipeline/alert'
+import { shiftDate, toonDay, type ToonDay } from '@/lib/social/toon/pipeline/config'
+import { MAX_TOONS_PER_RUN, pickNextToonDraft, toonDueCount } from '@/lib/social/toon/pipeline/pick'
+import type { SocialCategory, SocialPostDraft } from '@/lib/social/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -108,6 +119,11 @@ async function publishedCountFor(date: string, platform: AutoPublishPlatform): P
   return publishedPlatformCount(drafts, platform, markers)
 }
 
+/** 지금까지 나갔어야 할 수 — 만화 날은 만화 슬롯으로 센다. */
+function dueCount(platform: AutoPublishPlatform, now: Date, toons: ToonDay | null): number {
+  return toons ? toonDueCount(platform, now) : duePublishCount(platform, now)
+}
+
 /** 오늘(ET) 초안이 하나라도 있는지. 읽기 실패는 true(기존 사유 유지). */
 async function dayHasDrafts(date: string): Promise<boolean> {
   try {
@@ -127,15 +143,16 @@ async function forfeitWhilePaused(
   platform: AutoPublishPlatform,
   date: string,
   now: Date,
-  paused: EffectivePause
+  paused: EffectivePause,
+  toons: ToonDay | null
 ): Promise<number> {
   if (paused.by === 'unknown') return readForfeit(platform, date)
-  const due = duePublishCount(platform, now)
+  const due = dueCount(platform, now, toons)
   const sinceMs = paused.since ? Date.parse(paused.since) : NaN
   // 정지가 오늘(ET) 시작됐으면 그때의 몫부터, 어제 이전이거나 모르면 오늘 0 부터.
   const dueAtStart =
     Number.isFinite(sinceMs) && sinceMs <= now.getTime() && socialDayKey(new Date(sinceMs)) === date
-      ? duePublishCount(platform, new Date(sinceMs))
+      ? dueCount(platform, new Date(sinceMs), toons)
       : 0
   const already = await publishedCountFor(date, platform)
   const cap = Math.max(0, due - already)
@@ -155,14 +172,15 @@ async function publishBatchFor(
   locales: Array<'ko' | 'en'>,
   now: Date,
   deadline: number,
-  focus: readonly SocialCategory[] = []
+  focus: readonly SocialCategory[] = [],
+  toons: ToonDay | null = null
 ): Promise<PlatformOutcome> {
-  const due = duePublishCount(platform, now)
+  const due = dueCount(platform, now, toons)
 
   // 일시정지 — 배치 시작에 한 번. 읽지 못해도 멈춘다(pause.ts fail mode).
   const paused = await isPaused(platform, now)
   if (paused.paused) {
-    const forfeited = await forfeitWhilePaused(platform, date, now, paused)
+    const forfeited = await forfeitWhilePaused(platform, date, now, paused, toons)
     logger.info('[Cron social-publish] paused', { date, platform, by: paused.by, forfeited })
     return {
       platform,
@@ -184,7 +202,7 @@ async function publishBatchFor(
   let pausedBy: PlatformOutcome['by']
   let pausedUntil: string | null | undefined
 
-  while (published < MAX_PUBLISH_PER_RUN) {
+  while (published < (toons ? MAX_TOONS_PER_RUN : MAX_PUBLISH_PER_RUN)) {
     // 매 회 다시 센다 — 어드민 수동 발행이 끼어들어도 슬롯 몫을 넘지 않게.
     const already = await publishedCountFor(date, platform)
     if (already >= effectiveDue) {
@@ -197,7 +215,17 @@ async function publishBatchFor(
       reason = 'deadline'
       break
     }
-    const draft = await pickNextPlatformDraft(date, locales, platform, now, focus)
+    let draft: SocialPostDraft | null
+    if (toons) {
+      const pick = await pickNextToonDraft(date, platform, toons)
+      if (!pick.draft) {
+        if (published === 0) reason = pick.reason
+        break
+      }
+      draft = pick.draft
+    } else {
+      draft = await pickNextPlatformDraft(date, locales, platform, now, focus)
+    }
     if (!draft) {
       // 오늘 초안이 아예 없으면(초안 크론이 정지 등으로 건너뜀) 구분해서 알린다 —
       // 어드민 [이 날짜 초안 생성]으로 채울 수 있다.
@@ -207,14 +235,17 @@ async function publishBatchFor(
     // 게시 직전 재확인 — 실행 도중 걸린 정지도 다음 게시부터 막는다.
     const again = await isPaused(platform)
     if (again.paused) {
-      await forfeitWhilePaused(platform, date, now, again)
+      await forfeitWhilePaused(platform, date, now, again, toons)
       reason = 'paused'
       pausedBy = again.by
       pausedUntil = again.until
       logger.info('[Cron social-publish] paused mid-run', { date, platform, by: again.by })
       break
     }
-    const { results } = await publishAndRecord(draft, [platform])
+    // 만화는 고른 그대로일 때만 — 고르는 사이 오너가 "빼기"를 눌렀으면 올리지 않는다.
+    const { results } = toons
+      ? await publishAndRecord(draft, [platform], { expectUpdatedAt: draft.updatedAt })
+      : await publishAndRecord(draft, [platform])
     const r = results.find((x) => x.platform === platform)
     const ok = Boolean(r?.ok)
     logger.info('[Cron social-publish] published', {
@@ -247,6 +278,26 @@ async function publishBatchFor(
     reason,
     ...(reason === 'paused' ? { by: pausedBy, until: pausedUntil ?? null } : {}),
     ...(forfeited > 0 ? { forfeited } : {}),
+  }
+}
+
+/**
+ * 지난 실행이 답을 듣기 전에 끊긴 게시 — 나갔는지 모르니 다시 올리지 않고 "확인 필요"로 적어 알린다.
+ * 하루의 마지막 실행이 끊긴 경우도 있어 어제 것도 본다. 실패해도 오늘 게시는 그대로 간다.
+ */
+async function noteCutOffPosts(date: string, now: Date): Promise<void> {
+  for (const day of [shiftDate(date, -1), date]) {
+    try {
+      const posts = await recordUnconfirmed(day, now)
+      if (posts.length > 0) {
+        logger.error('[Cron social-publish] cut off while posting — may be out, not sent again', {
+          date: day,
+          posts,
+        })
+      }
+    } catch (error) {
+      logger.warn('[Cron social-publish] cut-off posts not checked', { date: day, error })
+    }
   }
 }
 
@@ -284,12 +335,22 @@ async function handle(request: Request): Promise<NextResponse> {
   try {
     const outcomes: PlatformOutcome[] = []
     let anyThrew = false
+    const toons = toonDay(date)
+    await noteCutOffPosts(date, now)
     // 이번 주 방향의 집중 카테고리 — 읽지 못하면 없음(기존 순서).
     const focus = (await getDirection(now))?.focusCategories ?? []
     for (const platform of targets) {
       try {
         outcomes.push(
-          await publishBatchFor(platform, date, locales, now, start + START_DEADLINE_MS, focus)
+          await publishBatchFor(
+            platform,
+            date,
+            locales,
+            now,
+            start + START_DEADLINE_MS,
+            focus,
+            toons
+          )
         )
       } catch (error) {
         // 한 플랫폼 실패가 다른 플랫폼 발행을 막지 않게 — 초안은 남아 다음
@@ -299,11 +360,14 @@ async function handle(request: Request): Promise<NextResponse> {
         outcomes.push({
           platform,
           published: 0,
-          due: duePublishCount(platform, now),
+          due: dueCount(platform, now, toons),
           error: 'publish_failed',
         })
       }
     }
+
+    // 만화 날 소식(기다리는 만화·플랫폼이 거절한 만화·만화 없음)은 하루 한 번만 — 실행마다 되풀이하지 않게.
+    if (toons) await sayToonNews(date, now, outcomes)
 
     // 전 플랫폼이 예외로 죽었으면 5xx — 조용한 미발행보다 알람이 낫다(스토리 결과는 상관없다).
     const feedFailed = anyThrew && outcomes.every((o) => o.published === 0)

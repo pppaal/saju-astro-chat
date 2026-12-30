@@ -4,6 +4,9 @@
 // 초안으로 만들어 어드민이 검토·승인한 뒤 발행한다. 저장은 Redis
 // (공유링크와 동일 — 마이그레이션 리스크 0, 휘발해도 되는 마케팅 데이터).
 
+import type { ToonSeries } from './toon/types'
+import type { ToonPost } from './toon/writer'
+
 export type SocialPlatform = 'instagram' | 'threads' | 'youtube'
 
 export const SOCIAL_PLATFORMS: readonly SocialPlatform[] = ['instagram', 'threads', 'youtube']
@@ -166,6 +169,22 @@ export interface SocialReelBeat {
   seconds: number
 }
 
+/**
+ * 자동 만화(toon/pipeline) 초안의 만화 부분. 만화 하나 = 초안 둘(그날 Instagram, 이틀 뒤 Threads)이고
+ * 둘은 `comic` 이 같다. 그림은 저장하지 않는다 — /api/social/toon 이 `post.script` 로 그린다.
+ */
+export interface SocialToon {
+  comic: string
+  on: 'instagram' | 'threads'
+  series: ToonSeries
+  source: 'starter' | 'writer'
+  /** 그림 수 (1~10) */
+  pictures: number
+  post: ToonPost
+  /** 어드민에서 누른 것 — ok = 올려도 돼요, drop = 빼기. 없으면 아직 안 눌렀다. */
+  choice?: 'ok' | 'drop'
+}
+
 export interface SocialPostDraft {
   id: string
   /** 콘텐츠 기준일 (YYYY-MM-DD) — America/New_York 소셜 하루(dayKey.ts). 구버전은 KST. */
@@ -228,6 +247,8 @@ export interface SocialPostDraft {
    * 커버 URL 에 tone= 으로 얹는다(카드 URL 자체엔 없다). 없으면 그림의 기본 종이.
    */
   tone?: SocialCardTone
+  /** 자동 만화 초안 (SOCIAL_TOONS) — 있으면 슬롯 키가 `toon:${on}:${series}`. 예전 발행 선택은 고르지 않는다. */
+  toon?: SocialToon
 }
 
 /** 구버전 초안(category 없음)을 타로로 간주하는 헬퍼. */
@@ -246,6 +267,7 @@ export function draftAngle(d: SocialPostDraft): SocialAngle {
  * 시리즈 초안(series)은 `${category}:A:s-${series}`.
  */
 export function draftSlotKey(d: SocialPostDraft): string {
+  if (d.toon) return toonSlotKey(d.toon.on, d.toon.series)
   if (d.series === 'y2027' || d.series === 'week12')
     return seriesSlotKey(draftCategory(d), d.series)
   const base = `${draftCategory(d)}:${draftAngle(d)}`
@@ -257,4 +279,9 @@ export function draftSlotKey(d: SocialPostDraft): string {
 /** 시리즈 슬롯 키 — `${category}:A:s-${series}`. */
 export function seriesSlotKey(category: SocialCategory, series: SocialSeries): string {
   return `${category}:A:s-${series}`
+}
+
+/** 만화 슬롯 키 — 하루에 플랫폼마다 시리즈당 하나. */
+export function toonSlotKey(on: SocialToon['on'], series: ToonSeries): string {
+  return `toon:${on}:${series}`
 }

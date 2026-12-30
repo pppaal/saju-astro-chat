@@ -303,12 +303,14 @@ export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform)
  * 그 플랫폼 미발행(기록·마커) + 금지 문구 없음. status='published' 는 배제하지 않는다:
  * 한 초안이 Threads 로 먼저 나가도 IG variant 는 아직 미발행일 수 있다(플랫폼별 독립 판단).
  * 금지 문구는 *건너뛴다*(실패로 만들지 않는다) — 크론은 첫 실패에서 그 플랫폼을 멈추므로.
+ * 만화(toon)는 자기 고르기(toon/pipeline/pick.ts)로만 나간다 — 여기선 절대 고르지 않는다.
  */
 function isEligibleFor(
   draft: SocialPostDraft,
   platform: SocialPlatform,
   markers: PublishMarkerMap
 ): boolean {
+  if (draft.toon) return false
   if (draft.status === 'rejected') return false
   const variant = draft.variants.find((v) => v.platform === platform)
   if (!variant || !variant.caption) return false

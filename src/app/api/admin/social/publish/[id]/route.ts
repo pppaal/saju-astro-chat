@@ -51,6 +51,10 @@ export async function POST(request: NextRequest, routeContext: RouteContext) {
       const { date, platforms } = parsed.data
       const draft = (await getDrafts(date)).find((d) => d.id === id)
       if (!draft) return apiError(ErrorCodes.NOT_FOUND, 'draft_not_found')
+      // 만화 칸에서 뺀 만화는 손으로도 올리지 않는다. 올리려면 거기서 "올려도 돼요"를 먼저 누른다.
+      if (draft.toon && (draft.toon.choice === 'drop' || draft.status === 'rejected')) {
+        return apiError(ErrorCodes.BAD_REQUEST, 'comic_taken_out')
+      }
 
       // 정지 경고 (막지 않는다) — 읽기 실패도 경고로. 응답은 게시 *뒤* 에 보이므로 사후 문구.
       const pausedWarning = await pausedWarningFor(
