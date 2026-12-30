@@ -52,7 +52,10 @@ vi.mock('@/lib/api/idempotency', () => ({
   createIdempotencyStore: () => ({ keyFor: () => 'idem', claim: h.claim, release: h.release }),
   idemContentTag: (t: string) => `tag:${t.length}`,
 }))
-vi.mock('@/lib/user/displayName', () => ({ getUserDisplayName: async () => h.asker }))
+vi.mock('@/lib/user/displayName', async (original) => ({
+  ...(await original<typeof import('@/lib/user/displayName')>()),
+  getUserDisplayName: async () => h.asker,
+}))
 vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))
 
@@ -63,7 +66,9 @@ const { CREDIT_COSTS } = await import('@/lib/config/creditCosts')
 const { rememberAnswer } = await import('@/lib/counselor/priorAnswer')
 const { SOFT_STOP_MS } = await import('@/lib/counselor/streamLimits')
 const { logger } = await import('@/lib/logger')
+const { prisma } = await import('@/lib/db/prisma')
 
+type AnswerEnd = import('@/lib/llm/claudeSSE').AnswerEnd
 type Sources = { saju: boolean; astro: boolean }
 interface Sent {
   systemPrompt: string
@@ -76,6 +81,7 @@ interface Sent {
   deadlineAt: number
   onFailure?: () => Promise<unknown>
   gate?: (source: ReadableStream<string>) => ReadableStream<string>
+  onEnd?: (end: AnswerEnd) => void
 }
 // Made-up births.
 const PLACE = { timeZone: 'America/Chicago', latitude: 41.8781, longitude: -87.6298 }
@@ -103,7 +109,8 @@ const send = async (turns: string | string[], over: object = {}): Promise<Sent> 
   expect(res.status).toBe(200)
   return h.stream.mock.calls.at(-1)![0] as Sent
 }
-/** What the check counts when the model writes this text (COUNSELOR_CHECK=count). */
+const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+/** The line in the log when the model writes this text (COUNSELOR_CHECK=count). */
 const checked = async (sent: Sent, answer: string) => {
   const info = vi.spyOn(logger, 'info')
   const source = new ReadableStream<string>({
@@ -115,7 +122,9 @@ const checked = async (sent: Sent, answer: string) => {
   let shown = ''
   for await (const piece of sent.gate!(source)) shown += piece
   expect(shown).toBe(answer)
-  const line = info.mock.calls.find(([m]) => m === '[counselor-check]')
+  // The answer has ended: one line of counts, and no text of it.
+  sent.onEnd!({ end: 'whole', chars: answer.length, firstMs: 9, calls: 1, tokens: NO_TOKENS })
+  const line = info.mock.calls.find(([m]) => m === '[counselor-answer]')
   info.mockRestore()
   return line?.[1]
 }
@@ -170,15 +179,56 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
   it('a finished answer is checked against the calculation of both people', async () => {
     const sent = await send('Should we get married next year?')
     const right = 'Leo has the Sun in Leo. Saturday, October 9, 2027 suits you both.\n'
-    expect(await checked(sent, right)).toMatchObject({
+    const line = await checked(sent, right)
+    expect(line).toMatchObject({
       counselor: 'couple',
-      checked: true,
-      found: {},
+      form: 'long',
+      lang: 'en',
+      question: 1,
+      charts: { saju: 2, western: 2, ziwei: 2 },
+      unavailable: [],
+      missing: [],
+      menu: true,
+      memory: 0,
+      check: { checked: true, found: {} },
+      end: 'whole',
     })
+    // Nothing about the two or the question.
+    expect(JSON.stringify(line)).not.toMatch(/June|Leo|Chicago|198[46]|09:15|married|user-1|turn-1/)
     const wrong = 'Leo has the Sun in Virgo. Sunday, October 9, 2027 suits you both.\n'
-    expect(await checked(sent, wrong)).toMatchObject({ found: { sign: 1, weekday: 1 }, calls: 0 })
+    expect(await checked(sent, wrong)).toMatchObject({
+      check: { found: { sign: 1, weekday: 1 }, calls: 0 },
+    })
     vi.stubEnv('COUNSELOR_CHECK', 'off')
     expect((await send('Should we get married next year?')).gate).toBeUndefined()
+  }, 30_000)
+
+  it('what they wrote before about the same two goes with a new talk, once it is switched on', async () => {
+    const find = vi.mocked(prisma.counselorChatSession.findMany)
+    const row = (persons: unknown[], content: string) => ({
+      messages: [
+        { role: 'user', content },
+        { role: 'assistant', content: 'ANSWER' },
+      ],
+      meta: { persons },
+      lastMessageAt: new Date('2026-12-20T18:00:00Z'),
+      updatedAt: new Date('2026-12-20T18:00:00Z'),
+    })
+    find.mockResolvedValue([
+      row([LEO, { ...JUNE, name: 'Ann' }], 'about somebody else'),
+      row([LEO, JUNE], 'She wants a house and I want to rent'),
+    ] as never)
+    const asked = 'Should we get married next year?'
+    const off = await send(asked)
+    expect(find).not.toHaveBeenCalled()
+    vi.stubEnv('COUNSELOR_MEMORY', 'on')
+    const on = await send(asked)
+    const block = on.userPrompt.match(/\[What they said before\][\s\S]*?\n\n/)![0]
+    expect(block).toContain('- 2026-12-20: "She wants a house and I want to rent"')
+    expect(on.userPrompt).not.toMatch(/ANSWER|about somebody else/)
+    expect(on.userPrompt.replace(block, '')).toBe(off.userPrompt)
+    expect(on.cachedUserContext).toBe(off.cachedUserContext)
+    expect(on.systemPrompt).toBe(off.systemPrompt)
   }, 30_000)
 
   it('what is counted when the counselor is opened is what the first question reads', async () => {

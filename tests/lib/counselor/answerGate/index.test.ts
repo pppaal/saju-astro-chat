@@ -1,27 +1,24 @@
-/** 라우트가 부르는 한 곳 — 스위치, 언어, 로그에 남는 것, 멈출 시각. 그리고 SSE 안에서의 문. */
+/** 라우트가 부르는 한 곳 — 스위치, 언어, 세어 내보내는 것, 멈출 시각. 그리고 SSE 안에서의 문. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/llm/claude', () => ({ callClaude: vi.fn(), callClaudeStream: vi.fn() }))
-vi.mock('@/lib/logger', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}))
 
 import { answerCheckGate, type AnswerCheckInput } from '@/lib/counselor/answerGate'
 import { REWRITE_LIMIT_MS } from '@/lib/counselor/answerGate/rewrite'
 import { callClaudeStream } from '@/lib/llm/claude'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
-import { logger } from '@/lib/logger'
 import { ONE } from '../answerCheck/people'
 
 const RIGHT = '봄이 좋아요.\n서명은 2027년 3월 5일 금요일이 좋아요.\n쉬세요.'
 const WRONG = RIGHT.replace('금요일', '목요일')
 const fix = vi.fn()
+const onDone = vi.fn()
 const input = (over: Partial<AnswerCheckInput> = {}): AnswerCheckInput => ({
-  counselor: 'one',
   lang: 'ko',
   talk: ['계약은 언제가 좋아요?'],
   facts: async () => ONE,
   rewrite: fix,
+  onDone,
   ...over,
 })
 const streamOf = (chunks: readonly string[], error?: Error) => {
@@ -83,15 +80,13 @@ describe('answerCheckGate', () => {
     expect(counted.body).toBe(plain.body)
     expect(counted.saved).toEqual(plain.saved)
     expect(fix).not.toHaveBeenCalled()
-    expect(logger.info).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledTimes(1)
   })
-  it('writes only counts and kinds to the log', async () => {
-    await send(pieces(WRONG), { mode: 'repair', counselor: 'couple' })
-    expect(vi.mocked(logger.info).mock.calls).toEqual([
+  it('hands out only counts and kinds', async () => {
+    await send(pieces(WRONG), { mode: 'repair' })
+    expect(onDone.mock.calls).toEqual([
       [
-        '[counselor-check]',
         {
-          counselor: 'couple',
           mode: 'repair',
           checked: true,
           found: { weekday: 1 },

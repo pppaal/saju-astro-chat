@@ -186,8 +186,11 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   (`oneFacts`, `coupleFacts` read the structures the tables are written from). Only
   sure contradictions are returned; it does not judge interpretation.
 - `src/lib/counselor/answerGate/` puts it into the stream (`gate` of
-  `streamClaudeAsSSE`): `count` (default) passes the answer through and logs counts
-  and kinds, `repair` holds each sentence until it is checked, `off` does nothing.
+  `streamClaudeAsSSE`): `count` (default) passes the answer through and counts what
+  differs, `repair` holds each sentence until it is checked, `off` does nothing.
+- `src/lib/counselor/answerLog.ts` writes one log line per answer
+  (`[counselor-answer]`): systems and tables that were sent or missing, the check,
+  tokens, time. Counts and fixed names only.
 
 ### Counselor context (the way back, `COUNSELOR_FORM=rules`)
 

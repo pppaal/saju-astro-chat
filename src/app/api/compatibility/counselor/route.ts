@@ -4,6 +4,8 @@ import { initializeApiContext, createAuthenticatedGuard } from '@/lib/api/middle
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { answerCheckGate } from '@/lib/counselor/answerGate'
+import { answerLog } from '@/lib/counselor/answerLog'
+import { earlierWords } from '@/lib/counselor/talkMemory'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { guardText, containsForbidden, safetyMessage } from '@/lib/textGuards'
 import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
@@ -259,6 +261,20 @@ export async function POST(req: NextRequest) {
         { 'X-Counselor-Fallback': '1' }
       )
     }
+
+    // 새 상담이면 같은 두 사람의 일로 전에 쓴 말을 나란히 읽는다(COUNSELOR_MEMORY, 기본은 꺼짐).
+    const earlier = earlierWords({
+      userId: context.userId,
+      type: 'compat',
+      people: persons,
+      messages,
+      sessionId: incomingSessionId,
+      lang,
+      timeZone: resolveViewerTimezone(
+        { viewerTimezone: userTimezone, birth: { timezone: persons[0]?.timeZone ?? 'UTC' } },
+        { context: 'compatibility-counselor' }
+      ),
+    })
 
     // 크레딧 차감 — 새로고침/탭 복제 idempotent replay 시 차감 스킵.
     // middleware 의 requireCredits 가 false 라서 여기서 명시 처리.
@@ -610,7 +626,21 @@ export async function POST(req: NextRequest) {
     const userQuestion = attachmentText
       ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${question}`
       : question
-    const userPrompt = `${callerLine}${scopeLine}${dataNote}${turnTables}${nextDays}${priorDates}${replyLanguageTurnLine(reply)}${userQuestion}`
+    // 전에 한 말은 저장되는 첫 블록이 아니라 여기에 둔다.
+    const memory = await earlier()
+    const userPrompt = `${callerLine}${memory.text}${scopeLine}${dataNote}${turnTables}${nextDays}${priorDates}${replyLanguageTurnLine(reply)}${userQuestion}`
+
+    const log = answerLog({
+      counselor: 'couple',
+      form,
+      lang,
+      question: messages.filter((m) => m.role === 'user').length,
+      data: `${cachedUserContext}\n${turnTables}`,
+      unavailable,
+      missing: missingTables,
+      memory: memory.talks,
+      startedAt,
+    })
 
     try {
       return await streamClaudeAsSSE({
@@ -667,9 +697,8 @@ export async function POST(req: NextRequest) {
         ...counselorStreamLimits('compatibility.counselor', form, startedAt),
         // 다 쓴 문장을 계산과 맞춰 본다(COUNSELOR_CHECK). 표를 보낸 답만, 한국어나 영어일 때만.
         gate: answerCheckGate({
-          counselor: 'couple',
           lang: sheet && !reply.mirrorUserLanguage ? lang : null,
-          talk: [...before.map((m) => m.content), rawUserQuestion],
+          talk: [memory.text, ...before.map((m) => m.content), rawUserQuestion],
           deadlineAt: startedAt + SOFT_STOP_MS,
           facts: () =>
             coupleAnswerFacts({
@@ -677,7 +706,9 @@ export async function POST(req: NextRequest) {
               sources: without(sources, unavailable ?? []),
               asker: callerName,
             }),
+          onDone: log.onChecked,
         }),
+        onEnd: log.onEnd,
         enableContinuation: true,
         temperature: 0.7,
         timeoutMs: 80000,

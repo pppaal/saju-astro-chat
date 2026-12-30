@@ -67,7 +67,9 @@ const { logger } = await import('@/lib/logger')
 const { CREDIT_COSTS } = await import('@/lib/config/creditCosts')
 const { rememberAnswer } = await import('@/lib/counselor/priorAnswer')
 const { SOFT_STOP_MS } = await import('@/lib/counselor/streamLimits')
+const { prisma } = await import('@/lib/db/prisma')
 
+type AnswerEnd = import('@/lib/llm/claudeSSE').AnswerEnd
 type Sources = { saju: boolean; astro: boolean }
 type Turn = { role: string; content: string; sources?: Sources }
 interface Sent {
@@ -81,6 +83,7 @@ interface Sent {
   deadlineAt: number
   onFailure?: () => Promise<unknown>
   gate?: (source: ReadableStream<string>) => ReadableStream<string>
+  onEnd?: (end: AnswerEnd) => void
 }
 // Made-up birth.
 const BODY = {
@@ -111,7 +114,8 @@ const send = async (q: string | Turn[], over: object = {}): Promise<Sent> => {
   return h.stream.mock.calls.at(-1)![0] as Sent
 }
 
-/** What the check counts when the model writes this text (COUNSELOR_CHECK=count). */
+const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+/** The line in the log when the model writes this text (COUNSELOR_CHECK=count). */
 const checked = async (sent: Sent, answer: string) => {
   const info = vi.spyOn(logger, 'info')
   const source = new ReadableStream<string>({
@@ -123,7 +127,9 @@ const checked = async (sent: Sent, answer: string) => {
   let shown = ''
   for await (const piece of sent.gate!(source)) shown += piece
   expect(shown).toBe(answer)
-  const line = info.mock.calls.find(([m]) => m === '[counselor-check]')
+  // The answer has ended: one line of counts, and no text of it.
+  sent.onEnd!({ end: 'whole', chars: answer.length, firstMs: 9, calls: 1, tokens: NO_TOKENS })
+  const line = info.mock.calls.find(([m]) => m === '[counselor-answer]')
   info.mockRestore()
   return line?.[1]
 }
@@ -189,13 +195,67 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
   it('a finished answer is checked against the calculation of this person', async () => {
     const sent = await send('Should I change jobs next year?')
     const right = 'Your Sun is in Leo. Friday, October 8, 2027 is a good day to ask.\n'
-    expect(await checked(sent, right)).toMatchObject({ counselor: 'one', checked: true, found: {} })
+    const line = await checked(sent, right)
+    expect(line).toMatchObject({
+      counselor: 'one',
+      form: 'long',
+      lang: 'en',
+      question: 1,
+      charts: { saju: 1, western: 1, ziwei: 1 },
+      unavailable: [],
+      missing: [],
+      menu: true,
+      memory: 0,
+      check: { checked: true, found: {} },
+      end: 'whole',
+    })
+    // Nothing about the person or the question.
+    expect(JSON.stringify(line)).not.toMatch(/June|Chicago|1996|07-31|12:15|jobs|user-1|turn-1/)
     const wrong = 'Your Sun is in Virgo. Monday, October 8, 2027 is a good day to ask.\n'
-    expect(await checked(sent, wrong)).toMatchObject({ found: { sign: 1, weekday: 1 }, calls: 0 })
+    expect(await checked(sent, wrong)).toMatchObject({
+      check: { found: { sign: 1, weekday: 1 }, calls: 0 },
+    })
     // A third language, or the check switched off: nothing between the model and the screen.
     expect((await send('¿Debería cambiar de trabajo el próximo año?')).gate).toBeUndefined()
     vi.stubEnv('COUNSELOR_CHECK', 'off')
     expect((await send('Should I change jobs next year?')).gate).toBeUndefined()
+  }, 30_000)
+
+  it('what they wrote before goes with the question of a new talk, once it is switched on', async () => {
+    const find = vi.mocked(prisma.counselorChatSession.findMany)
+    const { name, birthDate, birthTime, gender } = BODY
+    find.mockResolvedValue([
+      {
+        messages: [
+          { role: 'user', content: 'My boss Dana reads my mail' },
+          { role: 'assistant', content: 'ANSWER' },
+        ],
+        meta: { subject: { name, birthDate, birthTime, gender } },
+        lastMessageAt: new Date('2026-12-20T18:00:00Z'),
+        updatedAt: new Date('2026-12-20T18:00:00Z'),
+      },
+    ] as never)
+    const asked = 'Should I change jobs next year?'
+    const off = await send(asked)
+    expect(find).not.toHaveBeenCalled()
+    vi.stubEnv('COUNSELOR_MEMORY', 'on')
+    const on = await send(asked)
+    const block = on.userPrompt.match(/\[What they said before\][\s\S]*?\n\n/)![0]
+    expect(block).toContain('- 2026-12-20: "My boss Dana reads my mail"')
+    expect(block).not.toContain('ANSWER')
+    // Only this block is new, and the stored part of the request is the same for every talk.
+    expect(on.userPrompt.replace(block, '')).toBe(off.userPrompt)
+    expect(on.cachedUserContext).toBe(off.cachedUserContext)
+    expect(on.systemPrompt).toBe(off.systemPrompt)
+    // Inside a talk the talk itself is the memory.
+    find.mockClear()
+    const next = await send([
+      { role: 'user', content: asked },
+      { role: 'assistant', content: 'Yes.' },
+      { role: 'user', content: 'Why?' },
+    ])
+    expect(next.userPrompt).not.toContain('What they said before')
+    expect(find).not.toHaveBeenCalled()
   }, 30_000)
 
   it('a Korean question gets the same in Korean', async () => {

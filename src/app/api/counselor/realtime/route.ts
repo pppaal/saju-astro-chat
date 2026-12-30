@@ -23,6 +23,8 @@ import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { answerCheckGate, oneAnswerFacts } from '@/lib/counselor/answerGate'
+import { answerLog } from '@/lib/counselor/answerLog'
+import { earlierWords } from '@/lib/counselor/talkMemory'
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
 import { redactPersonalData, redactPersonalDataInTurns } from '@/lib/llm/redactPersonalData'
@@ -329,6 +331,16 @@ export async function POST(req: NextRequest) {
   // 빌드·차감이 끝난 뒤 직렬로 기다렸다.
   const bodyName = sanitizeDisplayName(body.name)
   const displayNameP = bodyName ? null : getUserDisplayName(userId).catch(() => null)
+  // 새 상담이면 같은 사람의 일로 전에 쓴 말을 나란히 읽는다(COUNSELOR_MEMORY, 기본은 꺼짐).
+  const earlier = earlierWords({
+    userId,
+    type: 'destiny',
+    people: [body],
+    messages: body.messages,
+    sessionId: (req.headers.get('x-session-id') ?? '').trim(),
+    lang,
+    timeZone: resolveUserTz(body),
+  })
 
   // contentTag 로 "같은 키 + 같은 질문"만 replay 로 인정 → 키를 재사용한
   // free-replay 차단. 진짜 새로고침/탭 복제는 같은 마지막 질문이라 그대로 dedupe.
@@ -709,7 +721,9 @@ export async function POST(req: NextRequest) {
     )
     // 앞 답이 이미 말한 좋은 때 · 조심할 때 · 할 일의 날 — 잘리기 전의 답에서 뽑아 질문 가까이에 다시 둔다.
     const priorDates = buildPriorDatesLine(inScope, lang === 'en' ? 'en' : 'ko')
-    const userPrompt = `${turnBlock}${metaLine}${nextDays}${priorDates}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
+    // 전에 한 말은 사람마다 · 대화마다 다르다 — 저장되는 첫 블록이 아니라 여기에 둔다.
+    const memory = await earlier()
+    const userPrompt = `${turnBlock}${metaLine}${memory.text}${nextDays}${priorDates}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend
     // error or empty completion), refund the credit so the user isn't billed for
@@ -718,6 +732,18 @@ export async function POST(req: NextRequest) {
     const onFailure = chargedThisTurn
       ? () => refundChargedTurn('counselor_stream_empty')
       : undefined
+
+    const log = answerLog({
+      counselor: 'one',
+      form,
+      lang,
+      question: dialogTurns.filter((m) => m.role === 'user').length,
+      data: `${cachedUserContext}\n${turnBlock}`,
+      unavailable: unavailableSources,
+      missing: missingTables,
+      memory: memory.talks,
+      startedAt,
+    })
 
     return streamClaudeAsSSE({
       // req.signal 은 여전히 넘기지만, keepGeneratingOnDisconnect 가 true 라
@@ -780,9 +806,8 @@ export async function POST(req: NextRequest) {
       ...counselorStreamLimits('counselor.realtime', form, startedAt),
       // 다 쓴 문장을 계산과 맞춰 본다(COUNSELOR_CHECK). 표를 보낸 답만, 한국어나 영어일 때만.
       gate: answerCheckGate({
-        counselor: 'one',
         lang: sheet && !reply.mirrorUserLanguage ? lang : null,
-        talk: dialogTurns.map((m) => m.content),
+        talk: [memory.text, ...dialogTurns.map((m) => m.content)],
         deadlineAt: startedAt + SOFT_STOP_MS,
         facts: () =>
           oneAnswerFacts(sheetPersonOf(body), {
@@ -791,7 +816,9 @@ export async function POST(req: NextRequest) {
             sources: turnSources,
             ziwei: isLong(form),
           }),
+        onDone: log.onChecked,
       }),
+      onEnd: log.onEnd,
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
       enableContinuation: true,
       // 0.5 → 0.7 — 비유·스토리텔링이 핵심인 채널이라 약간 풀어준다.

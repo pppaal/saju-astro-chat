@@ -128,6 +128,7 @@ interface Script {
   /** Runs before the piece with this number leaves. */
   at?: Record<number, () => void>
 }
+const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 /** The model of one answer: every call writes the text in small pieces. */
 function model({ text, stops = ['end_turn'], breaks, at = {} }: Script) {
   let call = 0
@@ -144,7 +145,7 @@ function model({ text, stops = ['end_turn'], breaks, at = {} }: Script) {
         at[i]?.()
         if (i < pieces.length) return c.enqueue(pieces[i++])
         if (breaks) return c.error(new Error('socket hang up'))
-        opts.onStreamComplete?.({ stopReason })
+        opts.onStreamComplete?.({ stopReason, usage: NO_TOKENS })
         c.close()
       },
     })
