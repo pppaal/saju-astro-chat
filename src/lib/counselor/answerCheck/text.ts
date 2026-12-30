@@ -26,6 +26,8 @@ export interface Sentence {
 const MARKS = /\*\*|__|`|^\s*(?:#{1,6}\s+|[-*•]\s+|\d{1,2}[.)]\s+|>\s+)+/g
 /** 문장의 끝 — 뒤가 소문자면(e.g. · a.m.) 아직 끝이 아니다. */
 const SENTENCE_END = /[.!?。？！…]["”’')\]]*\s+(?=[^a-z\s])/g
+/** 화면 표시가 남아 있는 글에서의 문장 끝. */
+const RAW_SENTENCE_END = /[.!?。？！…]["”’')\]*_]*\s+(?=[^a-z\s])/g
 const TABLE_RULE = /^\s*\|?[\s:|-]+\|?\s*$/
 
 interface Line {
@@ -91,8 +93,9 @@ export function sentences(answer: string): Sentence[] {
     if (table && TABLE_RULE.test(line)) continue
     const cells = table
       ? clean.text
+          .replace(/\|\s*$/, '')
           .split('|')
-          .slice(1, -1)
+          .slice(1)
           .map((c) => c.trim())
       : null
     head = cells && (head ?? cells)
@@ -100,4 +103,15 @@ export function sentences(answer: string): Sentence[] {
       out.push({ ...p, block, heading, paragraph: clean.text, cells, head })
   }
   return out
+}
+
+/** 들어오는 중인 글에서 다 쓴 문장과 줄까지의 길이 — 없으면 0. 목록의 번호('1. ')는 문장이 아니다. */
+export function finishedUpTo(raw: string): number {
+  const line = raw.lastIndexOf('\n') + 1
+  let cut = line
+  for (const m of raw.slice(line).matchAll(RAW_SENTENCE_END)) {
+    if (/^[\s>*_-]*\d{1,2}$/.test(raw.slice(line, line + m.index))) continue
+    cut = line + m.index + m[0].length
+  }
+  return cut
 }

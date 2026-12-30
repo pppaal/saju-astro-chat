@@ -1,6 +1,11 @@
 /** 답 맞춰 보기 — 틀리게 심은 말은 잡고, 바른 말과 갈리는 말은 잡지 않는다. */
 import { describe, expect, it } from 'vitest'
-import { checkAnswer, type AnswerFacts, type AnswerLang } from '@/lib/counselor/answerCheck'
+import {
+  answerChecker,
+  checkAnswer,
+  type AnswerFacts,
+  type AnswerLang,
+} from '@/lib/counselor/answerCheck'
 import { ONE, TWO } from './people'
 import { PLANTED } from './planted'
 
@@ -192,6 +197,34 @@ describe('shape of an answer', () => {
   it('gives the same list every time and never the clock', () => {
     const [, , , wrong] = PLANTED[0]
     expect(checkAnswer(wrong, 'ko', ONE)).toEqual(checkAnswer(wrong, 'ko', ONE))
+  })
+  it.each([
+    ['one', 'ko'],
+    ['one', 'en'],
+    ['two', 'ko'],
+    ['two', 'en'],
+  ] as const)('a growing answer gets the same findings as a whole one (%s, %s)', (who, lang) => {
+    const facts = who === 'one' ? ONE : TWO
+    const answer = PLANTED.filter(([w, l]) => w === who && l === lang)
+      .map(([, , , wrong, right], i) => `${i % 4 ? '' : '## 1\n'}- ${right} ${wrong}\n\n${wrong}`)
+      .join('\n\n')
+    const grow = answerChecker(lang, facts)
+    const step = 41
+    for (let end = step; end < answer.length + step; end += step) {
+      const part = answer.slice(0, end)
+      expect(grow(part)).toEqual(checkAnswer(part, lang, facts))
+    }
+    // 앞이 바뀌거나 짧아져도 같다.
+    for (const other of [
+      '| 토성 | 6하우스',
+      '| 하',
+      '|',
+      answer.slice(300),
+      answer.slice(0, 500),
+      answer,
+    ])
+      expect(grow(other)).toEqual(checkAnswer(other, lang, facts))
+    expect(grow(answer).length).toBeGreaterThan(8)
   })
   it('stays fast on a long answer', () => {
     const long = PLANTED.map(([, , , , right]) => right).join('\n\n')
