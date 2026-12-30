@@ -13,6 +13,9 @@ const { ONE, TWO } = await import('../lib/counselor/answerCheck/people')
 const { checkAnswer, coupleFacts, oneFacts } = await import('@/lib/counselor/answerCheck')
 const { loadRawPerson } = await import('@/lib/destiny/rawTables/load')
 const { loadCoupleRaw } = await import('@/lib/compatibility/coupleRawTables')
+const { coupleAnswerFacts } = await import('@/lib/compatibility/coupleSheetStore')
+const { oneAnswerFacts } = await import('@/lib/counselor/answerGate')
+const { sheetPersonOf } = await import('@/lib/destiny/sheetContext')
 type AnswerFacts = import('@/lib/counselor/answerCheck').AnswerFacts
 
 const seoul = { timeZone: 'Asia/Seoul', birthTimeUnknown: false, birthCityUnknown: false }
@@ -82,6 +85,42 @@ describeRealEphemeris('facts for the answer check', () => {
       }
     )
     sameFacts(coupleFacts(raw, ['서연', '민재'], 0), TWO)
+  })
+  it('a turn of either route loads the same facts', async () => {
+    const body = { ...JEONJU, timezone: 'Asia/Seoul', gender: 'male' }
+    const now = new Date('2026-12-30T03:00:00Z')
+    sameFacts(
+      await oneAnswerFacts(sheetPersonOf(body), {
+        now,
+        viewerTimeZone: 'Asia/Seoul',
+        sources: both,
+        ziwei: true,
+      }),
+      ONE
+    )
+    const seed = ({ birthDate, birthTime, sex, ...rest }: typeof INCHEON | typeof DAEGU) => ({
+      ...rest,
+      date: birthDate,
+      time: birthTime,
+      timeUnknown: false,
+      gender: sex,
+    })
+    const turn = {
+      seeds: [seed(INCHEON), seed(DAEGU)] as [ReturnType<typeof seed>, ReturnType<typeof seed>],
+      viewerTz: 'Asia/Seoul',
+      now: new Date('2026-12-25T10:00:00Z'),
+      lang: 'ko' as const,
+      sources: both,
+      withAstro: true,
+      relation: 'lover',
+      texts: [],
+      names: ['서연', '민재'],
+    }
+    sameFacts((await coupleAnswerFacts({ ...turn, asker: '서연' }))!, TWO)
+    const seat = async (asker: string | null) =>
+      (await coupleAnswerFacts({ ...turn, asker }))?.asker
+    expect(await Promise.all(['서연', '민재', '지훈', null].map(seat))).toEqual([0, 1, null, null])
+    expect(await coupleAnswerFacts({ ...turn, seeds: [turn.seeds[0], null] })).toBeNull()
   })
   it('a birth without a time has no houses, no palaces and only firm pillars', async () => {
     const raw = await loadRawPerson(

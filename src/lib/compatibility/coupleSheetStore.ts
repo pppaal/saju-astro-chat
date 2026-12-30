@@ -3,6 +3,7 @@
  * (COUNSELOR_FORM=long · sheet). 저장하는 글에는 이름이 없다: 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
  */
 import { isLong } from '@/lib/config/counselorForm'
+import { coupleFacts, type AnswerFacts } from '@/lib/counselor/answerCheck'
 import type { CoupleTurnInput } from '@/lib/compatibility/compatCounselorContext'
 import { coupleNeeds } from '@/lib/compatibility/coupleManifest'
 import { buildCoupleMustTell } from '@/lib/compatibility/coupleMustTell'
@@ -11,6 +12,7 @@ import {
   buildCoupleRawExtras,
   buildCoupleRawTables,
   coupleRawBirthStamp,
+  loadCoupleRaw,
 } from '@/lib/compatibility/coupleRawTables'
 import { NAME, type CoupleInput } from '@/lib/compatibility/coupleSheet'
 import { ymdInTz } from '@/lib/destiny/fullDate'
@@ -117,9 +119,23 @@ export async function buildCoupleSheetExtras(turn: Turn): Promise<RawExtras> {
 }
 
 /** 메모에서 묻는 사람의 자리. 둘 중 꼭 한 사람의 이름이 묻는 사람의 이름일 때만 안다. */
-const askersPlace = ({ names, asker }: Pick<Turn, 'names'> & { asker?: string | null }) => {
+const askersSeat = ({ names, asker }: Pick<Turn, 'names'> & { asker?: string | null }) => {
   const same = [0, 1].map((i) => !!asker && names?.[i]?.trim() === asker.trim())
-  return same[0] === same[1] ? null : same[0] ? NAME.A : NAME.B
+  return same[0] === same[1] ? null : same[0] ? 0 : 1
+}
+
+/** 다 쓴 답을 맞춰 볼 두 사람의 자료(counselor/answerGate) — 표를 만든 것과 같은 사람, 같은 때. */
+export async function coupleAnswerFacts(
+  turn: Turn & { asker?: string | null }
+): Promise<AnswerFacts | null> {
+  const m = materials(turn)
+  if (!m || (!m.opts.sources.saju && !m.opts.sources.astro)) return null
+  const { names } = turn
+  return coupleFacts(
+    await loadCoupleRaw(m.input, m.opts),
+    [names?.[0], names?.[1]],
+    askersSeat(turn)
+  )
 }
 
 /**
@@ -142,7 +158,8 @@ export async function buildCoupleSheetNotes(
     long,
     ziwei,
   })
-  const place = lang === 'ko' ? askersPlace(turn) : null
+  const seat = lang === 'ko' ? askersSeat(turn) : null
+  const place = seat === null ? null : seat === 0 ? NAME.A : NAME.B
   return named(place ? list.replaceAll(place, '묻는 사람') : list, turn)
 }
 
