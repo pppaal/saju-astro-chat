@@ -15,7 +15,12 @@ const h = vi.hoisted(() => ({
   }),
   once: vi.fn(async (_key: string, _value: string, _ttl: number): Promise<boolean | null> => null),
   build: vi.fn(),
-  menu: vi.fn(async (_person: unknown, _opts: unknown): Promise<string> => 'MENU'),
+  menu: vi.fn(
+    async (_person: unknown, _opts: unknown): Promise<{ text: string; whole: boolean }> => ({
+      text: 'MENU',
+      whole: true,
+    })
+  ),
   /** Tables that cannot be made, each with how many calculations it fails. */
   lost: {} as Record<string, number>,
 }))
@@ -137,6 +142,17 @@ describe('the stored tables of one person', () => {
     expect(today2).not.toBe(today)
   })
 
+  it('two places with the same date keep a part of the day of their own: a day begins at another hour there', async () => {
+    await ensure()
+    await ensure({ userTimezone: 'America/New_York' })
+    const [birth, chicago, birthAgain, newYork] = keys()
+    expect(birthAgain).toBe(birth)
+    expect(chicago).toMatch(/:2026-12-25$/)
+    expect(newYork).toMatch(/:2026-12-25$/)
+    expect(newYork).not.toBe(chicago)
+    expect(h.build).toHaveBeenCalledTimes(2)
+  })
+
   it('an 18th birthday changes the birth part, a new saju year does not', async () => {
     // The birth part holds every year and cycle of the life and marks none as "now", so only love and marriage
     // (from 18 on) and, late in life, the last year of the table depend on the day.
@@ -215,6 +231,12 @@ describe('the facts and times of a long answer', () => {
     vi.unstubAllEnvs()
     expect(short.dailyContext).toBe('DAYS')
     expect(h.menu).toHaveBeenCalledTimes(1)
+  })
+
+  it('days that could not be counted: the rest is used, and counted again after 60 seconds', async () => {
+    h.menu.mockResolvedValueOnce({ text: 'MENU WITHOUT DAYS', whole: false })
+    expect((await ensure()).dailyContext).toBe(`${TODAY}\n\nMENU WITHOUT DAYS`)
+    expect(ttls()).toEqual([60, 60])
   })
 
   it('a failure costs no answer, is tried again after 60 seconds and says no birth data', async () => {

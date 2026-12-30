@@ -244,5 +244,5 @@ function writeLast(
 /** 고를 날은 달력에 물어보아야 안다 — 한 번 적어 보아 어느 달인지 알고, 그 달만 센 뒤 다시 적는다. */
 export async function writeLongList(...of: Parameters<typeof writeLast>): Promise<string> {
   const first = writeLast(...of)
-  return (await countLiveDays(of[0])) ? writeLast(...of) : first
+  return (await countLiveDays(of[0])).again ? writeLast(...of) : first
 }

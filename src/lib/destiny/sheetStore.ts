@@ -7,6 +7,7 @@
  */
 import type { CounselorSheet } from '@/lib/destiny/counselorSheet'
 import { failedAt } from '@/lib/destiny/mustTell/failed'
+import type { Menu } from '@/lib/destiny/mustTell/menu'
 import { gapsIn, newGaps, readableFor } from '@/lib/destiny/rawTables/check'
 import { tableNames, wholeSheet, without, type SheetPlan } from '@/lib/destiny/rawTables/whole'
 import type { SheetPerson } from '@/lib/destiny/sheetRows'
@@ -99,18 +100,21 @@ async function stored(keys: SheetKeys, plan: SheetPlan): Promise<CounselorSheet 
   return null
 }
 
-/** 고른 사실과 때 — 만들지 못해도 답은 간다. 빠진 표가 있으면 적지 않는다: 없는 표의 자리를 말하게 된다. */
-async function menuOf(sheet: CounselorSheet, make: MenuMaker | undefined): Promise<string | null> {
+/**
+ * 고른 사실과 때 — 만들지 못해도 답은 간다. 빠진 표가 있으면 적지 않는다: 없는 표의 자리를 말하게 된다. 고를 날을 다 세지
+ * 못한 글은 쓰되 오래 두지 않는다.
+ */
+async function menuOf(sheet: CounselorSheet, make: MenuMaker | undefined): Promise<Menu> {
   const readable = readableFor(sheet.missing ?? [])
-  if (!make || !readable.tell) return ''
+  if (!make || !readable.tell) return { text: '', whole: true }
   try {
     return await make(sheet, readable.ziwei)
   } catch (err) {
     logger.warn('[sheetStore] the facts and times failed', { err: failedAt(err) })
-    return null
+    return { text: '', whole: false }
   }
 }
-type MenuMaker = (sheet: CounselorSheet, ziwei: boolean) => Promise<string>
+type MenuMaker = (sheet: CounselorSheet, ziwei: boolean) => Promise<Menu>
 
 export async function storedSheet(
   keys: SheetKeys,
@@ -124,10 +128,10 @@ export async function storedSheet(
   const work = (async () => {
     const tables = await wholeSheet(plan)
     const menu = await menuOf(tables, plan.menu)
-    const sheet: CounselorSheet = menu ? { ...tables, menu } : tables
+    const sheet: CounselorSheet = menu.text ? { ...tables, menu: menu.text } : tables
     const { birth, ...day } = sheet
     const ttl = (whole: number) =>
-      day.unavailable.length || day.missing || menu === null ? FAILED_TTL_SEC : whole
+      day.unavailable.length || day.missing || !menu.whole ? FAILED_TTL_SEC : whole
     await Promise.all([
       quiet('write', () => cacheSet(keys.birth, birth, ttl(CACHE_TTL.NATAL_CHART))),
       quiet('write', () => cacheSet(keys.today, day, ttl(CACHE_TTL.CALENDAR_DATA))),

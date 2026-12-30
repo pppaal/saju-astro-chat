@@ -154,8 +154,8 @@ const noPickText = (counted: boolean, two: boolean, lang: SheetLang): string =>
   !counted
     ? L(
         lang,
-        'the days are not all checked, name only the weeks',
-        '하루하루를 다 세지는 않음, 주 단위로만 말하기'
+        `${two ? 'days good for both of them were not worked out' : 'the days are not all checked'}, name only the weeks`,
+        `${two ? '두 사람이 함께 좋은 날은 세지 않음' : '하루하루를 다 세지는 않음'}, 주 단위로만 말하기`
       )
     : L(
         lang,

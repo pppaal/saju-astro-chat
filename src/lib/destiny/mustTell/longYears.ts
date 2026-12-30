@@ -25,6 +25,7 @@ import {
   nameOf,
   rowText,
   RULE,
+  seasonsFrom,
   whyOf,
   type TimesTopic,
 } from '@/lib/destiny/mustTell/times'
@@ -137,8 +138,9 @@ export function laterYears(
   ]
 
   const starts = rules.length ? L(lang, ` (${rules.join(', ')})`, `(${rules.join(', ')})`) : ''
-  const last = Number(contactSpan(today).through.slice(0, 4))
-  const free = years.filter((x) => x.year >= last && !told.has(x.year))
+  // 철을 다 센 해는 빼고 — 한 해를 '나은 해'라고도, 그 안의 철을 '조심할 때'라고도 하지 않는다.
+  const last = seasonsFrom(today).at(-1)!.year
+  const free = years.filter((x) => x.year > last && !told.has(x.year))
   const pick = (side: 1 | -1, most: number) =>
     free
       .filter((x) => x.result * side > 0)

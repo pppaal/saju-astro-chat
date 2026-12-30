@@ -76,7 +76,8 @@ export async function ensureSheetContext(
     { ...sources, ziwei, menu: long },
     {
       birth: who,
-      today: [...who, ymdInTz(now, viewerTimeZone)],
+      // 시간대도 — 같은 날짜라도 달력의 하루가 시작하는 시각이 달라 고를 날이 다르다.
+      today: [...who, viewerTimeZone, ymdInTz(now, viewerTimeZone)],
     }
   )
   const opts = { now, viewerTimeZone, lang, ziwei }

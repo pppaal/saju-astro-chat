@@ -23,7 +23,13 @@ import {
 import { laterYears } from '@/lib/destiny/mustTell/longYears'
 import type { Point } from '@/lib/destiny/mustTell/points'
 import { smallStep } from '@/lib/destiny/mustTell/smallStep'
-import { MENU_HEAD, partName, topicName, type PartKey } from '@/lib/destiny/mustTell/text'
+import {
+  MENU_HEAD,
+  PART_NOTE,
+  partName,
+  topicName,
+  type PartKey,
+} from '@/lib/destiny/mustTell/text'
 import type { TimesTopic } from '@/lib/destiny/mustTell/times'
 import { L } from '@/lib/destiny/rawTables/words'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
@@ -35,6 +41,12 @@ export interface MenuPart {
   topic?: TimesTopic
   /** 때를 고르지는 않지만 가까운 한 해에 힘든 달과 날을 적는 주제(다툼). */
   hard?: TimesTopic
+}
+
+/** whole = 고를 날까지 다 셌나 — 아니면 저장소가 곧 다시 만든다(sheetStore.ts). */
+export interface Menu {
+  text: string
+  whole: boolean
 }
 
 function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: SheetLang): string {
@@ -60,6 +72,8 @@ function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: 
         : []),
       ...(topic ? timesOf(topic, part === 'home') : []),
     ]
+    const note = PART_NOTE[part]
+    if (rows.length && note) rows.unshift(line([note[0][lang], note[1][lang]]))
     return rows.length ? [[`## ${partName(part, lang)}`, ...rows].join('\n')] : []
   })
   /** 한 부분의 때 — 고른 때, 가까운 철마다의 까닭, 모든 철이 어느 쪽인지, 그 뒤의 해들. */
@@ -71,8 +85,11 @@ function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: 
     const years = new Set(times.seasons.map((s) => Number(s.split('-')[0])))
     return [
       ...times.lines,
-      ...nearRows(people, topic, told, lang),
-      [L(lang, 'Every season', '철마다'), seasonStandings(people, topic, lang)] as const,
+      ...nearRows(people, matter, { told, signed: times.signed }, lang),
+      [
+        L(lang, 'Every season', '철마다'),
+        seasonStandings(people, topic, times.signed ?? [], lang),
+      ] as const,
       ...laterYears(people, matter, years, lang).lines,
     ].map(line)
   }
@@ -92,7 +109,8 @@ function write(people: readonly TellPerson[], parts: readonly MenuPart[], lang: 
 }
 
 /** 고를 날은 달력에 물어보아야 안다 — 한 번 적어 보아 어느 달인지 알고, 그 달만 센 뒤 다시 적는다. */
-export async function writeMenu(...of: Parameters<typeof write>): Promise<string> {
+export async function writeMenu(...of: Parameters<typeof write>): Promise<Menu> {
   const first = write(...of)
-  return (await countLiveDays(of[0])) ? write(...of) : first
+  const { again, whole } = await countLiveDays(of[0])
+  return { text: again ? write(...of) : first, whole }
 }

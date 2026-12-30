@@ -44,7 +44,7 @@ import {
 import { readAsks, type CoupleTopic, type TellAsk } from '@/lib/destiny/mustTell/kind'
 import { writeLongList } from '@/lib/destiny/mustTell/long'
 import { laterCycles } from '@/lib/destiny/mustTell/longYears'
-import { writeMenu, type MenuPart } from '@/lib/destiny/mustTell/menu'
+import { writeMenu, type Menu, type MenuPart } from '@/lib/destiny/mustTell/menu'
 import type { Point } from '@/lib/destiny/mustTell/points'
 import { ziweiFacts } from '@/lib/destiny/mustTell/ziwei'
 import { both, halves, type TopicKey } from '@/lib/destiny/mustTell/text'
@@ -429,10 +429,11 @@ export async function buildCoupleMustTell(
 export async function buildCoupleMenu(
   input: CoupleInput,
   opts: CoupleOptions & { lang: SheetLang; ziwei?: boolean }
-): Promise<string> {
+): Promise<Menu> {
   const { now, lang, ziwei } = opts
   const viewerTimeZone = zoneOf(input, opts)
-  if ([input.a, input.b].some((p) => sheetYoung(p, { now, viewerTimeZone }))) return ''
+  if ([input.a, input.b].some((p) => sheetYoung(p, { now, viewerTimeZone })))
+    return { text: '', whole: true }
   const own = { ...personOptions(input, opts), long: true, ziwei }
   const [a, b] = await Promise.all([
     loadTellPerson(input.a, { ...own, name: NAME.A }),

@@ -329,11 +329,14 @@ export function deciding(
   people.forEach((p, who) => {
     const own = hits.filter((h) => h.who === who)
     const inRow = (row: Row) => own.filter((h) => 'row' in h && h.row === row)
+    // 태어난 시간에 기대는 글자는 세기만 하고 적지 않는다(whyOf) — 긴 글에서는 해의 이름만 남은 줄을 까닭이라고 하지 않는다.
+    const told = (row: Row, xs: readonly Hit[]) =>
+      xs.length > 0 && (!p.long || whyOf(p, row, s, xs, lang).length > 0)
     const [year, cycle] = [inRow('year'), inRow('cycle')]
-    if (year.length)
+    if (told('year', year))
       saju.push({ who, rank: [0, -year.length, who], text: rowText(p, 'year', s, year, lang) })
     // 세 해 내내 같은 대운은 어느 계절에나 있는 줄이라 때를 가르지 않는다.
-    if (cycle.length && cycleOn(p, today) !== cycleOn(p, last))
+    if (told('cycle', cycle) && cycleOn(p, today) !== cycleOn(p, last))
       saju.push({ who, rank: [1, -cycle.length, who], text: rowText(p, 'cycle', s, cycle, lang) })
     for (const h of own) {
       if (h.what === 'house')
@@ -347,7 +350,7 @@ export function deciding(
           `트랜짓 ${body} ${target} ${aspect}`
         )
         const text = p.long
-          ? meant(contactPlain({ ...h, easy: !isHardHit(h) }, lang), name, lang)
+          ? meant(contactPlain({ ...h, easy: !isHardHit(h) }, lang, p.view.who.love), name, lang)
           : name
         const rank = [1, TARGETS.indexOf(h.target), h.body === 'Jupiter' ? 0 : 1, who]
         sky.push({ who, rank, text })
@@ -372,6 +375,12 @@ export function deciding(
     sky: first ? [first, ...second] : [],
   }
   const text = (xs: Reason[]) => xs.map((x) => nameOf(people[x.who]) + x.text)
+  if (!saju.length && !sky.length && hits.length && people.some((p) => p.long && !p.helpfulKnown))
+    return L(
+      lang,
+      'only the letters of that year, and those depend on the birth time',
+      '그해의 글자뿐이고, 그것은 태어난 시간에 따라 달라짐'
+    )
   return halves(text(rows.saju), text(rows.sky), lang)
 }
 export const nameOf = (p: TellPerson) => (p.name ? `${p.name} ` : '')

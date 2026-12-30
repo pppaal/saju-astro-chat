@@ -22,8 +22,32 @@ export const LONG_HEAD: Pair = {
 
 /** 모든 부분을 한꺼번에 실은 재료의 첫 줄 — 질문은 AI 가 읽고 고른다(menu.ts). */
 export const MENU_HEAD: Pair = {
-  ko: '[부분마다 뽑아 둔 사실과 때] 생활의 모든 부분에서 미리 골라 둔 것이에요. 질문이 정말 무엇을 묻는지 읽고, 거기에 답이 되는 부분에서 힘 있는 줄만 골라 써요. 나머지는 맞는 말이라도 꺼내지 마세요. 때는 여기서 이미 셌으니 새로 고르지 말고, 어느 철이 어떤지도 여기 적힌 대로만 말해요. 지금 어떻게 할지 물으면 가까운 철부터, 먼 때는 물은 일이 그만큼 먼 일일 때만 말해요. 지난 일을 물으면 앞으로의 때를 권하지 않아요. 묻는 사람은 이 글을 못 봐요.',
-  en: "[Facts and times, part by part] Picked out ahead of time for every part of life. Read what the question is really asking, and take only the strongest lines from the parts that answer it. Leave the rest out, even when it's true. The times are already worked out, so don't pick others, and call a season good or difficult only as it is written here. If they ask what to do now, start with the nearest seasons, and name a time far ahead only when what they ask about is that far off. If they ask about something in the past, don't recommend a time ahead. The person asking can't see this.",
+  ko: '[부분마다 뽑아 둔 사실과 때] 생활의 모든 부분에서 미리 골라 둔 것이에요. 질문이 정말 무엇을 묻는지 읽고, 거기에 답이 되는 부분에서 힘 있는 줄만 골라 써요. 나머지는 맞는 말이라도 꺼내지 마세요. 때는 여기서 이미 셌으니 새로 고르지 말고, 어느 철이 어떤지도 여기 적힌 대로만 말해요. 지금 어떻게 할지 물으면 가까운 철부터, 먼 때는 물은 일이 그만큼 먼 일일 때만 말해요. 지난 일을 물으면 앞으로의 때를 권하지 않아요. 묻는 사람은 이 글을 못 봐요. 질문이 집에서의 폭력이나 두려움, 병이나 수술·치료, 임신, 투자나 내기, 헤어질지 말지에 관한 것이면 아래의 해·철·달·날을 준비하거나 정할 때로도 쓰지 않아요.',
+  en: "[Facts and times, part by part] Picked out ahead of time for every part of life. Read what the question is really asking, and take only the strongest lines from the parts that answer it. Leave the rest out, even when it's true. The times are already worked out, so don't pick others, and call a season good or difficult only as it is written here. If they ask what to do now, start with the nearest seasons, and name a time far ahead only when what they ask about is that far off. If they ask about something in the past, don't recommend a time ahead. The person asking can't see this. If the question is about violence or fear at home, illness, surgery or treatment, pregnancy, investing or betting, or whether to break up, use no year, season, month or day from below, not even to prepare or decide.",
+}
+/** 어느 차트에나 붙는 한 줄 — 낱말이 다른 뜻으로 읽히기 쉬운 부분에. */
+export const PART_NOTE: Partial<Record<PartKey, readonly [name: Pair, text: Pair]>> = {
+  money: [
+    p('A good time here', '여기서 좋은 때'),
+    p(
+      'good for earning, saving and settling accounts, never for investing or betting',
+      '벌고 모으고 셈을 정리하기에 좋다는 뜻, 투자하거나 내기할 때가 아님'
+    ),
+  ],
+  health: [
+    p('Surgery and treatment', '수술과 치료'),
+    p(
+      'no month or day from the chart, the doctor sets it',
+      '차트로 달이나 날을 고르지 않음, 의사가 정함'
+    ),
+  ],
+  family: [
+    p('Children here', '아이라는 말'),
+    p(
+      'children or younger people already in their life, never a pregnancy or a birth',
+      '이미 곁에 있는 아이나 아랫사람을 대하는 일, 임신이나 출산의 말이 아님'
+    ),
+  ],
 }
 
 const PART = {

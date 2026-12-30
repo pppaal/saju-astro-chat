@@ -3,7 +3,8 @@
  * 달력에서 힘든 날이면 두 화면이 서로 다른 말을 한다.
  *
  * 하루의 점수는 그 달의 다른 날들과 견준 것이라 한 달을 통째로 세어야 한다(한 사람 한 달에 0.15초쯤). 그래서 메모를 한 번 적어 보아
- * 어느 달을 볼지 알고, 먼저 볼 것부터 몇 달만 센다. 세지 않은 달에서는 고를 날을 말하지 않는다. 저장하지 않는다.
+ * 어느 달을 볼지 알고, 먼저 볼 것부터 몇 달만 센다. 세지 않은 달에서는 고를 날을 말하지 않는다. 여기에는 저장하지 않고,
+ * 긴 답의 재료(menu.ts)는 센 글째로 하루 저장된다(sheetStore.ts).
  */
 import { reconcileCellOneLine } from '@/components/calendar/adapters/toDay'
 import { buildCalendar } from '@/lib/calendar-engine'
@@ -71,19 +72,25 @@ export class LiveDays {
 /** 한 메모에 이만큼만 — 한 사람 한 달이 하나다. */
 const MOST_MONTHS = 6
 
-/** 메모가 물은 달을 먼저 볼 것부터 센다. 하나라도 셌으면 true — 메모를 다시 적으면 고를 날이 있다. */
-export async function countLiveDays(people: ReadonlyArray<{ live: LiveDays | null }>) {
+/**
+ * 메모가 물은 달을 먼저 볼 것부터 센다. again = 메모를 다시 적으면 달라지나. whole = 세려던 달을 다 셌나 — 아니면 그 글을
+ * 하루 동안 두지 않는다.
+ */
+export async function countLiveDays(
+  people: ReadonlyArray<{ live: LiveDays | null }>
+): Promise<{ again: boolean; whole: boolean }> {
   const live = people.flatMap((p) => p.live ?? [])
   const turns = live.flatMap((x) => [...x.asked]).sort((a, b) => a[1] - b[1])
   const months = [...new Set(turns.map(([ym]) => ym))]
   try {
     for (const ym of months.slice(0, Math.floor(MOST_MONTHS / live.length)))
       for (const x of live) await x.count(ym)
+    return { again: months.length > 0, whole: true }
   } catch (err) {
     // 고를 날만 없을 뿐이다 — 메모를 통째로 잃지 않는다. 오류의 글에는 생일이 들 수 있다.
     logger.warn('[mustTell] live days failed', {
       kind: err instanceof Error ? err.name : 'unknown',
     })
   }
-  return months.length > 0
+  return { again: true, whole: false }
 }

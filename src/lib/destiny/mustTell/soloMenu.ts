@@ -4,7 +4,7 @@
 import { loadTellPerson, sajuYearOf } from '@/lib/destiny/mustTell/facts'
 import type { Named } from '@/lib/destiny/mustTell/kind'
 import { laterCycles } from '@/lib/destiny/mustTell/longYears'
-import { writeMenu, type MenuPart } from '@/lib/destiny/mustTell/menu'
+import { writeMenu, type Menu, type MenuPart } from '@/lib/destiny/mustTell/menu'
 import { pointsOf, type Point, type SoloKind } from '@/lib/destiny/mustTell/points'
 import type { TopicKey } from '@/lib/destiny/mustTell/text'
 import type { SheetOptions, SheetPerson } from '@/lib/destiny/sheetRows'
@@ -25,7 +25,7 @@ export async function buildSoloMenu(
     /** 자미두수 표가 실렸나. */
     ziwei?: boolean
   }
-): Promise<string> {
+): Promise<Menu> {
   const { lang, ...rest } = opts
   const p = await loadTellPerson(person, { ...rest, long: true })
   const young = !!p.view.who.young

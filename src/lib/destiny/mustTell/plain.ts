@@ -37,7 +37,7 @@ const ONE_TO_ONE = p('one to one with someone', '한 사람과 마주하는 일�
 
 /** 별마다 무엇이 잘되고 무엇이 막히나. */
 const GAIN: Readonly<Record<string, Pair>> = {
-  lianzhen: p('a chance comes to take the lead', '나서서 맡을 기회가 생김'),
+  lianzhen: p('they get a chance to take the lead', '본인이 직접 나서서 맡을 기회가 생김'),
   tianji: p('a plan works out', '생각해 둔 계획이 풀림'),
   tiantong: p('things get easier', '일이 편하게 풀림'),
   taiyin: p('good things build up slowly', '좋은 것이 조금씩 쌓임'),
@@ -123,6 +123,8 @@ const TARGET: Readonly<Record<string, Pair>> = {
   Ascendant: p('stamina and first impressions', '체력과 첫인상이'),
   MC: p('job and reputation', '직업과 평판이'),
 }
+/** 연애로 읽지 않는 사이와 만 18세 미만의 금성. */
+const COMPANY = p('time with people and spending', '사람들과 어울리는 일과 돈 쓰는 일이')
 /** 지나는 행성마다 도움 되는 각과 힘든 각의 뜻. */
 const PASSING: Readonly<Record<string, readonly [easy: Pair, hard: Pair]>> = {
   Jupiter: [
@@ -149,9 +151,10 @@ const PASSING: Readonly<Record<string, readonly [easy: Pair, hard: Pair]>> = {
 /** '말과 서류가 늦어지고 부담이 됨' / 'talks and paperwork get slower and heavier'. */
 export function contactPlain(
   { body, target, easy }: { body: string; target: string; easy: boolean },
-  lang: SheetLang
+  lang: SheetLang,
+  love = true
 ): string {
-  const what = pick(TARGET, target, lang)
+  const what = target === 'Venus' && !love ? COMPANY[lang] : pick(TARGET, target, lang)
   const how = Object.hasOwn(PASSING, body) ? PASSING[body][easy ? 0 : 1][lang] : ''
   return what && how ? `${what} ${how}` : ''
 }

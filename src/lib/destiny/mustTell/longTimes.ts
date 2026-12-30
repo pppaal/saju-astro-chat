@@ -52,6 +52,8 @@ export interface LongTimes {
   seasons: string[]
   /** 고른 때를 준비하는 계절들 — 서명하라고 한 철을 이어 묻는 답이 '조심할 때'라고 부르지 않는다. */
   before?: string[]
+  /** 고른 때 앞에서 계약하고 서명하라고 한 주들 — 그 주가 든 철이 '조심할 때'면 철마다의 줄이 그 주를 함께 적는다. */
+  signed?: DayRange[]
   /** 권하는 때(첫 번째 좋은 때, 없으면 그나마 나은 때)나 물은 때의 셈 — 어느 쪽이 나은지 견준다. */
   result?: number
 }
@@ -144,19 +146,24 @@ const dayText = (ymd: string, form: DayForm, lang: SheetLang): string =>
       : L(lang, `around ${monthText(ymd, lang)}`, `${monthText(ymd, lang)}쯤`)
 
 /** 각의 뜻과 차트 이름 — 지나는 행성, 각, 태어난 자리. */
-function contactParts(h: ExactHit, lang: SheetLang): { plain: string; chart: string } {
+function contactParts(
+  p: TellPerson,
+  h: ExactHit,
+  lang: SheetLang
+): { plain: string; chart: string } {
   const chart = `${bodyName(h.body, lang)} ${plainAspect(h.aspect, lang)} ${bodyName(h.target, lang)}`
   const side = sideOf(h)
-  const plain = side === 'other' ? '' : contactPlain({ ...h, easy: side === 'soft' }, lang)
+  const plain =
+    side === 'other' ? '' : contactPlain({ ...h, easy: side === 'soft' }, lang, p.view.who.love)
   return { plain, chart }
 }
 /** '말과 서류가 커지고 도움을 받음(목성 삼각 수성)' */
-function contactSays(h: ExactHit, lang: SheetLang): string {
-  const { plain, chart } = contactParts(h, lang)
+function contactSays(p: TellPerson, h: ExactHit, lang: SheetLang): string {
+  const { plain, chart } = contactParts(p, h, lang)
   return meant(plain, chart, lang)
 }
-const contactText = (h: ExactHit, form: DayForm, lang: SheetLang): string =>
-  `${dayText(h.ymd, form, lang)} ${contactSays(h, lang)}`
+const contactText = (p: TellPerson, h: ExactHit, form: DayForm, lang: SheetLang): string =>
+  `${dayText(h.ymd, form, lang)} ${contactSays(p, h, lang)}`
 
 /** 한 사람의 월운 줄, 유월 줄, 정확한 날의 줄. */
 function insideOf(p: TellPerson, span: DayRange, form: DayForm, lang: SheetLang): string[] {
@@ -167,7 +174,7 @@ function insideOf(p: TellPerson, span: DayRange, form: DayForm, lang: SheetLang)
       hitsIn(p, span)
         .filter((h) => sideOf(h) === side)
         .sort((a, b) => a.ymd.localeCompare(b.ymd))
-        .map((h) => contactText(h, form, lang))
+        .map((h) => contactText(p, h, form, lang))
     ),
   ]
   return [
@@ -453,7 +460,7 @@ function sidesIn(
         what: `${who}${h.body} ${h.target}`,
         who,
         when: dayText(h.ymd, form ?? formOf(p, matter.topic), lang),
-        says: contactSays(h, lang),
+        says: contactSays(p, h, lang),
         paper,
         close: CLOSE.has(h.target),
       })
@@ -664,18 +671,20 @@ function signing(
   matter: Matter,
   turn: number,
   lang: SheetLang
-): string[] {
-  if (!signs(matter)) return []
+): { steps: string[]; sign?: DayRange } {
+  if (!signs(matter)) return { steps: [] }
   // 날을 셀 수 없으면 그 까닭을 — 말하지 않으면 답이 아무 주나 고르거나, 서명 이야기를 통째로 뺀다.
   if (people.some((p) => p.view.person.birthTimeUnknown))
-    return [
-      L(
-        lang,
-        'weeks to sign before it: not picked, because the birth time is not known',
-        '그 앞에 계약하고 서명할 주: 태어난 시간을 몰라서 고르지 않음'
-      ),
-    ]
-  if (people.some((p) => formOf(p, matter.topic) !== 'day')) return []
+    return {
+      steps: [
+        L(
+          lang,
+          'weeks to sign before it: not picked, because the birth time is not known',
+          '그 앞에 계약하고 서명할 주: 태어난 시간을 몰라서 고르지 않음'
+        ),
+      ],
+    }
+  if (people.some((p) => formOf(p, matter.topic) !== 'day')) return { steps: [] }
   const weeksBefore = (days: number) =>
     weeksIn(people, { from, through: addDaysYmd(start, -days) }, matter, { papers: true }, lang)
   const before = matter.home ? weeksBefore(AFTER_SIGNING + SIGNING.least + BEFORE_WEDDING) : null
@@ -692,7 +701,7 @@ function signing(
         lang
       )
     : null
-  return [
+  const steps = [
     sign
       ? weeksText(
           sign,
@@ -730,6 +739,7 @@ function signing(
           )
         : '',
   ]
+  return { steps, ...(sign ? { sign: { from: sign.from, through: sign.through } } : {}) }
 }
 /**
  * 그 앞 넉 달의 양쪽과, 서명하기 나은 동안, 힘든 것 몇. 때만 적으면 답이 준비할 일을 그 앞의 힘든 달에 놓고, 이어 물으면 제 말을
@@ -741,7 +751,7 @@ function aheadOf(
   matter: Matter,
   turn: number,
   lang: SheetLang
-): { span: Usable; steps: string[] } | null {
+): { span: Usable; steps: string[]; sign?: DayRange } | null {
   const { today } = people[0].view
   const [year, month] = start.split('-').map(Number)
   const first = monthRange(after({ year, month }, -MONTHS_AHEAD_OF)).from
@@ -765,10 +775,12 @@ function aheadOf(
   )
   const byDay = [...paper, ...others].sort((a, b) => a.from.localeCompare(b.from))
   const hard = grouped(byDay, lang).join(', ')
+  const { steps, sign } = signing(people, from, start, matter, turn, lang)
   return {
     span: { from, through, plus: grouped(plus, lang), minus: grouped(minus, lang) },
+    sign,
     steps: [
-      ...signing(people, from, start, matter, turn, lang),
+      ...steps,
       hard
         ? `${L(lang, 'hard in the four months of preparing before it', '준비하는 앞 넉 달에 힘든 때')}: ${hard}`
         : '',
@@ -894,6 +906,8 @@ export function pickLongSeasons(
       const key = seasonKey(s)
       if (hard ? !inTime(s) : !fresh(s) || prepared?.has(key)) return false
       if (taken.has(key) || resultOf(s) >= below) return false
+      // 반반인 철은 조심할 때가 아니다 — 철마다의 줄(standing)과 같은 셈이어야 한 철이 두 이름을 갖지 않는다.
+      if (!hard && resultOf(s) >= 0) return false
       // '지금 이직해도 돼요?' 에 좋은 때라고 답할 석 달을 '언제 이직할까요?' 에서 조심할 때라고 부르지 않는다.
       return !!hard || !goodPart(people, s, topic)
     }) ?? null
@@ -954,6 +968,16 @@ export function longTimes(
   const ahead = chosen.map(([, , isCare], i) =>
     isCare || light ? null : aheadOf(people, begins[i], matter, turnOf(i), lang)
   )
+  const signed = ahead.flatMap((x) => x?.sign ?? [])
+  // 서명하라고 한 철을 조심할 때로 꺼내지 않는다 — 다른 철을 고른다.
+  const signing = preparing(today, signed)
+  if (care && !opts.hard && signing.includes(seasonKey(care)))
+    return longTimes(
+      people,
+      matter,
+      { ...opts, prepared: new Set([...(opts.prepared ?? []), ...signing]) },
+      lang
+    )
   /** 뒤의 때에는 앞 넉 달의 힘든 것만 — 준비할 일을 그 달에 놓지 않으면 된다. */
   const aheadRow = (i: number): Usable | undefined => {
     const span = ahead[i]?.span
@@ -1002,6 +1026,7 @@ export function longTimes(
       today,
       ahead.flatMap((x) => x?.span ?? [])
     ),
+    signed,
     result: chosen.flatMap(([, s, isCare]) => (isCare ? [] : resultOf(s)))[0],
   }
 }
@@ -1131,17 +1156,33 @@ export function longSpan(
 
 // ─── 모든 철 ──────────────────────────────────────────────────────────────────────────
 
+/** 조심할 철에 서명하라고 한 주가 들었으면 그 주를 — 없으면 한 철을 두고 두 말이 된다. */
+const signingIn = (
+  s: CountedSeason,
+  signed: readonly DayRange[],
+  lang: SheetLang
+): string | undefined => {
+  const weeks = signed.filter((x) => s.from <= x.through && x.from <= s.through)
+  const days = [...new Set(weeks.map((x) => `${x.from}~${x.through}`))].join(', ')
+  return resultOf(s) < 0 && days
+    ? L(lang, `contracts and signing on ${days}`, `계약과 서명은 ${days}에`)
+    : undefined
+}
+
 /** 세 해의 철마다 이 주제에 어느 쪽인가 — 고른 때와 같은 셈이라 AI가 어느 철을 말해도 고른 때와 어긋나지 않는다. */
 export function seasonStandings(
   people: readonly TellPerson[],
   topic: TimesTopic,
+  signed: readonly DayRange[],
   lang: SheetLang
 ): string {
   const { today } = people[0].view
   const sides = new Map<string, string[]>()
   for (const s of countSeasons(people, topic)) {
     const side = standing(people, s, topic, lang)
-    sides.set(side, [...(sides.get(side) ?? []), seasonText(s, today, lang)])
+    const sign = goodPart(people, s, topic) ? undefined : signingIn(s, signed, lang)
+    const name = seasonText(s, today, lang) + (sign ? ` (${sign})` : '')
+    sides.set(side, [...(sides.get(side) ?? []), name])
   }
   return [...sides].map(([side, names]) => `${side}: ${names.join(', ')}`).join(' // ')
 }
@@ -1157,22 +1198,34 @@ export const nearSeasons = (today: string): string[] =>
  */
 export function nearRows(
   people: readonly TellPerson[],
-  topic: TimesTopic,
-  told: ReadonlySet<string>,
+  matter: Matter,
+  { told, signed = [] }: { told: ReadonlySet<string>; signed?: readonly DayRange[] },
   lang: SheetLang
 ): Array<[string, string]> {
+  const { topic } = matter
   const { today } = people[0].view
   const near = new Set(nearSeasons(today))
   return countSeasons(people, topic)
     .filter((s) => near.has(seasonKey(s)) && !told.has(seasonKey(s)))
     .map((s) => {
       const [good, hard] = [s.plus, s.minus].map((hits) => deciding(people, s, hits, lang))
+      const part = goodPart(people, s, topic)
+      const sign = part ? undefined : signingIn(s, signed, lang)
       return [
         seasonText(s, today, lang),
         lineOf([
-          standing(people, s, topic, lang),
+          standing(people, s, topic, lang) + (sign ? `, ${sign}` : ''),
           good ? `${helpfulThen(lang)}: ${good}` : '',
           hard ? `${hardThen(lang)}: ${hard}` : '',
+          part
+            ? hardInside(
+                people,
+                { from: part.from, through: part.through },
+                matter,
+                { most: HARD_INSIDE.light, plain: true },
+                lang
+              )
+            : '',
         ]),
       ]
     })
