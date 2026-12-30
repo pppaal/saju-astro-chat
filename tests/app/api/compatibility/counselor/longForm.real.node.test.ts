@@ -137,7 +137,7 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
       for (const row of ['saju months', 'Zi Wei months'])
         expect(sent.userPrompt, `${name} ${row}`).toContain(`\n${name} ${row}: `)
     expect(sent.userPrompt).toMatch(
-      /\n- How each of them treats a partner: Zi Wei Leo Spouse Palace/
+      /\n- Marriage: [^\n]*Zi Wei Leo Spouse Palace: [^\n]*June Spouse Palace: /
     )
     expect(sent.userPrompt.trimEnd().endsWith('Should we get married next year?')).toBe(true)
     expect(whole(sent)).not.toMatch(/[가-힣]|\{[AB]\}/)
@@ -149,7 +149,7 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
   it('moving in this summer: the summer first, and the Property Palace of both', async () => {
     const sent = await send('Should we move in together this summer?')
     expect(sent.userPrompt).toMatch(
-      /\[Must not be left out\][^\n]*\n- The time they ask about: June to August 2027/
+      /\[Facts for this question\][^\n]*\n- The time they ask about: June to August 2027/
     )
     expect(sent.userPrompt).toMatch(
       /\n- Home and money together: [^\n]*Zi Wei Leo Property Palace: [^\n]*June Property Palace: /
@@ -188,7 +188,7 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
 
   it('a question without a time gets the points alone, no months and days to choose from', async () => {
     const sent = await send('Why do we keep fighting?')
-    expect(sent.userPrompt).toContain('[Must not be left out]')
+    expect(sent.userPrompt).toContain('[Facts for this question]')
     expect(sent.userPrompt).not.toContain('[MONTHS AND DAYS TO CHOOSE FROM')
   }, 30_000)
 
@@ -196,7 +196,7 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
     h.noZiwei = true
     const sent = await send('Should we get married next year?')
     expect(sent.cachedUserContext).not.toContain('ZI WEI BIRTH CHART]')
-    expect(sent.userPrompt).toContain('[Must not be left out]')
+    expect(sent.userPrompt).toContain('[Facts for this question]')
     expect(sent.userPrompt).not.toMatch(/Zi Wei (?:Leo|June|months)/)
   }, 30_000)
 

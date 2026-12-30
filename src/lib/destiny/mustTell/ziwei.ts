@@ -24,7 +24,7 @@ import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { ziweiYear, ziweiYearAt, type ZiweiLayer, type ZiweiPalace } from '@/lib/ziwei'
 
 /** 주제마다의 궁 — 하나나 둘. */
-const PALACE_OF: Partial<Record<TopicKey, string | readonly string[]>> = {
+const PALACE_OF: Partial<Record<TopicKey, string>> = {
   nature: 'life',
   both: 'life',
   inner: 'fortune',
@@ -44,8 +44,6 @@ const PALACE_OF: Partial<Record<TopicKey, string | readonly string[]>> = {
   shared: 'property',
   far: 'travel',
   giving: 'parents',
-  helpers: ['friends', 'siblings'],
-  backing: ['spouse', 'fortune'],
   keeping: 'property',
   customers: 'travel',
 }
@@ -230,10 +228,8 @@ export function ziweiFacts(
         ...(topic === 'cycles' ? [decade(1)] : []),
         ...(years.length ? years.slice(0, 2) : [thisYear, thisYear + 1]).map(year),
       ]
-    return [PALACE_OF[topic] ?? []]
-      .flat()
-      .filter((id) => love || topic !== 'backing' || id !== 'spouse')
-      .map(palace)
+    const id = PALACE_OF[topic]
+    return id ? [palace(id)] : []
   }
   return { of, palace, months, yearChanges, monthChanges, decadesAhead }
 }

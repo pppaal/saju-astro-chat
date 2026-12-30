@@ -11,7 +11,7 @@ import {
   tellFacts,
   type TellPerson,
 } from '@/lib/destiny/mustTell/facts'
-import type { TellKind } from '@/lib/destiny/mustTell/kind'
+import type { Named, TellKind } from '@/lib/destiny/mustTell/kind'
 import { halves, type TopicKey } from '@/lib/destiny/mustTell/text'
 import type { TimesTopic } from '@/lib/destiny/mustTell/times'
 import { ziweiFacts } from '@/lib/destiny/mustTell/ziwei'
@@ -55,6 +55,8 @@ export function pointsOf(
     shop?: boolean
     /** 긴 메모: 앞의 답들이 말한 주제 — 이어 물었으면 이어서 꺼낼 사실(further)도 댄다. */
     told?: ReadonlySet<string>
+    /** 긴 메모: 질문이 부른 사람과 말 — 그 이야기의 줄이 붙는다. */
+    named?: readonly Named[]
   }
 ): Point[] {
   const f = tellFacts(p, lang)
@@ -119,7 +121,8 @@ export function pointsOf(
   const point = (
     topic: TopicKey,
     saju: () => Facts,
-    sky: (book: Book) => Facts = () => []
+    sky: (book: Book) => Facts = () => [],
+    seats: readonly string[] = []
   ): Point => [
     topic,
     (book) => {
@@ -131,7 +134,10 @@ export function pointsOf(
         book.take([...sky(book), ...behind(more?.sky)]),
         lang,
         book.take(
-          [...ziwei.of(topic, ask.years), ...(more?.seats ?? []).map((id) => ziwei.palace(id))],
+          [
+            ...ziwei.of(topic, ask.years),
+            ...[...seats, ...(more?.seats ?? [])].map((id) => ziwei.palace(id)),
+          ],
           ZIWEI_MOST
         )
       )
@@ -175,21 +181,8 @@ export function pointsOf(
           (book) => halves(book.take(f.partnerYears(), 5), book.take([f.jupiterInSeven()]), lang),
         ],
       ]
-  /**
-   * 긴 메모에만 있는 이야기 — 그 일을 하는 동안의 나머지 생활. 때를 묻지 않는 흔한 질문의 메모는 넷이나 다섯 줄이라, 답이 짧거나
-   * 달력으로 채워졌다.
-   */
+  /** 긴 메모에만 있는 이야기 — 물은 것에 답이 되는 것만. 집이나 쉬는 시간을 더하면 묻지 않은 이야기가 답을 채운다. */
   const long = (...points: Point[]): Point[] => (p.long ? points : [])
-  const helpers = point(
-    'helpers',
-    () => [f.group('companion')],
-    (book) => [f.house(11, book, adult ? ['Venus'] : [])]
-  )
-  const backing = point(
-    'backing',
-    () => [adult ? f.seat() : null, f.day()],
-    (book) => [f.house(4, book, ['Moon']), f.planet('Moon')]
-  )
   const keeping = point(
     'keeping',
     () => [f.helpful(), f.group('companion')],
@@ -205,6 +198,17 @@ export function pointsOf(
     () => [f.group('output')],
     () => [f.planet('Mercury'), ...f.contacts(['Mercury']).slice(0, 1)]
   )
+  const people = point(
+    'people',
+    // 관성은 여자의 짝을 뜻하는 글자다.
+    () => [f.group('companion'), adult ? f.group('officer') : null],
+    (book) =>
+      adult
+        ? [f.house(7, book, ['Venus']), f.house(11, book, ['Venus']), f.planet('Venus')]
+        : [f.house(11, book)]
+  )
+  const calls = (name: Named, ...points: Point[]): Point[] =>
+    ask.named?.includes(name) ? points : []
   const suits = point(
     'suits',
     () => [f.helpful(), ...f.dayMeetings().slice(0, 1)],
@@ -219,14 +223,17 @@ export function pointsOf(
   switch (kind) {
     // 읽지 못한 질문의 목록도 인생 전체와 같은 이야기다 — 먼 10년들과 먼 해만 없다(long.ts).
     case 'whole':
-    case 'general':
+    case 'general': {
+      const inner = point(
+        'inner',
+        () => [f.day(), ...f.dayMeetings().slice(0, 1)],
+        () => [f.planet('Moon'), ...f.contacts(['Moon']).slice(0, 1)]
+      )
+      // 친구와의 일이면 사랑이나 돈, 집은 묻지 않은 이야기다.
+      if (ask.named?.includes('people')) return [nature, inner, mind, people, cycle]
       return [
         nature,
-        point(
-          'inner',
-          () => [f.day(), ...f.dayMeetings().slice(0, 1)],
-          () => [f.planet('Moon'), ...f.contacts(['Moon']).slice(0, 1)]
-        ),
+        inner,
         point(
           'talent',
           () => [f.structure(), f.month()],
@@ -254,6 +261,7 @@ export function pointsOf(
         changes,
         cycles,
       ]
+    }
     case 'who': {
       const pull = [
         ...f.contacts(['Sun'], { hard: true, ends: ['Sun', 'Moon'] }),
@@ -281,15 +289,7 @@ export function pointsOf(
           () => [f.structure(), f.month()],
           () => [f.angle('MC'), f.inHouse(10)]
         ),
-        point(
-          'people',
-          // 관성은 여자의 짝을 뜻하는 글자다.
-          () => [f.group('companion'), adult ? f.group('officer') : null],
-          (book) =>
-            adult
-              ? [f.house(7, book, ['Venus']), f.house(11, book, ['Venus']), f.planet('Venus')]
-              : [f.house(11, book)]
-        ),
+        people,
         point(
           'pull',
           () => f.dayMeetings(),
@@ -307,7 +307,9 @@ export function pointsOf(
           () => [f.seat(), partner && f.group(partner)],
           (book) => [f.house(7, book, ['Venus']), f.planet('Venus'), f.lordOfSeven()]
         ),
-        ...long(mind, suits, backing),
+        ...long(suits),
+        ...calls('talk', mind),
+        ...calls('parents', home),
         ...partnerYears,
         cycle,
       ]
@@ -329,7 +331,9 @@ export function pointsOf(
           () => [f.day()],
           () => [f.planet('Moon'), ...f.contacts(['Moon']).slice(0, 1)]
         ),
-        ...long(mind, suits, helpers, home),
+        ...long(suits),
+        ...calls('talk', mind),
+        ...calls('parents', home),
         ...(ask.when ? partnerYears : []),
         cycle,
       ]
@@ -346,7 +350,7 @@ export function pointsOf(
           () => [f.group('output'), f.month()],
           (book) => [f.house(10, book, ['Venus']), f.planet('Venus')]
         ),
-        ...long(keeping, ...(ask.shop ? [customers] : []), helpers, backing),
+        ...long(keeping, ...(ask.shop ? [customers] : [])),
         cycles,
       ]
     case 'work':
@@ -362,7 +366,8 @@ export function pointsOf(
           () => [f.group('officer'), f.group('output')],
           (book) => [f.planet('Mercury'), f.house(6, book, ['Mercury'])]
         ),
-        ...long(...(ask.shop ? [customers] : []), helpers, backing),
+        ...calls('people', people),
+        ...long(...(ask.shop ? [customers] : [])),
         cycles,
       ]
     case 'study':
@@ -377,7 +382,6 @@ export function pointsOf(
           'studyHelp',
           (book) => halves(f.stars(book, STUDY_STARS), book.take([f.house(9, book)]), lang),
         ],
-        ...long(helpers, backing),
         cycles,
       ]
     case 'health':
@@ -389,7 +393,6 @@ export function pointsOf(
           () => [],
           (book) => [f.planet('Moon'), f.house(12, book, ['Moon'])]
         ),
-        ...long(helpers, backing),
         cycle,
       ]
     case 'moving':
@@ -405,7 +408,6 @@ export function pointsOf(
           () => [],
           (book) => [f.house(9, book)]
         ),
-        ...long(helpers, backing),
         cycles,
       ]
     case 'family':
@@ -414,15 +416,16 @@ export function pointsOf(
         point(
           'home',
           () => [f.month(), f.year()],
-          (book) => [f.house(4, book, ['Moon']), f.planet('Moon')]
+          (book) => [f.house(4, book, ['Moon']), f.planet('Moon')],
+          ask.named?.includes('siblings') ? ['siblings'] : []
         ),
+        ...calls('talk', mind),
         point(
           'giving',
           () => [f.group('resource'), f.group('companion')],
           // 5하우스는 연애와 자녀의 자리다 — 아이를 가질지 묻는 사람에게는 꺼내지 않는다.
           (book) => (adult && !ask.noTimes ? [f.house(5, book)] : [])
         ),
-        ...long(mind, helpers),
         cycle,
       ]
     case 'year': {
@@ -437,7 +440,6 @@ export function pointsOf(
             () => [f.lord(y - born), ...f.returnsIn(y)]
           )
         ),
-        ...long(helpers, backing),
       ]
     }
   }

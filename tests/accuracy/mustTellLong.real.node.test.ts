@@ -55,10 +55,11 @@ const askTwo = (question: string, opts: SoloOptions = {}, relation = 'lover') =>
 
 /** The list without the months and days that stand above it, and those. */
 const split = (note: string): { above: string; list: string } => {
-  const at = note.search(/\[(?:빠지면|Must not)/)
+  const at = note.search(/\[(?:이 질문에|Facts for)/)
   return { above: note.slice(0, at).trim(), list: note.slice(at) }
 }
 const topics = (note: string) => linesOf(split(note).list).map((x) => x.topic)
+const langOf = (question: string) => (/[가-힣]/.test(question) ? 'ko' : 'en') as 'ko' | 'en'
 
 // ─── readers ───────────────────────────────────────────────────────────────────────────
 
@@ -533,53 +534,6 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     ).not.toMatch(/작은 일|가장 나은 날/)
   }, 1_800_000)
 
-  it('the first year after the start: four quarters, no day outside them, rarely one month on both sides', async () => {
-    let [seen, all, same] = [0, 0, 0]
-    for (const c of sheetCases(20, 77)) {
-      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
-      const own = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone }
-      const note = await buildMustTell(c.person, { ...own, question: '이직 언제가 좋아?' })
-      const lines = linesOf(split(note).list)
-      const year = lines.find((x) => x.topic === '시작하고 나서 첫해')
-      if (!year) continue
-      seen++
-      // The first good time, or the least difficult one when no time is good.
-      const good = lines.find((x) => /^(?:좋은 때|그나마)/.test(x.topic))!
-      const quarters = year.text.split(' // ')
-      expect(quarters.length).toBeLessThan(5)
-      const begins = usableIn(good)[0] ?? daysOf(good, day)[0]
-      expect(quarters[0].slice(0, 5)).toBe(begins.slice(0, 4) + '년')
-      for (const [i, q] of quarters.entries()) {
-        const [name, ...sides] = q.split(' | ')
-        const [, y1, m1, y2, m2] = /^(\d+)년 (\d+)월~(\d+)년 (\d+)월$/.exec(name)!.map(Number)
-        const at = (y: number, m: number) => y * 12 + m
-        // A start after the first week of a month is a full year with one month more at its end.
-        const months = at(y2, m2) - at(y1, m1)
-        expect(months - Number(i === 3 && months === 3)).toBe(2)
-        expect(sides.length).toBeGreaterThan(0)
-        const starts = sides.map((x) => {
-          expect(x).toMatch(/^(?:도움|힘듦): .+\(.+\)$/)
-          const [, y, m] = /: (\d{4})(?:년 |-)(\d+)/.exec(x)!.map(Number)
-          expect(at(y, m)).toBeGreaterThanOrEqual(at(y1, m1))
-          expect(at(y, m)).toBeLessThanOrEqual(at(y2, m2))
-          return x.slice(x.indexOf(': ') + 2).split(' ')[0]
-        })
-        all++
-        if (new Set(starts).size < starts.length) same++
-      }
-      // Once in a conversation.
-      const next = await buildMustTell(c.person, {
-        ...own,
-        question: '그럼 언제가 제일 좋아요?',
-        earlier: ['이직 언제가 좋아?'],
-      })
-      expect(next).not.toMatch(/시작하고 나서 첫해/)
-    }
-    expect(seen).toBeGreaterThan(8)
-    // Only where the three months have nothing else to say, a little more often after a difficult time.
-    expect(same / all).toBeLessThan(0.12)
-  }, 1_800_000)
-
   it('the months before a shop or a home look at the premises, and the weeks to sign have both sides', async () => {
     const wrong: string[] = []
     const seen = { all: 0, mixed: 0, none: 0, snag: 0 }
@@ -712,10 +666,6 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     expect(weeks.plus.length).toBeGreaterThan(0)
     expect(weeks.minus.length).toBeGreaterThan(0)
     expect(good.text).toMatch(/준비하는 앞 넉 달에 힘든 때: [^/]*전택궁/)
-    // The first year is that of the time it recommends, with the autumn in which money gets stuck there.
-    const year = told.find((x) => /^시작하고 나서 첫해\(좋은 때 1, 2028년 3월/.test(x.topic))!
-    const autumn = year.text.split(' // ').find((x) => x.startsWith('2028년 9월'))!
-    expect(autumn).toMatch(/힘듦: [^|]*돈 문제로 막힘[^|]*전택궁/)
     const [start] = daysOf(good, today)
     const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
     early.setUTCMonth(early.getUTCMonth() - 4)
@@ -728,35 +678,38 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     }
   })
 
-  it('an everyday question brings the people, the home and the money around it', async () => {
-    const shop = topics(await ask('내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.'))
+  it('nothing stands beside the question: no home, rest, helpers or first year they did not ask about', async () => {
+    const beside =
+      /돕는 사람|그동안의 집|첫해|People who help|Home, loved ones and rest|first year after/
+    const asked: Array<[string, readonly string[]]> = [
+      ['내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.', []],
+      ['이직해도 될까요?', []],
+      ['시험 붙을까요?', []],
+      ['강아지 키워도 될까요?', []],
+      ['What work fits me?', []],
+      ['Should I get a dog?', []],
+      ['엄마랑 자꾸 싸워요', []],
+      ['요즘 잠을 잘 못 자요', []],
+      ['그럼 언제가 제일 좋아요?', ['이직해도 될까요?']],
+      ['돈은요?', ['이직해도 될까요?']],
+    ]
+    for (const [question, earlier] of asked)
+      expect(topics(await ask(question, { lang: langOf(question), earlier })).join()).not.toMatch(
+        beside
+      )
+    for (const question of ['우리 결혼해도 될까요?', 'Why do we keep fighting?'])
+      expect(topics(await askTwo(question, { lang: langOf(question) })).join()).not.toMatch(beside)
+    // What does bear on it is there: who comes back to a shop, what stays of the money, who suits them.
+    const shop = topics(await ask(asked[0][0]))
     expect(shop).toEqual(
-      expect.arrayContaining([
-        '손님과 다시 오는 까닭',
-        '돕는 사람과 같이 일하는 사람',
-        '그동안의 집과 가까운 사람, 쉬는 시간',
-        '돈이 남는 곳과 새는 곳',
-      ])
+      expect.arrayContaining(['손님과 다시 오는 까닭', '돈이 남는 곳과 새는 곳'])
     )
-    expect(shop.join()).toMatch(/시작하고 나서 첫해/)
     expect(topics(await ask('이직해도 될까요?'))).not.toContain('손님과 다시 오는 까닭')
-    const work = topics(await ask('What work fits me?', { lang: 'en' }))
-    expect(work).toEqual(
-      expect.arrayContaining([
-        'People who help them and work with them',
-        'Home, loved ones and rest meanwhile',
-      ])
-    )
-    const love = topics(await ask('좋아하는 사람이 저를 좋아할까요?'))
-    expect(love).toContain('어떤 사람이 잘 맞나')
-    // Two people: the money and the ones who help, and nothing more for a pair that is not a couple.
-    const both = topics(await askTwo('우리 결혼해도 될까요?'))
-    expect(both).toEqual(expect.arrayContaining(['돈', '돕는 사람과 같이 일하는 사람']))
+    const love = '좋아하는 사람이 저를 좋아할까요?'
+    expect(topics(await ask(love))).toContain('어떤 사람이 잘 맞나')
     // Under eighteen the partner is not in it.
     const teen = await ask('시험 붙을까?', {}, born('2011-03-02', '09:10', 'female'))
     expect(teen).not.toMatch(/배우자|부부궁|연인/)
-    // And none of it in the short form.
-    expect(await ask('이직해도 될까요?', { long: false })).not.toMatch(/돕는 사람|첫해|그동안의 집/)
   })
 
   it('no meaning is left out where a sign is named, and no sign stands for its own meaning', async () => {
@@ -796,6 +749,135 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     const lines = linesOf(split(note).list)
     expect(lines[0].topic).toBe('The time they ask about')
     expect(split(note).list).toMatch(/\{A\} Property Palace: .+\{B\} Property Palace: /)
+  })
+
+  it('two people drifting apart get the coming weeks and a day to talk, not a home and money', async () => {
+    const lists = await Promise.all(
+      ['연락이 뜸해졌어요. 왜 그럴까요?', '연락이 뜸해졌어요 왜 그럴까요?'].map(async (question) =>
+        topics(await buildCoupleMustTell({ ...pair, relation: 'lover' }, { ...LONG, question }))
+      )
+    )
+    expect(lists[0]).toEqual(lists[1])
+    expect(lists[0]).toEqual(expect.arrayContaining(['말과 다툼', '지금 지나는 10년']))
+    expect(lists[0].join()).toMatch(/작은 일,지금부터 두세 달/)
+    expect(lists[0]).not.toContain('함께 사는 집과 돈')
+    expect(
+      topics(
+        await buildCoupleMustTell(
+          { ...pair, relation: 'lover' },
+          { ...LONG, question: '우리 잘 맞아요?' }
+        )
+      )
+    ).toContain('함께 사는 집과 돈')
+  })
+
+  it('living, working and family of two people is told with what is between them', async () => {
+    const between = ['두 사람의 타고난 모습', '말과 다툼', '오래 함께하는 점']
+    const asked: Array<[string, readonly string[]]> = [
+      ['같이 사업해도 될까요?', ['일과 재능', '돈', '서로 채워 주는 점']],
+      ['시댁 문제로 힘들어요', ['가족과 집']],
+      ['저희 아이를 가져도 될까요?', ['가족과 집']],
+      ['이사 문제로 의견이 안 맞아요', ['집과 사는 곳']],
+    ]
+    for (const [question, own] of asked)
+      expect(topics(await askTwo(question)), question).toEqual(
+        expect.arrayContaining([...own, ...between])
+      )
+    // Two friends as well, and nothing of love comes with it.
+    const friends = topics(await askTwo(asked[0][0], {}, 'friend'))
+    expect(friends).toEqual(expect.arrayContaining([...asked[0][1], ...between]))
+    expect(friends.join()).not.toMatch(/끌리는|부부궁|짝을 대하는|함께 사는 집/)
+    // The money of each of them is no question about the two.
+    expect(topics(await askTwo('제 돈은 어떻게 모을까요?'))).not.toContain('말과 다툼')
+  })
+
+  it('wordings of one question to two people get one list', async () => {
+    const same: ReadonlyArray<readonly string[]> = [
+      ['Should we move in together?', 'Should I move in with him?', 'should we live together'],
+      ['Can we work together?', 'Would we be good business partners?'],
+      ['돈 때문에 자꾸 싸워요', '돈 때문에 자꾸 싸워요. 어떻게 하죠?'],
+      ['Should we get married in 2027?', 'We want to get married in 2027. Good idea?'],
+      ['같이 살아도 될까요?', '대화가 줄었어요. 같이 살아도 될까요?'],
+      ['왜 자꾸 싸울까요?', '자꾸 싸워요. 왜 그럴까요?'],
+    ]
+    for (const [first, ...others] of same) {
+      const lang = langOf(first)
+      const list = split(await askTwo(first, { lang })).list
+      for (const question of others)
+        expect(split(await askTwo(question, { lang })).list, question).toBe(list)
+    }
+    // A quarrel about money has the money line, a wedding in a year they name the lines of a wedding.
+    expect(topics(await askTwo(same[2][0]))).toEqual(
+      expect.arrayContaining(['다툼이 생기는 자리', '돈'])
+    )
+    expect(topics(await askTwo(same[3][0], { lang: 'en' }))).toContain('Marriage')
+  })
+
+  it('a partner who changed takes no season from a question about marriage or the years ahead', async () => {
+    const times = async (question: string) =>
+      linesOf(split(await askTwo(question, { lang: langOf(question) })).list).filter(isTime)
+    const small = /작은 일|small thing/
+    for (const [question, plain] of [
+      ['대화가 줄었어요. 결혼해도 될까요?', '결혼해도 될까요?'],
+      ['He has gotten distant. Should we get married?', 'Should we get married?'],
+      ['I am getting cold feet. Should we get married?', 'Should we get married?'],
+    ])
+      expect(await times(question), question).toEqual(await times(plain))
+    for (const question of [
+      '마음이 식었어요. 저희 미래가 있을까요?',
+      'We have gotten distant. Will it get better?',
+    ]) {
+      const all = topics(await askTwo(question, { lang: langOf(question) })).join()
+      expect(all, question).toMatch(/그 뒤의 해들|The years after that/)
+      expect(all, question).not.toMatch(small)
+    }
+    // Back together after a silence is a season, and why he went quiet is a day in these weeks.
+    const back = topics(await ask('전남친이랑 연락이 끊겼어요. 다시 만날 수 있을까요?')).join()
+    expect(back).toMatch(/좋은 때/)
+    expect(back).not.toMatch(small)
+    for (const question of [
+      '남자친구가 왜 변했을까요?',
+      '남자친구가 차가워요',
+      '남자친구가 답장을 안 해요',
+    ])
+      expect(topics(await ask(question)).join(), question).toMatch(/작은 일.*지금부터 두세 달/)
+  })
+
+  it('a month told as background is not the month they ask about', async () => {
+    for (const [question, plain] of [
+      ['My lease ends next month. When should I move?', 'When should I move?'],
+      ['다음 달에 계약이 끝나는데 언제 이사할까요?', '언제 이사할까요?'],
+    ]) {
+      const lang = langOf(question)
+      expect(split(await ask(question, { lang })).list, question).toBe(
+        split(await ask(plain, { lang })).list
+      )
+    }
+    // What they ask about it, or a season they plan for, stays.
+    for (const question of [
+      '다음 달에 이사하려고 해요. 언제가 좋을까요?',
+      '다음 달에 이사하려고 해요. 언제 이사할까요?',
+      '내년 여름에 이사하려고 해요. 언제 이사할까요?',
+    ])
+      expect(topics(await ask(question))[0], question).toMatch(/^물은 (?:달|때)/)
+  })
+
+  it('the people a question names have their line', async () => {
+    const asked: Array<[string, readonly string[]]> = [
+      ['회사 동료들과 사이가 안 좋아요', ['일과 재능', '사람들 사이에서의 나']],
+      ['상사가 저를 싫어하는 것 같아요', ['일과 재능', '사람들 사이에서의 나']],
+      ['친구랑 동업해도 될까요?', ['일과 재능', '사람들 사이에서의 나']],
+      ['엄마랑 대화가 안 통해요', ['가족과 집', '생각하고 말하는 방식']],
+      ['남자친구한테 제 마음을 어떻게 말할까요?', ['연애할 때의 나', '생각하고 말하는 방식']],
+      ['부모님이 남자친구를 반대해요. 어떻게 하죠?', ['연애할 때의 나', '가족과 집']],
+      ['친구랑 싸웠어요. 먼저 연락할까요?', ['사람들 사이에서의 나', '생각하고 말하는 방식']],
+    ]
+    for (const [question, own] of asked)
+      expect(topics(await ask(question)), question).toEqual(expect.arrayContaining([...own]))
+    expect(await ask('언니랑 자꾸 싸워요')).toMatch(/형제궁/)
+    // Without them the lines stay out.
+    expect(topics(await ask('이직해도 될까요?'))).not.toContain('사람들 사이에서의 나')
+    expect(topics(await ask('언제 연애할까요?'))).not.toContain('가족과 집')
   })
 
   it('does the same for two people', async () => {
@@ -939,7 +1021,8 @@ describeRealEphemeris('the must-tell list of the long form', () => {
       '물은 달과 그다음 석 달, 2027년 3월~2027년 6월'
     )
     expect(topics(then)[1]).toBe('일과 재능')
-    expect(topics(then).length).toBeGreaterThan(3)
+    // The month, the work and what they are good at in it: nothing else bears on it.
+    expect(topics(then).length).toBeGreaterThan(2)
     expect(topics(then).join()).not.toMatch(/(?:^|,)(?:좋은 때|조심할 때)/)
     const facts = (note: string) =>
       linesOf(split(note).list)

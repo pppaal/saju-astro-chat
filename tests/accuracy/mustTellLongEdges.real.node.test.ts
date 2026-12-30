@@ -47,7 +47,7 @@ const ask = (question: string, opts: SoloOptions = {}, person = owner) =>
 const askTwo = (question: string, opts: SoloOptions = {}, relation = 'lover', input = pair) =>
   buildCoupleMustTell({ ...input, relation }, { ...LONG, question, ...opts })
 const lines = (note: string) =>
-  note ? linesOf(note.slice(Math.max(0, note.search(/\[(?:빠지면|Must not)/)))) : []
+  note ? linesOf(note.slice(Math.max(0, note.search(/\[(?:이 질문에|Facts for)/)))) : []
 const topics = (note: string) => lines(note).map((x) => x.topic)
 const langOf = (question: string) => (/[가-힣]/.test(question) ? 'ko' : 'en')
 const NAMED =
@@ -63,7 +63,9 @@ describeRealEphemeris('the edges of a long answer', () => {
     for (let year = 2027; year <= 2085; year += year < 2047 || year > 2053 ? 6 : 1) {
       for (const question of [`${year}년에는 어때요?`, `Should I retire in ${year}?`]) {
         const note = await ask(question, { lang: langOf(question) })
-        if (lines(note).length < 4) empty.push(question)
+        // A year the days are not counted for stands there by its name, with nothing beside the question.
+        const named = year < 2030 || topics(note).some((topic) => topic.includes(`${year}`))
+        if (!named || lines(note).length < 2) empty.push(question)
         // Nor the lists after it.
         const next = await ask('돈은요?', { earlier: [question] })
         if (lines(next).length < 4) empty.push(`${question} → 돈은요?`)

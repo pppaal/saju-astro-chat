@@ -1,8 +1,8 @@
 /**
  * 긴 답의 메모(COUNSELOR_FORM=long) — 짧은 메모(index.ts 의 writeList)와 같은 주제와 사실에 자미두수가 붙고, 고른 때마다
  * 그 안의 달과 날이 다 있다(longTimes.ts). 이어 물어도 이번 질문의 주제가 늘 먼저다. 앞 질문들의 메모에 있던 사실과 때만
- * 빠지고, 이미 한 번 말한 주제면 그 자리에 다음 사실들이 온다(points.ts further). 그래도 짧으면 이웃한 주제의 새 사실로
- * 채운다. 언제부터 나아지는지를 물으면 세 해 뒤의 해와 10년도 있다(longYears.ts).
+ * 빠지고, 이미 한 번 말한 주제면 그 자리에 다음 사실들이 온다(points.ts further). 이웃한 주제로 채우지 않는다: 물은
+ * 것에만 답한다(주인 결정, 2026-12-27). 언제부터 나아지는지를 물으면 세 해 뒤의 해와 10년도 있다(longYears.ts).
  *
  * 앞 질문들의 메모는 저장하지 않고, 물은 차례대로 다시 만들어 본다. 순수: '지금'은 부르는 쪽에서만 온다.
  */
@@ -12,14 +12,12 @@ import type { TellAsk } from '@/lib/destiny/mustTell/kind'
 import { countLiveDays } from '@/lib/destiny/mustTell/liveDays'
 import {
   detailsText,
-  firstYear,
   longMonth,
   longSpan,
   longTimes,
   nextMonths,
   type AskedTime,
   type LongTimes,
-  type StartTime,
 } from '@/lib/destiny/mustTell/longTimes'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import { laterCycles, laterYears, yearsBeyond } from '@/lib/destiny/mustTell/longYears'
@@ -34,8 +32,6 @@ import type { SheetLang } from '@/lib/destiny/sheetWords'
 /** 질문 하나가 긴 메모에 대는 것. */
 export interface LongPlan {
   points: readonly Point[]
-  /** 이어 물었는데 이 질문의 주제에 남은 사실이 적을 때 꺼내는 이웃한 이야기. */
-  next: readonly Point[]
   topic: TimesTopic | null
 }
 export interface LongAsk {
@@ -46,39 +42,9 @@ export interface LongAsk {
   spans?: readonly AskedTime[]
 }
 
-/** 이어서 볼 종류들 — 이직을 이어 물으면 버는 돈, 연애를 이어 물으면 어떤 사람인지. */
-export const NEXT_KINDS: Readonly<Record<SoloKind, readonly SoloKind[]>> = {
-  whole: ['who', 'work', 'money', 'love'],
-  general: ['who', 'work', 'money', 'love'],
-  who: ['work', 'love', 'money'],
-  wedding: ['love', 'who', 'family'],
-  love: ['who', 'work', 'family'],
-  money: ['work', 'who'],
-  work: ['money', 'who'],
-  study: ['work', 'who'],
-  health: ['who', 'work', 'family'],
-  moving: ['work', 'family'],
-  year: ['whole', 'who'],
-  family: ['who', 'love', 'health'],
-}
-
-/** 돈과 일을 이어 묻는데 성격과 사람 사이의 이야기를 꺼내지 않는다 — 그 질문의 답이 아니다. */
-const PRACTICAL: ReadonlySet<string> = new Set(['money', 'work', 'study', 'moving'])
-const CHARACTER: ReadonlySet<string> = new Set([
-  'nature',
-  'inner',
-  'people',
-  'pull',
-  'habits',
-  'stars',
-])
-export const bearsOn = (kind: string, [topic]: Point): boolean =>
-  !PRACTICAL.has(kind) || !CHARACTER.has(topic)
-
-/** 이어지는 답의 줄이 적어도 이만큼. */
-const LINES_FOR_FOLLOW_UP = 4
 /** 새 사실이 하나도 남지 않아도 이만큼은 있다. */
 const LEAST_LINES = 3
+const WHO_THEY_ARE: ReadonlySet<string> = new Set(['nature', 'natures'])
 /** 때를 짚어 물었으면 다른 때는 그 뒤 한 해 안에서만 고른다. */
 const DAYS_AROUND = 365
 /** 언제인지 묻지 않았으면 앞으로 한 해 반 안에서 하나만, 한 줄로 — 남는 자리는 생활의 다른 이야기에 쓴다. */
@@ -138,13 +104,6 @@ function write(
     const most = wholeLife(ask) ? LATER_CYCLES.whole : LATER_CYCLES.easier
     add([laterCycles(people, { most, after: here.has('cycles') }, lang)], new Set())
   }
-  if (said.asks) {
-    add(plan.next, told, LINES_FOR_FOLLOW_UP)
-    // 여러 번 이어 물으면 말하지 않은 주제가 바닥난다 — 말한 주제라도 아직 하지 않은 사실이 있으면 그것을 꺼낸다.
-    add(plan.next, new Set(), LINES_FOR_FOLLOW_UP)
-    // 그것도 없으면 이번 질문의 주제를 다시 적는다 — 목록이 비면 그 답은 표에서 아무것이나 고른다.
-    if (lines.length < LEAST_LINES) add(plan.points, new Set(), LEAST_LINES, new Book())
-  }
   here.forEach((topic) => said.topics.add(topic))
   book.used.forEach((key) => said.facts.add(key))
 
@@ -198,9 +157,10 @@ function write(
   const key = `${plan.topic} ${ask.years.join()}`
   const again = said.times.has(key) && !ask.when
   /** 물은 때 가운데 나은 것 — 고른 때가 이보다도 나은지 적는다. */
-  const best = asked
-    .flatMap((x) => x.start ?? [])
-    .reduce<StartTime | undefined>((a, b) => (a && a.result >= b.result ? a : b), undefined)
+  const best = asked.reduce<number | undefined>(
+    (most, { result }) => (result === undefined || (most ?? -Infinity) >= result ? most : result),
+    undefined
+  )
   // 지금 벌어진 일이면 다음 두세 달이 답이다 — 먼 때를 더 꺼내지 않는다.
   const pick = (skip: ReadonlySet<string>, most: number): LongTimes | null =>
     matter && !again && !ask.now
@@ -217,45 +177,35 @@ function write(
             hard: ask.hard,
             most,
             light: unasked,
-            ...(asked.length ? { asked: { result: best?.result } } : {}),
+            ...(asked.length ? { asked: { result: best } } : {}),
           },
           lang
         )
       : null
   const fresh = pick(said.seasons, unasked ? 1 : 2)
   // 좋은 때를 이미 다 말했는데 또 때를 물으면 가장 좋은 때를 다시 적는다 — 없으면 답이 표에서 아무 달이나 고른다.
-  const times = fresh && ask.when && !fresh.start ? pick(new Set(), 1) : fresh
+  const times = fresh && ask.when && fresh.result === undefined ? pick(new Set(), 1) : fresh
   said.times.add(key)
   times?.seasons.forEach((s) => said.seasons.add(s))
   for (const x of [...asked, ...(times ? [times] : [])])
     x.before?.forEach((s) => said.prepared.add(s))
-  // 시작하고 나서 한 해 — 권하는 때부터: 물은 때, 고른 때가 그보다 나으면 고른 때. 하지 말라고 한 때의 첫해를 적으면 답이
-  // 그 해의 조심할 점만 말하고, 권한 때의 첫해는 아무도 말하지 않는다. 이 대화에서 한 번만.
-  // 두 사람의 인생 전체를 물었으면 시작하는 일이 없다.
-  const chosenStart = times?.start
-  const better = best && chosenStart && chosenStart.result > best.result
-  const start = better
-    ? chosenStart
-    : { from: best?.from ?? (near ? firstAsked : chosenStart?.from) ?? '' }
-  const starts = !!start.from && !ask.now && !unasked && !ask.whole
-  const steps =
-    starts && matter && !said.times.has('first year')
-      ? [{ lines: firstYear(people, start, matter, lang) }]
-      : []
-  if (steps[0]?.lines.length) said.times.add('first year')
   const small = ask.small ? [{ lines: smallStep(people, lang) }] : []
   said.asks += 1
   // 이 대화에서 고른 때가 든 해는 '나은 해', '힘든 해'로 다시 부르지 않는다.
   const chosen = new Set([...said.seasons].map((s) => Number(s.split('-')[0])))
   const years = far ? [laterYears(people, { topic: far, place }, chosen, lang)] : []
-  const all = [
-    small,
-    asked,
-    [{ lines: named }, { lines }],
-    times ? [times] : [],
-    steps,
-    years,
-  ].flatMap((xs) => xs.flatMap((x) => x.lines))
+  // 새로 말할 것이 거의 없으면 이번 질문의 주제를 다시 적는다 — 이웃한 주제로 채우면 묻지 않은 이야기가 되고, 목록이 비면
+  // 답은 표에서 아무것이나 고른다. 물은 때나 고른 때가 있으면 그것이 새 이야기다. 어떤 사람인지는 맨 뒤.
+  const others = [...small, ...asked, { lines: named }, ...(times ? [times] : []), ...years]
+  const spare = LEAST_LINES - others.reduce((n, x) => n + x.lines.length, 0)
+  if (said.asks > 1 && lines.length < spare) {
+    const matters = plan.points.filter(([topic]) => !WHO_THEY_ARE.has(topic))
+    const natures = plan.points.filter(([topic]) => WHO_THEY_ARE.has(topic))
+    add([...matters, ...natures], new Set(), spare, new Book())
+  }
+  const all = [small, asked, [{ lines: named }, { lines }], times ? [times] : [], years].flatMap(
+    (xs) => xs.flatMap((x) => x.lines)
+  )
   const details = [asked, times ? [times] : [], years].flatMap((xs) => xs.flatMap((x) => x.details))
   return [detailsText(details, lang), listText(all, lang, LONG_HEAD)].filter(Boolean).join('\n\n')
 }

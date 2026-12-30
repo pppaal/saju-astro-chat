@@ -65,7 +65,7 @@ const isBirthYear = (text: string, at: number, length: number): boolean =>
   BORN_BEFORE.test(text.slice(Math.max(0, at - 40), at)) || BORN_AFTER.test(text.slice(at + length))
 
 /** 받침이 ㅆ인 글자('났·했·졌') — '있다'와 '겠'은 지난 일이 아니다. */
-const KO_PAST_SYLLABLE = Array.from({ length: 19 * 21 }, (_, i) =>
+export const KO_PAST_SYLLABLE = Array.from({ length: 19 * 21 }, (_, i) =>
   String.fromCharCode(0xac00 + i * 28 + 20)
 )
   .filter((c) => c !== '있' && c !== '겠')
@@ -713,11 +713,11 @@ const EN_CUE =
   /(?:^|[^a-z])(?:in|by|until|till|during|early|late|mid|since|of|next|last|before|after|past|(?:up)?coming)[\s-]+$/i
 /** 이 말 뒤의 달 이름은 사람이나 동사가 아닐 때만 달이다('this May', 'how is june'). */
 const EN_WEAK_CUE =
-  /(?:^|[^a-z])(?:this|is|was|will|how['’]?s|what['’]?s|about|around|for|from|to|through|on|or|and|vs\.?|versus|between|whole|entire)[\s-]+$|[,/&–-]\s*$/i
+  /(?:^|[^a-z])(?:this|is|was|will|how['’]?s|what['’]?s|about|around|for|from|to|through|on|or|and|vs\.?|versus|between|whole|entire|my|our)[\s-]+$|[,/&–-]\s*$/i
 /** 소문자 'may'·'march' 는 동사이기도 하다 — 동사가 올 수 없는 자리('is may …', 'about march')의 것만 달이다. */
 const EN_VERB_MONTH = /^(?:may|mar(?:ch)?)$/
 const EN_NOT_A_VERB =
-  /(?:^|[^a-z])(?:is|was|how['’]?s|what['’]?s|about|around|for|from|between|whole|entire)[\s-]+$/i
+  /(?:^|[^a-z])(?:is|was|(?:how|what)\s+will|how['’]?s|what['’]?s|about|around|for|from|between|whole|entire|my|our)[\s-]+$/i
 /** 달 이름 바로 뒤의 해 — 'March 2027', 'March of 2027', 'March 15th, 2027'. */
 const EN_YEAR_AFTER = new RegExp(
   `^,?\\s*(?:of\\s+)?(?:(?:the\\s+)?${DAY_NO}\\s*,?\\s+(?:of\\s+)?)?(${YEAR4})(?![\\d,.]\\d|\\d)`,
@@ -1316,6 +1316,42 @@ export function yearsAskedFor(text: string, opts: YearOptions & { last?: number 
   const now = askedRelativeYears(askingPart(said)).some((y) => y.offset === 0)
   const named = mentionedYears(said, birthYear, currentYear, last, ages)
   return [...new Set([...named, ...(now ? [currentYear] : [])])].sort((a, b) => a - b)
+}
+/** 나이 뒤에 이 말이 오면 그 나이가 되는 때다 — '37살에', '서른일곱 되면', '40세 전에'. */
+const AGE_AS_TIME =
+  /^\s*(?:때|에(?!요)|엔|쯤|즈음|경|무렵|까지|전|이전|안|부터|이후|후|넘|이?\s*되)/
+/** 나이 뒤에 이 말이 오면 지금 나이를 알리는 말이다 — '24살인데', '36살 직장인'. */
+const AGE_AS_FACT =
+  /^\s*(?:인데|이고|이에요|예요|입니다|이야|이거든|여자|남자|직장인|학생|주부|백수|미혼|싱글)/
+/**
+ * 지금 몇 살인지 알리는 말을 지운 글 — '36살인데 언제 결혼해요?', "I'm 36 years old, when …". 나이를 말하고 묻는 사람에게
+ * 올해 안에서만 때를 고르게 된다. 만 나이와 세는 나이 가운데 지금의 것이면 지운다. births = 이 상담의 사람들이 태어난 해.
+ */
+export function withoutAgeNow(
+  text: string,
+  births: readonly number[],
+  currentYear: number
+): string {
+  const isNow = (age: number) => births.some((b) => Math.abs(currentYear - b - age) <= 1)
+  const told = (whole: string, age: number, after: string) =>
+    AGE_AS_FACT.test(after) || (isNow(age) && !AGE_AS_TIME.test(after)) ? ' ' : whole
+  return text
+    .replace(
+      /(?:(?:올해|지금|현재|이제)\s*)?(?:만\s*)?(?<!\d)(\d{2})(?:\s*(?:살|세)(?![기대])|(?=\s*(?:인데|이고|이에요|입니다)))/g,
+      (m: string, age: string, at: number) => told(m, Number(age), text.slice(at + m.length))
+    )
+    .replace(KO_AGE_WORD, (m: string, tens: string, ones: string | undefined, at: number) => {
+      const unit = /^\s*살/.exec(text.slice(at + m.length))?.[0] ?? ''
+      const age = koNumber(tens) + (ones ? koNumber(ones) : 0)
+      return unit ? told(m, age, text.slice(at + m.length + unit.length)) : m
+    })
+    .replace(
+      new RegExp(
+        `(?<!\\b(?:when|until|till|before|after|once|by|at|turn|turning|hit|reach)\\s(?:i['’]?m\\s|i\\sam\\s|we['’]?re\\s)?)\\b(${EN_NUMBER})\\s*(?:years?\\s+old|yrs?\\s+old|y\\/?o)\\b`,
+        'gi'
+      ),
+      (m: string, age: string) => told(m, enNumber(age), '')
+    )
 }
 /** 올해가 이만큼도 남지 않았으면 다가올 열두 달로 본다. */
 const YEAR_MIN_DAYS_LEFT = 90

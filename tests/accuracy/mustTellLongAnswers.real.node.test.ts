@@ -1,10 +1,9 @@
 /**
  * What a long answer must be able to rely on, read back from the text of the must-tell list: the weeks named
  * for a signature are free of what goes wrong with papers and promises, or the list says that no weeks are;
- * the first year begins on the first day of that time that can be used; a home beside a wedding has its weeks
- * to move in; a month that is hard for both people is told once, with both names; an element that comes for
- * the third year is called so; two people who ask about their whole life get later years as well; and no
- * question comes out with an empty list.
+ * a home beside a wedding has its weeks to move in; a month that is hard for both people is told once, with
+ * both names; an element that comes for the third year is called so; two people who ask about their whole
+ * life get later years as well; and no question comes out with an empty list.
  *
  * @vitest-environment node
  */
@@ -51,7 +50,7 @@ const ask = (question: string, opts: SoloOptions = {}, person = owner) =>
   buildMustTell(person, { ...LONG, question, ...opts })
 const askTwo = (question: string, opts: SoloOptions = {}, relation = 'lover') =>
   buildCoupleMustTell({ ...pair, relation }, { ...LONG, question, ...opts })
-const listOf = (note: string) => note.slice(Math.max(0, note.search(/\[(?:빠지면|Must not)/)))
+const listOf = (note: string) => note.slice(Math.max(0, note.search(/\[(?:이 질문에|Facts for)/)))
 const lines = (note: string) => (note ? linesOf(listOf(note)) : [])
 const topics = (note: string) => lines(note).map((x) => x.topic)
 const textOf = (t: RawTables) => `${t.birth}\n\n${t.today}`
@@ -281,94 +280,6 @@ describeRealEphemeris('what a long answer relies on', () => {
     expect(far.filter((n) => n <= 62).length / far.length).toBeGreaterThan(0.5)
   }, 1_800_000)
 
-  it('the first year is the year of the time it recommends', async () => {
-    const seen = { better: 0, asked: 0 }
-    for (const c of sheetCases(30, 613)) {
-      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
-      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone } as const
-      for (const question of ['내년 여름에 가게를 열어도 될까요?', '내년 3월에 이사해도 될까요?']) {
-        const all = lines(await buildMustTell(c.person, { ...at, question }))
-        const year = all.find((x) => /첫해/.test(x.topic))
-        if (!year) continue
-        const month = (line: (typeof all)[number]) => {
-          const [y, m] = begins(line, day).split('-').map(Number)
-          return `${y}년 ${m}월`
-        }
-        const better = all.find((x) => /물은 때보다 나음/.test(x.text))
-        // Three months with nothing to say are left out, so the first row can be a later one.
-        const [, y, m] = /^(\d+)년 (\d+)월/.exec(year.text)!.map(Number)
-        const late = (from: string) => {
-          const [y0, m0] = from.split(/년 |월/).map(Number)
-          return y * 12 + m - y0 * 12 - m0
-        }
-        if (better) {
-          seen.better++
-          // And it says so: the year named is not the one they asked about.
-          expect([0, 3, 6, 9]).toContain(late(month(better)))
-          expect(year.topic).toMatch(
-            new RegExp(
-              `^시작하고 나서 첫해\\((?:좋은|그나마 나은) 때(?: 1)?, ${month(better)}에 시작`
-            )
-          )
-        } else {
-          seen.asked++
-          const march = `${c.now.getUTCFullYear() + 1}-03-01`
-          const [y1, m1] = (USABLE.exec(all[0].text)?.[1] ?? march).split('-').map(Number)
-          const from = /여름/.test(question) ? month(all[0]) : `${y1}년 ${m1}월`
-          expect([0, 3, 6, 9]).toContain(late(from))
-          expect(year.topic).toBe('시작하고 나서 첫해')
-        }
-      }
-    }
-    expect(seen.better).toBeGreaterThan(5)
-    expect(seen.asked).toBeGreaterThan(5)
-  }, 1_800_000)
-
-  it('the first year begins on the first usable day and lasts twelve months', async () => {
-    const wedding = '저희 내년에 결혼해도 될까요? 집은 언제 구하는 게 좋아요?'
-    const all = lines(await askTwo(wedding))
-    const good = all.find((x) => /^좋은 때 1/.test(x.topic))!
-    const start = begins(good, today)
-    // The weeks to marry in begin two months after the season does.
-    expect(between(seasonDays(good, today)[0], start)).toBeGreaterThan(50)
-    const year = all.find((x) => /첫해/.test(x.topic))!
-    expect(year.text.startsWith(`${start.slice(0, 4)}년 ${Number(start.slice(5, 7))}월~`)).toBe(
-      true
-    )
-
-    const wrong: string[] = []
-    let seen = 0
-    function check(note: string, day: string, name: string) {
-      const list = lines(note)
-      const time = list.find((x) => /^(?:좋은 때|그나마 나은 때)/.test(x.topic))
-      const first = list.find((x) => /첫해/.test(x.topic))
-      if (!time || !first || !USABLE.test(time.text)) return
-      const from = begins(time, day)
-      const days = [...first.text.matchAll(/\d{4}-\d\d-\d\d/g)].map((m) => m[0])
-      seen++
-      if (days.some((d) => d < from)) wrong.push(`${name}: ${from} but ${days.sort()[0]}`)
-      // The last three months end when a year is over, not a month before.
-      const rows = first.text.split(' // ').map((x) => /^\d+년 \d+월~(\d+)년 (\d+)월/.exec(x)!)
-      const [y, m] = rows.at(-1)!.slice(1).map(Number)
-      const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
-      if (rows.length === 4 && between(from, end) < 357) wrong.push(`${name}: ${from} to ${end}`)
-    }
-    for (const c of coupleCases(24, 48)) {
-      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone } as const
-      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
-      const input = { ...coupleInput(c), relation: 'lover' }
-      check(await buildCoupleMustTell(input, { ...at, question: wedding }), day, describeCouple(c))
-    }
-    for (const c of sheetCases(24, 614)) {
-      const at = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone } as const
-      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
-      const note = await buildMustTell(c.person, { ...at, question: '언제 가게를 열면 좋을까요?' })
-      check(note, day, describeCase(c))
-    }
-    expect(wrong).toEqual([])
-    expect(seen).toBeGreaterThan(15)
-  }, 1_800_000)
-
   it('a home beside a wedding: weeks to move in after signing, clean or called hard, with both sides', async () => {
     const wrong: string[] = []
     const seen = { clean: 0, none: 0, short: 0 }
@@ -490,6 +401,7 @@ describeRealEphemeris('what a long answer relies on', () => {
   })
 
   it('no question comes out with an empty list, not even one the code cannot read', async () => {
+    // Few lines, because nothing stands beside the question (mustTellLong.real) — but never none.
     const thin: string[] = []
     const count = (name: string, note: string, least: number) => {
       const n = topics(note).length
@@ -508,7 +420,7 @@ describeRealEphemeris('what a long answer relies on', () => {
       'What will my forties be like?',
       'What about March?',
     ])
-      count(question, await ask(question, { lang: /[가-힣]/.test(question) ? 'ko' : 'en' }), 5)
+      count(question, await ask(question, { lang: /[가-힣]/.test(question) ? 'ko' : 'en' }), 4)
     for (const question of [
       '저희 앞으로 어떻게 될까요?',
       '저희 언제 이사하면 좋을까요?',
@@ -524,9 +436,9 @@ describeRealEphemeris('what a long answer relies on', () => {
       'When should we get married?',
       'What should I do?',
     ])
-      count(question, await askTwo(question, { lang: /[가-힣]/.test(question) ? 'ko' : 'en' }), 10)
+      count(question, await askTwo(question, { lang: /[가-힣]/.test(question) ? 'ko' : 'en' }), 3)
     // Friends have no home and no wedding, and still the talk between the two of them.
-    count('friends', await askTwo('저희 같이 가게를 열어도 될까요?', {}, 'friend'), 8)
+    count('friends', await askTwo('저희 같이 가게를 열어도 될까요?', {}, 'friend'), 4)
     // However often they ask on, something is left to say.
     const talk = (questions: string[], send: typeof ask | typeof askTwo) =>
       questions.reduce(async (before, question, i) => {
