@@ -128,7 +128,15 @@ export interface FaceSpec {
   /** colour of the eyelids, default: the skin */
   lid?: string
   pupil?: PupilKind
-  brow?: { dx?: number; dy?: number; w?: number; color?: string; k?: number }
+  /** false = no lines under tired eyes (glasses sit there) */
+  bags?: boolean
+  brow?: {
+    dx?: number
+    dy?: number
+    w?: number
+    color?: string | readonly [string, string]
+    k?: number
+  }
   cheeks?: { x: number; y: number; r: number }
   /** half width of the head at eye height: sweat flies from here */
   edge?: number
@@ -162,6 +170,7 @@ export interface EyeOptions {
   skin: string
   lid?: string
   pupil?: PupilKind
+  bags?: boolean
 }
 
 /** One eye around (0, 0). Inside, +x points away from the nose. */
@@ -197,7 +206,8 @@ export function eye(
       ? fill(lidPath(size + 1, inner, outer), o.skin) +
         line(lidPath(size, inner, outer).slice(0, -1), PAPER, 3.5)
       : shape(lidPath(size, inner, outer), lidColor, 6)
-  const bag = (dy: number): string => line(`M-15 ${dy}Q0 ${dy + 10} 15 ${dy}`, c, 4)
+  const bag = (dy: number): string =>
+    o.bags === false ? '' : line(`M-15 ${dy}Q0 ${dy + 10} 15 ${dy}`, c, 4)
   const draw = (): string => {
     switch (kind) {
       case 'open':
@@ -222,12 +232,12 @@ export function eye(
           oval(0, 0, 20, WHITE, 6) + pupil(lx * 9, Math.max(ly * 8, 4), 8.5) + lid(-3, -3) + bag(28)
         )
       case 'slit': {
-        const h = side > 0 ? 11 : 7
-        const d = `M-23 1Q0 ${-h - 5} 23 -2Q0 ${h + 5} -23 1Z`
+        const h = side > 0 ? 14 : 9
+        const d = `M-24 1Q0 ${-h - 6} 25 -3Q0 ${h + 6} -24 1Z`
         return (
           (isDark(o.skin) ? fill(d, WHITE) : shape(d, WHITE, 7)) +
           pupil((look[0] === 0 ? side : lx) * 10, 0, o.pupil === 'goat' ? 5 : h * 0.62) +
-          line('M-14 17Q2 22 16 14', c, 4)
+          (o.bags === false ? '' : line('M-14 20Q2 25 16 17', c, 4))
         )
       }
       case 'wide':
@@ -431,6 +441,10 @@ export interface FaceParts {
   extra: string
 }
 
+/** Hearts and slits are wider than an eye; the two must not touch. */
+const eyeSize = (kind: EyeKind, x: number, r: number): number =>
+  kind === 'heart' ? Math.min(r, x * 0.62) : kind === 'slit' ? Math.min(r, x * 0.68) : r
+
 /** The single layers, so that a character can put its nose between them. `eyes` does not contain the brows. */
 export function faceParts(face: ToonFace | FacePlan, look: Look, spec: FaceSpec): FaceParts {
   const p = typeof face === 'string' ? FACE_PLAN[face] : face
@@ -458,24 +472,17 @@ export function faceParts(face: ToonFace | FacePlan, look: Look, spec: FaceSpec)
         : '',
     eyes: sides
       .map((f, i) =>
-        eye(
-          p.eyes[i],
-          turn + f * x,
-          y,
-          p.eyes[i] === 'heart' ? Math.min(r, x * 0.62) : r,
-          f,
-          look,
-          {
-            skin: skins[i],
-            lid: spec.lid,
-            pupil: spec.pupil,
-          }
-        )
+        eye(p.eyes[i], turn + f * x, y, eyeSize(p.eyes[i], x, r), f, look, {
+          skin: skins[i],
+          lid: spec.lid,
+          pupil: spec.pupil,
+          bags: spec.bags,
+        })
       )
       .join(''),
     brows: sides
       .map((f, i) => {
-        const wide = p.eyes[i] === 'wide' || p.eyes[i] === 'mad' || p.eyes[i] === 'heart'
+        const up = ['wide', 'mad', 'heart', 'tight'].includes(p.eyes[i])
         return brow(
           p.brows[i],
           turn + f * (x + (spec.brow?.dx ?? 0)),
@@ -483,10 +490,12 @@ export function faceParts(face: ToonFace | FacePlan, look: Look, spec: FaceSpec)
           r,
           f,
           {
-            color: spec.brow?.color ?? inkOn(skins[i]),
+            color:
+              (typeof spec.brow?.color === 'string' ? spec.brow.color : spec.brow?.color?.[i]) ??
+              inkOn(skins[i]),
             w: spec.brow?.w,
             k: spec.brow?.k,
-            lift: wide ? 6 : 0,
+            lift: up ? 6 : 0,
           }
         )
       })
