@@ -86,7 +86,10 @@ export function toonRepeats(
 
 export function toRecentToon(d: SocialPostDraft): RecentToon | null {
   if (!d.toon) return null
-  const { comic, on, series, post, choice } = d.toon
+  const { comic, on, series, post } = d.toon
+  // Said in the old draft list or by the agent counts like the two buttons.
+  const old = { approved: 'ok', rejected: 'drop' } as const
+  const choice = d.toon.choice ?? (d.status in old ? old[d.status as keyof typeof old] : undefined)
   return { date: d.date, comic, on, series, post, ...(choice ? { choice } : {}) }
 }
 

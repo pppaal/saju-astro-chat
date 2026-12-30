@@ -4,8 +4,7 @@
 // model, hard checks in code, a bored test reader who may say "none of them", one second try, then either
 // one finished post or nothing. An empty slot is better than a weak comic.
 //
-// Money: only through callSocialClaudeJson (reservation, ledger, caps, modes). One series costs about 0.35
-// to 0.45 dollars a day, a second try about 0.3 more.
+// Money: only through callSocialClaudeJson (reservation, ledger, caps, modes).
 
 import { logger } from '@/lib/logger'
 import { holidayNameEn } from '../../holidays'
@@ -110,6 +109,8 @@ export interface WriteToonOptions {
   extraProblems?: (script: ToonScript) => readonly string[]
   /** pause before the second and third call, so that they find the instruction in the cache */
   staggerMs?: number
+  /** told at the end what the try cost, also when nothing came out of it */
+  onCost?: (usd: number) => void
 }
 
 export type ToonNothing =
@@ -355,5 +356,7 @@ export async function writeToonPost(
   input: WriteToonInput,
   opts: WriteToonOptions = {}
 ): Promise<ToonPost | null> {
-  return (await writeToonPostReport(input, opts)).post
+  const report = await writeToonPostReport(input, opts)
+  opts.onCost?.(report.usd)
+  return report.post
 }

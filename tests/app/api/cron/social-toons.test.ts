@@ -56,13 +56,27 @@ import { fillDailyDrafts } from '@/lib/social/generateDrafts'
 import { runIgStories } from '@/lib/social/stories'
 import { renderDailyVisuals } from '@/lib/social/visuals'
 import { chooseToon } from '@/lib/social/toon/pipeline/day'
-import { drafts, resetFixture, writer } from '../../../lib/social/toon-pipeline/fixture'
+import { logger } from '@/lib/logger'
+import { TOON_SERIES } from '@/lib/social/toon/types'
+import {
+  comic,
+  drafts,
+  resetFixture,
+  starter,
+  store,
+  writer,
+} from '../../../lib/social/toon-pipeline/fixture'
 
 const D = '2027-01-20'
 const D2 = '2027-01-22'
 /** what reached the platforms */
 let posted: Array<{ on: 'instagram' | 'threads'; picture: string; pictures: number }> = []
 let refuse = false
+/** the platform takes the post and the answer never comes: the function is killed */
+let hang = false
+
+const errors = (about: RegExp) =>
+  vi.mocked(logger.error).mock.calls.filter(([m]) => about.test(String(m)))
 
 function call(handler: typeof draftsCron, iso: string) {
   vi.setSystemTime(new Date(iso))
@@ -94,6 +108,7 @@ beforeEach(() => {
   resetFixture()
   posted = []
   refuse = false
+  hang = false
   vi.mocked(getSocialBudget).mockResolvedValue({ mode: 'full', reason: 'ok' } as never)
   vi.mocked(isPaused).mockResolvedValue({ paused: false, by: null, until: null } as never)
   for (const [k, v] of Object.entries({
@@ -125,6 +140,7 @@ beforeEach(() => {
           picture: of[0],
           pictures: of.length,
         })
+        if (hang) return new Promise<never>(() => {})
         return ok({ id: `P${posted.length}` })
       }
       const id = `C${++n}`
@@ -227,6 +243,79 @@ describe('the publish cron', () => {
     expect(outcome(r, 'instagram')).toMatchObject({ published: 0, reason: 'waiting_for_owner' })
     expect(r.status).toBe(200)
   })
+
+  it('hold: the first week he has seen goes out by itself, without one tap', async () => {
+    vi.stubEnv('SOCIAL_TOONS', 'hold')
+    vi.stubEnv('SOCIAL_TOONS_START', D)
+    starter.STARTER = [1, 2, 3, 4, 5, 6, 7].flatMap((day) =>
+      TOON_SERIES.map((series, i) => ({ day, series, post: comic(series, 200 + day * 3 + i) }))
+    )
+    await make()
+    await wholeDay(D)
+    expect(posted.map((p) => p.on).sort()).toEqual([
+      ...Array(3).fill('instagram'),
+      ...Array(3).fill('threads'),
+    ])
+    expect(writer.writeToonPost).not.toHaveBeenCalled()
+    expect(errors(/waiting/)).toEqual([])
+  })
+
+  it('hold: waiting comics are named once a day, not in every run', async () => {
+    vi.stubEnv('SOCIAL_TOONS', 'hold')
+    await make()
+    await wholeDay(D)
+    const [first, ...more] = errors(/waiting for the owner/)
+    expect(more).toEqual([])
+    const named = (first[1] as { comics: string[] }).comics
+    expect(named).toHaveLength(6)
+    expect(named.join()).toContain(drafts(D)[0].toon!.post.script.title)
+    await make('2027-01-21')
+    await publish('2027-01-21T12:05:00Z')
+    expect(errors(/waiting for the owner/)).toHaveLength(2)
+  })
+
+  it('a refused comic is said once per platform and day, with the words of the platform', async () => {
+    await make()
+    refuse = true
+    await wholeDay(D)
+    const said = errors(/comic could not be posted/)
+    expect(said.map(([, m]) => (m as { platform: string }).platform).sort()).toEqual([
+      'instagram',
+      'threads',
+    ])
+    expect((said[0][1] as { error: string }).error).toContain('400')
+  })
+
+  it('a comics day without comics after the last drafts run is said once', async () => {
+    await publish(`${D}T12:05:00Z`)
+    await wholeDay(D)
+    expect(errors(/no comics today/)).toHaveLength(1)
+  })
+
+  it.each([
+    ['instagram', '15'],
+    ['threads', '13'],
+  ])(
+    '%s: killed between posting and the answer, the comic is never posted twice',
+    async (on, at) => {
+      await make()
+      hang = true
+      const never = publish(`${D}T${at}:05:00Z`)
+      await vi.waitFor(() => expect(posted).toHaveLength(1))
+      void never
+      hang = false
+      const locks = [...store.keys()].filter((k) => k.startsWith('social:lock:'))
+      locks.forEach((k) => store.delete(k)) // they end by themselves after five minutes
+      await wholeDay(D)
+      const mine = posted.filter((p) => p.on === on)
+      expect(new Set(mine.map((p) => p.picture)).size).toBe(mine.length)
+      // the one that may be out counts: never more than three a day
+      expect(mine).toHaveLength(3)
+      const d = drafts(D).find((x) => mine[0].picture.includes(x.id))
+      expect(d?.variants[0]).toMatchObject({ publishUncertain: true })
+      expect(errors(/may be out/)).toHaveLength(1)
+    }
+  )
 
   it('hold: exactly the comic he said yes to; a late yes posts one per run', async () => {
     vi.stubEnv('SOCIAL_TOONS', 'hold')

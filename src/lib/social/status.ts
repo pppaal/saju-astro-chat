@@ -43,6 +43,7 @@ import {
 } from './spend'
 import { activeSeries, socialSeriesEnabled } from './series'
 import { toonDay, type ToonMode } from './toon/pipeline/config'
+import { waitingToons } from './toon/pipeline/day'
 import { toonDailyLimit, toonDueCount } from './toon/pipeline/pick'
 import { readStoryStatus, type IgStoryStatus } from './stories'
 import { draftAngle, type SocialPostDraft, type SocialSeries } from './types'
@@ -103,7 +104,12 @@ export interface SocialStatus {
     igPublished: number
   }
   /** 만화 날이면 스위치와 며칠째인지 — 그날은 예전 글 대신 만화만 올라간다. 아니면 없음. */
-  toons?: { mode: ToonMode; day: number }
+  toons?: {
+    mode: ToonMode
+    day: number
+    /** 오너가 눌러야 나가는 오늘 만화 (보류 모드에서만) */
+    waiting: Array<{ on: 'instagram' | 'threads'; title: string }>
+  }
   /** 일시정지 상태 (pause.ts). 읽지 못하면 readable:false — 게시·답글은 멈춘 것으로 표시. */
   pause: PauseStateView
   /** 이번 주 방향 (direction.ts). 없으면 null. */
@@ -262,10 +268,12 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
   const stories = await safe('stories', () => readStoryStatus(dayKey, now), null)
 
   const counted = countDraftStatus(drafts)
-  const starved = draftRunsDoneFor(dayKey, now)
-    ? starvedPlatforms(counted.drafts.byPlatform, counted.drafts.total)
-    : []
   const toons = toonDay(dayKey)
+  // 만화 날은 초안이 0건이어도 두 플랫폼 다 빈 것으로 보여 준다(예전 글의 0건은 따로 경보가 있다).
+  const starved = !draftRunsDoneFor(dayKey, now)
+    ? []
+    : starvedPlatforms(counted.drafts.byPlatform, toons ? Infinity : counted.drafts.total)
+  const waiting = toons ? await safe('toons.waiting', () => waitingToons(dayKey, now), []) : []
   const limitOf = toons ? toonDailyLimit : platformDailyLimit
   const threadsLimit = limitOf('threads')
   const igLimit = limitOf('instagram')
@@ -308,7 +316,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
       threadsPublished: publishedPlatformCount(drafts, 'threads'),
       igPublished: publishedPlatformCount(drafts, 'instagram'),
     },
-    ...(toons ? { toons } : {}),
+    ...(toons ? { toons: { ...toons, waiting } } : {}),
     pause,
     direction,
     governor,

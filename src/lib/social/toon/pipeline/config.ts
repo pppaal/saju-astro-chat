@@ -3,7 +3,7 @@
 // The one switch of the automatic comics, read from the environment (nothing else, no clock).
 //
 //   SOCIAL_TOONS=off (default)  today's posts, nothing of the comics runs
-//   SOCIAL_TOONS=hold           comics are made every day and wait for the owner's tap in the admin
+//   SOCIAL_TOONS=hold           comics are made every day; the starter pack goes out, new ones wait for a tap
 //   SOCIAL_TOONS=auto           comics are made and posted
 //   SOCIAL_TOONS_START          YYYY-MM-DD in US Eastern time: day 1. Until that day, and as long as the date
 //                               is missing or wrong, the old posts go on.

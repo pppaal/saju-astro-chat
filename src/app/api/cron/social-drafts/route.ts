@@ -68,7 +68,10 @@ function validateCronSecret(request: Request): boolean {
  * 마지막 실행 뒤에도 빈 자리가 있으면 오류 로그 + 500, 오너가 AI 를 끈 날은 경고 + 200.
  */
 async function handleToons(date: string, start: number): Promise<NextResponse> {
-  const toons = await fillToonDay(date, { deadlineMs: start + TOON_WRITER_DEADLINE_MS })
+  const toons = await fillToonDay(date, {
+    deadlineMs: start + TOON_WRITER_DEADLINE_MS,
+    limitTries: true,
+  })
   if (toons.missing.length > 0 && OWNER_OFF_REASONS.has(toons.budgetReason ?? '')) {
     logger.warn('[Cron social-drafts] social AI is switched off — comics missing', {
       date,

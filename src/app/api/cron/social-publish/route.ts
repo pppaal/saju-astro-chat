@@ -41,7 +41,12 @@ import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { socialDayKey } from '@/lib/social/dayKey'
 import { getDrafts } from '@/lib/social/draftStore'
-import { autoPublishLocales, configuredPlatforms, publishAndRecord } from '@/lib/social/publish'
+import {
+  autoPublishLocales,
+  configuredPlatforms,
+  publishAndRecord,
+  recordUnconfirmed,
+} from '@/lib/social/publish'
 import { readPublishMarkers } from '@/lib/social/publish/marker'
 import { getDirection } from '@/lib/social/direction'
 import { runSelfLinkReply, type SelfLinkResult } from '@/lib/social/selfLinkReply'
@@ -60,7 +65,8 @@ import {
   publishedPlatformCount,
   type AutoPublishPlatform,
 } from '@/lib/social/schedule'
-import { toonDay, type ToonDay } from '@/lib/social/toon/pipeline/config'
+import { sayToonNews } from '@/lib/social/toon/pipeline/alert'
+import { shiftDate, toonDay, type ToonDay } from '@/lib/social/toon/pipeline/config'
 import { MAX_TOONS_PER_RUN, pickNextToonDraft, toonDueCount } from '@/lib/social/toon/pipeline/pick'
 import type { SocialCategory, SocialPostDraft } from '@/lib/social/types'
 
@@ -275,6 +281,26 @@ async function publishBatchFor(
   }
 }
 
+/**
+ * 지난 실행이 답을 듣기 전에 끊긴 게시 — 나갔는지 모르니 다시 올리지 않고 "확인 필요"로 적어 알린다.
+ * 하루의 마지막 실행이 끊긴 경우도 있어 어제 것도 본다. 실패해도 오늘 게시는 그대로 간다.
+ */
+async function noteCutOffPosts(date: string, now: Date): Promise<void> {
+  for (const day of [shiftDate(date, -1), date]) {
+    try {
+      const posts = await recordUnconfirmed(day, now)
+      if (posts.length > 0) {
+        logger.error('[Cron social-publish] cut off while posting — may be out, not sent again', {
+          date: day,
+          posts,
+        })
+      }
+    } catch (error) {
+      logger.warn('[Cron social-publish] cut-off posts not checked', { date: day, error })
+    }
+  }
+}
+
 async function handle(request: Request): Promise<NextResponse> {
   const ip = getClientIp(request.headers)
   const rl = await rateLimit(`cron:social-publish:${ip}`, { limit: 5, windowSeconds: 60 })
@@ -310,6 +336,7 @@ async function handle(request: Request): Promise<NextResponse> {
     const outcomes: PlatformOutcome[] = []
     let anyThrew = false
     const toons = toonDay(date)
+    await noteCutOffPosts(date, now)
     // 이번 주 방향의 집중 카테고리 — 읽지 못하면 없음(기존 순서).
     const focus = (await getDirection(now))?.focusCategories ?? []
     for (const platform of targets) {
@@ -338,6 +365,9 @@ async function handle(request: Request): Promise<NextResponse> {
         })
       }
     }
+
+    // 만화 날 소식(기다리는 만화·플랫폼이 거절한 만화·만화 없음)은 하루 한 번만 — 실행마다 되풀이하지 않게.
+    if (toons) await sayToonNews(date, now, outcomes)
 
     // 전 플랫폼이 예외로 죽었으면 5xx — 조용한 미발행보다 알람이 낫다(스토리 결과는 상관없다).
     const feedFailed = anyThrew && outcomes.every((o) => o.published === 0)

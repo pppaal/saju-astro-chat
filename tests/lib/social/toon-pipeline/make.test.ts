@@ -25,7 +25,17 @@ import { buildToonDraft } from '@/lib/social/toon/pipeline/draft'
 import { fillToonDay, toonAlarm, toonPostProblems } from '@/lib/social/toon/pipeline/make'
 import { TOON_SERIES, type ToonSeries } from '@/lib/social/toon/types'
 import type { SocialPostDraft } from '@/lib/social/types'
-import { comic, drafts, jpeg, putDrafts, resetFixture, stage, starter, writer } from './fixture'
+import {
+  cacheMock,
+  comic,
+  drafts,
+  jpeg,
+  putDrafts,
+  resetFixture,
+  stage,
+  starter,
+  writer,
+} from './fixture'
 
 const START = '2027-01-04'
 const on = (day: number) => shiftDate(START, day - 1)
@@ -347,6 +357,78 @@ describe('a new comic instead of one the owner took out', () => {
     expect(after.id).not.toBe(before.id)
     expect(after.status).toBe('pending')
     expect(drafts(on(20))).toHaveLength(6)
+  })
+})
+
+describe('a comic he took out never comes back', () => {
+  beforeEach(fullStarter)
+
+  it('taken out and replaced on Threads on day 1, it stays away from Instagram on day 6', async () => {
+    await fill(on(1))
+    await chooseToon(on(1), toon(on(1), 'threads', 'animals')!.id, 'drop')
+    expect((await fill(on(1), { replaceDropped: true })).missing).toEqual([])
+    expect(toon(on(1), 'threads', 'animals')!.toon!.comic).not.toBe('starter-6-animals')
+    await fill(on(4))
+    await fill(on(6))
+    expect(toon(on(6), 'instagram', 'animals')!.toon!.source).toBe('writer')
+    expect(toon(on(6), 'instagram', 'tarot')!.toon!.comic).toBe('starter-6-tarot')
+  })
+
+  it('is not replaced while the "no" cannot be stored; an unreadable "no" is no yes', async () => {
+    await fill(on(1))
+    const d = toon(on(1), 'threads', 'animals')!
+    await chooseToon(on(1), d.id, 'drop')
+    const write = cacheMock.cacheSet.getMockImplementation()!
+    cacheMock.cacheSet.mockImplementation(async (k, v) =>
+      k.startsWith('social:toon:dropped:') ? false : write(k, v)
+    )
+    const report = await fill(on(1), { replaceDropped: true })
+    cacheMock.cacheSet.mockImplementation(write)
+    expect(report.reasons['toon:threads:animals']).toBe('not_saved')
+    expect(toon(on(1), 'threads', 'animals')!.id).toBe(d.id)
+
+    const read = cacheMock.cacheGetResult.getMockImplementation()!
+    cacheMock.cacheGetResult.mockImplementation(async (k) =>
+      k === 'social:toon:dropped:starter-6-sky'
+        ? { hit: false, data: null, error: new Error('down') }
+        : read(k)
+    )
+    const six = await fill(on(6))
+    cacheMock.cacheGetResult.mockImplementation(read)
+    expect(six.missing).toContain('toon:instagram:sky')
+  })
+})
+
+describe('money: a slot is not written again and again', () => {
+  const slot = 'toon:instagram:sky'
+  const calls = () => writer.writeToonPost.mock.calls.filter(([i]) => i.series === 'sky').length
+  beforeEach(() => {
+    putDrafts(on(20), [])
+    writer.writeToonPost.mockImplementation(async (i) =>
+      i.series === 'sky' ? null : comic(i.series)
+    )
+  })
+
+  it('three paid tries a day for one slot, then it stays empty', async () => {
+    for (let run = 0; run < 5; run++) {
+      const report = await fill(on(20), { limitTries: true })
+      expect(report.reasons[slot]).toBe(run < 3 ? 'writer' : 'tries_used')
+    }
+    expect(calls()).toBe(6) // Instagram and Threads, three times each
+    // the button of the owner still works, and tomorrow starts anew
+    await fill(on(20))
+    expect(calls()).toBe(8)
+    expect((await fill(on(21), { limitTries: true })).reasons[slot]).toBe('writer')
+  })
+
+  it('a try that cost nothing (the service was away) does not count', async () => {
+    writer.writeToonPost.mockImplementation(async (i, opts) => {
+      opts?.onCost?.(0)
+      return i.series === 'sky' ? null : comic(i.series)
+    })
+    for (let run = 0; run < 5; run++) {
+      expect((await fill(on(20), { limitTries: true })).reasons[slot]).toBe('writer')
+    }
   })
 })
 

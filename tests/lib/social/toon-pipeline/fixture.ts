@@ -30,7 +30,12 @@ export const cacheMock = {
   }),
   cacheDel: vi.fn(async (k: string) => store.delete(k)),
   cacheGetManyResult: vi.fn(async (keys: string[]) => ({ hit: true, data: keys.map(read) })),
-  cacheMGetNumbers: vi.fn(async (keys: string[]) => keys.map(() => 0)),
+  cacheIncr: vi.fn(async (k: string) => {
+    const n = Number(store.get(k) ?? 0) + 1
+    store.set(k, n)
+    return n
+  }),
+  cacheMGetNumbers: vi.fn(async (keys: string[]) => keys.map((k) => Number(store.get(k) ?? 0))),
   cacheMGetNumbersStrict: vi.fn(async (keys: string[]) => keys.map(() => 0)),
 }
 
@@ -87,7 +92,10 @@ export const writer = {
   writeToonPost: vi.fn(
     async (
       input: { date: string; series: ToonSeries; recent: ToonPost[]; deadlineMs: number },
-      _opts?: { extraProblems?: (script: ToonScript) => readonly string[] }
+      _opts?: {
+        extraProblems?: (script: ToonScript) => readonly string[]
+        onCost?: (usd: number) => void
+      }
     ) => comic(input.series) as ToonPost | null
   ),
   toonProblems: vi.fn((_post: ToonPost): string[] => []),

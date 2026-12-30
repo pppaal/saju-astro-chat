@@ -513,8 +513,12 @@ describe('GET /api/admin/social/status', () => {
     process.env.SOCIAL_TOONS = 'hold'
     process.env.SOCIAL_TOONS_START = '2026-12-08'
     const { status } = (await (await GET(get())).json()).data
-    expect(status.toons).toEqual({ mode: 'hold', day: 2 })
+    expect(status.toons).toEqual({ mode: 'hold', day: 2, waiting: [] })
     // 13:30 ET = 18:30 UTC — Instagram 15 passed, Threads 13 and 17 passed
     expect(status.schedule).toMatchObject({ threadsLimit: 3, igLimit: 3, threadsDue: 2, igDue: 1 })
+    // the morning is over and there is no comic: both platforms are empty today, and that is said
+    vi.mocked(getDrafts).mockResolvedValue([] as never)
+    const empty = (await (await GET(get())).json()).data.status
+    expect(empty.drafts.starved).toEqual(['ig', 'threads'])
   })
 })

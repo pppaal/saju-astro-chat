@@ -12,7 +12,9 @@
 // there on days 1 and 2.)
 // A comic is stored only when it is complete: every check passed and every picture drawn once. Otherwise the
 // slot stays empty and the report names it; the cron raises the alarm after the last run.
+// The cron writes a slot at most MAX_TRIES times a day: what failed three times fails a fourth time, too.
 
+import { cacheGetResult, cacheIncr, cacheMGetNumbers, cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { appendDrafts, getDrafts, replaceSlotDraft } from '../../draftStore'
 import { HANGUL_RE } from '../../publicTextRules'
@@ -37,6 +39,15 @@ const MAX_IG_CAPTION = 2_000
 const WRITER_MIN_MS = 80_000
 const PLATFORMS: ReadonlyArray<SocialToon['on']> = ['instagram', 'threads']
 const STARTER_DAYS = 7
+/** Tries of the writer that cost money and gave no comic, per slot and day. */
+const MAX_TRIES = 3
+const TRIES_TTL_SECONDS = 2 * 86_400
+/** Longer than a comic can come back (TOON_REPEAT_DAYS). */
+const DROPPED_TTL_SECONDS = 60 * 86_400
+
+const triesKey = (date: string, slot: string) => `social:toon:tries:${date}:${slot}`
+/** A comic the owner took out and replaced: no draft remembers it any more. */
+const droppedKey = (comic: string) => `social:toon:dropped:${comic}`
 
 export interface ToonFillReport {
   date: string
@@ -109,6 +120,7 @@ interface Job {
   day: number
   series: ToonSeries
   deadlineMs: number
+  limitTries: boolean
   /** the last 30 days and today, both platforms; grows while the day is filled */
   recent: RecentToon[]
 }
@@ -126,6 +138,9 @@ async function fromStarter(job: Job, on: SocialToon['on'], day: number): Promise
   // What the owner said about this comic when it was on the other platform still counts.
   const said = job.recent.find((r) => r.comic === comic && r.choice)?.choice
   if (said === 'drop') return null
+  const replaced = await cacheGetResult<string>(droppedKey(comic))
+  if (replaced.error) throw replaced.error
+  if (replaced.data) return null
   const seen = job.recent.filter((r) => r.on === on)
   const why = toonRepeats(post, seen, comic) ?? (await toonPostProblems(post, job.date))[0]
   if (why) {
@@ -141,8 +156,26 @@ async function fromStarter(job: Job, on: SocialToon['on'], day: number): Promise
   }
 }
 
-async function fromWriter(job: Job): Promise<Made> {
+async function fromWriter(job: Job, slot: string): Promise<Made> {
   if (Date.now() > job.deadlineMs - WRITER_MIN_MS) return { failed: 'no_time' }
+  const key = triesKey(job.date, slot)
+  if (job.limitTries && (await cacheMGetNumbers([key]))[0] >= MAX_TRIES) {
+    return { failed: 'tries_used' }
+  }
+  let paid = true
+  let ok = false
+  try {
+    const made = await writeOne(job, (usd) => {
+      paid = usd > 0
+    })
+    ok = !('failed' in made)
+    return made
+  } finally {
+    if (paid && !ok) await cacheIncr(key, TRIES_TTL_SECONDS)
+  }
+}
+
+async function writeOne(job: Job, onCost: (usd: number) => void): Promise<Made> {
   const [{ writeToonPost }, stage] = await Promise.all([loadWriter(), loadStage()])
   const post = await writeToonPost(
     {
@@ -153,6 +186,7 @@ async function fromWriter(job: Job): Promise<Made> {
       deadlineMs: job.deadlineMs,
     },
     {
+      onCost,
       // What does not fit or was there already is refused before the reader chooses, not after.
       extraProblems: (script) => {
         const again = toonRepeats({ script }, job.recent)
@@ -195,7 +229,7 @@ async function makeOne(job: Job, on: SocialToon['on']): Promise<Made> {
       : job.day <= THREADS_DELAY_DAYS
         ? await fromStarter(job, on, job.day + STARTER_DAYS - THREADS_DELAY_DAYS)
         : await fromInstagram(job)
-  return ready ?? (await fromWriter(job))
+  return ready ?? (await fromWriter(job, toonSlotKey(on, job.series)))
 }
 
 /** Is a switched-off or used-up budget the reason that the writer gave nothing? */
@@ -217,6 +251,8 @@ export async function fillToonDay(
     now?: Date
     /** Also make a new comic where the owner took one out (the button in the admin, never the cron). */
     replaceDropped?: boolean
+    /** Stop paying for a slot after MAX_TRIES (the cron; the button of the owner always writes). */
+    limitTries?: boolean
   }
 ): Promise<ToonFillReport> {
   const plan = toonDay(date)
@@ -224,8 +260,10 @@ export async function fillToonDay(
   const now = opts.now ?? new Date()
   const today = await getDrafts(date)
   const isDropped = (d: SocialPostDraft) => d.toon?.choice === 'drop' || d.status === 'rejected'
-  const replaced = new Set(
-    opts.replaceDropped ? today.filter((d) => d.toon && isDropped(d)).map(draftSlotKey) : []
+  const replaced = new Map(
+    opts.replaceDropped
+      ? today.filter((d) => d.toon && isDropped(d)).map((d) => [draftSlotKey(d), d.toon?.comic])
+      : []
   )
   const taken = new Set(today.map(draftSlotKey).filter((k) => !replaced.has(k)))
   const recent = [
@@ -237,7 +275,14 @@ export async function fillToonDay(
 
   await Promise.all(
     TOON_SERIES.map(async (series) => {
-      const job: Job = { date, day: plan.day, series, deadlineMs: opts.deadlineMs, recent }
+      const job: Job = {
+        date,
+        day: plan.day,
+        series,
+        deadlineMs: opts.deadlineMs,
+        limitTries: opts.limitTries === true,
+        recent,
+      }
       for (const on of PLATFORMS) {
         const slot = toonSlotKey(on, series)
         if (taken.has(slot)) continue
@@ -248,8 +293,11 @@ export async function fillToonDay(
             continue
           }
           const draft = buildToonDraft({ date, on, series, now, ...made })
+          const old = replaced.get(slot)
+          // First the "no", then the new comic: otherwise the old one could come back another day.
           const saved = replaced.has(slot)
-            ? await replaceSlotDraft(date, draft)
+            ? (!old || (await cacheSet(droppedKey(old), date, DROPPED_TTL_SECONDS))) &&
+              (await replaceSlotDraft(date, draft))
             : (await appendDrafts(date, [draft])).some((d) => d.id === draft.id)
           if (!saved) {
             reasons[slot] = 'not_saved'
