@@ -305,6 +305,10 @@ export interface ToonCharacter {
   sleeve: string
   skin: string
   hand: 'hand' | 'paw' | 'hoof' | 'wing' | 'bone' | 'glove'
+  /** this side always holds something in `body` (the Queen's sword): the stage draws only the other arm */
+  busy?: 'left' | 'right'
+  /** arms of its own, drawn on the body when the actor's arms are 'rest' (the Hanged Man: hands behind the back) */
+  restArms?: () => string
   /** upside down (the Hanged Man): the stage hangs them from the top edge */
   hangs?: boolean
   /** SVG <defs> the drawing needs (patterns). Ids start with the character's name. */
