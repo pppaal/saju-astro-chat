@@ -50,7 +50,8 @@ function captionProblems(fact: string, threads: string, onHoliday = false): stri
   if (!fact.trim()) out.add('empty:fact')
   if (!threads.trim()) out.add('empty:threads')
   for (const t of [fact, threads]) {
-    for (const h of [...textHits(t, { onHoliday }), ...zodiacMistakes(t)]) out.add(`caption_${h}`)
+    for (const h of [...textHits(t, { house: true, onHoliday }), ...zodiacMistakes(t)])
+      out.add(`caption_${h}`)
   }
   return [...out]
 }

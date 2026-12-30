@@ -17,6 +17,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 
 const parse = (raw: unknown, date = '2027-01-05') =>
   parseCandidate(raw, 'animals', 'strip', { date })
+const captionHits = (t: string) => textHits(t, { house: true })
 const problems = (r: ParsedCandidate): string[] => (r.ok ? [] : r.problems)
 const panels = (...p: unknown[]) => strip({ panels: p })
 const close = (actor: Record<string, unknown>, text = 'Oh.') => ({
@@ -309,6 +310,10 @@ describe('words that may never appear', () => {
     ['Me: fine. Also me: not fine.', 'stale_joke'],
     ['Comment below!', 'bait'],
     ['The Rat is dating the Horse', 'animals_in_love'],
+    ['The Snake and the Pig are a great match.', 'animals_in_love'],
+    ['Plot twist: he was home.', 'stale_joke'],
+    ['He understood the assignment.', 'stale_joke'],
+    ["Tell me you're tired without telling me you're tired.", 'stale_joke'],
   ])('%s', (text, rule) => {
     expect(textHits(text, { drawn: true })).toContain(rule)
   })
@@ -337,6 +342,30 @@ describe('words that may never appear', () => {
     'It was an emergency. I found a hat.',
   ])('lets "%s" through', (text) => {
     expect(textHits(text, { drawn: true })).toEqual([])
+  })
+
+  it('lets the roommates share a sentence under the picture too, but no match, no birth years', () => {
+    for (const t of [
+      'On the old zodiac wheel the Tiger and the Monkey sit exactly across from each other. At dinner, too.',
+      'The Dog and the Dragon clash about the trash.',
+    ]) {
+      expect(captionHits(t), t).toEqual([])
+    }
+    expect(captionHits('Rat and Ox: a perfect match.')).toContain('animals_in_love')
+    // years and plurals speak of readers, not of the people in the house
+    for (const t of ['Tigers and Monkeys clash.', 'Tiger years and Monkey years clash.']) {
+      expect(captionHits(t), t).toContain('unsafe:animal_pair')
+    }
+  })
+
+  it('never says which weekday it is where we speak: a comic is seen on two days', () => {
+    const ours = (t: string) => dayMistakes(t, '2027-01-12', 'animals', { ours: true })
+    for (const t of ['Happy Friday from the Ox.', "It's only Tuesday.", 'Good luck this Monday.']) {
+      expect(ours(t), t).toContain('weekday')
+    }
+    expect(ours('Rule 12 is about Mondays.')).toEqual([])
+    expect(ours('She said the opposite on Tuesday.')).toEqual([])
+    expect(dayMistakes("It's Tuesday.", '2027-01-12', 'animals')).toEqual([])
   })
 
   it('checks years, pairs, dates, the Moon and Mercury against our tables', () => {

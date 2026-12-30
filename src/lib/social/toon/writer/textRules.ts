@@ -43,7 +43,7 @@ const RULES: ReadonlyArray<{ name: string; re: RegExp }> = [
   },
   {
     name: 'stale_joke',
-    re: /\b(?:lol|lmao|rofl|smh|fml|i can['’]?t even|living rent free|no thoughts|it['’]?s giving|slay|unhinged|besties?|that moment when|adulting)(?:\b|$)|^when you\b|^\s*(?:me|also me|nobody|no one|literally nobody):/i,
+    re: /\b(?:lol|lmao|rofl|smh|fml|i can['’]?t even|living rent free|no thoughts|it['’]?s giving|slay|unhinged|besties?|that moment when|adulting|plot twist|main character|touch grass|understood the assignment|chef['’]?s kiss|we listen and we don['’]?t judge|without telling me)(?:\b|$)|^when you\b|^\s*(?:me|also me|nobody|no one|literally nobody):/i,
   },
   {
     name: 'bait',
@@ -112,8 +112,11 @@ const ODD_RE = /[^\u0020-\u007e\u00a1-\u00ff]/u
 
 /** Romance or a verdict between two animals. */
 const ANIMAL_LOVE_RE =
-  /\b(?:dat(?:e|es|ing)|marr(?:y|ies|ied)|love[rd]?s?|lovers?|couples?|soulmates?|crush\w*|boyfriend|girlfriend|husband|wife|compatib\w*|perfect match|best match|romance|kiss\w*)\b/i
+  /\b(?:dat(?:e|es|ing)|marr(?:y|ies|ied)|love[rd]?s?|lovers?|couples?|soulmates?|crush\w*|boyfriend|girlfriend|husband|wife|compatib\w*|(?:perfect|best|great|good|bad|worst|terrible|awful) match|romance|kiss\w*)\b/i
 const ANIMAL_RE = /\b(rat|ox|tiger|rabbit|dragon|snake|horse|goat|monkey|rooster|dog|pig)s?\b/gi
+/** Speaks of people who were born in such a year, not of the one Tiger who lives in the house. */
+const ABOUT_READERS_RE =
+  /\b(?:rats|oxen|tigers|rabbits|dragons|snakes|horses|goats|monkeys|roosters|dogs|pigs)\b|\bborn\b|[- ]years?\b/i
 
 export function animalsIn(text: string): Set<ToonAnimal> {
   return new Set([...text.matchAll(ANIMAL_RE)].map((m) => m[1].toLowerCase() as ToonAnimal))
@@ -125,6 +128,8 @@ const sentencesOf = (text: string): string[] =>
 export interface TextRuleOptions {
   /** the text is drawn inside a comic (several roommates may be in one sentence) */
   drawn?: boolean
+  /** a text under a comic: the roommates may annoy each other here too */
+  house?: boolean
   onHoliday?: boolean
 }
 
@@ -143,7 +148,9 @@ export function textHits(text: string, opts: TextRuleOptions = {}): string[] {
     onHoliday: opts.onHoliday === true,
   })) {
     // "The Tiger and the Monkey in the same house" is the whole idea of the series, not a couple
-    if (h === 'animal_pair' && opts.drawn) continue
+    if (h === 'animal_pair' && (opts.drawn || (opts.house && !ABOUT_READERS_RE.test(text)))) {
+      continue
+    }
     hits.add(`unsafe:${h}`)
   }
   for (const s of sentencesOf(text)) {
@@ -205,6 +212,9 @@ const MOON_SIGN_RE = new RegExp(
   `\\bmoon\\b[^.!?]{0,30}\\b(?:in|enters?|into|visits?|reaches|leaves?)\\s+(${SIGN_NAMES.join('|')})\\b`,
   'gi'
 )
+/** A comic is seen on two days, so it never says which weekday it is. */
+const WEEKDAY_NOW_RE =
+  /\b(?:it['’]?s|it is|today is|happy|this) (?:a |only |still |just |already |finally )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i
 const RETRO_CLAIM_RE =
   /\bmercury\b[^.!?]{0,25}\b(?:is|goes|went|still|currently)\b[^.!?]{0,15}\bretrograde\b|\bmercury retrograde (?:is|has|starts|started|began|season)\b/i
 
@@ -244,6 +254,7 @@ export function dayMistakes(
       out.add('unknown_date')
     }
   }
+  if (opts.ours && WEEKDAY_NOW_RE.test(text)) out.add('weekday')
   if (sentencesOf(text).some((s) => SKY_TODAY_RE.test(s) && SKY_WORD_RE.test(s)))
     out.add('sky_today')
   const signs = [...text.matchAll(MOON_SIGN_RE)].map((m) => m[1].toLowerCase())
