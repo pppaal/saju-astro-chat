@@ -47,6 +47,9 @@ const OPEN: ReadonlySet<MouthKind> = new Set<MouthKind>([
 ])
 export const isOpen = (m: MouthKind): boolean => OPEN.has(m)
 
+/** A paper edge under a black shape, so that it stays readable on dark grounds and on dark clothes. */
+export const edge = (d: string): string => line(d, PAPER, 18)
+
 /** Two hairs that sprang loose: somebody who has given up. */
 export const frizz = (x: number, y: number, s = 1, color = INK): string =>
   at(x, y, s, () =>
@@ -121,4 +124,3 @@ export const puff = (x: number, y: number, s = 1): string =>
       5
     )
   )
-

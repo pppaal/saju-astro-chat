@@ -25,7 +25,18 @@ import {
   type Knot,
 } from '../kit'
 import { FACE_PLAN, faceParts, type FacePlan, type FaceSpec, type Look } from '../face'
-import { MOOD, buckTeeth, fangs, frizz, inside, isOpen, puff, sparkle, type Mood } from './mood'
+import {
+  MOOD,
+  buckTeeth,
+  edge,
+  fangs,
+  frizz,
+  inside,
+  isOpen,
+  puff,
+  sparkle,
+  type Mood,
+} from './mood'
 
 export type Head = (face: ToonFace, look: Look) => string
 
@@ -67,7 +78,7 @@ const goat = onNeck(1.04, (face, look, m) => {
   const t = f.turn
   const j = m.jaw
   return (
-    both(() => union(chain(GOAT_HORN), INK) + ridges(GOAT_HORN, 3, PAPER, 5)) +
+    both(() => union(chain(GOAT_HORN), INK, 8, 5) + ridges(GOAT_HORN, 3, PAPER, 5)) +
     both(() =>
       at(
         50,
@@ -137,6 +148,7 @@ const horse = onNeck(1.05, (face, look, m) => {
         'M-32 -88L-62 -150L-60 -112L-104 -132L-82 -86L-122 -72L-86 -52L-118 -20L-80 -22L-88 22L-54 -20L54 -20L88 22L80 -22L118 -20L86 -52L122 -72L82 -86L104 -132L60 -112L62 -150L32 -88Z'
       : 'M-30 -100C-84 -110 -88 -40 -76 40C-60 30 -58 0 -54 -30L54 -30C58 0 60 30 76 40C88 -40 84 -110 30 -100Z'
   return (
+    edge(mane) +
     shape(mane, INK) +
     both(() =>
       at(
@@ -216,14 +228,16 @@ const ox = onNeck(1.02, (face, look, m) => {
           -26,
           1,
           () =>
-            union('M0 -8C34 -30 70 -14 80 12C52 30 20 28 0 18Z', INK) +
+            union('M0 -8C34 -30 70 -14 80 12C52 30 20 28 0 18Z', INK, 8, 5) +
             fill('M16 -4C38 -14 56 -6 62 8C46 18 28 18 16 -4Z', RED),
           -m.ear * 24
         )
     ) +
     union(
       `M-72 -44C-82 -100 82 -100 72 -44C70 0 64 20 62 ${44 + j * 0.6}C58 ${96 + j} -58 ${96 + j} -62 ${44 + j * 0.6}C-64 20 -70 0 -72 -44Z`,
-      INK
+      INK,
+      8,
+      5
     ) +
     line('M-14 -84C-6 -78 -4 -72 -6 -66M4 -86L6 -70M20 -84C16 -78 14 -74 16 -66', PAPER, 5) +
     shape(`M-64 48C-74 ${102 + j} 74 ${102 + j} 64 48C44 22 -44 22 -64 48Z`) +
@@ -552,7 +566,7 @@ const SNAKE: FaceSpec = {
   lid: PAPER,
   pupil: 'slit',
   brow: { k: 0.9 },
-  cheeks: { x: 53, y: 16, r: 9 },
+  cheeks: { x: 50, y: 20, r: 9 },
   edge: 78,
   chin: 48,
 }
@@ -591,6 +605,16 @@ const TONGUE: Partial<Record<ToonFace, (t: number) => string>> = {
       ],
       [t - 28, 74, 3],
       [t - 10, 76, 3]
+    ),
+  // forgot to put it back
+  deadpan: (t) =>
+    forked(
+      [
+        [t, 27, 5],
+        [t, 42, 4],
+      ],
+      [t - 8, 52, 3],
+      [t + 8, 52, 3]
     ),
   // straight up, like a plucked string
   panic: (t) =>
@@ -653,9 +677,9 @@ const snake = onNeck(
         `M0 -88C40 -88 62 -66 63 -28C64 -2 80 4 76 ${24 + j * 0.4}C70 ${50 + j} 34 ${56 + j} 0 ${56 + j}C-34 ${56 + j} -70 ${50 + j} -76 ${24 + j * 0.4}C-80 4 -64 -2 -63 -28C-62 -66 -40 -88 0 -88Z`,
         GREEN
       ) +
-      fill(
-        'M0 -84L15 -70L0 -54L-15 -70ZM-26 -76L-17 -69L-33 -61ZM26 -76L17 -69L33 -61ZM-59 -34L-50 -28L-60 -20ZM59 -34L50 -28L60 -20Z'
-      ) +
+      fill('M0 -86L17 -67L0 -46L-17 -67ZM0 -38L8 -27L0 -14L-8 -27Z') +
+      fill('M0 -76L8 -67L0 -57L-8 -67Z', SAND) +
+      both(() => fill(`M58 -34C66 -14 78 -4 78 ${22 + j * 0.4}C66 12 54 4 46 -8Z`)) +
       f.cheeks +
       f.eyes +
       f.brows +
@@ -705,7 +729,9 @@ const monkey = onNeck(1.04, (face, look, m) => {
             ? 'M-14 -86C-8 -108 22 -112 40 -96C26 -96 18 -90 14 -84Z'
             : 'M-14 -86C-18 -112 -2 -122 10 -112C2 -108 4 -100 14 -86Z',
       ],
-      INK
+      INK,
+      8,
+      5
     ) +
     shape(
       `M${t} -44C${t - 16} -68 -64 -58 -60 -14C-58 0 -54 6 -60 22C-64 ${58 + j} -30 ${70 + j} 0 ${70 + j}C30 ${70 + j} 64 ${58 + j} 60 22C54 6 58 0 60 -14C64 -58 ${t + 16} -68 ${t} -44Z`,
@@ -841,6 +867,7 @@ const DOG: FaceSpec = {
   edge: 76,
   chin: 68,
 }
+const DOG_EAR = 'M-8 -12C34 -30 62 24 56 86C42 108 18 88 10 48C6 28 0 8 -8 -12Z'
 const dog = onNeck(1.06, (face, look, m) => {
   const plan = FACE_PLAN[face]
   const f = faceParts(plan, look, {
@@ -862,14 +889,7 @@ const dog = onNeck(1.06, (face, look, m) => {
           6
         ) + line(face === 'calm' ? `M${t} 54L${t} 63` : `M${t} 62L${t} 78`, INK, 4)
       : ''
-  const ear = (): string =>
-    at(
-      50,
-      -58,
-      1,
-      () => shape('M-8 -12C34 -30 62 24 56 86C42 108 18 88 10 48C6 28 0 8 -8 -12Z', INK),
-      angle
-    )
+  const ear = (): string => at(50, -58, 1, () => edge(DOG_EAR) + shape(DOG_EAR, INK), angle)
   return (
     (m.ear > 0.5 ? both(ear) : '') +
     shape(

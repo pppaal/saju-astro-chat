@@ -1,7 +1,8 @@
 // src/lib/social/toon/art/animals/index.ts
 //
-// The twelve roommates as ToonCharacters. Boxes and anchors were measured on the drawings
-// (all fourteen faces together), not guessed; measure again after changing a head.
+// The twelve roommates as ToonCharacters. The head boxes were measured on the drawings: all fourteen faces together,
+// looking left and right, without flying sweat and without the Dragon's hanging whiskers. Measure again after
+// changing a head.
 
 import type { Box, ToonAnimal, ToonCharacter } from '../../types'
 import { INK, PAPER, RED } from '../kit'
@@ -13,7 +14,7 @@ const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h }
 type Rest = Pick<ToonCharacter, 'headBox' | 'mouth' | 'shoulder' | 'sleeve' | 'skin' | 'hand'>
 const REST: Record<ToonAnimal, Rest> = {
   rat: {
-    headBox: box(-140, -202, 280, 240),
+    headBox: box(-154, -202, 316, 244),
     mouth: [0, -18],
     shoulder: [66, 74],
     sleeve: RAT_STRIPES,
@@ -21,7 +22,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'paw',
   },
   ox: {
-    headBox: box(-166, -236, 332, 290),
+    headBox: box(-176, -244, 360, 308),
     mouth: [0, 12],
     shoulder: [110, 82],
     sleeve: PAPER,
@@ -29,7 +30,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'hoof',
   },
   tiger: {
-    headBox: box(-126, -186, 252, 240),
+    headBox: box(-126, -186, 256, 246),
     mouth: [0, -16],
     shoulder: [118, 82],
     sleeve: RED,
@@ -37,7 +38,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'paw',
   },
   rabbit: {
-    headBox: box(-150, -300, 300, 344),
+    headBox: box(-178, -306, 356, 354),
     mouth: [0, -22],
     shoulder: [88, 78],
     sleeve: RED,
@@ -45,7 +46,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'paw',
   },
   dragon: {
-    headBox: box(-158, -250, 316, 302),
+    headBox: box(-170, -252, 340, 312),
     mouth: [0, -10],
     shoulder: [88, 78],
     sleeve: PAPER,
@@ -53,7 +54,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'paw',
   },
   snake: {
-    headBox: box(-100, -192, 200, 212),
+    headBox: box(-100, -192, 232, 218),
     mouth: [0, -66],
     shoulder: [96, 92],
     sleeve: RED,
@@ -61,7 +62,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'glove',
   },
   horse: {
-    headBox: box(-114, -232, 228, 304),
+    headBox: box(-138, -232, 276, 312),
     mouth: [0, 12],
     shoulder: [88, 78],
     sleeve: RED,
@@ -69,7 +70,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'hoof',
   },
   goat: {
-    headBox: box(-200, -248, 400, 346),
+    headBox: box(-218, -264, 444, 376),
     mouth: [0, -7],
     shoulder: [106, 96],
     sleeve: GOAT_PLAID,
@@ -77,7 +78,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'hoof',
   },
   monkey: {
-    headBox: box(-130, -206, 260, 260),
+    headBox: box(-132, -218, 264, 282),
     mouth: [0, -22],
     shoulder: [66, 74],
     sleeve: MONKEY_STRIPES,
@@ -85,7 +86,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'hand',
   },
   rooster: {
-    headBox: box(-112, -234, 224, 288),
+    headBox: box(-122, -238, 246, 294),
     mouth: [0, -30],
     shoulder: [88, 78],
     sleeve: INK,
@@ -93,7 +94,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'wing',
   },
   dog: {
-    headBox: box(-152, -206, 304, 256),
+    headBox: box(-174, -222, 358, 276),
     mouth: [0, -14],
     shoulder: [88, 78],
     sleeve: INK,
@@ -101,7 +102,7 @@ const REST: Record<ToonAnimal, Rest> = {
     hand: 'paw',
   },
   pig: {
-    headBox: box(-124, -188, 248, 244),
+    headBox: box(-124, -188, 262, 252),
     mouth: [0, 0],
     shoulder: [102, 82],
     sleeve: PIG_DOTS,

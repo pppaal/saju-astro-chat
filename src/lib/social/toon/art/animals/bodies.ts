@@ -23,6 +23,7 @@ import {
   union,
   type Knot,
 } from '../kit'
+import { edge } from './mood'
 
 export const GOAT_PLAID = 'url(#goat-plaid)'
 export const RAT_STRIPES = 'url(#rat-stripes)'
@@ -64,6 +65,9 @@ const BUST =
   'M-28 40C-34 74 -96 74 -112 126C-120 160 -122 200 -124 430L124 430C122 200 120 160 112 126C96 74 34 74 28 40Z'
 const SMALL =
   'M-24 40C-30 72 -72 72 -84 116C-92 150 -94 200 -98 430L98 430C94 200 92 150 84 116C72 72 30 72 24 40Z'
+
+const WIDE =
+  'M-34 40C-40 74 -112 70 -132 126C-144 166 -150 206 -154 430L154 430C150 206 144 166 132 126C112 70 40 74 34 40Z'
 
 const SNAKE_TAIL: readonly Knot[] = [
   [-96, 390, 34],
@@ -218,7 +222,8 @@ export const BODY: Record<ToonAnimal, () => string> = {
   rooster: () =>
     from58(
       () =>
-        union(BUST, INK, 8) +
+        edge(BUST) +
+        shape(BUST, INK) +
         shape(
           'M-44 70C-30 120 -14 150 0 172C14 150 30 120 44 70L24 60C14 76 -14 76 -24 60Z',
           PAPER,
@@ -232,6 +237,7 @@ export const BODY: Record<ToonAnimal, () => string> = {
   dog: () =>
     from58(
       () =>
+        edge(BUST) +
         shape(BUST, INK) +
         shape('M-46 66C-20 92 20 92 46 66L30 96L0 138L-30 96Z', RED, 7) +
         dot(-10, 96, 4, PAPER) +
@@ -244,10 +250,9 @@ export const BODY: Record<ToonAnimal, () => string> = {
   pig: () =>
     from58(
       () =>
-        shape(
-          'M-34 40C-40 74 -112 70 -132 126C-144 166 -150 206 -154 430L154 430C150 206 144 166 132 126C112 70 40 74 34 40Z',
-          PIG_DOTS
-        ) + shape('M-42 66C-24 96 24 96 42 66L54 88C28 120 -28 120 -54 88Z', PAPER, 6)
+        edge(WIDE) +
+        shape(WIDE, PIG_DOTS) +
+        shape('M-42 66C-24 96 24 96 42 66L54 88C28 120 -28 120 -54 88Z', PAPER, 6)
     ),
   rat: () =>
     from58(
