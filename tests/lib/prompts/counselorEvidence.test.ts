@@ -69,6 +69,27 @@ describe('the instruction that leaves the judgment to the counselor', () => {
       expect(asks).not.toMatch(/사주|자미두수|saju|Zi Wei|월령|신강|격국|용신|structure type/i)
     if (c.mode === 'both') expect(/자미두수|Zi Wei/.test(asks)).toBe(c.opts.birthTimeKnown)
   })
+
+  // 지금은 코드가 고른 때를 건강 질문에 싣지 않는다(mustTell/notOurs). 고른 때가 없는 구성에는 날의 표만 남는다.
+  it.each(CASES)(`picks no time for surgery or treatment: ${NAME}`, (c) => {
+    expect(body(c.text)).toMatch(
+      c.lang === 'ko'
+        ? /수술이나 치료는 물어도 좋은 때나 피할 때를 고르지 않아요/
+        : /Never choose or rule out a time for surgery or treatment, even if asked\./
+    )
+  })
+
+  it.each(CASES)(
+    `says once, and only for those who don't, that terms are explained: ${NAME}`,
+    (c) => {
+      expect(body(c.text).match(/용어로 묻|in chart terms|chart terms/g)).toHaveLength(1)
+    }
+  )
+
+  it.each(CASES.filter((c) => c.lang === 'en'))(`reads as whole sentences: ${NAME}`, (c) => {
+    expect(body(c.text)).toMatch(/\nRead (saju|astrology) through /)
+    expect(body(c.text)).not.toMatch(/chart, calculated/) // 'They are' 앞은 여럿이다
+  })
 })
 
 describe('the switch', () => {
