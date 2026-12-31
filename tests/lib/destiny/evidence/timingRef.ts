@@ -248,7 +248,7 @@ export function readIndex(lines: readonly string[]): IndexFact[] {
     const [name, ...cells] = line.split(' | ')
     const page = /^\d{4}(-\d\d)?$/.test(name)
       ? name
-      : ['이미 이어지는 것', 'already running'].includes(name)
+      : /^(\d{4}-\d\d 전에 시작한 것|begun before \d{4}-\d\d)$/.test(name)
         ? 'running'
         : ''
     if (!page) return []

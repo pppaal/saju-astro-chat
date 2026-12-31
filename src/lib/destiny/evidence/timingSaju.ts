@@ -88,7 +88,7 @@ export function sajuTiming(
   { since, last }: TimingSpan,
   lang: SheetLang
 ): TimingFact[] {
-  const { view, timeZone, months } = raw
+  const { view, timeZone, months, second } = raw
   if (!view.saju || !months.length) return []
   const inSpan = (x: { from: string; through: string }) => x.through >= since && x.from <= last
   const dated = <T extends PeriodWindow>(w: T) => ({ ...w, from: w.startDate, through: w.endDate })
@@ -119,12 +119,15 @@ export function sajuTiming(
       .map(dated)
       .filter(inSpan)
       .map(({ from, through, ...w }) => {
-        const year = years.find((y) => y.sajuYear === w.sajuYear)
+        // 달과 해가 만나는 것은 달력의 일이라 두 사람에게 같다 — 앞사람의 색인에만 적는다.
+        const year = second ? undefined : years.find((y) => y.sajuYear === w.sajuYear)
+        // 1월은 앞 해의 세운에 든다 — 어느 해의 세운인지 간지로 적는다.
+        const name = year && L(lang, `year ${pairWord(year, lang)}`, `세운 ${pairWord(year, lang)}`)
         return {
           from,
           through,
           cell: 'saju' as const,
-          text: pairText(raw, w, year ? [[L(lang, 'year pair', '세운'), year]] : [], lang),
+          text: pairText(raw, w, year && name ? [[name, year]] : [], lang),
         }
       }),
   ]

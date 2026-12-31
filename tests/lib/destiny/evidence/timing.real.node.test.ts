@@ -133,21 +133,21 @@ describeRealEphemeris('the period index', () => {
     // 辛未 壬辰 丁卯 癸卯. June 2027 is 丙午: 丙辛 and 丙壬 meet, 午未 join, 午卯 break; in the year 丁未 again 午未.
     const lines = linesOf(await load(born('1991-04-27', '06:20', 'female'), '2026-12-31T03:00:00Z'))
     expect(page(lines, '2027-06')).toBe(
-      '2027-06 | 06-06~07-06 병오 겁재/비견: 연간 합, 연지 육합, 월간 충, 일·시지 파; 세운: 지지 육합 | 06-05~07-03 형제궁, 록 명(타고난 록·유년 기), 권 관록, 과 천이, 기 자녀 | -'
+      '2027-06 | 06-06~07-06 병오 겁재/비견: 연간 합, 연지 육합, 월간 충, 일·시지 파; 세운 정미: 지지 육합 | 06-05~07-03 형제궁, 록 명(타고난 록·유년 기), 권 관록, 과 천이, 기 자녀 | -'
     )
     // The year pair turns on 4 February, the Zi Wei year on Lunar New Year (7 February), the house on the birthday.
     expect(page(lines, '2027')).toBe(
       '2027 | 02-04~2028-02-03 세운 정미 비견/식신: 월간 합, 일·시지 반합, 시간 충 | 02-07~2028-01-26 유년 천이궁, 록 부부, 권 명, 과 관록, 기 명(타고난 록) | 04-27~2028-04-26 프로펙션 1하우스, 주인 금성'
     )
-    // January still belongs to 丙午 (the year of 2026): 丙辛 combine, 午丑 harm.
+    // January still belongs to 丙午 (the year of 2026): 丙辛 combine, 午丑 harm. The row of 2027 above it names 丁未.
     expect(page(lines, '2027-01')).toContain(
-      '신축 편재/식신: 연지 충, 월지 파; 세운: 천간 합, 지지 해 |'
+      '신축 편재/식신: 연지 충, 월지 파; 세운 병오: 천간 합, 지지 해 |'
     )
     // What began earlier keeps its own first day.
-    expect(page(lines, '이미 이어지는 것')).toContain(
+    expect(page(lines, '2026-06 전에 시작한 것')).toContain(
       '| 2024-05-12~2034-05-11 대운 병신 겁재/정재:'
     )
-    expect(page(lines, '이미 이어지는 것')).toContain('| 2026-02-04~2027-02-03 세운 병오')
+    expect(page(lines, '2026-06 전에 시작한 것')).toContain('| 2026-02-04~2027-02-03 세운 병오')
   })
 
   it('is written by hand the same way: 29 February 1984, 14:40, a man in New York', async () => {
@@ -211,7 +211,9 @@ describeRealEphemeris('the period index', () => {
         const year = years.find((y) => y.from <= m.from && m.from <= y.through)!
         const pair = ref.yearPair(Number(year.from.slice(0, 4)))
         const meets = ref.pairMeets(m.pair, pair)
-        expect(got.others, `${about} ${m.from}`).toEqual(meets.length ? { 세운: meets } : {})
+        expect(got.others, `${about} ${m.from}`).toEqual(
+          meets.length ? { [`세운 ${ref.readingOf(pair)}`]: meets } : {}
+        )
         pairs += 1
       })
       for (const y of years) {
@@ -442,6 +444,20 @@ describeRealEphemeris('the period index', () => {
     for (const [kind, count] of Object.entries(seen)) expect(count, kind).toBeGreaterThan(5)
   })
 
+  it('calls nothing running that is over, and says that a cell shows only what begins', async () => {
+    // On 5 February 2027 the year 丙午 ended the day before, and her house of the birthday in August.
+    const raw = await load(born('1993-08-17', '23:40', 'female'), '2027-02-05T03:00:00Z')
+    for (const [lang, label, cell] of [
+      ['ko', '2026-07 전에 시작한 것', "'-'뿐인 칸은 그달에 시작하는 것이 없음"],
+      ['en', 'begun before 2026-07', "a cell with only '-': nothing begins in that month"],
+    ] as const) {
+      const lines = linesOf(raw, lang)
+      expect(page(lines, label)).toContain('2026-02-04~2027-02-03 ')
+      expect(lines.join('\n')).not.toMatch(/이어지는 것 \||running \|/)
+      expect(lines[0]).toContain(cell)
+    }
+  })
+
   it('names in the heading what it leaves out, and until when the transits are counted', async () => {
     const lines = linesOf(await load(born('1991-04-27', '06:20', 'female'), '2026-12-31T03:00:00Z'))
     const head = lines.slice(0, 3).join('\n')
@@ -468,6 +484,7 @@ describeRealEphemeris('the period index', () => {
       ['일진', (t) => t.name === 'days'],
       ['십이운성', (t) => t.name === 'months'],
       ['사화가 붙는 별', (t) => t.name === 'ziwei years'],
+      ['소한', (t) => t.name === 'ziwei years' && !t.text.endsWith(' | -')],
       ['목성과 토성이 지나는 하우스', (t) => t.name === 'years' && t.text.includes('목성')],
       ['솔라 리턴', (t) => t.name === 'solar return'],
       ['프로그레션', (t) => t.name.startsWith('progressions')],
@@ -484,7 +501,7 @@ describeRealEphemeris('the period index', () => {
     const lines = linesOf({ ...raw, contacts: null, ziwei: null })
     expect(lines.join('\n')).not.toMatch(/트랜짓|유월|유년|대한|\*/)
     // The returns of a lifetime are calculated apart: they stay, in the row of their year.
-    expect(page(lines, '2026') ?? page(lines, '이미 이어지는 것')).toContain('목성 회귀')
+    expect(page(lines, '2026') ?? page(lines, '2026-06 전에 시작한 것')).toContain('목성 회귀')
     expect(page(lines, '2027-06')).toMatch(/^2027-06 \| 06-06~07-06 병오 [^|]+$/)
   })
 
@@ -544,12 +561,19 @@ describeRealEphemeris('the period index', () => {
     // How to read it is said once; what each cell holds and what is left out is each person's own.
     const [first, second] = [timingTable(shown.a, 'ko'), timingTable(shown.b, 'ko')]
     expect(first[0]).toContain('여러 체계가 같은 때에 있다고 더 확실한 것이 아님')
-    expect(second[0]).toBe('[시기 색인, 2026-06~2036년] 읽는 법은 앞사람의 색인과 같음')
-    expect(second[1]).toBe(first[1])
+    expect(second[0]).toBe(
+      '[시기 색인, 2026-06~2036년] 읽는 법은 앞사람의 색인과 같음. 월운과 세운끼리 만나는 것은 달력의 일이라 두 사람에게 같음: 거기에만 적음'
+    )
+    expect(second[1]).toBe(first[1].replace('; 세운과 만나는 것', ''))
+    // What a month and its year share is the calendar's: once for the two, not once under each name.
+    const shared = (lines: string[]) =>
+      lines.filter((l) => /^\d{4}-\d\d \|/.test(l) && l.includes('; 세운 ')).length
+    expect(shared(first)).toBeGreaterThan(5)
+    expect(shared(second)).toBe(0)
     expect(first[2]).toContain('. 합은 만남만 적음(합화 조건은 확인하지 않음). ')
     expect(second[2]).toBe(first[2].replace('합은 만남만 적음(합화 조건은 확인하지 않음). ', ''))
     expect(timingTable(shown.b, 'en')[0]).toBe(
-      "[PERIOD INDEX, 2026-06~2036] Read it like the first person's"
+      "[PERIOD INDEX, 2026-06~2036] Read it like the first person's. What month and year pairs meet in each other is the calendar's, the same for both: it stands only there"
     )
     // One clock for both: the solar months of the two begin on the same days.
     const days = (who: 'a' | 'b') =>

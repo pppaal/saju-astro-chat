@@ -57,7 +57,7 @@ export function timingTable(raw: RawPerson, lang: SheetLang): string[] {
       .map((f) => written(f, year)),
   ]
   const running = [
-    L(lang, 'already running', '이미 이어지는 것'),
+    L(lang, `begun before ${first}`, `${first} 전에 시작한 것`),
     ...facts.filter((f) => monthOf(f.from) < first).map((f) => written(f)),
   ]
   const months = cells.length ? listOf(monthCount(first), monthCount(end)).map(monthAt) : []
@@ -82,15 +82,19 @@ interface Shown {
 type Phrase = string | false | undefined
 const said = (phrases: readonly Phrase[]): string[] => phrases.filter((p): p is string => !!p)
 
-/** 달의 줄의 칸들 — 칸마다 무엇이 어떤 차례로 서는지. */
-const columns = ({ saju, ziwei, sky }: Shown, hasLord: boolean, lang: SheetLang) =>
+/** 달의 줄의 칸들 — 칸마다 무엇이 어떤 차례로 서는지. 세운과 만나는 것은 앞사람의 색인에만 있다. */
+const columns = (
+  { saju, ziwei, sky }: Shown,
+  { lords, second }: RawPerson,
+  lang: SheetLang
+): string[] =>
   said([
     saju &&
-      L(
+      `${L(
         lang,
-        'month pair, ten gods of stem/branch: what it meets in the birth chart; what it meets in the year pair',
-        '월운 간지, 천간/지지의 십신: 원국과 만나는 것; 세운과 만나는 것'
-      ),
+        'month pair, ten gods of stem/branch: what it meets in the birth chart',
+        '월운 간지, 천간/지지의 십신: 원국과 만나는 것'
+      )}${second ? '' : L(lang, '; what it meets in the year pair', '; 세운과 만나는 것')}`,
     ziwei &&
       L(
         lang,
@@ -104,7 +108,7 @@ const columns = ({ saju, ziwei, sky }: Shown, hasLord: boolean, lang: SheetLang)
           'exact transit: moving planet, aspect, birth planet',
           '정확한 트랜짓: 지나는 행성-출생 행성 각도'
         ),
-        hasLord && L(lang, '* ruler of the profection then', '* 그때 프로펙션의 주인'),
+        lords.length > 0 && L(lang, '* ruler of the profection then', '* 그때 프로펙션의 주인'),
         L(lang, 'again = the same contact exact once more', '다시 = 앞의 같은 각이 또 정확해짐'),
       ]).join(', '),
   ])
@@ -131,6 +135,7 @@ function leftOut(raw: RawPerson, { saju, ziwei }: Shown, end: string, lang: Shee
         '일진, 십이운성과 십이신살, 원국과 같은 간지(복음), 방합, 두 시기가 함께 이루는 삼합'
       ),
     ziwei && L(lang, 'the stars of the changes', '사화가 붙는 별'),
+    ziwei && !!view.person.sex && L(lang, 'small periods', '소한'),
     lords.length > 0 &&
       L(
         lang,
@@ -151,20 +156,20 @@ function head(
   const { saju, sky } = shown
   const { since, first, end, last } = span
   const counted = `${since}~${contactSpan(view.today, evidence).through}`
-  const cells = columns(shown, lords.length > 0, lang)
+  const cells = columns(shown, raw, lang)
   const left = leftOut(raw, shown, end, lang)
   const range = `${first}~${last}`
   // 읽는 법은 두 사람에게 같다 — 앞사람의 머리에 한 번만. 칸과 빠진 것은 사람마다 다를 수 있어 저마다 적는다.
   const title = second
     ? L(
         lang,
-        `[PERIOD INDEX, ${range}] Read it like the first person's`,
-        `[시기 색인, ${range}년] 읽는 법은 앞사람의 색인과 같음`
+        `[PERIOD INDEX, ${range}] Read it like the first person's${saju ? ". What month and year pairs meet in each other is the calendar's, the same for both: it stands only there" : ''}`,
+        `[시기 색인, ${range}년] 읽는 법은 앞사람의 색인과 같음${saju ? '. 월운과 세운끼리 만나는 것은 달력의 일이라 두 사람에게 같음: 거기에만 적음' : ''}`
       )
     : L(
         lang,
-        `[PERIOD INDEX, the facts of ${range} in the tables again, in the order in which they begin] Nothing new and no judgment; several systems at one time do not make a thing more certain. Year and month are only the place to look: each fact has its own first~last day (or its one day) and stands once, where it begins`,
-        `[시기 색인, ${range}년에 걸친 표의 사실을 시작하는 날의 차례로 다시 놓은 것] 새 사실도 판단도 없고, 여러 체계가 같은 때에 있다고 더 확실한 것이 아님. 해와 달은 찾는 자리일 뿐: 사실마다 자기 첫날~끝날(하루의 일은 그날)이 있고, 시작하는 줄에 한 번만 적음`
+        `[PERIOD INDEX, the facts of ${range} in the tables again, in the order in which they begin] Nothing new and no judgment; several systems at one time do not make a thing more certain. Year and month are only the place to look: each fact has its own first~last day (or its one day) and stands once, where it begins; a cell with only '-': nothing begins in that month`,
+        `[시기 색인, ${range}년에 걸친 표의 사실을 시작하는 날의 차례로 다시 놓은 것] 새 사실도 판단도 없고, 여러 체계가 같은 때에 있다고 더 확실한 것이 아님. 해와 달은 찾는 자리일 뿐: 사실마다 자기 첫날~끝날(하루의 일은 그날)이 있고, 시작하는 줄에 한 번만 적음. '-'뿐인 칸은 그달에 시작하는 것이 없음`
       )
   return [
     title,
