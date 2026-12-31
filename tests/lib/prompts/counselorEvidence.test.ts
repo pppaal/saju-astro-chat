@@ -65,7 +65,8 @@ describe('the instruction that leaves the judgment to the counselor', () => {
   it.each(CASES)(`names only what is read: ${NAME}`, (c) => {
     const asks = body(c.text)
     if (c.mode === 'saju') expect(asks).not.toMatch(/점성|자미두수|astrolog|Zi Wei|aspect/i)
-    if (c.mode === 'astro') expect(asks).not.toMatch(/사주|자미두수|saju|Zi Wei|월령/i)
+    if (c.mode === 'astro')
+      expect(asks).not.toMatch(/사주|자미두수|saju|Zi Wei|월령|신강|격국|용신|structure type/i)
     if (c.mode === 'both') expect(/자미두수|Zi Wei/.test(asks)).toBe(c.opts.birthTimeKnown)
   })
 })
