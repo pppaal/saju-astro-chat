@@ -187,6 +187,46 @@
     },
     {
       "path": "/api/cron/counselor-compare",
+      "schedule": "3 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "9 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "15 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "21 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "27 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "33 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "39 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "45 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "51 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "57 14 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
       "schedule": "3 15 * * *"
     },
     {
@@ -264,46 +304,6 @@
     {
       "path": "/api/cron/counselor-compare",
       "schedule": "57 16 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "3 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "9 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "15 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "21 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "27 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "33 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "39 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "45 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "51 17 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "57 17 * * *"
     }
   ],
   "headers": [
