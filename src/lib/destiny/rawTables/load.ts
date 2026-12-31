@@ -50,7 +50,7 @@ export interface RawPersonOptions extends SheetOptions {
   days?: number
   /** 다섯 해마다의 프로그레션을 뺀다 — 두 사람 표에는 지금 앞뒤의 것만 있다. */
   onlyNow?: boolean
-  /** 달과 정확한 날을 세는 시간대. 없으면 태어난 곳 — 두 사람일 때만 한 시계로 맞춘다. */
+  /** 달과 정확한 날을 세는 시간대. 없으면 clockOf 가 정한다 — 두 사람일 때는 늘 한 시계로 맞춘다. */
   timeZone?: string
   /** 자미두수도 싣나 — 사주와 점성을 함께 볼 때만 듣는다(withZiwei). */
   ziwei?: boolean
@@ -233,6 +233,18 @@ export function wholeLife(person: SheetPerson, today: string): { back: number; a
   return { back: lived, ahead: Math.max(LAST_AGE - lived, YEARS_PAST_AGE) }
 }
 
+/**
+ * 달이 바뀌는 날과 정확한 날을 세는 시계 — 태어난 곳. 근거 구성은 오늘과 날의 줄처럼 지금 있는 곳이다: 다른 시계로 세면
+ * 멀리 사는 사람의 날짜 절반이 하루씩 다르다.
+ */
+export const clockOf = (
+  person: Pick<SheetPerson, 'timeZone'>,
+  opts: Pick<RawPersonOptions, 'timeZone' | 'viewerTimeZone' | 'evidence'>
+): string =>
+  opts.timeZone ??
+  (opts.evidence === undefined ? undefined : opts.viewerTimeZone) ??
+  person.timeZone
+
 /** 출생의 사실과 달, 날 — 하늘의 시기 없이. 질문에 덧붙는 줄은 이것만 쓴다. */
 export async function loadRawBase(person: SheetPerson, opts: RawPersonOptions): Promise<RawBase> {
   const today = ymdInTz(opts.now, opts.viewerTimeZone ?? person.timeZone)
@@ -240,7 +252,7 @@ export async function loadRawBase(person: SheetPerson, opts: RawPersonOptions): 
     ...opts,
     years: opts.years ?? wholeLife(person, today),
   })
-  const timeZone = opts.timeZone ?? person.timeZone
+  const timeZone = clockOf(person, opts)
   const { months, days } = calendarSpans(today, opts)
   return {
     view,

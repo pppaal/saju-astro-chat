@@ -75,7 +75,12 @@ export async function ensureSheetContext(
     { ...sources, ziwei, evidence },
     {
       birth: who,
-      today: [...who, ymdInTz(now, viewerTimeZone)],
+      // 근거 구성은 달과 정확한 날도 지금 있는 곳의 시계로 센다(clockOf) — 같은 날이라도 곳마다 다른 글이다.
+      today: [
+        ...who,
+        ymdInTz(now, viewerTimeZone),
+        ...(evidence === undefined ? [] : [viewerTimeZone]),
+      ],
     }
   )
   const opts = { now, viewerTimeZone, lang, ziwei, evidence }

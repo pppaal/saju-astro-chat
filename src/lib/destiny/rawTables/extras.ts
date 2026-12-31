@@ -13,6 +13,7 @@ import { addDaysYmd, weekdayOf, ymdInTz } from '@/lib/destiny/fullDate'
 import { withoutBirthDates, type AgePeople, type TimeText } from '@/lib/destiny/lifeYearQuery'
 import {
   calendarSpans,
+  clockOf,
   contactsIn,
   contactSpan,
   loadRawBase,
@@ -332,7 +333,7 @@ export async function buildRawExtras(
     texts,
     {
       today,
-      timeZone: person.timeZone,
+      timeZone: clockOf(person, opts),
       years: { from: thisYear - back, through: thisYear + ahead },
       ...calendarSpans(today, opts),
       contacts: contactSpan(today, opts.evidence),
