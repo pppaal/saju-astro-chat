@@ -357,7 +357,10 @@ function evidenceNeeds(p: SheetPerson, opts: NeedOptions, who?: Who): TableNeed[
         ]
       : []),
     ...(sources.astro ? [add('birth', 'astro', 'chart links')] : []),
-    ...(ziwei ? [add('birth', null, 'ziwei links'), add('today', null, 'ziwei overlaps')] : []),
+    // 관계는 늘 두 줄이다 — 하나면 여섯 궁이 빠졌다.
+    ...(ziwei
+      ? [add('birth', null, 'ziwei links', { least: 2 }), add('today', null, 'ziwei overlaps')]
+      : []),
   ]
   return [
     ...(evidence >= 1 ? links : []),
