@@ -169,7 +169,7 @@ function pairs(): void {
   const made = makePairs(told, compare, values.seed)
   if (!made.pairs.length) throw new Refused('no talk is answered by both versions')
   mkdirSync(path.join(out, 'reading'), { recursive: true })
-  writeFileSync(path.join(out, 'reading', 'page.html'), readingPage(made.pairs, values.seed))
+  writeFileSync(path.join(out, 'reading', 'page.html'), readingPage(made.pairs))
   writeFileSync(path.join(out, 'key.json'), JSON.stringify(made.key, null, 1))
   console.log(
     `${made.pairs.length} pairs: ${path.join(out, 'reading', 'page.html')}\nGive the reader only the folder "reading". The key stays here: ${path.join(out, 'key.json')}`

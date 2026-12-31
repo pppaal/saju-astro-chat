@@ -56,6 +56,15 @@ describe('purse', () => {
     expect(() => second.take(0.6, 'three')).toThrow(SpendStop)
   })
 
+  it('is one purse for two runs at the same time', () => {
+    const [one, two] = [openPurse(book(), 1), openPurse(book(), 1)]
+    const settle = one.take(0.6, 'run one')
+    expect(() => two.take(0.6, 'run two')).toThrow(SpendStop)
+    two.take(0.3, 'run two')(0.2)
+    settle(0.5)
+    expect([one.spentUsd(), two.spentUsd()]).toEqual([0.7, 0.7])
+  })
+
   it('keeps the worst case when the real cost is unknown, and wants a limit', () => {
     const purse = openPurse(book(), 1)
     purse.take(0.7, 'one')(undefined)
@@ -257,8 +266,9 @@ it('the book holds costs and names of questions, nothing else', () => {
     .trim()
     .split('\n')
     .map((l) => JSON.parse(l))
+  const { id } = lines[0]
   expect(lines).toEqual([
-    { id: 1, what: 'a D01.t1', worst: 0.5 },
-    { id: 1, usd: 0.1 },
+    { id: expect.any(String), what: 'a D01.t1', worst: 0.5 },
+    { id, usd: 0.1 },
   ])
 })

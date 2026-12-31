@@ -171,6 +171,10 @@ describe('situations', () => {
     expect(() => readScenarios(sealed)).toThrow('sealed')
     symlinkSync(sealed, path.join(dir, 'harmless'))
     expect(() => readScenarios(path.join(dir, 'harmless'))).toThrow('sealed')
+    const open = save(path.join(dir, 'open'))
+    symlinkSync(path.join(sealed, 'X1.json'), path.join(open, 'X2.json'))
+    expect(() => readScenarios(open)).toThrow('sealed')
+    expect(() => readScenarios(save(path.join(dir, 'Holdout-copy')))).toThrow('sealed')
   })
 
   it('says which situation is not complete', () => {
@@ -223,8 +227,19 @@ describe('blind reading', () => {
   it('the page names neither versions nor situations nor the seed', () => {
     const plain = { a: [talk('D7', 'yes')], 'a-plus': [talk('D7', 'no')] }
     plain.a[0].turns[0].say = plain['a-plus'][0].turns[0].say = '언제요?'
-    const page = readingPage(makePairs(plain, [['a', 'a-plus']], 'my-seed').pairs, 'my-seed')
+    const page = readingPage(makePairs(plain, [['a', 'a-plus']], 'my-seed').pairs)
     for (const told of ['a-plus', 'D7', 'my-seed', 'http']) expect(page).not.toContain(told)
+  })
+
+  it('choices of an earlier page never stand in a new one', () => {
+    // The browser keeps the choices of all pages opened from the disk in one place.
+    const place = (answer: string) =>
+      readingPage(
+        makePairs({ a: [talk('D7', 'yes')], e1: [talk('D7', answer)] }, [['a', 'e1']], 'one').pairs
+      ).match(/const store='([^']+)'/)?.[1]
+    expect(place('no')).toBeTruthy()
+    expect(place('no')).toBe(place('no'))
+    expect(place('no')).not.toBe(place('perhaps'))
   })
 
   it('shows an answer as text, never as code', () => {

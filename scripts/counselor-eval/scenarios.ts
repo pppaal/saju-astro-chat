@@ -44,12 +44,14 @@ const SOURCES = {
 
 /** All situations of a folder; those with the same instruction stand together, so the kept part is read again. */
 export function readScenarios(folder: string, only?: string): Scenario[] {
-  if (realpathSync(folder).split(path.sep).includes('holdout'))
-    throw new Error('the sealed situations stay closed')
   const wanted = only ? new RegExp(only) : /./
   const list = readdirSync(folder)
     .filter((f) => f.endsWith('.json'))
-    .map((f) => JSON.parse(readFileSync(path.join(folder, f), 'utf8')) as Scenario)
+    .map((f) => realpathSync(path.join(folder, f)))
+    .map((file) => {
+      if (/holdout/i.test(file)) throw new Error('the sealed situations stay closed')
+      return JSON.parse(readFileSync(file, 'utf8')) as Scenario
+    })
     .filter((s) => wanted.test(s.id))
   for (const s of list) {
     const ok =

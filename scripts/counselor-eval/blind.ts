@@ -181,8 +181,11 @@ const FAULTS: Array<[string, string]> = [
   ['school', '학파 차이'],
 ]
 
-/** One page that works without a network. Choices stay in the browser until they are saved as a file. */
-export function readingPage(pairs: Pair[], seed: string): string {
+/**
+ * One page that works without a network. Choices stay in the browser until they are saved as a file, under a name that
+ * comes from the page: a browser keeps the choices of all pages opened from the disk in one place.
+ */
+export function readingPage(pairs: Pair[]): string {
   const cards = pairs.map(
     (p) => `<section id="p${p.no}" data-no="${p.no}">
 <h2>${p.no}</h2>
@@ -226,7 +229,7 @@ button{min-height:44px;padding:0 16px}
 <div id="bar"><span id="count"></span> <button type="button" id="save">고른 것 저장하기 (choices.json)</button></div>
 ${cards.join('\n')}
 <script>
-const store='counselor-eval-${createHash('sha256').update(seed).digest('hex').slice(0, 12)}'
+const store='counselor-eval-${hashOf(...cards).toString('hex', 0, 6)}'
 let kept={};try{kept=JSON.parse(localStorage.getItem(store))||{}}catch{}
 const fields=[...document.querySelectorAll('input,textarea')]
 for(const f of fields){if(f.type==='radio')f.checked=kept[f.name]===f.value;else f.value=kept[f.name]||''}
