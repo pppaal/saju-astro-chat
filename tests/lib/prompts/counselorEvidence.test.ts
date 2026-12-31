@@ -6,6 +6,7 @@
  *  - 고르지 않은 쪽의 이름은 그 모드의 글에 없고, 네 구성의 글은 한 글자까지 같다.
  */
 import { afterEach, describe, expect, it } from 'vitest'
+import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
 import { buildCounselorEvidence } from '@/lib/prompts/counselorEvidence'
 import { buildCounselorLong, PLAIN_WORDS_LONG } from '@/lib/prompts/counselorLong'
@@ -71,11 +72,25 @@ describe('the instruction that leaves the judgment to the counselor', () => {
   })
 
   // 지금은 코드가 고른 때를 건강 질문에 싣지 않는다(mustTell/notOurs). 고른 때가 없는 구성에는 날의 표만 남는다.
-  it.each(CASES)(`picks no time for surgery or treatment: ${NAME}`, (c) => {
+  it.each(CASES)(`picks no time for surgery, treatment or investments: ${NAME}`, (c) => {
     expect(body(c.text)).toMatch(
       c.lang === 'ko'
-        ? /수술이나 치료는 물어도 좋은 때나 피할 때를 고르지 않아요/
-        : /Never choose or rule out a time for surgery or treatment, even if asked\./
+        ? /수술이나 치료, 주식과 코인 같은 투자는 물어도 좋은 때나 피할 때를 고르지 않아요/
+        : /Never choose or rule out a time for surgery, treatment, or buying or selling investments such as stocks or crypto, even if asked\./
+    )
+  })
+
+  // 자료에는 계산한 사실과 서비스의 규칙이 정한 판정이 함께 있다.
+  it.each(CASES)(`does not call a judgment a calculated fact: ${NAME}`, (c) => {
+    expect(body(c.text)).not.toMatch(/정확히 계산|원본|calculated exactly|\braw\b/)
+    expect(body(c.text)).toMatch(
+      /규칙으로 정한 판정이에요|and judgments made by a school's rules\./
+    )
+  })
+
+  it.each(CASES)(`does not ask to explain every life by the chart: ${NAME}`, (c) => {
+    expect(body(c.text)).toMatch(
+      /맞지 않으면 억지로 잇지 말고|If the two don't fit, don't force it/
     )
   })
 
@@ -89,6 +104,24 @@ describe('the instruction that leaves the judgment to the counselor', () => {
   it.each(CASES.filter((c) => c.lang === 'en'))(`reads as whole sentences: ${NAME}`, (c) => {
     expect(body(c.text)).toMatch(/\nRead (saju|astrology) through /)
     expect(body(c.text)).not.toMatch(/chart, calculated/) // 'They are' 앞은 여럿이다
+  })
+})
+
+describe('the line about the two people', () => {
+  const KEYS = 'lover crush spouse engaged ex friend family sibling colleague business other'.split(
+    ' '
+  )
+  const line = (key: string, lang: 'ko' | 'en', judgement: boolean) =>
+    buildRelationToneBlock(key, lang, undefined, false, judgement)
+
+  it.each(['ko', 'en'] as const)('differs only where it would contradict (%s)', (lang) => {
+    const changed = KEYS.filter((k) => line(k, lang, true) !== line(k, lang, false))
+    expect(changed).toEqual(['crush', 'engaged', 'business'])
+  })
+
+  it.each(KEYS)('names no mind, no time and no place in the chart to look at: %s', (key) => {
+    const text = `${line(key, 'ko', true)}${line(key, 'en', true)}`
+    expect(text).not.toMatch(/상대의 마음|타이밍|시기|재물|관운|may be feeling|timing|placements/i)
   })
 })
 

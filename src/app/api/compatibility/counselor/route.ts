@@ -431,7 +431,7 @@ export async function POST(req: NextRequest) {
     // question, the attachment and the replayed turns alike.
     const form = counselorForm()
     // 견주는 구성(COUNSELOR_VARIANT) — 기본이면 evidence 가 없고 보내는 글이 지금과 같다.
-    const { evidence } = counselorPlan()
+    const { evidence, judgement } = counselorPlan()
     // 근거 구성에서는 앞으로의 날이 번호나 주소에 쓸려 사라지지 않는다(upcomingDates).
     const maskedAt = evidence === undefined ? undefined : now
     const priorTurns =
@@ -494,7 +494,8 @@ export async function POST(req: NextRequest) {
       counterpart?.relation,
       counselorLang,
       counterpart?.relationNote,
-      minor
+      minor,
+      judgement
     )
     // User prompt를 두 블록으로 분할 — multi-turn caching:
     //  - cachedUserContext: 두 사람의 차트와 분석 (테마·세션 무관, 진짜 안정)
