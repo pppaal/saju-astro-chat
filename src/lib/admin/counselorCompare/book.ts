@@ -17,6 +17,8 @@ const answerKey = (id: string) => `${NAME}:answer:${id}`
 const KEPT_SECONDS = 180 * 86_400
 const LOCK_SECONDS = 30
 
+/** So often the scheduled job goes on by itself after a stop. What still fails then needs a person. */
+const ALONE_TIMES = 4
 /** So many questions at the same time. */
 const LANES = 4
 /** A server function ends after 300 seconds: a call without an end is lost by then. */
@@ -57,8 +59,10 @@ export interface Choice {
 interface Book {
   attempts: Record<string, Attempt[]>
   choices: Record<string, Choice>
-  /** Why nothing more is asked until somebody presses the button again. */
+  /** Why nothing more is asked until somebody presses the button again or the scheduled job goes on. */
   stop?: string
+  /** How often the scheduled job went on by itself after a stop. */
+  alone?: number
 }
 
 export class BookError extends Error {
@@ -149,6 +153,16 @@ export const goOn = () =>
     delete book.stop
   })
 
+/** The same without anybody there. Counted, and never past the limit. */
+export const goOnAlone = () =>
+  change(async (book) => {
+    if (await settleLost(book, Date.now())) book.stop ??= 'lost'
+    const times = book.alone ?? 0
+    if (!book.stop || book.stop === 'limit' || times >= ALONE_TIMES) return
+    book.alone = times + 1
+    delete book.stop
+  })
+
 /** Takes the next call and writes down the most it can cost. */
 export const claim = (): Promise<Call | undefined> =>
   change(async (book) => {
@@ -171,12 +185,20 @@ export async function keep(call: Call, answer: Answer): Promise<void> {
     if (!last) return
     last.end = answer.complete ? 'done' : 'broken'
     if (answer.usd !== undefined) last.usd = answer.usd
-    if (!answer.complete) book.stop = answer.error ?? `HTTP ${answer.status}`
+    if (!answer.complete) book.stop = answer.error || `HTTP ${answer.status}`
   })
 }
 
 export const choose = (talk: string, choice: Choice) =>
   change((book) => void (book.choices[talk] = choice))
 
-/** Which letter was which version is told only when every talk has its choice. */
-export const allChosen = (book: Book): boolean => TALKS.every((t) => book.choices[t.id])
+/**
+ * Which letter was which version is told only when every talk has its choice. If the limit ended it early, the talks
+ * with all three answers are enough.
+ */
+export function allChosen(book: Book): boolean {
+  const answered = (talk: string) =>
+    CALLS.every((c) => c.talk !== talk || book.attempts[c.id]?.at(-1)?.end === 'done')
+  const talks = book.stop === 'limit' ? TALKS.filter((t) => answered(t.id)) : TALKS
+  return talks.length > 0 && talks.every((t) => book.choices[t.id])
+}

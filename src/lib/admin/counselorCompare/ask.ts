@@ -7,8 +7,8 @@ import type { Call } from './questions'
 const SERVICE = 'https://api.anthropic.com/v1/messages'
 /** The function has 300 seconds. What is still running shortly before that is ended in an orderly way. */
 const ROUND_MS = 285_000
-/** A new question starts only while there is time for a long answer. */
-const ANSWER_MS = 180_000
+/** A new question starts only while there is time for a long answer: one that is cut off is paid for all the same. */
+const ANSWER_MS = 210_000
 const again = (status: number) => status === 429 || status >= 500
 
 export async function ask(call: Call, signal: AbortSignal): Promise<Answer> {

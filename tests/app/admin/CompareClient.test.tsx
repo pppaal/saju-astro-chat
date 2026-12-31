@@ -37,11 +37,11 @@ beforeEach(() => mockFetch.mockReset())
 afterEach(() => vi.useRealTimers())
 
 describe('CompareClient', () => {
-  it('asks nothing by itself, says the price, and starts with one press', async () => {
+  it('asks nothing just because it is open, says the price, and starts with one press', async () => {
     mockFetch.mockResolvedValue(ok({ compare: view() }))
     render(<CompareClient />)
     const button = await screen.findByRole('button', { name: '답 3개 받기' })
-    expect(screen.getByText(/8달러쯤 나가고, 12달러를 넘기 전에 멈춰요/)).toBeInTheDocument()
+    expect(screen.getByText(/저절로 받아요.*8달러쯤 나가고, 12달러를 넘기 전/)).toBeInTheDocument()
     expect(posts()).toEqual([])
     fireEvent.click(button)
     await waitFor(() => expect(posts()).toEqual([{ action: 'start' }]))
@@ -79,7 +79,10 @@ describe('CompareClient', () => {
     mockFetch.mockResolvedValue(ok({ compare: view({ stop, spentUsd: 1, more: false }) }))
     render(<CompareClient />)
     expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '못 받은 답 이어서 받기' })).toBeInTheDocument()
+    // Nothing more can come after the limit.
+    expect(Boolean(screen.queryByRole('button', { name: '못 받은 답 이어서 받기' }))).toBe(
+      stop !== 'limit'
+    )
   })
 
   it('shows an answer on a tap and keeps the choice', async () => {
@@ -104,6 +107,50 @@ describe('CompareClient', () => {
     fireEvent.click(save)
     expect(await screen.findByText('저장했어요.')).toBeInTheDocument()
     expect(posts()).toEqual([{ action: 'choose', talk: 'D01', best: '나', good: [] }])
+  })
+
+  it('says it while a change is not saved, and shows the saved choice at the end', async () => {
+    const saved = talk({ answers: DONE, choice: { best: '가', good: ['가'] } })
+    mockFetch.mockResolvedValue(ok({ compare: view({ done: 3, more: false, talks: [saved] }) }))
+    const { unmount } = render(<CompareClient />)
+    const best = await screen.findByRole('group', { name: '어느 답이 제일 좋았어요?' })
+    expect(screen.getByText('골랐어요')).toBeInTheDocument()
+    fireEvent.click(within(best).getByRole('button', { name: '나' }))
+    expect(screen.getByText('아직 저장하지 않았어요.')).toBeInTheDocument()
+    expect(screen.queryByText('골랐어요')).toBeNull()
+    fireEvent.click(within(best).getByRole('button', { name: '가' }))
+    expect(screen.getByText('골랐어요')).toBeInTheDocument()
+    unmount()
+
+    const versions = { 가: 'e1', 나: 'a', 다: 'e0' } as const
+    mockFetch.mockResolvedValue(
+      ok({ compare: view({ done: 3, more: false, talks: [{ ...saved, versions }] }) })
+    )
+    render(<CompareClient />)
+    const over = await screen.findByRole('group', { name: '어느 답이 제일 좋았어요?' })
+    expect(within(over).getByRole('button', { name: '가' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: '질문 1 저장' })).toBeNull()
+  })
+
+  it('counts only the talks with a choice when the limit ended it early', async () => {
+    const versions = { 가: 'e1', 나: 'a', 다: 'e0' } as const
+    mockFetch.mockResolvedValue(
+      ok({
+        compare: view({
+          done: 5,
+          all: 6,
+          more: false,
+          stop: 'limit',
+          talks: [
+            talk({ answers: DONE, versions, choice: { best: '가', good: [] } }),
+            talk({ id: 'D02', answers: { ...DONE, 다: 'open' }, versions }),
+          ],
+        }),
+      })
+    )
+    render(<CompareClient />)
+    const result = await screen.findByRole('region', { name: '고른 결과' })
+    expect(within(result).getByText('답이 셋 다 온 질문 1개로 봤어요.')).toBeInTheDocument()
   })
 
   it('names the counselors and counts only at the end', async () => {
@@ -140,6 +187,6 @@ describe('CompareClient', () => {
       json: async () => ({ error: { message: 'no_book' } }),
     })
     render(<CompareClient />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('돈은 나가지 않았어요')
+    expect(await screen.findByRole('alert')).toHaveTextContent('답을 읽지 못했어요')
   })
 })

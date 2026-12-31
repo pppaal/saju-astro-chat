@@ -1,6 +1,7 @@
 'use client'
 
-// 버튼 하나로 준비한 질문을 묻고, 온 답을 버전 이름 없이 읽고 고른다. 여덟 질문을 다 고르면 어느 답이 어느
+// 준비한 질문의 답은 cron/counselor-compare 가 저절로 받고, 여기서는 버튼으로도 받는다. 온 답을 버전 이름 없이 읽고
+// 고른다. 여덟 질문을 다 고르면 어느 답이 어느
 // 상담사였는지 나온다. 자료와 규칙은 src/lib/admin/counselorCompare.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -95,7 +96,12 @@ export default function CompareClient() {
       {view && (
         <>
           <Progress view={view} going={going} onStart={() => void start()} />
-          <Summary talks={view.talks} />
+          <Summary talks={view.talks} ended={view.stop === 'limit'} />
+          {sameWords(view.talks) && (
+            <p className="mt-6 text-stone-600">
+              말이 똑같은 질문이 있어요. 사람마다 답이 달라지는지 보려는 거예요.
+            </p>
+          )}
           <div className="mt-8 space-y-6">
             {view.talks.map((t, i) => (
               <TalkCard key={t.id} no={i + 1} talk={t} onChoose={(pick) => choose(t.id, pick)} />
@@ -107,6 +113,9 @@ export default function CompareClient() {
   )
 }
 
+const sameWords = (talks: CompareView['talks']) =>
+  new Set(talks.map((t) => t.say)).size < talks.length
+
 function Progress({
   view,
   going,
@@ -117,13 +126,14 @@ function Progress({
   onStart: () => void
 }) {
   const over = view.done === view.all
+  const limit = view.stop === 'limit'
   const begun = view.done > 0 || view.spentUsd > 0
   return (
     <section
       aria-label="답 받기"
       className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6"
     >
-      {!over && !going && (
+      {!over && !going && !limit && (
         <button
           type="button"
           onClick={onStart}
@@ -134,8 +144,8 @@ function Progress({
       )}
       {!begun && !going && (
         <p className="mt-3 leading-relaxed text-stone-600">
-          한 번만 누르면 돼요. API 잔액에서 8달러쯤 나가고, {view.maxUsd}달러를 넘기 전에 멈춰요. 다
-          받는 데 10분 넘게 걸릴 수 있어요.
+          누르지 않아도 사이트가 정해진 시각에 저절로 받아요. 지금 바로 받고 싶을 때만 눌러 주세요.
+          API 잔액에서 8달러쯤 나가고, {view.maxUsd}달러를 넘기 전에 멈춰요.
         </p>
       )}
       {(begun || going) && (
@@ -161,7 +171,7 @@ function Progress({
       {going && !over && (
         <p className="mt-2 text-sm leading-relaxed text-stone-600">
           이 화면을 켜 두면 끝까지 받아요. 닫아도 괜찮아요. 다시 열어서 버튼을 누르면 못 받은 답만
-          이어서 받아요. 먼저 온 답은 지금 읽어도 돼요.
+          이어서 받아요. 맨 아래 질문의 답부터 와요. 먼저 온 답은 지금 읽어도 돼요.
         </p>
       )}
       {!going && view.stop && !over && <Stopped view={view} stop={view.stop} />}
@@ -186,7 +196,7 @@ function Progress({
 function Stopped({ view, stop }: { view: CompareView; stop: string }) {
   const [say, detail] =
     stop === 'limit'
-      ? [`${view.maxUsd}달러에 닿기 전에 멈췄어요. 받은 답까지만 읽어 주세요.`]
+      ? [`${view.maxUsd}달러에 닿기 전에 멈췄어요. 답은 더 오지 않으니 받은 답까지만 읽어 주세요.`]
       : stop === 'lost'
         ? ['답 하나가 중간에 끊겼어요. 버튼을 누르면 못 받은 답만 이어서 받아요.']
         : /credit balance/i.test(stop)
@@ -228,8 +238,7 @@ async function send(wish?: object): Promise<CompareView> {
 function sayProblem(err: unknown): string {
   const why = err instanceof Error ? err.message : ''
   if (why === 'no_key') return '사이트에 API 키가 없어서 물어볼 수 없어요.'
-  if (why === 'no_book')
-    return '지금까지 받은 답을 읽지 못했어요. 새로 묻지 않았으니 돈은 나가지 않았어요. 잠시 뒤에 새로고침해 주세요.'
+  if (why === 'no_book') return '지금까지 받은 답을 읽지 못했어요. 잠시 뒤에 새로고침해 주세요.'
   return '연결이 잠깐 끊겼어요. 새로고침하면 받은 답이 그대로 있어요.'
 }
 

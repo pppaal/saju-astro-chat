@@ -1,4 +1,4 @@
-// What the page may know. Which letter is which version stays here until every talk has its choice.
+// What the page may know. Which letter is which version stays here until every talk has its choice (see allChosen).
 import { allChosen, nextCall, readAnswers, readBook, spentUsd, stateOf } from './book'
 import type { Answer, CallState, Choice } from './book'
 import { CALLS, COMMIT, LETTERS, MAX_USD, TALKS } from './questions'

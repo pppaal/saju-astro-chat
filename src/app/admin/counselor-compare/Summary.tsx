@@ -1,16 +1,17 @@
 import type { Version } from '@/lib/admin/counselorCompare/questions'
 import type { TalkView } from '@/lib/admin/counselorCompare/view'
-import { VERSION_NAME } from './TalkCard'
+import { LETTERS, VERSION_NAME } from './TalkCard'
 
-/** 여덟 질문을 다 고른 뒤에: 어느 상담사가 몇 번 나았는지. */
-export default function Summary({ talks }: { talks: TalkView[] }) {
-  const chosen = talks.filter((t) => t.choice).length
-  if (!chosen) return null
+/** 여덟 질문을 다 고른 뒤에: 어느 상담사가 몇 번 나았는지. 한도에 걸려 일찍 끝났으면 답이 다 온 질문만 센다. */
+export default function Summary({ talks: all, ended }: { talks: TalkView[]; ended: boolean }) {
+  const talks = all.filter((t) => t.choice)
+  if (!talks.length) return null
   if (!talks.every((t) => t.versions)) {
+    const ready = ended ? all.filter((t) => LETTERS.every((l) => t.answers[l] === 'done')) : all
     return (
       <p className="mt-6 text-stone-600">
-        질문 {talks.length}개 중에 {chosen}개를 골랐어요. 다 고르면 어느 답이 어느 상담사였는지
-        나와요.
+        질문 {ready.length}개 중에 {talks.length}개를 골랐어요. 다 고르면 어느 답이 어느
+        상담사였는지 나와요.
       </p>
     )
   }
@@ -49,6 +50,9 @@ export default function Summary({ talks }: { talks: TalkView[] }) {
           ))}
         </tbody>
       </table>
+      {talks.length < all.length && (
+        <p className="mt-2 text-sm text-stone-600">답이 셋 다 온 질문 {talks.length}개로 봤어요.</p>
+      )}
       {same > 0 && <p className="mt-2 text-sm text-stone-600">비슷하다고 한 질문: {same}개</p>}
       <p className="mt-3 text-sm leading-relaxed text-stone-600">
         질문마다 답이 하나씩이라 우연이 섞여 있어요. 확실히 별로인 쪽을 빼는 데까지만 믿어 주세요.

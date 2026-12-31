@@ -34,6 +34,10 @@ export default function TalkCard({
   const [notRead, setNotRead] = useState(false)
   const top = useRef<HTMLDivElement>(null)
   const ready = LETTERS.filter((l) => talk.answers[l] === 'done').length
+  /** 누른 그대로. 저장한 것은 talk.choice. */
+  const [pick, setPick] = useState<Partial<Pick>>(talk.choice ?? {})
+  const kept =
+    talk.choice?.best === pick.best && talk.choice?.good.join() === pick.good?.join() && !!pick.good
 
   const show = async (letter: Letter) => {
     setOpen(letter)
@@ -45,6 +49,7 @@ export default function TalkCard({
       const json = (await res.json()) as { data?: { answers?: typeof answers } }
       if (!res.ok || !json.data?.answers) throw new Error('failed')
       setAnswers(json.data.answers)
+      setNotRead(false)
     } catch {
       setNotRead(true)
     }
@@ -78,7 +83,9 @@ export default function TalkCard({
     >
       <h2 id={`talk-${talk.id}`} className="text-lg font-semibold">
         질문 {no}
-        {talk.choice && <span className="ml-2 text-sm font-normal text-stone-500">골랐어요</span>}
+        {(kept || talk.versions) && talk.choice && (
+          <span className="ml-2 text-sm font-normal text-stone-500">골랐어요</span>
+        )}
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-stone-600">
         {talk.who}. {talk.askedOn}에 물은 것으로 했어요.
@@ -132,26 +139,40 @@ export default function TalkCard({
           <div className="mt-6 border-t border-stone-200 pt-4">{tabs('이어서 고르기')}</div>
         </article>
       )}
-      {ready === LETTERS.length && <Choose no={no} talk={talk} onChoose={onChoose} />}
+      {ready === LETTERS.length && (
+        <Choose
+          no={no}
+          over={Boolean(talk.versions)}
+          pick={(talk.versions && talk.choice) || pick}
+          kept={kept}
+          onPick={setPick}
+          onChoose={onChoose}
+        />
+      )}
     </section>
   )
 }
 
 function Choose({
   no,
-  talk,
+  over,
+  pick,
+  kept,
+  onPick,
   onChoose,
 }: {
   no: number
-  talk: TalkView
+  /** 다 고른 뒤에는 바꿀 수 없다. */
+  over: boolean
+  pick: Partial<Pick>
+  kept: boolean
+  onPick: (pick: Partial<Pick>) => void
   onChoose: (pick: Pick) => Promise<boolean>
 }) {
-  const [best, setBest] = useState<Pick['best'] | undefined>(talk.choice?.best)
-  const [good, setGood] = useState<Letter[] | undefined>(talk.choice?.good)
+  const { best, good } = pick
   const [say, setSay] = useState('')
-  const over = Boolean(talk.versions)
-  const touched = (work: () => void) => () => {
-    work()
+  const touched = (change: Partial<Pick>) => {
+    onPick({ ...pick, ...change })
     setSay('')
   }
   const keep = async () => {
@@ -161,8 +182,8 @@ function Choose({
       (await onChoose({ best, good })) ? '저장했어요.' : '저장하지 못했어요. 다시 눌러 주세요.'
     )
   }
-  const toggle = (l: Letter) =>
-    setGood((had = []) => (had.includes(l) ? had.filter((x) => x !== l) : [...had, l].sort()))
+  const toggled = (l: Letter) =>
+    good?.includes(l) ? good.filter((x) => x !== l) : [...(good ?? []), l].sort()
 
   return (
     <div className="mt-6 rounded-xl bg-stone-50 p-4">
@@ -174,7 +195,7 @@ function Choose({
               key={l}
               type="button"
               aria-pressed={best === l}
-              onClick={touched(() => setBest(l))}
+              onClick={() => touched({ best: l })}
               className={`${button(best === l)} ${l === 'same' ? 'col-span-3' : ''}`}
             >
               {l === 'same' ? '셋이 비슷해요' : l}
@@ -190,7 +211,7 @@ function Choose({
               key={l}
               type="button"
               aria-pressed={Boolean(good?.includes(l))}
-              onClick={touched(() => toggle(l))}
+              onClick={() => touched({ good: toggled(l) })}
               className={button(Boolean(good?.includes(l)))}
             >
               {l}
@@ -199,7 +220,7 @@ function Choose({
           <button
             type="button"
             aria-pressed={good?.length === 0}
-            onClick={touched(() => setGood([]))}
+            onClick={() => touched({ good: [] })}
             className={`${button(good?.length === 0)} col-span-3`}
           >
             하나도 없어요
@@ -217,7 +238,7 @@ function Choose({
         </button>
       )}
       <p role="status" className="mt-2 text-sm text-stone-600">
-        {say}
+        {say || (!over && !kept && (best || good) ? '아직 저장하지 않았어요.' : '')}
       </p>
     </div>
   )

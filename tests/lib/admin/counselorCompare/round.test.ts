@@ -8,7 +8,14 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { round } from '@/lib/admin/counselorCompare/ask'
-import { choose, claim, goOn, readBook, spentUsd } from '@/lib/admin/counselorCompare/book'
+import {
+  choose,
+  claim,
+  goOn,
+  goOnAlone,
+  readBook,
+  spentUsd,
+} from '@/lib/admin/counselorCompare/book'
 import { CALLS, LETTERS, MAX_USD, TALKS } from '@/lib/admin/counselorCompare/questions'
 import { readFile, readTalk, readView } from '@/lib/admin/counselorCompare/view'
 import { pricingFor } from '@/lib/config/llm-policy'
@@ -48,6 +55,14 @@ describe('the prepared questions', () => {
     const order = (talk: string) =>
       LETTERS.map((l) => CALLS.find((c) => c.talk === talk && c.letter === l)?.version).join()
     expect(new Set(TALKS.map((t) => order(t.id))).size).toBeGreaterThan(2)
+  })
+
+  it('go out by letter, so the order in which answers arrive gives no version away', () => {
+    for (const t of TALKS) {
+      expect(CALLS.filter((c) => c.talk === t.id).map((c) => c.letter)).toEqual([...LETTERS])
+    }
+    const first = CALLS.filter((c) => c.letter === '가').map((c) => c.version)
+    expect(new Set(first).size).toBeGreaterThan(1)
   })
 })
 
@@ -143,6 +158,36 @@ describe('a round', () => {
     })
   })
 
+  it('stops at a refusal that says nothing', async () => {
+    service.mockImplementation(async () => new Response('', { status: 403 }))
+    await round()
+    expect(service).toHaveBeenCalledTimes(1)
+    expect((await readView()).stop).toBe('HTTP 403')
+  })
+
+  it('goes on by itself after a stop, but only a few times', async () => {
+    service.mockImplementation(async () => new Response('no', { status: 400 }))
+    for (let run = 0; run < 10; run++) {
+      await goOnAlone()
+      await round()
+    }
+    expect(service).toHaveBeenCalledTimes(5)
+    // A press still works.
+    await goOn()
+    await round()
+    expect(service).toHaveBeenCalledTimes(6)
+  })
+
+  it('does not go on by itself once the limit is reached', async () => {
+    service.mockImplementation(async () => answered('Long', model, 90_000))
+    await round()
+    const sent = service.mock.calls.length
+    await goOnAlone()
+    await round()
+    expect((await readView()).stop).toBe('limit')
+    expect(service).toHaveBeenCalledTimes(sent)
+  })
+
   it('waits and tries again when the service is busy', async () => {
     vi.useFakeTimers()
     service.mockResolvedValueOnce(
@@ -207,6 +252,19 @@ describe('what the page may know', () => {
       }
     }
     expect(talks[0].choice).toEqual({ best: 'same', good: [] })
+  })
+
+  it('names them after the talks that are complete when the limit ended it early', async () => {
+    service.mockImplementation(async () => answered('Long', model, 60_000))
+    await round()
+    const early = await readView()
+    expect(early.stop).toBe('limit')
+    const complete = early.talks.filter((t) => LETTERS.every((l) => t.answers[l] === 'done'))
+    expect(complete.length).toBeGreaterThan(0)
+    expect(complete.length).toBeLessThan(TALKS.length)
+    expect(early.talks[0].versions).toBeUndefined()
+    for (const t of complete) await choose(t.id, { best: 'same', good: [] })
+    expect((await readView()).talks[0].versions).toBeDefined()
   })
 
   it('shows the answer without the marker, and the questions offered below it', async () => {

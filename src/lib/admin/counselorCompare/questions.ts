@@ -30,5 +30,9 @@ export interface Call {
 export const COMMIT: string = first.commit
 export const MAX_USD: number = first.maxUsd
 export const TALKS = first.talks as Talk[]
-export const CALLS = first.calls as unknown as Call[]
 export const LETTERS: readonly Letter[] = ['가', '나', '다']
+const prepared = first.calls as unknown as Call[]
+/** Talk by talk, and inside a talk by letter: so the order in which the answers come in gives no version away. */
+export const CALLS: Call[] = [...new Set(prepared.map((c) => c.talk))].flatMap((talk) =>
+  LETTERS.map((letter) => prepared.find((c) => c.talk === talk && c.letter === letter)!)
+)
