@@ -14,7 +14,12 @@ import {
 import { datesNotInRequest, givenText } from '../../../scripts/counselor-eval/dates'
 import type { TurnRecord } from '../../../scripts/counselor-eval/job'
 import { blocks } from '../../../scripts/counselor-eval/report'
-import { birthLine, readScenarios, visitorRequest } from '../../../scripts/counselor-eval/scenarios'
+import {
+  askedTurns,
+  birthLine,
+  readScenarios,
+  visitorRequest,
+} from '../../../scripts/counselor-eval/scenarios'
 import { sizesOf } from '../../../scripts/counselor-eval/tokens'
 
 describe('dates of the answer that the request does not write', () => {
@@ -98,6 +103,13 @@ describe('situations', () => {
     writeFileSync(path.join(folder, 'X1.json'), JSON.stringify(s))
     return folder
   }
+
+  it('asks nothing that already has an answer, and refuses a talk without any question', () => {
+    const [first, second] = one.turns
+    const given = { ...one, turns: [{ ...first, answer: '앞의 답' }, second] }
+    expect(askedTurns(readScenarios(save(dir, given))[0])).toEqual([second])
+    expect(() => readScenarios(save(dir, { ...one, turns: [given.turns[0]] }))).toThrow()
+  })
 
   it('sends the earlier questions and answers with the next question', () => {
     const [s] = readScenarios(save(dir))
@@ -254,6 +266,7 @@ describe('blind reading', () => {
 
   it('joins the choices with the key', () => {
     // The reader likes every "new" answer but two, finds one real fault in an old one, and leaves one pair out.
+    // Both answers of the first ten pairs are good enough, of the next five only the new one, of the rest none.
     const better = (no: number) => {
       const side = made.pairs[no - 1].turns[0].left.startsWith('new') ? 'left' : 'right'
       return no <= 2 ? (side === 'left' ? 'right' : 'left') : side
@@ -261,6 +274,7 @@ describe('blind reading', () => {
     const choices: Choice[] = made.key.slice(0, 39).map((k) => ({
       no: k.no,
       better: k.no === 3 ? 'same' : better(k.no),
+      good: k.no <= 10 ? 'both' : k.no > 15 ? 'none' : k.left === 'e1' ? 'left' : 'right',
       marks: k.no === 4 ? { craft: better(4) } : {},
       faults:
         k.no === 5
@@ -271,8 +285,8 @@ describe('blind reading', () => {
     expect(scores).toHaveLength(1)
     expect(scores[0]).toMatchObject({ one: 'a', other: 'e1', won: 2, same: 1, lost: 36 })
     expect(scores[0].byCriterion).toEqual({ craft: [0, 0, 1] })
-    expect(faults.a).toEqual({ real: 1, school: 0, read: 39 })
-    expect(faults.e1).toEqual({ real: 0, school: 0, read: 39 })
+    expect(faults.a).toEqual({ real: 1, school: 0, good: 10, read: 39 })
+    expect(faults.e1).toEqual({ real: 0, school: 0, good: 15, read: 39 })
     expect(unread).toEqual([40])
   })
 

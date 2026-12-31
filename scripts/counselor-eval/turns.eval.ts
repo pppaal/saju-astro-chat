@@ -109,11 +109,12 @@ it(`${job.version}: all situations`, async () => {
     for (const turn of s.turns) {
       const id = `${s.id}.t${turn.n}`
       const answerFile = file(`${id}.answer.txt`)
-      if (!existsSync(answerFile)) {
+      if (turn.answer === undefined && !existsSync(answerFile)) {
         await ask(s, turn, before, id)
       }
       // The chat keeps the answer without the list of next questions.
-      const answer = readFileSync(answerFile, 'utf8').split('||FOLLOWUP||')[0].trim()
+      const said = turn.answer ?? readFileSync(answerFile, 'utf8')
+      const answer = said.split('||FOLLOWUP||')[0].trim()
       before.push({ role: 'user', content: turn.say }, { role: 'assistant', content: answer })
     }
   }

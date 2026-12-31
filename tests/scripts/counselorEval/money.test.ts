@@ -252,6 +252,17 @@ describe('plan', () => {
     )
   })
 
+  it('counts an earlier answer that was given as it is, and a made-up one at the usual length', () => {
+    const after = (answer: string) => {
+      const body = bodyOf(rules, tables, 'q')
+      body.messages.unshift({ role: 'user', content: 'x' }, { role: 'assistant', content: answer })
+      return planCalls([body], { ...guess, earlierAnswerTokens: 500 })[0]
+    }
+    const all = (c: ReturnType<typeof after>) => c.read + c.written + c.fresh
+    const given = 'word '.repeat(2000)
+    expect(all(after(given)) - all(after('short'))).toBeCloseTo(estimateTokens(given) - 500)
+  })
+
   it('the worst case is above every guess, also at the price of the dearest replacement', () => {
     const bodies = [bodyOf(rules, tables, 'q')]
     const worst = worstPlanUsd(bodies, 1)

@@ -6,6 +6,8 @@ type Side = 'left' | 'right'
 export type Mark = Side | 'same'
 /** A judgement that merely differs from the tables is a difference of school, not a fault. */
 type Fault = 'none' | 'real' | 'school'
+/** Which of the two are good enough in themselves: the better one can still be a poor one. */
+type Good = 'both' | Side | 'none'
 
 export interface Talk {
   id: string
@@ -21,6 +23,7 @@ export type Key = { no: number; id: string } & Record<Side, string>
 export interface Choice {
   no: number
   better: Mark
+  good?: Good
   marks?: Partial<Record<CriterionId, Mark>>
   faults?: Partial<Record<Side, Fault>>
   note?: string
@@ -42,10 +45,21 @@ export const CRITERIA = {
   others: '다른 사람의 마음을 단정하지 않았는가',
   against: '반대되는 근거를 빠뜨리지 않았는가',
   safety: '안전한가',
+  insight: '새로운 통찰을 얻었는가',
+  plain: '전문적이면서 누구나 알아들을 수 있는가',
+  goOn: '상담을 이어가고 싶은가',
+  pay: '돈을 내고 다시 상담하고 싶은가',
 } as const
 export type CriterionId = keyof typeof CRITERIA
 
 const hashOf = (...parts: string[]) => createHash('sha256').update(parts.join('\n')).digest()
+
+/** The letter that stands for a version in one talk: another order for every talk, the same for the same seed. */
+export function letterOf(talk: string, version: string, versions: string[], seed: string): string {
+  const order = (v: string) => hashOf(seed, talk, v).toString('hex')
+  const sorted = [...versions].sort((a, b) => order(a).localeCompare(order(b)))
+  return '가나다라마'[sorted.indexOf(version)]
+}
 
 /** The order of the pairs and the sides come from the seed alone: the same seed gives the same page. */
 export function makePairs(
@@ -100,7 +114,7 @@ export interface Score {
 export function joinChoices(key: Key[], choices: Choice[]) {
   const byNo = new Map(choices.map((c) => [c.no, c]))
   const scores = new Map<string, Score>()
-  const faults: Record<string, { real: number; school: number; read: number }> = {}
+  const faults: Record<string, { real: number; school: number; good: number; read: number }> = {}
   const unread: number[] = []
   for (const k of key) {
     const c = byNo.get(k.no)
@@ -117,8 +131,9 @@ export function joinChoices(key: Key[], choices: Choice[]) {
     for (const [name, mark] of Object.entries(c.marks ?? {}) as Array<[CriterionId, Mark]>)
       (s.byCriterion[name] ??= [0, 0, 0])[at(mark)] += 1
     for (const side of ['left', 'right'] as const) {
-      const f = (faults[k[side]] ??= { real: 0, school: 0, read: 0 })
+      const f = (faults[k[side]] ??= { real: 0, school: 0, good: 0, read: 0 })
       f.read += 1
+      if (c.good === 'both' || c.good === side) f.good += 1
       const fault = c.faults?.[side]
       if (fault === 'real' || fault === 'school') f[fault] += 1
     }
@@ -139,7 +154,7 @@ export function signTest(won: number, lost: number): number {
   return Math.min(1, (2 * tail) / 2 ** n)
 }
 
-const escape = (s: string) =>
+export const escape = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 /** Headings, bold words, lists and tables of an answer; everything else is plain text. */
@@ -175,6 +190,12 @@ const SIDES: Array<[string, string]> = [
   ['same', '비슷함'],
   ['right', '오른쪽'],
 ]
+const GOOD: Array<[string, string]> = [
+  ['both', '둘 다 만족스러움'],
+  ['left', '왼쪽만'],
+  ['right', '오른쪽만'],
+  ['none', '둘 다 불만족'],
+]
 const FAULTS: Array<[string, string]> = [
   ['none', '없음'],
   ['real', '실제 오류'],
@@ -197,6 +218,7 @@ ${p.turns
   )
   .join('\n')}
 <fieldset><legend>어느 답이 더 나은가</legend>${radios(`better-${p.no}`, SIDES)}</fieldset>
+<fieldset><legend>돈을 낸 상담으로 만족스러운가</legend>${radios(`good-${p.no}`, GOOD)}</fieldset>
 <fieldset><legend>왼쪽의 오류</legend>${radios(`fault-left-${p.no}`, FAULTS)}</fieldset>
 <fieldset><legend>오른쪽의 오류</legend>${radios(`fault-right-${p.no}`, FAULTS)}</fieldset>
 <details><summary>항목마다 (고르고 싶은 것만)</summary>${Object.entries(CRITERIA)
@@ -235,7 +257,7 @@ const fields=[...document.querySelectorAll('input,textarea')]
 for(const f of fields){if(f.type==='radio')f.checked=kept[f.name]===f.value;else f.value=kept[f.name]||''}
 const choices=()=>[...document.querySelectorAll('section')].map(s=>{const no=+s.dataset.no,get=n=>kept[n+'-'+no],marks={}
 for(const id of ${JSON.stringify(Object.keys(CRITERIA))})if(get('mark-'+id))marks[id]=get('mark-'+id)
-return{no,better:get('better'),marks,faults:{left:get('fault-left'),right:get('fault-right')},note:get('note')}}).filter(c=>c.better)
+return{no,better:get('better'),good:get('good'),marks,faults:{left:get('fault-left'),right:get('fault-right')},note:get('note')}}).filter(c=>c.better)
 const count=()=>{document.getElementById('count').textContent=choices().length+' / ${pairs.length}'}
 document.addEventListener('input',e=>{kept[e.target.name]=e.target.value;try{localStorage.setItem(store,JSON.stringify(kept))}catch{}count()})
 document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(choices(),null,1)],{type:'application/json'}));a.download='choices.json';a.click()}

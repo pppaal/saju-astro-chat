@@ -137,10 +137,10 @@ export function readingResult(result: ReturnType<typeof joinChoices>): string {
   )
   return [
     ...parts,
-    '## Faults',
+    '## Good enough, and faults',
     table(
-      ['version', 'talks read', 'real faults', 'differences of school'],
-      Object.entries(faults).map(([v, f]) => [v, f.read, f.real, f.school])
+      ['version', 'talks read', 'satisfying', 'real faults', 'differences of school'],
+      Object.entries(faults).map(([v, f]) => [v, f.read, f.good, f.real, f.school])
     ),
     unread.length ? `Pairs not read: ${unread.length}.` : 'All pairs were read.',
   ].join('\n\n')

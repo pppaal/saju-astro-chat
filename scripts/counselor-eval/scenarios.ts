@@ -6,7 +6,12 @@ import path from 'node:path'
 export interface Turn {
   n: number
   say: string
+  /** An earlier answer given to every version alike. Such a question is not asked. */
+  answer?: string
 }
+/** The questions that are really asked. */
+export const askedTurns = (s: { turns: Turn[] }): Turn[] =>
+  s.turns.filter((t) => t.answer === undefined)
 interface Common {
   id: string
   lang: 'ko' | 'en'
@@ -61,7 +66,8 @@ export function readScenarios(folder: string, only?: string): Scenario[] {
         : s.compatPersons?.[s.pair?.[1]]) &&
       SOURCES[s.mode] &&
       !Number.isNaN(Date.parse(s.now)) &&
-      s.turns?.length
+      s.turns?.length &&
+      askedTurns(s).length
     if (!ok) throw new Error(`situation ${s.id}: a part is missing`)
   }
   if (!list.length) throw new Error(`no situations in ${folder}`)

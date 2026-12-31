@@ -10,8 +10,10 @@ import { joinChoices, makePairs, readingPage, type Choice, type Key, type Talk }
 import { refusePaid, versionEnv, type EvalJob, type TurnRecord } from './job'
 import { planCalls, sumUsd, worstPlanUsd, type Guess } from './plan'
 import { blocks, numbers, readingResult } from './report'
-import { birthLine, readScenarios } from './scenarios'
-import type { ApiBody } from './tokens'
+import { sendingPage, type AnswerFile, type Call } from './page'
+import { askedTurns, birthLine, readScenarios } from './scenarios'
+import { blindSheet, takenRecord, technicalSheet, type SheetTalk } from './sheets'
+import { inputTokensOf, type ApiBody } from './tokens'
 
 const root = path.resolve(__dirname, '../..')
 const { positionals, values } = parseArgs({
@@ -26,11 +28,12 @@ const { positionals, values } = parseArgs({
     compare: { type: 'string', default: 'a:a-plus,a:e1,a-plus:e1' },
     seed: { type: 'string', default: 'one' },
     choices: { type: 'string' },
+    answers: { type: 'string' },
   },
 })
 
 class Refused extends Error {}
-const need = (name: 'scenarios' | 'out' | 'choices') => {
+const need = (name: 'scenarios' | 'out' | 'choices' | 'answers') => {
   const value = values[name]
   if (!value) throw new Refused(`--${name} is missing`)
   return path.resolve(value)
@@ -151,14 +154,14 @@ function pairs(): void {
       v,
       talks.flatMap((s): Talk[] => {
         const file = (n: number) => path.join(answers, v, `${s.id}.t${n}.answer.txt`)
-        if (!s.turns.every((t) => existsSync(file(t.n)))) return []
+        if (!askedTurns(s).every((t) => existsSync(file(t.n)))) return []
         return [
           {
             id: s.id,
             who: birthLine(s),
             turns: s.turns.map((t) => ({
               say: t.say,
-              answer: readFileSync(file(t.n), 'utf8').split('||FOLLOWUP||')[0].trim(),
+              answer: (t.answer ?? readFileSync(file(t.n), 'utf8')).split('||FOLLOWUP||')[0].trim(),
             })),
           },
         ]
@@ -188,10 +191,118 @@ function join(): void {
   console.log(text.join('\n\n'))
 }
 
-const commands: Record<string, () => void> = { run, pairs, join }
+/** The questions of a free run as one page that asks them from the owner's own browser. */
+function page(): void {
+  const out = need('out')
+  const maxUsd = Number(values['max-usd'])
+  const free = path.join(out, 'free')
+  const { commit, dirty } = readJson<{ commit: string; dirty: boolean }>(
+    path.join(free, 'run.json')
+  )
+  if (dirty || commit !== git('rev-parse', 'HEAD'))
+    throw new Refused('make a free run of the committed code first')
+  const talks = readScenarios(need('scenarios'), values.only)
+  const late = talks.find((s) => askedTurns(s).length > 1)
+  if (late)
+    throw new Refused(`${late.id} asks more than once, and a page cannot build the later requests`)
+  const calls = talks.flatMap((s): Call[] => {
+    const [turn] = askedTurns(s)
+    return versions.map((version) => {
+      const file = path.join(free, version, `${s.id}.t${turn.n}`)
+      const body = readFileSync(`${file}.request.json`, 'utf8')
+      return {
+        id: `${version} ${s.id}.t${turn.n}`,
+        version,
+        talk: s.id,
+        who: birthLine(s),
+        say: turn.say,
+        body,
+        beta: readJson<TurnRecord>(`${file}.json`).calls[0].beta,
+        worst: worstUsdOf(JSON.parse(body)),
+      }
+    })
+  })
+  const bodies = calls.map((c) => JSON.parse(c.body) as ApiBody)
+  const expected = sumUsd(planCalls(bodies, EXPECTED))
+  // Three calls run at a time, and each sets its worst case aside.
+  const needed = expected + 3 * Math.max(...calls.map((c) => c.worst))
+  if (!(maxUsd >= needed))
+    throw new Refused(
+      `these ${calls.length} calls need --max-usd ${needed.toFixed(2)} or more (expected $${expected.toFixed(2)})`
+    )
+  const guess = bodies.reduce((sum, b) => sum + inputTokensOf(b), 0)
+  const file = path.join(out, 'send.html')
+  writeFileSync(file, sendingPage({ calls, versions, seed: values.seed, maxUsd, guess, commit }))
+  console.log(`${file}\n${calls.length} calls, expected $${expected.toFixed(2)}, limit $${maxUsd}`)
+}
+
+/** The file saved by that page → the same records a paid run leaves. */
+function take(): void {
+  const out = need('out')
+  const given = readJson<AnswerFile>(need('answers'))
+  const free = path.join(out, 'free')
+  if (readJson<{ commit: string }>(path.join(free, 'run.json')).commit !== given.commit)
+    throw new Refused('these answers belong to other code')
+  const paid = path.join(out, 'paid')
+  mkdirSync(paid, { recursive: true })
+  writeFileSync(path.join(paid, 'run.json'), readFileSync(path.join(free, 'run.json')))
+  for (const [id, answer] of Object.entries(given.answers)) {
+    const [version, turn] = id.split(' ')
+    const from = path.join(free, version, turn)
+    const to = path.join(paid, version, turn)
+    const body = readJson<ApiBody>(`${from}.request.json`)
+    mkdirSync(path.dirname(to), { recursive: true })
+    writeFileSync(`${to}.request.json`, JSON.stringify(body))
+    const record = takenRecord(readJson<TurnRecord>(`${from}.json`), answer, body)
+    writeFileSync(`${to}.json`, JSON.stringify(record, null, 1))
+    writeFileSync(`${to}.answer.txt`, answer.text)
+  }
+  const result = numbers(recordsOf(paid))
+  writeFileSync(path.join(out, 'paid.md'), `${result}\n`)
+  console.log(result)
+}
+
+function sheets(): void {
+  const out = need('out')
+  const paid = path.join(out, 'paid')
+  const talks = readScenarios(need('scenarios'), values.only).map(
+    (s): SheetTalk => ({
+      id: s.id,
+      who: birthLine(s),
+      turns: s.turns.map((t) => ({
+        say: t.say,
+        given: t.answer,
+        got: Object.fromEntries(
+          versions.map((v) => {
+            const file = path.join(paid, v, `${s.id}.t${t.n}`)
+            if (!existsSync(`${file}.answer.txt`)) return [v, undefined]
+            const answer = readFileSync(`${file}.answer.txt`, 'utf8')
+            return [v, { answer, record: readJson<TurnRecord>(`${file}.json`) }]
+          })
+        ),
+      })),
+    })
+  )
+  for (const [folder, write] of [
+    ['blind', blindSheet],
+    ['technical', technicalSheet],
+  ] as const) {
+    mkdirSync(path.join(out, folder), { recursive: true })
+    for (const t of talks)
+      writeFileSync(path.join(out, folder, `${t.id}.md`), `${write(t, versions, values.seed)}\n`)
+  }
+  console.log(
+    `${talks.length} talks: ${path.join(out, 'blind')} and ${path.join(out, 'technical')}`
+  )
+}
+
+const commands: Record<string, () => void> = { run, pairs, join, page, take, sheets }
 try {
   const command = commands[positionals[0]]
-  if (!command) throw new Refused('say run, pairs or join (see scripts/counselor-eval/README.md)')
+  if (!command)
+    throw new Refused(
+      'say run, page, take, sheets, pairs or join (see scripts/counselor-eval/README.md)'
+    )
   command()
 } catch (err) {
   if (!(err instanceof Refused)) throw err

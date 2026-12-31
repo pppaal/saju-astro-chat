@@ -37,8 +37,9 @@ export function planCalls(bodies: ApiBody[], guess: Guess): CallPlan[] {
     let keepUpTo = 0
     for (const p of piecesOf(body)) {
       hash.update(`\n${p.where}\n${p.text}`)
-      total += estimateTokens(p.text)
-      if (p.where === 'assistant') total += guess.earlierAnswerTokens
+      const tokens = estimateTokens(p.text)
+      // The made-up answer of a free run is one line; an earlier answer given by the situation counts as it is.
+      total += p.where === 'assistant' ? Math.max(tokens, guess.earlierAnswerTokens) : tokens
       if (!p.keep || total < MIN_KEPT_TOKENS) continue
       const key = hash.copy().digest('hex')
       const at = kept.get(key)

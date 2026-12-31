@@ -12,6 +12,8 @@ const MARGIN = 1.25
 
 export interface ApiCall {
   body: ApiBody
+  /** The optional parts of the service that the site asks for by name. */
+  beta?: string
   status: number
   model?: string
   usage?: Record<string, unknown>
@@ -123,7 +125,8 @@ export function evalFetch({ madeUp, paid, onCall }: EvalFetch): typeof fetch {
     const url = input instanceof Request ? input.url : String(input)
     if (url !== SERVICE) throw new Error(`counselor-eval: ${new URL(url).host} is not allowed`)
     const body = JSON.parse(String(init?.body)) as ApiBody
-    const call: ApiCall = { body, status: 200, complete: false }
+    const beta = new Headers(init?.headers).get('anthropic-beta') ?? undefined
+    const call: ApiCall = { body, beta, status: 200, complete: false }
     if (!paid) {
       onCall(call)
       return readAlong(madeUpAnswer(madeUp(body), body.model), call, () => {})
