@@ -10,6 +10,7 @@ import { sheetLine } from '@/lib/destiny/sheetRows'
 import { wordOf, type SheetLang } from '@/lib/destiny/sheetWords'
 import {
   computeStrengthScore,
+  STRENGTH_CENTER_OFFSET,
   toStrengthCoreInput,
   type StrengthBand,
   type StrengthScore,
@@ -23,6 +24,8 @@ const BANDS: ReadonlyArray<readonly [StrengthBand, number]> = [
   ['신강', 60],
   ['극신강', 80],
 ]
+/** 항목을 더하기 전의 점수 — 적지 않으면 읽는 이가 더한 값이 합계와 맞지 않는다. */
+const BASE = 50 + STRENGTH_CENTER_OFFSET
 /** 옆 단계까지 이만큼이면 경계라고 적는다. */
 const BORDERLINE = 5
 
@@ -57,7 +60,9 @@ function strengthLine(s: StrengthScore, lang: SheetLang): string {
   return [
     `${L(lang, 'Strength', '신강약')}: ${strengthName(s.level, lang)} ${s.total}/100`,
     `${L(lang, `${away} from ${next}`, `${next}까지 ${away}`)}${edge}`,
-    s.items.flatMap((x) => partText(x, lang)).join(', '),
+    [L(lang, `base ${BASE}`, `바탕 ${BASE}`), ...s.items.flatMap((x) => partText(x, lang))].join(
+      ', '
+    ),
   ].join(' | ')
 }
 

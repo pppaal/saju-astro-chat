@@ -1,5 +1,5 @@
 /**
- * 용신의 판정 — 어느 방법으로 골랐고, 조후나 억부 하나만 보면 무엇이며, 희신 · 기신 · 구신이 용신과 어떤 사이인가.
+ * 용신의 판정 — 어느 방법으로 골랐고, 조후나 억부 하나만 보면 무엇이며, 희신이 용신과 어떤 사이인가.
  * 고르는 것은 엔진(yongsin.ts)이다. 억부 하나만의 답은 엔진이 따로 내보내지 않아 같은 규칙으로 다시 읽는다 — 어긋나면
  * 테스트가 말한다(조후로 고른 사주에서는 희신이 곧 억부의 답이다).
  */
@@ -75,7 +75,7 @@ export function helpfulLines(facts: SajuFacts, lang: SheetLang): string[] {
   const setAside =
     season && season.rating >= SEASON_FIRST
       ? L(lang, 'set aside: it controls a weak Day Master', '약한 일간을 극해 쓰지 않음')
-      : L(lang, `goes first from ${SEASON_FIRST}`, `${SEASON_FIRST}부터 우선`)
+      : L(lang, `takes priority from ${SEASON_FIRST}`, `${SEASON_FIRST}부터 우선`)
   const first = y.yongsinType === '조후용신'
   const same = alone === use && (!season || season.primaryYongsin === use)
   const chosen = [
@@ -93,13 +93,13 @@ export function helpfulLines(facts: SajuFacts, lang: SheetLang): string[] {
       ? [L(lang, 'chosen without looking at this structure', '이 격국은 보지 않고 고름')]
       : []),
   ]
-  // 희신만 용신과의 사이를 적는다 — 생하는 짝도 극하는 짝도 나온다. 기신 · 구신은 무엇에 드는지만.
+  // 희신만 용신과의 사이를 적는다 — 생하는 짝도 극하는 짝도 나온다. 기신은 무엇에 드는지만. 구신은 원국 표에 이름이
+  // 있고, 영어 이름('기신을 생함')이 참이 아닌 사주가 많아 되풀이하지 않는다.
   const second = y.secondaryYongsin
   const others = [
     second &&
       `${L(lang, 'Second helpful', '희신')} ${grouped(second)}, ${toUse(second, use, lang)}`,
     y.kibsin && `${L(lang, 'unhelpful', '기신')} ${grouped(y.kibsin)}`,
-    y.gusin && `${L(lang, 'feeds the unhelpful:', '구신')} ${grouped(y.gusin)}`,
   ]
   return [chosen.join(' | '), others.filter(Boolean).join(' | ')]
 }

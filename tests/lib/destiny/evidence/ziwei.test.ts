@@ -393,6 +393,10 @@ describe('what is written', () => {
       '전택궁 | 탐랑: 유년 화록 2028; 유월 화록 2028-05-24~07-07 / 화기 2028-11-16~12-15 | 문곡: 유월 화기 2028-07-08~08-19'
     )
   })
+  it('says in both languages that either change is enough, two Lu as well as a Lu and a Ji', () => {
+    expect(overlapsOf(rawOf(WINTER), 'en')[0]).toContain('Where Lu or Ji of different times')
+    expect(overlapsOf(rawOf(WINTER), 'ko')[0]).toContain('화록이나 화기가 한자리에 모이는 때')
+  })
   it('says what it counted, and says it as fact: no good, bad, lucky or advice', () => {
     for (const lang of LANGS)
       for (const over of [WINTER, LEAP, {}]) {

@@ -147,14 +147,15 @@ export function structureLine(pillars: Pillars, lang: SheetLang): string {
       .filter((x) => !OWN_NAME.test(x))
       .map((x) => factorText(x, lang))
       .join(', ')
+  const sides = (['positive', 'negative'] as const).flatMap((side) => {
+    const got = status ? factors(status.factors[side]) : ''
+    const name = side === 'positive' ? L(lang, 'for', '받침') : L(lang, 'against', '걸림')
+    return got ? [`${name}: ${got}`] : []
+  })
   const state = status
     ? [
         say(wordOf(STATUS, status.status, 'structure state'), lang),
-        ...(['positive', 'negative'] as const).flatMap((side) => {
-          const got = factors(status.factors[side])
-          const name = side === 'positive' ? L(lang, 'for', '받침') : L(lang, 'against', '걸림')
-          return got ? [`${name}: ${got}`] : []
-        }),
+        ...(sides.length ? sides : [L(lang, 'nothing for or against found', '받침도 걸림도 없음')]),
       ].join('; ')
     : L(lang, 'no rule for formed or broken', '성패 규칙 없음')
   return [

@@ -182,7 +182,7 @@ function overlapRows(raw: RawPerson, c: ZiweiChart, lang: SheetLang): string[] {
     L(
       lang,
       `[ZI WEI OVERLAPS, calculated facts] Where Lu or Ji of different times (birth, ${decades ? 'ten-year period, ' : ''}year, month) meet: under one star on that star, across the stars of a row only in the same palace, and only while the times overlap. Lunar years (Lunar New Year ${newYears.join(', ')}). In the years ${years} and the months ${months}, a time not listed has none. Quan and Ke are not counted`,
-      `[자미두수 겹침, 계산한 사실] 서로 다른 시기(타고난 것, ${decades ? '대한, ' : ''}유년, 유월)의 화록과 화기가 한자리에 모이는 때. 한 별에 적힌 것끼리는 같은 별에서, 한 줄의 다른 별끼리는 같은 궁에서만 겹치며, 기간이 겹치는 것끼리만이다. 음력 해 기준(설 ${newYears.join(', ')}). 유년 ${years}, 유월 ${months}에서 적지 않은 때는 겹침 없음. 화권과 화과는 세지 않음`
+      `[자미두수 겹침, 계산한 사실] 서로 다른 시기(타고난 것, ${decades ? '대한, ' : ''}유년, 유월)의 화록이나 화기가 한자리에 모이는 때. 한 별에 적힌 것끼리는 같은 별에서, 한 줄의 다른 별끼리는 같은 궁에서만 겹치며, 기간이 겹치는 것끼리만이다. 음력 해 기준(설 ${newYears.join(', ')}). 유년 ${years}, 유월 ${months}에서 적지 않은 때는 겹침 없음. 화권과 화과는 세지 않음`
     ),
     // 비는 일이 없다: 열한 해 안에 태어난 해와 천간이 같은 해가 꼭 있고, 둘은 같은 별에 붙는다.
     ...rows,

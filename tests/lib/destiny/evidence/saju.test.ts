@@ -434,6 +434,26 @@ describe('random births against the second count', () => {
     expect(Math.min(factors, seconds, between, shown)).toBeGreaterThan(20)
   })
 
+  it('a ruling can be followed by the reader: the parts make the score, a state has its reason', async () => {
+    let bare = 0
+    for (const { p, raw } of await loaded())
+      for (const lang of LANGS) {
+        const rows = tablesOf(raw, lang)[RULINGS]
+        const cells = rows.find((r) => /^(신강약|Strength): /.test(r))!.split(' | ')
+        const parts = cells[2].split(', ').map((x) => Number(x.split(' ').at(-1)))
+        const sum = Math.max(0, Math.min(100, Math.round(parts.reduce((a, b) => a + b) * 10) / 10))
+        expect(cells[0], about(p)).toMatch(new RegExp(` ${sum}/100$`))
+        const structure = rows.find((r) => /^(격국|Structure): /.test(r))!
+        // The third cell; a chart the rules give no structure has only one.
+        const state = structure.split(' | ').at(-1)!
+        expect(state, about(p)).not.toMatch(/^(partly formed|반성반파\(일부만 이뤄짐\))$/)
+        if (/(nothing for or against found|받침도 걸림도 없음)$/.test(state)) bare++
+        // Its English name says that it feeds the unhelpful one, which is often not so; the birth chart names it.
+        expect(rows.join('\n'), about(p)).not.toMatch(/구신|feeds the unhelpful/)
+      }
+    expect(bare).toBeGreaterThan(20)
+  })
+
   it('nothing is missing, in both languages, and both say the same', async () => {
     const marks = (rows: readonly string[]) =>
       (rows.join(' ').match(/\d+(?:\.\d+)?|[\u4e00-\u9fff]/g) ?? []).sort().join(' ')
@@ -480,6 +500,11 @@ describe('what is not known is not written', () => {
       expect(rulings).not.toMatch(/용신|희신|기신/)
     }
     expect(unknown).toBeGreaterThan(0)
+  })
+  it('the time tables say which relation of the other tables they do not count', async () => {
+    const [en, ko] = await both(A)
+    expect(en).toContain('resentment between two times is not counted')
+    expect(ko).toContain('두 시기 사이의 원진은 세지 않음')
   })
   it('without the sex there are no cycles and everything else stays', async () => {
     const raw = await load({ ...A, sex: null })

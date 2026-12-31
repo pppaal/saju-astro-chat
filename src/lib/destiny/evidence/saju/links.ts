@@ -167,8 +167,8 @@ function yearsLine(raw: RawPerson, lang: SheetLang): string {
 const wordsLine = (lang: SheetLang) =>
   L(
     lang,
-    'Terms: without "stem", a meeting is between branches | half-trine = two letters of a trine, one of them 子, 午, 卯 or 酉; a trine or season trine needs all three | same pair (fu yin) = the same two letters, both clash (fan yin) = stems and branches clash together | a combination only means letters meet; transformation is checked only where SAJU RULINGS says so',
-    '용어: 천간이라 적지 않은 것은 지지끼리 | 반합 = 子午卯酉가 낀 삼합의 두 글자, 삼합·방합은 세 글자가 다 모일 때만 | 복음 = 같은 간지, 반음 = 천간과 지지가 함께 충 | 합은 만남일 뿐, 합화는 사주 판정에 적은 것만 확인함'
+    'Terms: without "stem", a meeting is between branches; resentment between two times is not counted | half-trine = two letters of a trine, one of them 子, 午, 卯 or 酉; a trine or season trine needs all three | same pair (fu yin) = the same two letters, both clash (fan yin) = stems and branches clash together | a combination only means letters meet; transformation is checked only where SAJU RULINGS says so',
+    '용어: 천간이라 적지 않은 것은 지지끼리, 두 시기 사이의 원진은 세지 않음 | 반합 = 子午卯酉가 낀 삼합의 두 글자, 삼합·방합은 세 글자가 다 모일 때만 | 복음 = 같은 간지, 반음 = 천간과 지지가 함께 충 | 합은 만남일 뿐, 합화는 사주 판정에 적은 것만 확인함'
   )
 
 export function linksTable(raw: RawPerson, lang: SheetLang): string[] {
