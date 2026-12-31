@@ -1,11 +1,15 @@
 /**
  * 가림(redactPersonalData)이 함께 삼킨 때 가운데 남겨도 되는 것(순수) — 오늘보다 뒤의 날. 아직 아무도 그날 태어나지
  * 않았으니 남의 생년월일일 수 없다. '여권 2027-03-15 만료'처럼 묻는 까닭이 되는 날이 번호로 읽혀 사라지는 것만 막는다.
- * 해를 적지 않은 달과 날(3.15 4.20 …)은 생일일 수도 있어서, 글에 태어난 이야기나 지난 해가 있으면 남기지 않는다.
+ * 해를 적지 않은 달과 날(3.15 4.20 …)은 생일이나 번호일 수도 있어서, 글에 태어난 이야기, 사람들, 번호나 지난 해가 있으면
+ * 남기지 않는다.
  * 때와 번호가 한 덩어리면 통째로 가린다.
  */
 const BORN =
   /생일|생년|년\s*생|(?<!\d)\d\d\s*년|생신|태어|출생|탄생|돌잔치|\bborn\b|birth|\bb-?days?\b|\bDOB\b/i
+const PEOPLE =
+  /친구|가족|식구|(?<![가-힣])(?:애|아이|딸|아들)(?:들|이|랑|가|는|은|\s|$)|쌍둥이|남편|아내|부모|동생|언니|오빠|누나|누구|사주|궁합|\b(?:kids?|child(?:ren)?|twins?|friends?|family|sons?|daughters?|husband|wife|mom|dad|sisters?|brothers?|whose|who)\b/i
+const NUMBERED = /번호|카드|계좌|\b(?:card|number|phone|account|pass(?:word|code)|pin|code)\b/i
 const EN_MONTH = String.raw`(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b\.?`
 
 const isDay = (y: number, m: number, d: number): boolean =>
@@ -16,19 +20,19 @@ function isAhead(year: number, a: number, b: number, now: Date, either = false):
   return orders.length > 0 && orders.every(([m, d]) => Date.UTC(year, m - 1, d) > now.getTime())
 }
 
-/** 남겨도 되는 날을 고르는 데 드는 것 — 지금, 그리고 해 없는 날이 누구의 생일일 수 있는 글인가. */
+/** 남겨도 되는 날을 고르는 데 드는 것 — 지금, 그리고 해 없는 날이 누구의 생일이나 번호일 수 있는 글인가. */
 export interface Ahead {
   now: Date
-  birthday: boolean
+  maybePersonal: boolean
 }
 export const aheadOf = (text: string, now: Date): Ahead => ({
   now,
-  birthday:
-    BORN.test(text) ||
+  maybePersonal:
+    [BORN, PEOPLE, NUMBERED].some((re) => re.test(text)) ||
     (text.match(/(?<!\d)(?:19|20)\d\d(?!\d)/g) ?? []).some((y) => Number(y) < now.getUTCFullYear()),
 })
-const isKept = (year: number, m: number, d: number, { now, birthday }: Ahead): boolean =>
-  year ? isAhead(year, m, d, now) : isDay(2028, m, d) && !birthday
+const isKept = (year: number, m: number, d: number, { now, maybePersonal }: Ahead): boolean =>
+  year ? isAhead(year, m, d, now) : isDay(2028, m, d) && !maybePersonal
 
 const YMD = /^(20\d\d)([.\-/])(\d{1,2})\2(\d{1,2})$/
 const XXY = /^(\d{1,2})([.\-/])(\d{1,2})\2(20\d\d)$/

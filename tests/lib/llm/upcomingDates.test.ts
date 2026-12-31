@@ -67,6 +67,12 @@ describe('what is masked exactly as before', () => {
     'my address is 12 Main St, his day is May 15, 1990',
     '집 주소: 테헤란로 123, 95년 8월 12일, 8월 12일',
     'address: 12 Main St, kids May 15 of 2019',
+    '저희 가족은 3.15 4.20 5.30 11.02 이에요. 궁합 봐 주세요',
+    '친구들 3.15 4.20 5.30 11.02 중에 누구랑 맞아요?',
+    'Our twins are 6-3 6-10 6-17 6-24. Lucky?',
+    '집 주소: 테헤란로 123, 우리 딸 8월 12일',
+    // A number that looks like one.
+    ...['내 번호 10-11 12-10 11-09 08-07', 'debit card 12.10 11.09 10.08 09.07'],
     // Not a date.
     ...['12 13 14 15 16 중에', '5월 12 13 14 15 16', '06 12 14 08 21', '3.15 4.20 5.30 13.12'],
     ...[
