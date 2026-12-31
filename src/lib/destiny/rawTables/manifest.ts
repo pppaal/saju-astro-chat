@@ -6,6 +6,7 @@
  * 거기서 세면 빠진 줄도 맞는 것이 된다. 순수: 계산도 천체력도 없다. 두 사람 표는 coupleManifest 가 이것을 두 번 쓴다.
  * 새 표를 만들면 여기에 적는다(rawManifest 테스트가 묻는다).
  */
+import { DOMICILE } from '@/lib/astrology/foundation/dignities'
 import { isPlaceUnreliable } from '@/lib/astrology/foundation/placeMask'
 import { addDaysYmd, dayInWords, ymdInTz } from '@/lib/destiny/fullDate'
 import { LIFE_MILESTONES, milestoneName } from '@/lib/destiny/lifeMap'
@@ -341,6 +342,21 @@ function ziweiNeeds(p: SheetPerson, opts: NeedOptions, today: string, who?: Who)
   ]
 }
 
+/** 하우스가 있으면 지배성 일곱의 줄, 없으면 각의 방향만(evidence/western). 해와 달의 넓은 각은 실험이라 묻지 않는다. */
+const chartLinkRows = (housed: boolean, lang: SheetLang): RowNeed[] => [
+  ...(housed
+    ? [
+        ...Object.keys(DOMICILE).map((body) => ({
+          starts: new RegExp(`^[^|]+ \\| ${bodyName(body, lang)}: `),
+          cells: 3,
+          label: bodyName(body, lang),
+        })),
+        line(L(lang, 'Houses: ', '하우스 기준: ')),
+      ]
+    : [line(L(lang, 'Applying: ', '접근: ')), line(L(lang, 'Separating: ', '분리: '))]),
+  line(L(lang, 'Mutual reception (', '뮤추얼 리셉션(')),
+]
+
 /** 근거 구성의 표 — 줄이 하나도 없는 관계는 '없음'이라고 적는다(빈 표는 만들지 못한 것이다). */
 function evidenceNeeds(p: SheetPerson, opts: NeedOptions, who?: Who): TableNeed[] {
   const { evidence, lang, sources } = opts
@@ -356,7 +372,9 @@ function evidenceNeeds(p: SheetPerson, opts: NeedOptions, who?: Who): TableNeed[
           add('today', 'saju', 'saju years and months'),
         ]
       : []),
-    ...(sources.astro ? [add('birth', 'astro', 'chart links')] : []),
+    ...(sources.astro
+      ? [add('birth', 'astro', 'chart links', { rows: chartLinkRows(isHoused(p, sources), lang) })]
+      : []),
     // 관계는 늘 두 줄이다 — 하나면 여섯 궁이 빠졌다.
     ...(ziwei
       ? [add('birth', null, 'ziwei links', { least: 2 }), add('today', null, 'ziwei overlaps')]
