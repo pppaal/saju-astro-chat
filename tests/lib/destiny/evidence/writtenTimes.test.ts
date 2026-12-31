@@ -102,7 +102,7 @@ describe('the limits', () => {
     const w = wanted(`후보가 많아요: ${list.join(', ')}. 다 좋은가요?`)!
     expect(w.dates).toEqual(list.slice(0, MOST_WRITTEN.days))
     expect(w.left).toEqual(list.slice(MOST_WRITTEN.days))
-    expect(countedLines(w, 'ko').join('\n')).toContain(`계산하지 않은 때: ${w.left![0]}`)
+    expect(countedLines(w, 'ko').join('\n')).toContain(`계산하지 않음: ${w.left![0]}`)
   })
   it('keeps at most twelve written months and three spans of exact days', () => {
     const months = Array.from({ length: 20 }, (_, i) => `${2005 + i}년 ${1 + (i % 12)}월`)
@@ -118,6 +118,30 @@ describe('the limits', () => {
       expect.arrayContaining(['2023-04', '2023-06', '2023-08'])
     )
   })
+})
+
+describe('a time before the birth', () => {
+  const said = (q: string, mode: Mode = 'evidence') => {
+    const w = wanted(q, [], mode)
+    return w ? countedLines(w, langOf(q)) : []
+  }
+  it('is named in the words of the scope block, and brings no rows', () => {
+    const w = wanted(
+      '부모님은 1985년에 결혼하셨어요. 저는 2024년 3월에 결혼했고요. 저도 잘 살까요?'
+    )!
+    expect(countedLines(w, 'ko')).toEqual(['기간 범위 밖: 1985 (태어나기 전)'])
+    expect(w.months.map((m) => m.startDate)).toContain('2024-03-05')
+    expect(said('My parents split in 1988. Did it shape me?')).toEqual([
+      'Outside the range: 1988 (before birth)',
+    ])
+  })
+  it.each([
+    '아버지는 1955년에 태어나셨어요. 저랑 맞나요?',
+    '1960년 부산에서 태어난 어머니랑 잘 지내고 싶어요',
+    'My mother was born in 1960. Do we get along?',
+  ])('but somebody’s year of birth is no asked time: %s', (q) => expect(wanted(q)).toBeNull())
+  it('today’s version says nothing', () =>
+    expect(said('My parents split in 1988. Did it shape me?', 'today')).toEqual([]))
 })
 
 describe('earlier messages', () => {

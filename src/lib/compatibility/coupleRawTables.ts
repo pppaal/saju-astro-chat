@@ -307,7 +307,7 @@ export function writeCoupleRaw(raw: CoupleRaw, lang: SheetLang): RawTables {
   const two = { a: raw.a.view, b: raw.b.view }
   const people = [
     ['A', shownTo(raw.a, young)],
-    ['B', shownTo(raw.b, young)],
+    ['B', { ...shownTo(raw.b, young), second: true as const }],
   ] as const
   const perPerson = (
     part: RawTable['part'],

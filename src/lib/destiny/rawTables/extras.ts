@@ -85,6 +85,8 @@ export interface WantedTables {
   ziwei?: { years: number[]; months: DayRange[] }
   /** 글에 적혔지만 너무 많아 싣지 않은 때 — 근거 구성만. */
   left?: string[]
+  /** 글에 적혔지만 태어나기 전이라 셀 것이 없는 때(근거 구성만). */
+  unborn?: string[]
 }
 
 const L = (lang: SheetLang, en: string, ko: string) => (lang === 'ko' ? ko : en)
@@ -158,6 +160,7 @@ export const wantsNoTable = ({
   eclipses,
   counted: _,
   left: __,
+  unborn: ___,
   ziwei,
   ...lists
 }: WantedTables): boolean =>
@@ -172,15 +175,24 @@ const countedAs = ({ name, ymd }: CountedTime, lang: SheetLang): string =>
     ? `${name[lang]} = ${ymd} (${weekdayOf(ymd, lang)})`
     : `${name[lang]} = ${L(lang, `about ${ymd}`, `${ymd}쯤`)}`
 /** 'Dates in the question: in 50 days = 2027-02-14 (Sun)' — 코드가 센 날은 상담사가 다시 세지 않는다. */
-export const countedLines = ({ counted, left }: WantedTables, lang: SheetLang): string[] => {
+export const countedLines = (
+  { counted, left, unborn }: WantedTables,
+  lang: SheetLang
+): string[] => {
   const days = counted.map((c) => countedAs(c, lang))
   return [
     ...(days.length
       ? [`${L(lang, 'Dates in the question:', '질문이 말한 날:')} ${[...new Set(days)].join('; ')}`]
       : []),
+    // 없는 까닭은 자료의 범위(evidence/scope)와 같은 말로 연다.
     ...(left?.length
       ? [
-          `${L(lang, 'Written in the question but not calculated this time, too many at once:', '질문에 적혔지만 한꺼번에 너무 많아 이번에 계산하지 않은 때:')} ${left.join(', ')}`,
+          `${L(lang, 'Not calculated', '계산하지 않음')}: ${left.join(', ')} ${L(lang, '(more dates in the question than fit this time)', '(질문에 적힌 때가 많아 이번에는 뺌)')}`,
+        ]
+      : []),
+    ...(unborn?.length
+      ? [
+          `${L(lang, 'Outside the range', '기간 범위 밖')}: ${unborn.join(', ')} ${L(lang, '(before birth)', '(태어나기 전)')}`,
         ]
       : []),
   ]
@@ -316,7 +328,7 @@ export function wantedFor(
           shown,
           sources
         )
-  return wantsNoTable(wanted) && !wanted.counted.length ? null : wanted
+  return wantsNoTable(wanted) && !countedLines(wanted, 'en').length ? null : wanted
 }
 
 /** 이번 질문에 덧붙는 표. */

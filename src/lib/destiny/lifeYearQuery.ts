@@ -1298,6 +1298,9 @@ export function writtenMonths(
     })
   )
 }
+/** 달에 붙은 해와 날 — 달만 지우면 'March 3, 1960' 의 1960 이 물은 해로 남는다. */
+const YEAR_BEFORE = /(?:19|20)\d{2}\s*년\s*$/
+const YEAR_AFTER = /^\s*(?:\d{1,2}(?:st|nd|rd|th)?\s*,?\s*)?(?:19|20)\d{2}(?!\d)/
 /**
  * 태어난 날을 지운 글 — '친구는 1992-03-04 08:20 남자예요' 의 1992년 3월을 묻는 달로 읽지 않게(근거 구성만). 태어난 날이
  * 없으면 받은 글 그대로.
@@ -1307,26 +1310,35 @@ export function withoutBirthDates(
   opts: Pick<MonthOptions, 'birthYear' | 'today'>
 ): TimeText {
   const text = timeWords(t, Number(opts.today.slice(0, 4)))
-  const births = datedMonths(text, { ...opts, written: true }, true, true).filter((m) =>
-    saysBirth(text, m, opts.today)
+  // 부모의 생일은 이 사람이 태어나기 전이다 — 한 사람의 일생 밖의 해는 걸러지므로 앞 백 년도 따로 본다.
+  const births = [opts.birthYear, opts.birthYear - 100].flatMap((birthYear) =>
+    datedMonths(text, { ...opts, birthYear, written: true }, true, true).filter((m) =>
+      saysBirth(text, m, opts.today)
+    )
   )
   if (!births.length) return t
-  const plain = births.reduceRight(
-    (out, m) => out.slice(0, m.at) + ' '.repeat(m.end - m.at) + out.slice(m.end),
-    text
-  )
+  const wholeDate = (m: DatedMonth) => ({
+    at: m.at - (YEAR_BEFORE.exec(text.slice(0, m.at))?.[0].length ?? 0),
+    end: m.end + (YEAR_AFTER.exec(text.slice(m.end))?.[0].length ?? 0),
+  })
+  const plain = births
+    .map(wholeDate)
+    .reduce((out, { at, end }) => out.slice(0, at) + ' '.repeat(end - at) + out.slice(end), text)
   return typeof t === 'string' ? plain : { ...t, text: plain }
 }
+/** '1955년에 태어나셨어요', '1960년 부산에서 태어난 어머니' — 누군가의 태어난 해는 물은 해가 아니다. */
+const YEAR_OF_BIRTH = /^\d{4}\s*년[^.?!,\n]{0,14}태어(?:나[셨신]|났|난(?!다))/
 /** 글에 적힌 한 해들 — 햇수로 센 해는 말한 그대로의 이름과 함께('10년 전'). */
 export function writtenYears(
   text: string,
   thisYear: number
 ): Array<{ year: number; counted?: string }> {
   const counted = relativeYears(text).filter((r) => r.counted)
-  return singleYears(text).map(({ at, year, offset = 0 }) => {
+  return singleYears(text).flatMap(({ at, year, offset = 0 }) => {
+    if (YEAR_OF_BIRTH.test(text.slice(at))) return []
     const spot = counted.find((r) => r.at === at)
     const name = spot && text.slice(spot.at, spot.end).trim().replace(/\s+/g, ' ')
-    return { year: year ?? thisYear + offset, ...(name ? { counted: name } : {}) }
+    return [{ year: year ?? thisYear + offset, ...(name ? { counted: name } : {}) }]
   })
 }
 

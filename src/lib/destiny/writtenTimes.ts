@@ -29,6 +29,8 @@ export interface WrittenTimes {
   months: NamedMonth[]
   years: number[]
   counted: CountedTime[]
+  /** 태어나기 전의 때 — 셀 것이 없다. */
+  unborn: string[]
 }
 export interface WrittenOptions {
   birthYear: number
@@ -40,6 +42,8 @@ export interface WrittenOptions {
 
 /** 앞의 말 둘까지 — 그보다 앞의 날짜는 이번 질문의 것이 아니기 쉽다. */
 const EARLIER = 2
+/** 태어나기 전의 때는 이름만 적는다 — 넷까지. */
+const MOST_UNBORN = 4
 /** 이보다 긴 구간은 날이 아니라 달로 답한다. */
 const MOST_IN_RANGE = 31
 /** 이보다 긴 동안은 달이 아니라 해로 답한다. */
@@ -135,13 +139,20 @@ export function writtenTimes(texts: readonly TimeText[], opts: WrittenOptions): 
     monthKey
   )
     .map(({ year, month }) => ({ year, month }))
-    .filter((m) => alive(m.year) && !dated.has(monthKey(m)))
+    .filter((m) => !dated.has(monthKey(m)))
   // '2024년 3월 9일'의 2024년도 해를 통째로 말한 것이 아니다.
   const withDate = new Set([...dates.map((d) => ymOf(d).year), ...months.map((m) => m.year)])
+  const whole = [...new Set(years.map((y) => y.year))].filter((y) => !withDate.has(y))
+  const inMonths = (m: NamedMonth) => `${m.year}-${String(m.month).padStart(2, '0')}`
   return {
     days: dates.filter((d) => alive(ymOf(d).year)),
-    months,
-    years: [...new Set(years.map((y) => y.year))].filter((y) => alive(y) && !withDate.has(y)),
+    months: months.filter((m) => alive(m.year)),
+    years: whole.filter(alive),
     counted: unique(countedTimes(days, years), (c) => c.name.ko),
+    unborn: [
+      ...dates.filter((d) => !alive(ymOf(d).year)),
+      ...months.filter((m) => !alive(m.year)).map(inMonths),
+      ...whole.filter((y) => !alive(y)).map(String),
+    ].slice(0, MOST_UNBORN),
   }
 }

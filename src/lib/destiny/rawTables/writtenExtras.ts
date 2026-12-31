@@ -126,5 +126,6 @@ export function withWritten(
         }
       : {}),
     ...(left.length ? { left } : {}),
+    ...(written.unborn.length ? { unborn: written.unborn } : {}),
   }
 }

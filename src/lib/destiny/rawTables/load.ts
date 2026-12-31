@@ -99,6 +99,8 @@ export interface RawPerson extends RawBase {
   solarReturns: ReturnChart[]
   /** 세지 못했으면 null — 한 번도 닿지 않는 것([])과 다르다. */
   contacts: ExactHit[] | null
+  /** 두 사람 표의 뒷사람 — 자료의 범위에서 앞사람과 같은 말을 되풀이하지 않는다. */
+  second?: true
 }
 
 const range = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i)
