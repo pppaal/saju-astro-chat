@@ -4,7 +4,7 @@
  * 적힌 날을 모두 낸다. 누군가의 태어난 날은 부르는 쪽이 지우고 준다(withoutBirthDates). 이야기의 갈래는 보지 않는다. 순수: 시계 없음.
  */
 import { writtenDays, type AskedDay } from '@/lib/destiny/askedDays'
-import { writtenSeasons } from '@/lib/destiny/askedSpan'
+import { weekdayNo, wishedWeekdays, writtenSeasons, type DayRange } from '@/lib/destiny/askedSpan'
 import { withoutOtherCounts } from '@/lib/destiny/countStart'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import {
@@ -27,6 +27,8 @@ export interface CountedTime {
 export interface WrittenTimes {
   /** 짚은 하루하루 — 나온 순서, 구간이면 그 사이의 날까지. */
   days: string[]
+  /** 하루하루 싣기에는 긴 오는 구간 — 날의 줄이 없는 동안을 자료에 적는다(writtenExtras). */
+  long: DayRange[]
   months: NamedMonth[]
   years: number[]
   counted: CountedTime[]
@@ -45,8 +47,12 @@ export interface WrittenOptions {
 const EARLIER = 2
 /** 태어나기 전의 때는 이름만 적는다 — 넷까지. */
 const MOST_UNBORN = 4
-/** 이보다 긴 구간은 날이 아니라 달로 답한다. */
+/** 이보다 긴 지난 구간은 날이 아니라 달로 답한다. */
 const MOST_IN_RANGE = 31
+/** 오는 구간은 그 안에서 하루를 고르는 말일 수 있다 — 두 달까지 하루하루. */
+const MOST_TO_CHOOSE = 62
+/** 요일을 말한 구간은 그 요일만 — 한 해까지. */
+const MOST_OF_WEEKDAY = 366
 /** 이보다 긴 동안은 달이 아니라 해로 답한다. */
 const MOST_MONTHS_BETWEEN = 12
 
@@ -63,12 +69,18 @@ const monthsBetween = (a: NamedMonth, b: NamedMonth): NamedMonth[] => {
     : [a, b]
 }
 
-/** 구간의 하루하루 — 길면 두 끝만. */
-function daysIn({ from, through }: AskedDay): string[] {
+/** 구간의 하루하루 — 한 달이 넘고 요일을 말했으면 그 요일만, 길면 두 끝만. */
+function daysIn({ from, through }: AskedDay, today: string, wish: readonly number[]) {
   const days: string[] = []
-  for (let d = from; d <= through && days.length <= MOST_IN_RANGE; d = addDaysYmd(d, 1))
+  for (let d = from; d <= through && days.length <= MOST_OF_WEEKDAY; d = addDaysYmd(d, 1))
     days.push(d)
-  return days.length > MOST_IN_RANGE ? [from, through] : days
+  if (days.length <= MOST_IN_RANGE) return { days, long: [] }
+  if (through < today || days.length > MOST_OF_WEEKDAY) return { days: [from, through], long: [] }
+  const wished = days.filter((d) => wish.includes(weekdayNo(d)))
+  if (wished.length) return { days: wished, long: [] }
+  return days.length <= MOST_TO_CHOOSE
+    ? { days, long: [] }
+    : { days: [from, through], long: [{ from, through }] }
 }
 
 /** 두 달 사이가 구간인가 — '2023년 3월부터 9월까지', 'March 5 to June 20'. */
@@ -171,7 +183,14 @@ export function writtenTimes(texts: readonly TimeText[], opts: WrittenOptions): 
   })
   const exact = days.filter((d) => !d.about)
   const alive = (year: number) => year >= birthYear
-  const dates = unique([...exact, ...before.flatMap((b) => b.days)].flatMap(daysIn), (d) => d)
+  // '토요일이면 좋겠어요' 는 앞에서 말한 구간의 토요일이다.
+  const said = texts.slice(1, 1 + EARLIER).map((t) => timeWords(t, here.year))
+  const wish = wishedWeekdays([text, ...said].join('\n'))
+  const inside = [...exact, ...before.flatMap((b) => b.days)].map((d) => daysIn(d, today, wish))
+  const dates = unique(
+    inside.flatMap((r) => r.days),
+    (d) => d
+  )
   // 날짜로 적은 달은 그날이 답한다 — 달을 통째로 말한 것이 아니다.
   const dated = new Set(dates.map((d) => monthKey(ymOf(d))))
   const months = unique(
@@ -192,6 +211,10 @@ export function writtenTimes(texts: readonly TimeText[], opts: WrittenOptions): 
   const inMonths = (m: NamedMonth) => `${m.year}-${String(m.month).padStart(2, '0')}`
   return {
     days: dates.filter((d) => alive(ymOf(d).year)),
+    long: unique(
+      inside.flatMap((r) => r.long),
+      (r) => `${r.from}~${r.through}`
+    ),
     months: months.filter((m) => alive(m.year)),
     years: whole.filter(alive),
     counted: unique(countedTimes(days, years), (c) => c.name.ko),

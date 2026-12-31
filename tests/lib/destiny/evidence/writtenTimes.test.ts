@@ -149,8 +149,8 @@ describe('numbers and birth dates are no asked times', () => {
 })
 
 describe('the limits', () => {
-  const list = Array.from({ length: 40 }, (_, i) => addDaysYmd('2027-04-01', i * 5))
-  it('brings 31 written days and names the rest', () => {
+  const list = Array.from({ length: 70 }, (_, i) => addDaysYmd('2027-04-01', i * 5))
+  it('brings 62 written days and names the rest', () => {
     const w = wanted(`후보가 많아요: ${list.join(', ')}. 다 좋은가요?`)!
     expect(w.dates).toEqual(list.slice(0, MOST_WRITTEN.days))
     expect(w.left).toEqual(list.slice(MOST_WRITTEN.days))
@@ -170,6 +170,61 @@ describe('the limits', () => {
       expect.arrayContaining(['2023-04', '2023-06', '2023-08'])
     )
   })
+})
+
+describe('a span of days that somebody can choose from', () => {
+  const saturdays = Array.from({ length: 8 }, (_, i) => addDaysYmd('2027-09-11', i * 7))
+  it.each([
+    'We need a Saturday for the wedding, anywhere from September 11 to October 30, 2027. Which one?',
+    'We need a Saturday for the wedding, between September 11 and October 30, 2027. Which one?',
+    '결혼식은 2027년 9월 11일부터 10월 30일 사이 토요일로 잡으려고요. 언제가 좋을까요?',
+  ])('brings every one of the weekdays they named: %s', (q) => {
+    const w = wanted(q)!
+    expect(w.dates).toEqual(saturdays)
+    expect(w.left ?? []).toEqual([])
+  })
+  it('keeps a day they ruled out, so that the reason can be said', () =>
+    expect(
+      wanted(
+        'We need a Saturday for the wedding, anywhere from September 11 to October 30, 2027. Not October 9, his brother is away. Which one?'
+      )!.dates
+    ).toEqual(saturdays))
+  it('takes the weekday from the next message', () =>
+    expect(
+      wanted('토요일이면 좋겠어요.', [
+        { role: 'user', content: '결혼식을 2027년 9월 11일부터 10월 30일 사이에 하려고요.' },
+      ])!.dates
+    ).toEqual(expect.arrayContaining(saturdays)))
+  it.each([
+    'We can hold the wedding any day from September 11 to October 30, 2027. Which one?',
+    '결혼식은 2027년 9월 11일부터 10월 30일 사이면 아무 날이나 돼요. 언제가 좋을까요?',
+  ])('brings every day up to two months: %s', (q) => {
+    const w = wanted(q)!
+    expect(w.dates).toHaveLength(50)
+    expect(w.left ?? []).toEqual([])
+  })
+  it.each([
+    ['We can marry any day from March 1 to August 31, 2027. Which one?', 'en', 2],
+    // '언제' with two named months brings the days of both, and the months between them stay without.
+    ['2027년 3월 1일부터 8월 31일 사이에 결혼하려고요. 언제가 좋을까요?', 'ko', 62],
+  ] as const)('names the days inside a longer span that have no rows: %s', (q, lang, rows) => {
+    const w = wanted(q)!
+    expect(w.dates).toHaveLength(rows)
+    const gap = rows === 2 ? '2027-03-02~2027-08-30' : '2027-04-01~2027-07-31'
+    expect(w.left).toEqual([gap])
+    expect(countedLines(w, lang).join('\n')).toContain(
+      `${lang === 'ko' ? '계산하지 않음' : 'Not calculated'}: ${gap}`
+    )
+  })
+  it('says nothing about the days of a span of years', () =>
+    expect(
+      wanted('Will I be happy from January 1, 2027 to December 31, 2031?')!.left ?? []
+    ).toEqual([]))
+  it('gives a past stay of two months no rows for its days', () =>
+    expect(wanted('2025년 3월 5일부터 4월 28일까지 병원에 있었어요. 다 나을까요?')!.dates).toEqual([
+      '2025-03-05',
+      '2025-04-28',
+    ]))
 })
 
 describe('a time before the birth', () => {

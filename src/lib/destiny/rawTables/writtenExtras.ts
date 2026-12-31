@@ -7,13 +7,13 @@ import { merged, outside, type DayRange } from '@/lib/destiny/askedSpan'
 import type { ShownTables, WantedTables } from '@/lib/destiny/rawTables/extras'
 import { contactSpan } from '@/lib/destiny/rawTables/load'
 import { ZIWEI_YEARS } from '@/lib/destiny/rawTables/ziwei'
-import { monthRange, type AskedTimes } from '@/lib/destiny/sheetExtras'
+import { datesOf, monthRange, type AskedTimes } from '@/lib/destiny/sheetExtras'
 import type { SheetOptions } from '@/lib/destiny/sheetRows'
 import type { WrittenTimes } from '@/lib/destiny/writtenTimes'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
 
 /** 글에 적힌 때를 몇이나 더 싣나 — 날짜를 길게 늘어놓아도 요청이 커지지 않게. 넘친 것은 이름을 적는다(left). */
-export const MOST_WRITTEN = { days: 31, months: 12, years: 3, contactSpans: 3 } as const
+export const MOST_WRITTEN = { days: 62, months: 12, years: 3, contactSpans: 3 } as const
 /** 날의 줄은 모두 해서 두 달까지 — 그보다 많으면(날짜 마흔 개와 그 둘레) 둘레는 빼고 적힌 날만 싣는다. */
 export const MOST_DAY_ROWS = 62
 
@@ -24,6 +24,16 @@ const holdsAll = (r: DayRange, x: DayRange) => holds(r, x.from) && holds(r, x.th
 const monthOf = (d: string): DayRange =>
   monthRange({ year: Number(d.slice(0, 4)), month: Number(d.slice(5, 7)) })
 const cut = <T>(xs: readonly T[], most: number) => [xs.slice(0, most), xs.slice(most)] as const
+
+/** 긴 구간에서 날의 줄이 없는 동안 — '2027-04-01~2027-07-31'. 있는 줄 사이에서만 고르지 않게 적어 둔다. */
+const withoutRows = (long: readonly DayRange[], has: (d: string) => boolean): string[] =>
+  merged(
+    long.flatMap((r) =>
+      datesOf(r)
+        .filter((d) => !has(d))
+        .map(oneDay)
+    )
+  ).map((r) => (r.from === r.through ? r.from : `${r.from}~${r.through}`))
 
 /** 그날이 든 음력 해 — 설 앞이면 지난해다. */
 const lunarYearOf = (ymd: string): number => {
@@ -101,7 +111,15 @@ export function withWritten(
   const away = ranges.filter((r) => !holdsAll(shown.months, r))
   const contacts = merged(ranges.flatMap((r) => outside(monthOf(r.from), contactsShown)))
   const names = new Set(wanted.counted.map((c) => c.name.ko))
-  const left = [...moreDays, ...moreMonths.map((r) => r.from.slice(0, 7)), ...moreYears.map(String)]
+  const left = [
+    ...withoutRows(
+      written.long,
+      (d) => holds(shown.days, d) || around.includes(d) || days.includes(d)
+    ),
+    ...moreDays,
+    ...moreMonths.map((r) => r.from.slice(0, 7)),
+    ...moreYears.map(String),
+  ]
   return {
     ...wanted,
     years: [...wanted.years, ...years].sort((a, b) => a - b),
