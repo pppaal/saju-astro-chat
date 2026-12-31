@@ -60,6 +60,16 @@ export const TITLES = {
   'ziwei years': title('ZI WEI YEARS', '자미두수 유년(한 해)'),
   'ziwei months': title('ZI WEI MONTHS', '자미두수 유월(한 달)'),
   'between saju': title('BETWEEN THE TWO, SAJU', '두 사람 사이, 사주'),
+  // 근거 구성(destiny/evidence)이 더하는 표 — 이름 뒤에 무엇을 적은 표인지가 이어진다.
+  'saju links': title('SAJU LINKS', '사주 관계', ','),
+  'saju rulings': title('SAJU RULINGS', '사주 판정', ','),
+  'saju cycles and years': title('TEN-YEAR CYCLES WITH YEARS', '대운과 세운', ','),
+  'saju years and months': title('YEARS WITH MONTHS', '세운과 월운', ','),
+  'chart links': title('CHART LINKS', '점성 관계', ','),
+  'ziwei links': title('ZI WEI LINKS', '자미두수 관계', ','),
+  'ziwei overlaps': title('ZI WEI OVERLAPS', '자미두수 겹침', ','),
+  timing: title('PERIOD INDEX', '시기 색인', ','),
+  scope: title('WHAT IS HERE AND WHAT IS NOT', '자료의 범위'),
   'between sky': title('BETWEEN THE TWO, WESTERN ASTROLOGY', '두 사람 사이, 서양 점성술'),
 } as const
 export type TableName = keyof typeof TITLES
@@ -331,6 +341,31 @@ function ziweiNeeds(p: SheetPerson, opts: NeedOptions, today: string, who?: Who)
   ]
 }
 
+/** 근거 구성의 표 — 줄이 하나도 없는 관계는 '없음'이라고 적는다(빈 표는 만들지 못한 것이다). */
+function evidenceNeeds(p: SheetPerson, opts: NeedOptions, who?: Who): TableNeed[] {
+  const { evidence, lang, sources } = opts
+  if (evidence === undefined) return []
+  const add = listed(lang, who)
+  const ziwei = withZiwei(opts) && !ziweiOff(p)
+  const links = [
+    ...(sources.saju
+      ? [
+          add('birth', 'saju', 'saju links'),
+          add('birth', 'saju', 'saju rulings'),
+          ...(p.sex ? [add('birth', 'saju', 'saju cycles and years')] : []),
+          add('today', 'saju', 'saju years and months'),
+        ]
+      : []),
+    ...(sources.astro ? [add('birth', 'astro', 'chart links')] : []),
+    ...(ziwei ? [add('birth', null, 'ziwei links'), add('today', null, 'ziwei overlaps')] : []),
+  ]
+  return [
+    ...(evidence >= 1 ? links : []),
+    ...(evidence >= 2 ? [add('today', null, 'timing')] : []),
+    add('today', null, 'scope'),
+  ]
+}
+
 // ─── 목록 ─────────────────────────────────────────────────────────────────────────────
 
 /** 저마다의 표 — 첫 줄과 오늘 줄은 뺀 것. 두 사람 표는 사람마다 한 번씩 쓴다(who). */
@@ -382,7 +417,7 @@ export function ownNeeds(p: SheetPerson, opts: NeedOptions, who?: Who): TableNee
             }),
           }),
           add('today', 'astro', 'progressions now', { rows: ageRows([age, age + 1], 3, lang) }),
-          contactNeed('transits', contactSpan(today), lang, who),
+          contactNeed('transits', contactSpan(today, opts.evidence), lang, who),
         ]
       : []),
     ...(astro && !opts.onlyNow
@@ -397,6 +432,7 @@ export function ownNeeds(p: SheetPerson, opts: NeedOptions, who?: Who): TableNee
         ]
       : []),
     ...ziweiNeeds(p, opts, today, who),
+    ...evidenceNeeds(p, opts, who),
   ]
   return ownedBy(p, needs)
 }

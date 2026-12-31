@@ -5,6 +5,7 @@
  * 결혼에 관한 것을 싣지 않는다. 시계는 하나 — 보는 사람의 시간대(없으면 첫 사람의 출생 tz). 글에는 이름이 없고 이름
  * 자리({A} · {B})만 있다(withCoupleNames).
  */
+import type { EvidenceLevel } from '@/lib/config/counselorVariant'
 import {
   sheetYoung,
   type SheetOptions,
@@ -30,6 +31,8 @@ export type CoupleOptions = Omit<SheetOptions, 'love'> & {
   love?: boolean
   /** 자미두수도 싣나 — 사주와 점성을 함께 볼 때만 듣는다(rawTables/load withZiwei). */
   ziwei?: boolean
+  /** 근거 구성의 단계(COUNSELOR_VARIANT). */
+  evidence?: EvidenceLevel
 }
 /** 두 사람이 함께 보는 시계. */
 export const zoneOf = (input: CoupleInput, opts: Pick<CoupleOptions, 'viewerTimeZone'>) =>

@@ -8,6 +8,7 @@
  * 같은 순서로 나온다. 순수: '지금'은 opts.now 로만 들어온다. 출생지, 좌표, 시간대는 글에 없다.
  */
 import { headLine, todayLine } from '@/lib/destiny/counselorSheet'
+import { evidenceBirthTables, evidenceTodayTables } from '@/lib/destiny/evidence'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import type { SheetText } from '@/lib/destiny/rawTables/check'
 import {
@@ -233,16 +234,23 @@ export const todayTables = (raw: RawPerson, lang: SheetLang): Rows[] => [
   ['progressions now', () => progressedTable(raw, lang, true)],
   ['yearly house', () => lordsTable(raw, lang)],
   ['solar return', () => solarReturnTable(raw.solarReturns, lang)],
-  ['transits', () => contactTable(raw, raw.contacts, contactSpan(raw.view.today), lang)],
+  [
+    'transits',
+    () => contactTable(raw, raw.contacts, contactSpan(raw.view.today, raw.evidence), lang),
+  ],
   ...ziweiTimes(raw, lang),
+  ...evidenceTodayTables(raw, lang),
 ]
 /** 자미두수의 열 해와, 월운 표가 끝나는 날까지의 유월. */
-function ziweiTimes({ view, ziwei, monthsEnd }: RawBase, lang: SheetLang): Rows[] {
+function ziweiTimes({ view, ziwei, monthsFrom, monthsEnd }: RawBase, lang: SheetLang): Rows[] {
   if (!ziwei) return []
   const { person, today, who } = view
   return [
     ['ziwei years', () => ziweiYearTable(ziweiYearsFrom(ziwei, today), person, lang, who.love)],
-    ['ziwei months', () => ziweiMonthTable(ziweiMonthsIn(ziwei, today, monthsEnd), lang, who.love)],
+    [
+      'ziwei months',
+      () => ziweiMonthTable(ziweiMonthsIn(ziwei, monthsFrom, monthsEnd), lang, who.love),
+    ],
   ]
 }
 
@@ -268,6 +276,7 @@ export function writeRawPerson(raw: RawPerson, lang: SheetLang): RawTables {
       ['legend', () => (v.saju ? letterLegend(lang, v.who.young) : [])],
       ...birthTables(raw, lang),
       ['progressions', () => progressedTable(raw, lang)],
+      ...evidenceBirthTables(raw, lang),
     ]),
     ...written('today', [['today', () => [todayLine(v, lang)]], ...todayTables(raw, lang)]),
   ])

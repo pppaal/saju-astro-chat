@@ -3,6 +3,7 @@
  * (COUNSELOR_FORM=long · sheet). 저장하는 글에는 이름이 없다: 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
  */
 import { isLong } from '@/lib/config/counselorForm'
+import { counselorPlan } from '@/lib/config/counselorVariant'
 import type { CoupleTurnInput } from '@/lib/compatibility/compatCounselorContext'
 import { coupleNeeds } from '@/lib/compatibility/coupleManifest'
 import { buildCoupleMustTell } from '@/lib/compatibility/coupleMustTell'
@@ -52,7 +53,13 @@ function materials(turn: Turn) {
     relation: relationOf(turn.relation),
   }
   const sources = { saju: turn.sources.saju, astro: turn.sources.astro && turn.withAstro }
-  const opts = { now: turn.now, viewerTimeZone: turn.viewerTz, sources, ziwei: isLong() }
+  const opts = {
+    now: turn.now,
+    viewerTimeZone: turn.viewerTz,
+    sources,
+    ziwei: isLong(),
+    evidence: counselorPlan().evidence,
+  }
   return { input, opts }
 }
 
@@ -81,11 +88,11 @@ export async function ensureCoupleSheet(
     turn.viewerTz,
     coupleRawBirthStamp(input, opts),
   ]
-  const { sources, ziwei } = opts
+  const { sources, ziwei, evidence } = opts
   const keys = sheetKeys(
     'two',
     turn.lang,
-    { ...sources, ziwei },
+    { ...sources, ziwei, evidence },
     {
       birth: who,
       today: [...who, ymdInTz(turn.now, turn.viewerTz)],

@@ -19,6 +19,7 @@ import {
   type Who,
 } from '@/lib/compatibility/coupleSheet'
 import { BANG_HAP } from '@/lib/compatibility/sajuSynastryData'
+import { evidenceBirthTables } from '@/lib/destiny/evidence'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import type { AgePeople, TimeText } from '@/lib/destiny/lifeYearQuery'
 import { periodRelations } from '@/lib/destiny/periodFacts'
@@ -34,6 +35,7 @@ import {
 } from '@/lib/destiny/rawTables/extras'
 import {
   calendarSpans,
+  contactSpan,
   hasHouses,
   loadRawPerson,
   type RawPerson,
@@ -83,8 +85,8 @@ export interface CoupleRaw {
 export const personOptions = (input: CoupleInput, opts: CoupleOptions) => {
   const timeZone = zoneOf(input, opts)
   const love = readsAsCouple(input, opts)
-  const { now, sources, ziwei } = opts
-  return { now, sources, love, viewerTimeZone: timeZone, timeZone, ziwei }
+  const { now, sources, ziwei, evidence } = opts
+  return { now, sources, love, viewerTimeZone: timeZone, timeZone, ziwei, evidence }
 }
 /** 저마다의 표의 범위 — 목록(coupleManifest)도 이것으로 센다. */
 export const coupleOptions = (input: CoupleInput, opts: CoupleOptions) => ({
@@ -327,6 +329,7 @@ export function writeCoupleRaw(raw: CoupleRaw, lang: SheetLang): RawTables {
       ['legend', () => (two.a.saju || two.b.saju ? letterLegend(lang, young) : [])],
     ]),
     ...perPerson('birth', birthTables),
+    ...perPerson('birth', evidenceBirthTables),
     ...written('birth', [
       ['between saju', () => betweenSaju(raw, lang)],
       ['between sky', () => betweenSky(raw, lang)],
@@ -382,7 +385,8 @@ export function coupleWanted(
       today,
       timeZone,
       years: { from: thisYear - YEARS.back, through: thisYear + YEARS.ahead },
-      ...calendarSpans(today, CALENDAR),
+      ...calendarSpans(today, { ...CALENDAR, evidence: opts.evidence }),
+      contacts: contactSpan(today, opts.evidence),
     },
     {
       ...coupleBirths(input, names),

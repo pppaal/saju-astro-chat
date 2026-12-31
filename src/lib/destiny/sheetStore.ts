@@ -5,6 +5,7 @@
  * 없어도 둘을 함께 다시 쓴다 — 같은 입력은 같은 글이라 남아 있던 부분은 그대로다. 꺼낸 글도 있어야 하는 목록과 맞춰
  * 보고, 상했으면 버리고 새로 만든다. 저장소가 읽히지 않아도 만든 글을 돌려준다.
  */
+import type { EvidenceLevel } from '@/lib/config/counselorVariant'
 import type { CounselorSheet } from '@/lib/destiny/counselorSheet'
 import { gapsIn, newGaps } from '@/lib/destiny/rawTables/check'
 import { tableNames, wholeSheet, without, type SheetPlan } from '@/lib/destiny/rawTables/whole'
@@ -20,6 +21,8 @@ import { ZIWEI_ENGINE_VERSION } from '@/lib/ziwei'
  * 연주와 헷갈렸다), 자미두수 표, 0개로 센 오행이 지지 안에 숨어 있으면 그 말. v4: 유월 표가 월운 표와 같은 날까지.
  */
 export const SHEET_STORE_VERSION = 'v4'
+/** 근거 구성이 더하는 글(destiny/evidence)이 바뀌면 올린다 — 지금의 상담사가 쓰는 키에는 들지 않는다. */
+export const EVIDENCE_STORE_VERSION = '1'
 const FAILED_TTL_SEC = 60
 
 export interface SheetKeys {
@@ -34,7 +37,7 @@ const withZiwei = ({ saju, astro, ziwei }: { saju: boolean; astro: boolean; ziwe
 export function sheetKeys(
   kind: 'one' | 'two',
   lang: 'ko' | 'en',
-  sources: { saju: boolean; astro: boolean; ziwei?: boolean },
+  sources: { saju: boolean; astro: boolean; ziwei?: boolean; evidence?: EvidenceLevel },
   rest: { birth: readonly string[]; today: readonly string[] }
 ): SheetKeys {
   const key = (part: keyof SheetKeys) =>
@@ -44,6 +47,7 @@ export function sheetKeys(
       ENGINE_VERSION_TAG,
       lang,
       `s${sources.saju ? 1 : 0}${sources.astro ? 1 : 0}${withZiwei(sources) ? `z${ZIWEI_ENGINE_VERSION}` : ''}`,
+      ...(sources.evidence === undefined ? [] : [`e${sources.evidence}.${EVIDENCE_STORE_VERSION}`]),
       ...rest[part],
     ].join(':')
   return { birth: key('birth'), today: key('today') }

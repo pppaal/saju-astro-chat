@@ -62,6 +62,7 @@ import { getNowInTimezone } from '@/lib/datetime'
 import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { buildEarlierReadings } from '@/lib/destiny/evidence/earlier'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { knownOf } from '@/lib/destiny/rawTables/known'
@@ -71,6 +72,7 @@ import { ASKED_ROWS, missingNote, readableFor } from '@/lib/destiny/rawTables/ch
 import { buildRawExtras } from '@/lib/destiny/rawTables/extras'
 import { answeredQuestions, buildMustTell, failedAt } from '@/lib/destiny/mustTell'
 import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
+import { counselorPlan } from '@/lib/config/counselorVariant'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -362,6 +364,8 @@ export async function POST(req: NextRequest) {
   // 보내는 글의 모양 — 이 요청 안에서는 하나다. 계산 원본 표는 긴 답과 짧은 답이 같이 쓴다.
   const form = counselorForm()
   const sheet = usesSheet(form)
+  // 견주는 구성(COUNSELOR_VARIANT) — 기본이면 evidence 가 없고 아래의 모든 글이 지금과 같다.
+  const { evidence } = counselorPlan()
   // 이번 질문이 부른 표들 — 질문마다 달라 캐시 밖, 질문 바로 앞에 싣는다.
   const turnTables: string[] = []
   let dayTables: string | undefined
@@ -413,6 +417,7 @@ export async function POST(req: NextRequest) {
               viewerTimeZone: resolveUserTz(body),
               lang,
               sources: turnSources,
+              evidence,
             })
             missingTables.push(...missing)
             return text
@@ -441,7 +446,8 @@ export async function POST(req: NextRequest) {
   // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
   let notes = ''
   const readable = readableFor(missingTables)
-  if (sheet && readable.tell) {
+  // 근거 구성은 코드가 고른 사실과 때를 싣지 않는다 — 무엇이 답이 되는지는 상담사가 표를 보고 정한다.
+  if (sheet && readable.tell && evidence === undefined) {
     const before = body.messages.slice(0, -1)
     try {
       notes = await buildMustTell(sheetPersonOf(body), {
@@ -709,7 +715,10 @@ export async function POST(req: NextRequest) {
       lang === 'en' ? 'en' : 'ko'
     )
     // 앞 답이 이미 말한 좋은 때 · 조심할 때 · 할 일의 날 — 잘리기 전의 답에서 뽑아 질문 가까이에 다시 둔다.
-    const priorDates = buildPriorDatesLine(inScope, lang === 'en' ? 'en' : 'ko')
+    const priorDates =
+      evidence === undefined
+        ? buildPriorDatesLine(inScope, lang === 'en' ? 'en' : 'ko')
+        : buildEarlierReadings(inScope, priorTurns, lang === 'en' ? 'en' : 'ko')
     const userPrompt = `${turnBlock}${metaLine}${nextDays}${priorDates}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend

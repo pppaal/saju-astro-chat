@@ -56,6 +56,7 @@ import {
 } from '@/lib/destiny/counselorRequest'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { buildEarlierReadings } from '@/lib/destiny/evidence/earlier'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
@@ -82,6 +83,7 @@ import { answeredQuestions, failedAt } from '@/lib/destiny/mustTell'
 import { ASKED_ROWS, readableFor } from '@/lib/destiny/rawTables/check'
 import { without } from '@/lib/destiny/rawTables/whole'
 import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
+import { counselorPlan } from '@/lib/config/counselorVariant'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
   BIRTH_TIMEZONE_REQUIRED_MESSAGE,
@@ -421,6 +423,8 @@ export async function POST(req: NextRequest) {
     // Contact details / ID numbers are masked before anything reaches the model (H9) — the
     // question, the attachment and the replayed turns alike.
     const form = counselorForm()
+    // 견주는 구성(COUNSELOR_VARIANT) — 기본이면 evidence 가 없고 보내는 글이 지금과 같다.
+    const { evidence } = counselorPlan()
     const priorTurns =
       lastUserIdxInDialog >= 0
         ? redactPersonalDataInTurns(
@@ -582,7 +586,10 @@ export async function POST(req: NextRequest) {
     // 앞 답이 이미 말한 때 — 창(clampMessages)과 글자 수에 잘리기 전의 대화 전부에서 뽑는다.
     const lastUserAt = messages.map((m) => m.role).lastIndexOf('user')
     const before = messages.slice(0, Math.max(lastUserAt, 0))
-    const priorDates = buildPriorDatesLine(before, lang === 'ko' ? 'ko' : 'en')
+    const priorDates =
+      evidence === undefined
+        ? buildPriorDatesLine(before, lang === 'ko' ? 'ko' : 'en')
+        : buildEarlierReadings(before, priorTurns, lang === 'ko' ? 'ko' : 'en')
     // 앞의 답이 지금과 다른 쪽을 보고 쓴 것인가(표시가 없는 답은 둘 다 본 것으로 친다).
     const switched = switchedSources(before, sources)
     const scopeLine =
@@ -591,7 +598,8 @@ export async function POST(req: NextRequest) {
     // 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
     let notes = ''
     const readable = readableFor(missingTables)
-    if (sheet && readable.tell) {
+    // 근거 구성은 코드가 고른 사실과 때를 싣지 않는다.
+    if (sheet && readable.tell && evidence === undefined) {
       try {
         notes = await buildCoupleSheetNotes({
           ...turnInput,

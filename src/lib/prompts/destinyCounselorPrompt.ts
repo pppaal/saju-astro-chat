@@ -10,6 +10,8 @@
  * and which system this answer may use is written into every message (buildScopeLine).
  */
 import { isLong, usesSheet } from '@/lib/config/counselorForm'
+import { counselorPlan } from '@/lib/config/counselorVariant'
+import { buildCounselorEvidence } from './counselorEvidence'
 import { buildCounselorFree } from './counselorFree'
 import { buildCounselorLong, type CounselorLongOptions } from './counselorLong'
 import {
@@ -45,6 +47,7 @@ export function buildDestinyCounselorPrompt(
   sources: DestinySources = ALL_SOURCES,
   opts: DestinyPromptOptions = {}
 ): string {
+  if (counselorPlan().judgement) return buildCounselorEvidence('one', lang, sources, opts)
   if (isLong()) return buildCounselorLong('one', lang, sources, opts)
   if (usesSheet()) return buildCounselorFree('one', lang, sources, opts)
   return `${buildCounselorRules(DESTINY, lang, sources, opts)}\n\n${ONE_PERSON_EXAMPLE[modeOf(sources)][lang]}`

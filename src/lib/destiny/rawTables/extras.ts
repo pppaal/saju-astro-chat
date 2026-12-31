@@ -54,6 +54,8 @@ export interface ShownTables {
   years: { from: number; through: number }
   months: DayRange
   days: DayRange
+  /** 정확한 날의 표가 싣는 동안 — 비우면 오늘부터의 것(contactSpan). */
+  contacts?: DayRange
 }
 export interface WantedTables {
   years: number[]
@@ -139,7 +141,7 @@ function wantedTables(
       .sort((a, b) => a - b),
     months: saju ? [...months.values()] : [],
     dates: saju ? [...new Set(days)].filter((d) => !inShown(d)).sort() : [],
-    contacts: astro ? spans.flatMap((r) => outside(r, contactSpan(today))) : [],
+    contacts: astro ? spans.flatMap((r) => outside(r, shown.contacts ?? contactSpan(today))) : [],
     // 내년 생일까지는 표에 있다.
     birthdays: astro ? asked.yearMonths.filter((y) => y < thisYear || y > thisYear + 1) : [],
     // 토요일만 물었어도 그 사이의 날까지 — 표의 머리가 말하는 동안을 다 센다.
@@ -240,6 +242,7 @@ export const loadForExtras = (
     years: { back: Math.max(0, ...away.map((n) => -n)), ahead: Math.max(0, ...away) },
     monthsThrough: 0,
     days: 1,
+    evidence: undefined,
   })
 }
 
@@ -279,6 +282,7 @@ export async function buildRawExtras(
       timeZone: person.timeZone,
       years: { from: thisYear - back, through: thisYear + ahead },
       ...calendarSpans(today, opts),
+      contacts: contactSpan(today, opts.evidence),
     },
     { birthYear: thisYear - back, sources }
   )

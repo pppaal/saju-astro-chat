@@ -11,6 +11,8 @@
  * by the route.
  */
 import { isLong, usesSheet } from '@/lib/config/counselorForm'
+import { counselorPlan } from '@/lib/config/counselorVariant'
+import { buildCounselorEvidence } from './counselorEvidence'
 import { buildCounselorFree } from './counselorFree'
 import { buildCounselorLong, type CounselorLongOptions } from './counselorLong'
 import {
@@ -59,6 +61,7 @@ export function buildCompatibilityCounselorPrompt(
   opts: CompatPromptOptions = {}
 ): string {
   const { couple = true, ...options } = opts
+  if (counselorPlan().judgement) return buildCounselorEvidence('two', lang, sources, options)
   if (isLong()) return buildCounselorLong('two', lang, sources, options)
   if (usesSheet()) return buildCounselorFree('two', lang, sources, options)
   const rules = buildCounselorRules(COUPLE, lang, sources, options)

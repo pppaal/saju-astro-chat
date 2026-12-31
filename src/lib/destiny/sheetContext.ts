@@ -4,6 +4,7 @@
  * 자미두수 표도 있다.
  */
 import { isLong } from '@/lib/config/counselorForm'
+import { counselorPlan } from '@/lib/config/counselorVariant'
 import type {
   CounselorBirthInput,
   CounselorContextResult,
@@ -67,16 +68,17 @@ export async function ensureSheetContext(
   const viewerTimeZone = resolveUserTz(body)
   const who = [userId, sheetFingerprint(person), rawBirthStamp(person, { now, viewerTimeZone })]
   const ziwei = isLong()
+  const { evidence } = counselorPlan()
   const keys = sheetKeys(
     'one',
     lang,
-    { ...sources, ziwei },
+    { ...sources, ziwei, evidence },
     {
       birth: who,
       today: [...who, ymdInTz(now, viewerTimeZone)],
     }
   )
-  const opts = { now, viewerTimeZone, lang, ziwei }
+  const opts = { now, viewerTimeZone, lang, ziwei, evidence }
   const { birth, today, unavailable, missing } = await storedSheet(keys, {
     people: [person],
     lang,

@@ -5,6 +5,7 @@
  * (loadSheetView 와 같다): 같은 날이면 몇 시에 물어도 같은 재료다. 태어난 시간이나 곳을 모르면 거기에 기대는 것
  * (시주, 상승점과 중천점, 하우스, 프로펙션, 솔라 리턴)은 재료에부터 없다.
  */
+import type { EvidenceLevel } from '@/lib/config/counselorVariant'
 import { calculateSecondaryProgressions } from '@/lib/astrology/foundation/progressions'
 import { calculateProfection, type ProfectionResult } from '@/lib/astrology/foundation/profections'
 import { calculateSolarReturn } from '@/lib/astrology/foundation/returns'
@@ -39,6 +40,8 @@ const PROGRESSED_EVERY = 5
 /** 프로펙션 — 지금 나이의 세 해 전부터 열여섯 해. */
 const LORDS = { back: 3, count: 16 }
 const CONTACT_YEARS = 3
+/** 근거 구성은 지난 여섯 달의 달과 트랜짓도 싣는다 — '올여름에 왜 그랬나'에 답할 자리. */
+const MONTHS_BACK = 6
 
 export interface RawPersonOptions extends SheetOptions {
   /** 달의 줄 — 몇 해 뒤 12월까지(기본 2). */
@@ -51,6 +54,8 @@ export interface RawPersonOptions extends SheetOptions {
   timeZone?: string
   /** 자미두수도 싣나 — 사주와 점성을 함께 볼 때만 듣는다(withZiwei). */
   ziwei?: boolean
+  /** 근거 구성의 단계(COUNSELOR_VARIANT) — 없으면 지난 달도 관계 줄도 범위도 없다. */
+  evidence?: EvidenceLevel
 }
 /** 자미두수의 표가 있어야 하나 — 하나만 고른 사람에게는 없다. */
 export const withZiwei = ({
@@ -74,11 +79,15 @@ export interface RawBase {
   /** 오늘의 만 나이. */
   age: number
   months: PeriodWindow[]
+  /** 달의 줄이 시작하는 날 — 오늘, 근거 구성이면 여섯 달 전. */
+  monthsFrom: string
   /** 달의 줄이 끝나는 날 — 월운과 유월이 같은 날까지다. */
   monthsEnd: string
   days: string[]
   /** 자미두수 명반 — 싣지 않으면 없고(undefined), 세울 수 없거나 계산이 실패하면 null. */
   ziwei?: ZiweiChart | null
+  /** 근거 구성의 단계 — 없으면 지금의 표만. */
+  evidence?: EvidenceLevel
 }
 export interface RawPerson extends RawBase {
   /** 태어난 날부터 다섯 해마다. */
@@ -157,21 +166,30 @@ export function contactsIn(
   )
 }
 
+/** 지난 달과 트랜짓을 싣기 시작하는 날. */
+function backFrom(today: string, evidence?: EvidenceLevel): string {
+  if (evidence === undefined) return today
+  const [y, m, d] = today.split('-').map(Number)
+  const at = y * 12 + (m - 1) - MONTHS_BACK
+  const two = (n: number) => String(n).padStart(2, '0')
+  // 29일부터는 28일로 — 여섯 달 전에 없는 날이 있다.
+  return `${Math.floor(at / 12)}-${two((at % 12) + 1)}-${two(Math.min(d, 28))}`
+}
 /** 오늘부터의 표가 싣는 달과 날. */
 export const calendarSpans = (
   today: string,
-  opts: Pick<RawPersonOptions, 'monthsThrough' | 'days'>
+  opts: Pick<RawPersonOptions, 'monthsThrough' | 'days' | 'evidence'>
 ) => ({
   months: {
-    from: today,
+    from: backFrom(today, opts.evidence),
     through: `${Number(today.slice(0, 4)) + (opts.monthsThrough ?? MONTHS_THROUGH)}-12-31`,
   },
   days: { from: today, through: addDaysYmd(today, (opts.days ?? DAYS) - 1) },
 })
 /** 정확한 날의 표가 싣는 동안. */
-export const contactSpan = (today: string): DayRange => {
+export const contactSpan = (today: string, evidence?: EvidenceLevel): DayRange => {
   const [y, m, d] = today.split('-').map(Number)
-  return { from: today, through: civilBirthdayIn(y + CONTACT_YEARS, m, d) }
+  return { from: backFrom(today, evidence), through: civilBirthdayIn(y + CONTACT_YEARS, m, d) }
 }
 
 /** 프로펙션을 싣는 나이들. */
@@ -229,9 +247,11 @@ export async function loadRawBase(person: SheetPerson, opts: RawPersonOptions): 
     timeZone,
     age: Math.max(0, ageOn(person.birthDate, today)),
     months: view.saju ? monthWindows({ start: months.from, end: months.through }, timeZone) : [],
+    monthsFrom: months.from,
     monthsEnd: months.through,
     days: view.saju ? datesOf(days) : [],
     ...(withZiwei(opts) ? { ziwei: chartOrNull(person) } : {}),
+    ...(opts.evidence === undefined ? {} : { evidence: opts.evidence }),
   }
 }
 /** 셀 수 있는 사람인데 실패하면 표가 빠진 것이 된다(manifest) — 사주와 점성의 답은 나간다. */
@@ -278,6 +298,6 @@ export async function loadRawPerson(
     solarReturns: await part('solar returns', () =>
       solarReturnsOf(base.view, solarReturnYears(person, age, today))
     ),
-    contacts: await orNull('exact days', () => contactsIn(base, contactSpan(today))),
+    contacts: await orNull('exact days', () => contactsIn(base, contactSpan(today, opts.evidence))),
   }
 }

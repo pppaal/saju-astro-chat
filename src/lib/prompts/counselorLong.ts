@@ -39,7 +39,7 @@ export const PLAIN_WORDS_LONG = bi(
 )
 
 /** 무엇을 보고 푸나 — 셋 다 · 사주와 점성(자미두수 명반이 없을 때) · 사주만 · 점성만. */
-type Systems = 'three' | 'two' | 'saju' | 'astro'
+export type Systems = 'three' | 'two' | 'saju' | 'astro'
 /** 보는 것에 따라 달라지는 말 — 고르지 않은 쪽의 이름은 그 글에 없다. */
 interface SystemWords {
   /** 무엇을 오래 본 사람인가. */
@@ -154,12 +154,12 @@ function paragraphs(p: PeopleWords, w: SystemWords, whole: Bilingual): Bilingual
   ]
 }
 
-const TWO_PEOPLE = bi(
+export const TWO_PEOPLE = bi(
   `묻는 사람에게 마주 앉아 말하듯 쓰고 '본인'이라는 말은 빼요. 상대는 이름에 '님'을 붙여 불러요.`,
   `Talk only to the person asking, and call the other one by name.`
 )
 /** 한쪽만 — 고르지 않은 쪽의 이름을 부르지 않는다(한 번 부른 낱말이 답에 나왔다). */
-const ONLY: Partial<Record<Systems, Bilingual>> = {
+export const ONLY: Partial<Record<Systems, Bilingual>> = {
   saju: bi(
     `사주로만 봐 달라고 했으니 다른 것은 쓰지 않아요.`,
     `They asked for saju only, so use nothing else.`
@@ -171,7 +171,7 @@ const ONLY: Partial<Record<Systems, Bilingual>> = {
 }
 
 /** 없는 것 — 태어난 시간, 성별. 두 사람이면 한쪽만 모를 수도 있다. 셋을 다 고른 사람에게만 자미두수를 말한다. */
-const NO_TIME = {
+export const NO_TIME = {
   one: {
     all: bi(
       `태어난 시간을 몰라서 자미두수는 볼 수 없고 다른 곳에도 빈 곳이 있어요.`,
@@ -193,7 +193,7 @@ const NO_TIME = {
     ),
   },
 } as const
-const NO_SEX = {
+export const NO_SEX = {
   one: bi(
     `성별을 몰라서 10년마다의 시기는 없어요.`,
     `The sex at birth is unknown, so there are no ten-year periods.`
@@ -203,7 +203,7 @@ const NO_SEX = {
     `Where the sex at birth is unknown, that person has no ten-year periods.`
   ),
 } as const
-const DO_NOT_FILL = bi(
+export const DO_NOT_FILL = bi(
   `없는 것은 지어내지 않고 한 번만 알려 줘요.`,
   `Don't fill in what is missing, and mention it just once.`
 )
