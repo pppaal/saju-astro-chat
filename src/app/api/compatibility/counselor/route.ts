@@ -458,7 +458,7 @@ export async function POST(req: NextRequest) {
     // current turn — same approach as the destiny counselor (realtime route).
     const attachmentText =
       typeof cvText === 'string'
-        ? sanitizeForXmlTagBoundary(redactPersonalData(cvText).trim().slice(0, 8000))
+        ? sanitizeForXmlTagBoundary(redactPersonalData(cvText, maskedAt).trim().slice(0, 8000))
         : ''
 
     // System prompt — minimal. The previous build pulled in the full

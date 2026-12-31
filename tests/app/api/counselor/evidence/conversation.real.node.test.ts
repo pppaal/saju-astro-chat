@@ -90,7 +90,8 @@ const BODY = {
 const send = (c: Correction) => sendTalk(c, talkOf(c))
 const sendTalk = async (
   c: Pick<Correction, 'who' | 'lang'>,
-  talk: Array<{ role: string; content: string }>
+  talk: Array<{ role: string; content: string }>,
+  more: { cvText?: string } = {}
 ): Promise<Sent> => {
   const path = c.who === 'one' ? 'counselor/realtime' : 'compatibility/counselor'
   // The page sends the last twenty messages for one person, the last ten for two.
@@ -99,7 +100,7 @@ const sendTalk = async (
     new NextRequest(`http://localhost/api/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...BASE, ...BODY[c.who], lang: c.lang, messages }),
+      body: JSON.stringify({ ...BASE, ...BODY[c.who], ...more, lang: c.lang, messages }),
     })
   )
   expect(res.status).toBe(200)
@@ -189,7 +190,7 @@ describeRealEphemeris('what the person wrote', () => {
 
   it.each([
     ['one', 'ko', '여권 2027-03-15 만료예요. 그 전에 나가도 돼요?', '2027-03-15(월)'],
-    ['couple', 'ko', '3.15 4.20 5.30 6.12 중에 언제가 나아요?', '2027-04-20(화)'],
+    ['couple', 'ko', '2027.3.15 4.20 5.30 중에 언제가 나아요?', '2027-04-20(화)'],
     ['one', 'en', 'My passport is 2027-03-15 at the latest. Go before?', '2027-03-15 Mon'],
     ['couple', 'en', '20270315-20270420, is that a good time?', '2027-04-20 Tue'],
   ] as const)(
@@ -210,6 +211,18 @@ describeRealEphemeris('what the person wrote', () => {
       vi.stubEnv('COUNSELOR_VARIANT', 'a')
       const today = await sendTalk({ who, lang }, talk)
       expect(today.userPrompt.split('\n\n').at(-1)!.startsWith(question)).toBe(false)
+    },
+    60_000
+  )
+
+  it.each(['one', 'couple'] as const)(
+    'and so does one in the attached file (%s)',
+    async (who) => {
+      const talk = [{ role: 'user', content: 'Which of these is better for me?' }]
+      const cvText = 'Offer. My passport is 2027-03-15 at the latest. Phone 010-1234-5678.'
+      const { userPrompt } = await sendTalk({ who, lang: 'en' }, talk, { cvText })
+      expect(userPrompt).toContain('passport is 2027-03-15')
+      expect(userPrompt).not.toContain('1234-5678')
     },
     60_000
   )

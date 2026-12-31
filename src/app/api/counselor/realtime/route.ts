@@ -636,7 +636,7 @@ export async function POST(req: NextRequest) {
     // (or none) on the next turn doesn't get a stale cache hit.
     const attachmentTextRaw =
       typeof body.cvText === 'string'
-        ? redactPersonalData(body.cvText).trim().slice(0, MAX_ATTACHMENT_CHARS)
+        ? redactPersonalData(body.cvText, maskedAt).trim().slice(0, MAX_ATTACHMENT_CHARS)
         : ''
     // Strip tag-boundary chars from cvText before wrapping in <attached_file>
     // — a malicious upload could otherwise close the tag early and inject
