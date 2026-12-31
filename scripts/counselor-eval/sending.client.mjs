@@ -128,7 +128,7 @@ export async function sendAll({ calls, state, maxUsd, send, save, lanes = 3 }) {
     running.add(work)
     const got = await work
     if (!got.complete)
-      stop = `${call.id}: 답이 끝까지 오지 않았어요 (${got.status ?? '연결 끊김'}). ${got.error ?? ''}`
+      stop = `${call.name ?? call.id}: 답이 끝까지 오지 않았어요 (${got.status ?? '연결 끊김'}). ${got.error ?? ''}`
     return !stop
   }
   if (await next())

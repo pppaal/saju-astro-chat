@@ -54,7 +54,10 @@ export function sendingPage(o: {
   const model = (JSON.parse(calls[0].body) as { model: string }).model
   const hash = createHash('sha256').update(JSON.stringify(calls)).digest('hex').slice(0, 12)
   const job = {
-    calls: calls.map(({ id, no, body, beta, worst }) => ({ id, no, body, beta, worst })),
+    calls: calls.map(({ id, no, body, beta, worst, talk, version }) => {
+      const name = `${talk} 답 ${letterOf(talk, version, o.versions, o.seed)}`
+      return { id, no, name, body, beta, worst }
+    }),
     maxUsd: o.maxUsd,
     guess: o.guess,
     commit: o.commit,

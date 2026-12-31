@@ -75,7 +75,7 @@ function talkText(t: SheetTalk, version: string, show: (raw: string) => string):
   return t.turns
     .map((turn) => {
       const answer = turn.given ?? turn.got[version]?.answer
-      const note = turn.given ? '*(세 버전에 똑같이 준 앞의 답이에요.)*\n\n' : ''
+      const note = turn.given ? '*(모든 버전에 똑같이 준 앞의 답이에요.)*\n\n' : ''
       return `${quote(turn.say)}\n\n${note}${answer ? show(answer) : NONE}`
     })
     .join('\n\n')

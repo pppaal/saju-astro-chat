@@ -215,7 +215,7 @@ function page(): void {
         version,
         talk: s.id,
         who: birthLine(s),
-        say: turn.say,
+        say: s.turns.map((t) => t.say).join('\n\n(앞의 답이 나간 뒤)\n\n'),
         body,
         beta: readJson<TurnRecord>(`${file}.json`).calls[0].beta,
         worst: worstUsdOf(JSON.parse(body)),

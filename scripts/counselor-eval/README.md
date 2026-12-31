@@ -32,7 +32,7 @@ key on this computer.
 
 ```bash
 npx tsx scripts/counselor-eval/cli.ts page --scenarios <folder> --out <folder> --versions a,e0,e1 --seed <word> --max-usd <dollars>
-npx tsx scripts/counselor-eval/cli.ts take --out <folder> --answers <answers.json>
+npx tsx scripts/counselor-eval/cli.ts take --out <folder> --versions a,e0,e1 --answers <answers.json>
 npx tsx scripts/counselor-eval/cli.ts sheets --scenarios <folder> --out <folder> --versions a,e0,e1 --seed <word>
 ```
 
