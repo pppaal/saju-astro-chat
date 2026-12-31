@@ -45,7 +45,7 @@ const BOTH = { saju: true, astro: true }
 const load = (
   person: SheetPerson,
   now: string,
-  opts: { sources?: typeof BOTH; relation?: string; ziwei?: boolean; evidence?: 0 | 1 | 2 } = {}
+  opts: { sources?: typeof BOTH; ziwei?: boolean; evidence?: 0 | 1 | 2 } = {}
 ) =>
   loadRawPerson(person, {
     now: new Date(now),
@@ -115,11 +115,11 @@ describeRealEphemeris('the period index', () => {
           : i % 10 === 8
             ? { saju: false, astro: true }
             : BOTH
-      const relation = i % 7 === 3 ? 'friend' : undefined
       const raw = await loadRawPerson(c.person, {
         ...c,
         sources,
-        relation,
+        // Read as a friend, not as a partner: the palace has another name then.
+        love: i % 7 !== 3,
         ziwei: true,
         evidence: 2,
       })
