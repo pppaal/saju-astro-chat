@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const log = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }))
 vi.mock('@/lib/logger', () => ({ logger: log }))
 
+import { buildCoupleRawTables } from '@/lib/compatibility/coupleRawTables'
 import { sajuBirthRelations, sajuTodayRelations } from '@/lib/destiny/evidence/saju'
 import { byStrengthAlone } from '@/lib/destiny/evidence/saju/helpful'
 import { nearestBand } from '@/lib/destiny/evidence/saju/rulings'
@@ -447,7 +448,7 @@ describe('random births against the second count', () => {
         expect(gapsIn(needs, sheet), about(p)).toEqual([])
         return sheet
       })
-      const body = (text: string) => text.split('\n').filter((r) => !/^(\[|Words|말)/.test(r))
+      const body = (text: string) => text.split('\n').filter((r) => !/^(\[|Terms|용어)/.test(r))
       expect(marks(body(texts[0].birth)), about(p)).toBe(marks(body(texts[1].birth)))
       const text = texts.map((t) => `${t.birth}\n${t.today}`).join('\n')
       expect(text, about(p)).not.toMatch(/undefined|NaN|null|\| \||기운|흐름|에너지|energy|flow/)
@@ -502,6 +503,69 @@ describe('what is not known is not written', () => {
     }
     const [one, two] = await Promise.all(['2026-12-30T03:00:00Z', '2029-07-01T03:00:00Z'].map(at))
     expect(one.map((m) => m())).toEqual(two.map((m) => m()))
+  })
+})
+
+describe('two people', () => {
+  /** The tables of one of them: heading and rows, by the first words of the heading. */
+  const tables = (text: string, who: string) =>
+    Object.fromEntries(
+      text
+        .split(/\n(?=\[)/)
+        .filter((t) => t.startsWith(`[${who}`))
+        .map((t) => [
+          t
+            .slice(who.length + 1)
+            .split(/[,\]]/)[0]
+            .replace(/^:\s*/, ''),
+          t.trim().split('\n'),
+        ])
+    )
+  const pair = (lang: Lang, b: SheetPerson = B) =>
+    buildCoupleRawTables({ a: A, b }, { ...OPTS, lang, timeZone: 'Asia/Seoul' })
+  const NAMES = {
+    ko: {
+      a: '{A}',
+      b: '{B}',
+      all: ['사주 관계', '사주 판정', '대운과 세운'],
+      months: '세운과 월운',
+    },
+    en: {
+      a: '{A}',
+      b: '{B}',
+      all: ['SAJU LINKS', 'SAJU RULINGS', 'TEN-YEAR CYCLES WITH YEARS'],
+      months: 'YEARS WITH MONTHS',
+    },
+  }
+
+  it('each has the tables of their own chart, over the years of the couple tables', async () => {
+    const alone = { a: tablesOf(await load(A), 'ko'), b: tablesOf(await load(B), 'ko') }
+    const { birth, today } = await pair('ko')
+    for (const who of ['a', 'b'] as const) {
+      const [links, rulings, cycles] = NAMES.ko.all.map((t) => tables(birth, NAMES.ko[who])[t])
+      expect(links.slice(1, 4)).toEqual(alone[who][LINKS].slice(1, 4))
+      expect(rulings.slice(1)).toEqual(alone[who][RULINGS].slice(1))
+      const years = cycles
+        .slice(1)
+        .join(' ')
+        .match(/(?:19|20)\d\d/g)!
+        .map(Number)
+      expect(Math.min(...years)).toBeGreaterThanOrEqual(2016)
+      expect(Math.max(...years)).toBeLessThanOrEqual(2056)
+      const months = tables(today, NAMES.ko[who])[NAMES.ko.months].slice(1)
+      expect(months.map((r) => r.slice(0, 4))).toEqual(['2026', '2027'])
+    }
+  })
+
+  it('the terms are explained once, and one unknown birth time touches one person only', async () => {
+    for (const lang of LANGS) {
+      const { birth } = await pair(lang)
+      expect(birth.match(/^(Terms|용어): /gm)).toHaveLength(1)
+      const half = (await pair(lang, { ...B, birthTimeUnknown: true })).birth
+      const [title] = NAMES[lang].all
+      expect(tables(half, '{A}')[title]).toEqual(tables(birth, '{A}')[title])
+      expect(tables(half, '{B}')[title].join(' ')).toMatch(lang === 'ko' ? /5글자/ : /other 5/)
+    }
   })
 })
 

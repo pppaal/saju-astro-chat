@@ -176,17 +176,18 @@ export function transformLine(pillars: Pillars, lang: SheetLang): string {
   if (!presentPillars(pillars).some(([, x]) => x.stem === partner)) return ''
   const { possible, conditions: c } = evaluateHwagiGeokguk(pillars)
   const el = elementNameOfKo(hap.element, lang)
-  const lacks = [
+  const missing = [
     ...(c.adjacentPartner ? [] : [L(lang, 'the partner next to it', '바로 옆의 짝')]),
     ...(c.monthSupport ? [] : [L(lang, `a month of ${el}`, `${el}의 달`)]),
     ...(c.noBreaker ? [] : [L(lang, 'fewer stems controlling it', '극하는 천간 하나까지')]),
     ...(c.dominant
       ? []
-      : [L(lang, `five ${el} letters, hidden ones counted`, `지장간까지 ${el} 다섯`)]),
-  ].join(', ')
+      : [L(lang, `five ${el} letters counting hidden stems`, `지장간까지 ${el} 다섯`)]),
+  ]
+  const lacks = missing.join(L(lang, '; ', ', '))
   return L(
     lang,
-    `Day Master's combination ${hap.pair.join('')} (${el}): ${possible ? 'every condition to transform is met' : `does not transform, lacking ${lacks}`}`,
+    `Day Master's combination ${hap.pair.join('')} (${el}): ${possible ? 'every condition to transform is met' : `does not transform, lacking: ${lacks}`}`,
     `일간의 합 ${hap.pair.join('')}(${el}): ${possible ? '합화 조건을 다 갖춤' : `합화 아님, 모자란 조건: ${lacks}`}`
   )
 }

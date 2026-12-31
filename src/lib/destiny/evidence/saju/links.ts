@@ -163,12 +163,12 @@ function yearsLine(raw: RawPerson, lang: SheetLang): string {
   return `${L(lang, 'Years against a birth pillar', '해와 원국 기둥')}: ${cell(sameName(lang), 'same')} | ${cell(bothClashName(lang), 'both')}`
 }
 
-/** 아래 두 표가 함께 쓰는 말 — 성별을 몰라 대운 표가 없어도 달의 표는 이 말을 쓴다. */
+/** 아래 두 표가 함께 쓰는 말 — 성별을 몰라 대운 표가 없어도 달의 표는 이 말을 쓴다. 두 사람이면 앞사람의 표에만 둔다. */
 const wordsLine = (lang: SheetLang) =>
   L(
     lang,
-    'Words: without "stem", a meeting is between branches | half-trine = two letters of a trine, one of them 子, 午, 卯 or 酉; a trine or season trine needs all three | same pair (fu yin) = the same two letters, both clash (fan yin) = stems and branches clash together | a combination only means letters meet; transformation is checked only where SAJU RULINGS says so',
-    '말: 천간이라 적지 않은 것은 지지끼리 | 반합 = 子午卯酉가 낀 삼합의 두 글자, 삼합·방합은 세 글자가 다 모일 때만 | 복음 = 같은 간지, 반음 = 천간과 지지가 함께 충 | 합은 만남일 뿐, 합화는 사주 판정에 적은 것만 확인함'
+    'Terms: without "stem", a meeting is between branches | half-trine = two letters of a trine, one of them 子, 午, 卯 or 酉; a trine or season trine needs all three | same pair (fu yin) = the same two letters, both clash (fan yin) = stems and branches clash together | a combination only means letters meet; transformation is checked only where SAJU RULINGS says so',
+    '용어: 천간이라 적지 않은 것은 지지끼리 | 반합 = 子午卯酉가 낀 삼합의 두 글자, 삼합·방합은 세 글자가 다 모일 때만 | 복음 = 같은 간지, 반음 = 천간과 지지가 함께 충 | 합은 만남일 뿐, 합화는 사주 판정에 적은 것만 확인함'
   )
 
 export function linksTable(raw: RawPerson, lang: SheetLang): string[] {
@@ -185,5 +185,5 @@ export function linksTable(raw: RawPerson, lang: SheetLang): string[] {
     '[SAJU LINKS, facts counted from the letters; a branch counts by its main stem]',
     '[사주 관계, 글자에서 센 사실] 지지의 십신은 본기로 셈'
   )
-  return rows.length ? [head, ...rows, wordsLine(lang)] : []
+  return rows.length ? [head, ...rows, ...(raw.second ? [] : [wordsLine(lang)])] : []
 }
