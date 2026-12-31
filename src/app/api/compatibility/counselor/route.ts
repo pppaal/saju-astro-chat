@@ -84,6 +84,7 @@ import { ASKED_ROWS, readableFor } from '@/lib/destiny/rawTables/check'
 import { without } from '@/lib/destiny/rawTables/whole'
 import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 import { counselorPlan } from '@/lib/config/counselorVariant'
+import { startTurnMeter } from '@/lib/counselor/turnMetrics'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
   BIRTH_TIMEZONE_REQUIRED_MESSAGE,
@@ -99,6 +100,8 @@ import { clampMessages, buildPersonSeed } from './routeSupport'
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now()
+  // 숫자만 세는 한 줄(COUNSELOR_METRICS) — 꺼져 있으면 null 이라 아래의 meter?. 는 아무 일도 하지 않는다.
+  const meter = startTurnMeter('couple')
   // Hoisted to function scope so the outer catch can refund a credit that was
   // charged before a failure (e.g. a throw during chart building, which the
   // stream's own onFailure/claudeErr refunds never reach). refundKey is the
@@ -244,13 +247,16 @@ export async function POST(req: NextRequest) {
     const anyUserSelfHarm = trimmedHistory.some(
       (m) => m.role === 'user' && isSelfHarm(m.content ?? '')
     )
+    meter?.turn(lang)
     if (anyUserSelfHarm) {
+      meter?.close('crisis')
       return createFallbackSSEStream(
         { content: crisisMessage(lang), done: true },
         { 'X-Counselor-Fallback': '1' }
       )
     }
     if (lastUser && containsForbidden(lastUser.content)) {
+      meter?.close('refused')
       // X-Counselor-Fallback: 1 — 클라이언트가 "스트림이 잘림" 으로 잘못
       // 인식해 retry 칩을 띄우지 않도록. fallback / 안전 응답은 ||FOLLOWUP||
       // 마커가 없는 *완결된* 메시지다.
@@ -293,6 +299,7 @@ export async function POST(req: NextRequest) {
               turnTtlSec: COMPAT_TURN_RESULT_TTL_SEC,
             })
           }
+          meter?.close('replay')
           return streamCachedAnswer(cachedAnswer, { 'X-Counselor-Replay': '1' })
         }
         logger.info('[compat/counselor] idempotent replay, no cache — regenerating uncharged', {
@@ -524,6 +531,7 @@ export async function POST(req: NextRequest) {
 
     // 두 번 세어도 없는 표 — 덧붙는 표 뒤에서 이름을 말한다(원본 표에서만).
     const missingTables: MissingTable[] = []
+    const chartReady = meter?.chart()
     const { cachedUserContext, skyDetail, unavailable } = sheet
       ? await ensureCoupleSheet(turnInput).then((s) => {
           missingTables.push(...s.missing)
@@ -538,6 +546,7 @@ export async function POST(req: NextRequest) {
           sources,
           withAstro: turnInput.withAstro,
         })
+    chartReady?.()
 
     // 시기 데이터는 cachedUserContext 맨 끝의 == Timing == 블록(한 시계 기준 대운·세운·
     // 월운·향후 월운·일월식·느린 트랜짓, 사람별 원국 관계 토큰)이 담당한다. 일진·리턴 같은
@@ -621,8 +630,10 @@ export async function POST(req: NextRequest) {
       : question
     const userPrompt = `${callerLine}${scopeLine}${dataNote}${turnTables}${nextDays}${priorDates}${replyLanguageTurnLine(reply)}${userQuestion}`
 
+    meter?.missing(missingTables.length)
     try {
       return await streamClaudeAsSSE({
+        ...meter?.stream,
         // req.signal 은 여전히 넘기지만, keepGeneratingOnDisconnect 가 true 라
         // 클라가 끊겨도 업스트림을 중단하지 않고 끝까지 생성한다 (아래 onComplete
         // 로 캐시 저장 → 사용자가 돌아오면 result 엔드포인트로 복원).
@@ -695,6 +706,7 @@ export async function POST(req: NextRequest) {
         error: claudeErr instanceof Error ? claudeErr.message : String(claudeErr),
       })
 
+      meter?.close('failed')
       // Refund credit if Claude failed (authed users only, this turn 차감 후)
       await refundChargedCredit?.(
         'api_error',
@@ -725,6 +737,7 @@ export async function POST(req: NextRequest) {
       `handler error: ${error instanceof Error ? error.name : 'Unknown'}`
     )
     logger.error('[Compatibility Counselor] Error:', { error: error })
+    meter?.close('failed')
     // Never reflect raw internal/DB error text to the client (project policy:
     // "don't reflect raw errors"). The detail is captured server-side via the
     // logger.error above. In non-production only, attach a *short* error tag

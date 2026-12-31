@@ -35,6 +35,8 @@ type AnthropicUsage = {
   cache_read_input_tokens?: number
   cache_creation_input_tokens?: number
   cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number }
+  /** output_tokens 안에서 생각에 쓴 몫 — 주는 응답에만 있다. */
+  output_tokens_details?: { thinking_tokens?: number }
 }
 
 type AnthropicUsageWithIterations = AnthropicUsage & {
@@ -198,6 +200,30 @@ function thinkingConfig(
 // 직접 쓰지 말고 feature 라벨을 넘긴다.
 export const PREMIUM_CLAUDE_MODEL: ClaudeModel = 'claude-sonnet-4-6'
 
+/** 스트림 하나가 끝났을 때의 숫자(글은 없다). 서버측 fallback 이 돌았으면 토큰은 시도별 내역의 합. */
+export interface ClaudeStreamReport {
+  requestedModel: string
+  servedModel: string
+  fallback: boolean
+  /** 마지막 usage 까지 왔는가. 아니면 outputTokens 는 실제보다 적다. */
+  complete: boolean
+  usage: {
+    inputTokens: number
+    outputTokens: number
+    cacheReadTokens: number
+    cacheWriteTokens: number
+    thinkingTokens?: number
+    usd: number
+  }
+}
+
+/** 세기만 하는 쪽. 보내는 요청도 받는 글도 바꾸지 못하고, 던진 예외는 무시한다. */
+export interface ClaudeCallObserver {
+  /** 요청 하나를 보낸다. */
+  onRequest?: (why: 'first' | 'retry' | 'continuation') => void
+  onFinished?: (report: ClaudeStreamReport) => void
+}
+
 export interface CallClaudeOptions {
   /** 정적인 시스템 프롬프트. 자동으로 cache_control: ephemeral 마킹됨. */
   systemPrompt: string
@@ -254,6 +280,8 @@ export interface CallClaudeOptions {
    * stopReason 값: 'end_turn' | 'max_tokens' | 'stop_sequence' | null
    */
   onStreamComplete?: (info: { stopReason: string | null }) => void
+  /** 스트림 호출을 세는 쪽(상담사 숫자 기록) — 스트림 경로만 부른다. 안 넘기면 하는 일이 없다. */
+  observer?: ClaudeCallObserver
   /**
    * External AbortSignal — typically `req.signal` from the route handler.
    * When this aborts (client disconnects), we abort the upstream Anthropic
@@ -786,6 +814,35 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+/** 끝난 스트림의 usage → 세는 쪽에 줄 숫자. 토큰도 값(calculateCallUsd)처럼 시도별 내역이 있으면 그 합. */
+function streamReport(
+  requestedModel: string,
+  servedModel: string,
+  usage: AnthropicUsageWithIterations,
+  complete: boolean
+): ClaudeStreamReport {
+  const tries = usage.iterations?.length ? usage.iterations : [usage]
+  const total = (read: (u: AnthropicUsage) => unknown) =>
+    tries.reduce((sum, t) => sum + num(read(t ?? {})), 0)
+  const stoodIn = usage.iterations?.filter((t) => t?.type === 'fallback_message').pop()
+  const served = stoodIn?.model ?? servedModel
+  const thinking = usage.output_tokens_details?.thinking_tokens
+  return {
+    requestedModel,
+    servedModel: served,
+    fallback: !!stoodIn || served !== requestedModel,
+    complete,
+    usage: {
+      inputTokens: total((u) => u.input_tokens),
+      outputTokens: total((u) => u.output_tokens),
+      cacheReadTokens: total((u) => u.cache_read_input_tokens),
+      cacheWriteTokens: total((u) => u.cache_creation_input_tokens),
+      ...(typeof thinking === 'number' ? { thinkingTokens: thinking } : {}),
+      usd: calculateCallUsd(usage, served, requestedModel),
+    },
+  }
+}
+
 /**
  * Streaming Claude — SSE 형식 token-by-token 출력.
  * 사용처: counselor chat-stream (Python backend `/ask-stream` 대체).
@@ -797,7 +854,13 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
   if (!apiKey) {
     throw new Error('ANTHROPIC_API_KEY is not set')
   }
-  const { label = 'claude-stream', onStreamComplete, abortSignal, prefillAssistant } = opts
+  const {
+    label = 'claude-stream',
+    onStreamComplete,
+    abortSignal,
+    prefillAssistant,
+    observer,
+  } = opts
 
   // 비용 정책(SSOT) 적용 — callClaude 와 같은 빌더. 모델·출력 cap 은 llm-policy 가 정한다.
   // prefill 을 거부하는 모델은 빌더가 user 턴 이어쓰기로 바꿔 보낸다.
@@ -833,13 +896,19 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
     }
   }
 
-  const startStream = () =>
-    fetch(ANTHROPIC_ENDPOINT, {
+  const startStream = (why: 'first' | 'retry' | 'continuation') => {
+    try {
+      observer?.onRequest?.(why)
+    } catch {
+      /* 세는 쪽의 예외가 호출을 깨지 않게 */
+    }
+    return fetch(ANTHROPIC_ENDPOINT, {
       method: 'POST',
       headers: request.headers,
       body: request.body,
       signal: controller.signal,
     })
+  }
 
   const releaseExternalAbort = () => {
     if (onExternalAbort && abortSignal) {
@@ -849,7 +918,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
 
   let response: Response
   try {
-    response = await startStream()
+    response = await startStream(prefillAssistant ? 'continuation' : 'first')
     // H8 — 첫 토큰 전에 Anthropic 이 429/529/5xx 로 답하면 한 번만 짧게 기다렸다 재시도.
     // 이 시점엔 클라이언트에 아무 바이트도 안 나갔다. prefillAssistant(=이미 보낸 텍스트의
     // continuation)는 재시도하지 않는다 — 스트리밍이 시작된 뒤엔 절대 재시도 금지.
@@ -880,7 +949,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
         })
         recordCounter('claude.stream.retry', 1, { label, status: String(response.status) })
         await abortableSleep(delayMs, controller.signal)
-        response = await startStream()
+        response = await startStream('retry')
       } else {
         logger.warn('[claude] stream start failed — no retry (first-token budget)', {
           label,
@@ -923,6 +992,27 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       // 서버측 fallback 이 대신 답하면 그 모델 단가로, 시도별 내역이 있으면 그 합으로 과금된다.
       let servedModel = model
       let iterations: AnthropicUsageWithIterations['iterations'] = undefined
+      let thinkingDetails: AnthropicUsage['output_tokens_details'] = undefined
+      let usageIsFinal = false
+      let observed = false
+      const tellObserver = () => {
+        if (observed || !observer?.onFinished) return
+        observed = true
+        try {
+          const usage = {
+            input_tokens: inputTokens,
+            output_tokens: outputTokens,
+            cache_read_input_tokens: cacheReadTokens,
+            cache_creation_input_tokens: cacheCreateTokens,
+            cache_creation: cacheCreation,
+            output_tokens_details: thinkingDetails,
+            iterations,
+          }
+          observer.onFinished(streamReport(model, servedModel, usage, usageIsFinal))
+        } catch {
+          /* 세는 쪽의 예외가 스트림을 깨지 않게 */
+        }
+      }
       try {
         while (true) {
           const { done, value } = await reader.read()
@@ -983,6 +1073,8 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
               if (event.usage) {
                 outputTokens = event.usage.output_tokens || 0
                 iterations = event.usage.iterations
+                thinkingDetails = event.usage.output_tokens_details
+                usageIsFinal = true
               }
               // stop_reason 은 message_delta.delta.stop_reason 으로 옴.
               if (event.delta?.stop_reason) capturedStopReason = event.delta.stop_reason
@@ -1059,8 +1151,11 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
         }
       } catch (err) {
         recordExternalCall('anthropic', model, 'error', 0, {})
+        // 읽는 쪽이 이 에러로 턴을 닫기 전에 센다.
+        tellObserver()
         streamController.error(err)
       } finally {
+        tellObserver()
         clearTimeout(timer)
         // Reader cleanup — 옛 코드는 throw 후 reader 가 lock 된 채 남아 HTTP
         // 연결이 풀에 안 돌아가고 Anthropic 빌링도 계속 됐다. cancel 로

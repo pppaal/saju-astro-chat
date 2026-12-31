@@ -73,6 +73,7 @@ import { buildRawExtras } from '@/lib/destiny/rawTables/extras'
 import { answeredQuestions, buildMustTell, failedAt } from '@/lib/destiny/mustTell'
 import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 import { counselorPlan } from '@/lib/config/counselorVariant'
+import { startTurnMeter } from '@/lib/counselor/turnMetrics'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -187,6 +188,8 @@ export async function POST(req: NextRequest) {
   // 본다. 예전엔 두 곳이 따로 new Date() 를 읽어 자정·생일 경계에서 나이와 날짜가 갈릴 수 있었다.
   const now = new Date()
   const startedAt = now.getTime()
+  // 숫자만 세는 한 줄(COUNSELOR_METRICS) — 꺼져 있으면 null 이라 아래의 meter?. 는 아무 일도 하지 않는다.
+  const meter = startTurnMeter('destiny')
   // 0) CSRF — this route bypasses withApiMiddleware, so guard the origin
   // explicitly. Without it, any third-party page could POST in a logged-in
   // user's browser (cookie auth) and burn their session credits.
@@ -301,13 +304,16 @@ export async function POST(req: NextRequest) {
   // 위기·안전 안내는 궁합 상담과 같은 SSE 한 프레임으로 보낸다. 예전엔 JSON {message} 였는데 상담
   // 클라이언트(StreamProcessor)는 `data:` 줄만 읽어 본문이 빈 답이 됐고, 사용자는 핫라인 대신 "응답
   // 없음" 안내를 봤다. X-Counselor-Fallback: 1 — 완결된 안내라 "다시 시도"·복원 대상이 아니다.
+  meter?.turn(lang)
   if (anyUserSelfHarm) {
+    meter?.close('crisis')
     return createFallbackSSEStream(
       { content: crisisMessage(lang), done: true },
       { 'X-Counselor-Fallback': '1' }
     )
   }
   if (containsForbidden(userMessage) || containsForbidden(cvTextForScreen)) {
+    meter?.close('refused')
     return createFallbackSSEStream(
       { content: safetyMessage(lang), done: true },
       { 'X-Counselor-Fallback': '1' }
@@ -322,10 +328,11 @@ export async function POST(req: NextRequest) {
   // 본명(stable·30d) + 일진/타이밍(daily·1d) 컨텍스트 — 공유 캐시 함수
   // (ensureCounselorContext). 진입 시 /api/counselor/warm 이 동일 키로 미리
   // 워밍하고, 콜드 동시 진입은 single-flight 로 한 빌드에 합류한다.
+  const chartReady = meter?.chart()
   const ctxP = ensureCounselorContext(body, userId, lang, sources, now)
   // 402 조기 반환 시 unhandled rejection 이 되지 않게 미리 삼켜 둔다 —
   // 아래 await ctxP 는 원 promise 라 실패를 그대로 받는다.
-  ctxP.catch(() => {})
+  ctxP.then(chartReady, () => {})
   // 호출자 이름 — body.name 이 비어 있을 때만 DB 폴백이 필요하다. 예전엔 컨텍스트
   // 빌드·차감이 끝난 뒤 직렬로 기다렸다.
   const bodyName = sanitizeDisplayName(body.name)
@@ -384,6 +391,7 @@ export async function POST(req: NextRequest) {
     missingTables.push(...(ctx.missing ?? []))
   } catch (err) {
     logger.error('[counselor/realtime] context compute failed', { err })
+    meter?.close('failed')
     return NextResponse.json({ error: 'cross_failed' }, { status: 500 })
   }
   const turnTexts = timeTexts(userMessage, body.messages.slice(0, -1))
@@ -491,6 +499,7 @@ export async function POST(req: NextRequest) {
             turnTtlSec: TURN_RESULT_TTL_SEC,
           })
         }
+        meter?.close('replay')
         return streamCachedAnswer(cachedAnswer, { 'X-Counselor-Replay': '1' })
       }
       logger.info('[counselor/realtime] idempotent replay, no cache — regenerating uncharged', {
@@ -729,7 +738,9 @@ export async function POST(req: NextRequest) {
       ? () => refundChargedTurn('counselor_stream_empty')
       : undefined
 
+    meter?.missing(missingTables.length)
     return streamClaudeAsSSE({
+      ...meter?.stream,
       // req.signal 은 여전히 넘기지만, keepGeneratingOnDisconnect 가 true 라
       // 클라가 끊겨도 업스트림을 중단하지 않고 끝까지 생성한다 (아래 onComplete
       // 로 캐시 저장 → 사용자가 돌아오면 result 엔드포인트로 복원).
@@ -804,6 +815,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     // 차감 후 스트림 시작 전 throw → 환불하고 500. (스트림 시작 후 실패는 onFailure 담당)
     logger.error('[counselor/realtime] pre-stream failure after charge', { err })
+    meter?.close('failed')
     await refundChargedTurn('counselor_prestream_error')
     return NextResponse.json({ error: 'counselor_failed' }, { status: 500 })
   }

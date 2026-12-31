@@ -8,6 +8,12 @@
 import { callClaudeStream, type CallClaudeOptions } from '@/lib/llm/claude'
 import { streamClaudeWithContinuation } from '@/lib/llm/claudeWithContinuation'
 
+/** 답이 어떻게 끝났는가 — cut 은 길이나 시간에 잘린 답, error 는 업스트림 에러(그때까지의 글은 text). */
+export interface StreamSettled {
+  text: string
+  end: 'complete' | 'cut' | 'error'
+}
+
 export interface ClaudeSSEOptions extends CallClaudeOptions {
   additionalHeaders?: Record<string, string>
   /** 각 토큰을 받기 전 transform (마스킹 등) */
@@ -29,6 +35,10 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
   // 끊긴* 부분 답이다. 호출자는 이를 '미완'으로 표시(끊김 마커 등)해, 잘린 답이
   // 완성본처럼 영속·복원되어 사용자가 과금된 채 잘린 줄 모르는 것을 막아야 한다.
   onComplete?: (fullText: string, meta?: { incomplete?: boolean }) => void | Promise<void>
+  /** 첫 글자가 왔을 때 한 번(상담사 숫자 기록). 던진 예외는 무시. */
+  onFirstText?: () => void
+  /** 저장·환불까지 끝나 스트림을 닫은 뒤 한 번(상담사 숫자 기록). 던진 예외는 무시. */
+  onSettled?: (end: StreamSettled) => void
   /**
    * true 면 클라이언트 연결이 끊겨도(탭 백그라운드/닫기) 업스트림 생성을
    * 중단하지 않고 끝까지 진행한 뒤 onComplete 로 영속화한다 (ChatGPT 식).
@@ -70,6 +80,8 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     finalize,
     onFailure,
     onComplete,
+    onFirstText,
+    onSettled,
     keepGeneratingOnDisconnect,
     enableContinuation,
     maxContinuations,
@@ -134,6 +146,15 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     }
   }
 
+  // 세는 쪽(onFirstText · onSettled)의 예외는 스트림을 깨지 않는다.
+  const count = (tell: () => void) => {
+    try {
+      tell()
+    } catch {
+      /* 무시 */
+    }
+  }
+
   // SSE heartbeat — Claude 가 토큰 사이 수 초씩 멈추거나 thinking 으로 idle
   // 해질 때, 중간 경로(모바일 NAT / Vercel edge / 사용자 ISP) 가 "연결 죽음"으로
   // 판단해 끊는 케이스 차단. 10초마다 SSE comment line(`:`-prefix)을 흘려
@@ -185,6 +206,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
           const { done, value } = await reader.read()
           if (done) break
           const chunk = transform ? transform(value) : value
+          if (onFirstText && !fullText && chunk) count(onFirstText)
           fullText += chunk
           safeEnqueue(`data: ${JSON.stringify({ content: chunk, done: false })}\n\n`)
         }
@@ -241,6 +263,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         } catch {
           /* cancel() 로 이미 닫혔을 수 있음 */
         }
+        count(() => onSettled?.({ text: fullText, end: truncated ? 'cut' : 'complete' }))
       } catch (err) {
         // 여기 도달 = 업스트림 에러(또는 비 keep 모드의 연결 끊김). 부분 출력이
         // 전혀 없거나 abort 면 환불, 순수 mid-stream drop(부분 있음)은 청구 유지.
@@ -280,6 +303,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         } catch {
           /* already closed */
         }
+        count(() => onSettled?.({ text: fullText, end: 'error' }))
       }
     },
     // 프레임워크가 outgoing Response 가 버려질 때(클라 disconnect/abort) 호출.
