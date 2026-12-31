@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { NextRequest } from 'next/server'
 import { logger } from '@/lib/logger'
 import { TURN_METRICS_MESSAGE } from '@/lib/counselor/turnMetrics'
-import { memoryPrisma, resetMemoryDb, seedMember } from '../../../helpers/memoryDb'
+import { memoryDb, memoryPrisma, resetMemoryDb, seedMember } from '../../../helpers/memoryDb'
 import { answerStream, type AnswerStep } from '../../../helpers/fakeAnswerStream'
 
 vi.unmock('swisseph')
@@ -89,6 +89,10 @@ const PRIVATE =
 const lines: Array<Record<string, unknown>> = []
 const requests: string[] = []
 let steps: AnswerStep[] = []
+/** What the AI service does at each request, in order; empty: it plays `steps`. */
+let service: Array<number | AnswerStep[]> = []
+/** What is left on the member's account. */
+const left = () => JSON.stringify([memoryDb().t.userCredits, memoryDb().t.bonusCreditPurchase])
 
 describe.each(ROUTES)('the numbers of a turn, $kind', (route) => {
   let n = 0
@@ -123,12 +127,16 @@ describe.each(ROUTES)('the numbers of a turn, $kind', (route) => {
     lines.length = 0
     requests.length = 0
     steps = [{ text: ANSWER }, { stop: 'end_turn' }]
+    service = []
     vi.spyOn(logger, 'info').mockImplementation((message: string, context?: unknown) => {
       if (message === TURN_METRICS_MESSAGE) lines.push(context as Record<string, unknown>)
     })
     vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
       requests.push(String(init?.body))
-      return answerStream(steps, init?.signal)
+      const does = service.shift() ?? steps
+      return typeof does === 'number'
+        ? new Response('{}', { status: does, headers: { 'retry-after': '0' } })
+        : answerStream(does, init?.signal)
     })
   })
   afterEach(() => {
@@ -202,5 +210,67 @@ describe.each(ROUTES)('the numbers of a turn, $kind', (route) => {
     steps = [{ text: 'MARK half' }, { error: 'overloaded_error' }]
     await ask('Should I move?')
     expect(lines).toEqual([expect.objectContaining({ outcome: 'cut', uncountedCalls: 1 })])
+  })
+
+  const HALF: AnswerStep[] = [{ text: 'MARK half ' }, { stop: 'max_tokens' }]
+  const ENDINGS: Array<[string, Array<number | AnswerStep[]>, Record<string, unknown>]> = [
+    [
+      'a second try',
+      [529],
+      { outcome: 'answered', calls: 2, retries: 1, uncountedCalls: 1, outputTokens: 5 },
+    ],
+    [
+      'two calls for one answer',
+      [HALF],
+      { outcome: 'answered', calls: 2, continuations: 1, uncountedCalls: 0, outputTokens: 10 },
+    ],
+    [
+      'the service fails twice',
+      [529, 500],
+      { outcome: 'failed', calls: 2, retries: 1, uncountedCalls: 2, answerChars: 0 },
+    ],
+    [
+      'an error before the first letter',
+      [[{ error: 'overloaded_error' }]],
+      { outcome: 'failed', calls: 1, uncountedCalls: 1, answerChars: 0 },
+    ],
+    [
+      'the AI declines without a word',
+      [[{ stop: 'refusal' }]],
+      { outcome: 'empty', calls: 1, uncountedCalls: 0, answerChars: 0 },
+    ],
+    [
+      'the AI declines in the middle',
+      [[{ text: 'MARK half' }, { stop: 'refusal' }]],
+      { outcome: 'cut', calls: 1, answerChars: 9 },
+    ],
+  ]
+  it.each(ENDINGS)('%s', async (_name, does, expected) => {
+    const start = left()
+    service = [...does]
+    const seen = await ask('MARK-question: should I move in April 2027?')
+    const paid = left()
+    expect(lines).toEqual([expect.objectContaining(expected)])
+    expect(JSON.stringify(lines)).not.toMatch(/MARK|Chicago|move|April/)
+    if (expected.outcome === 'answered') expect(lines[0].requestedModel).not.toBe('none')
+    expect(paid === start).toBe(['failed', 'empty'].includes(String(expected.outcome)))
+    // Counting that breaks, and no counting at all, change neither the answer nor the refund.
+    for (const [metrics, breaks] of [
+      ['on', true],
+      ['', false],
+    ] as const) {
+      vi.stubEnv('COUNSELOR_METRICS', metrics)
+      if (breaks)
+        vi.mocked(logger.info).mockImplementation((message: string) => {
+          if (message === TURN_METRICS_MESSAGE) throw new Error('made up')
+        })
+      redis.clear()
+      resetMemoryDb()
+      seedMember(MEMBER, 30)
+      service = [...does]
+      expect(await ask('MARK-question: should I move in April 2027?')).toBe(seen)
+      expect(left().replace(/"[^"]*Z"/g, '')).toBe(paid.replace(/"[^"]*Z"/g, ''))
+    }
+    expect(lines).toHaveLength(1)
   })
 })
