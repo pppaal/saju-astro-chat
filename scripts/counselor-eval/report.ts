@@ -69,31 +69,52 @@ export function numbers(byVersion: Record<string, TurnRecord[]>): string {
   )
 }
 
-/** Mean estimated tokens of every block over the first questions, largest first. */
+const KINDS = [
+  ['ko', 'destiny', 'Korean, one person'],
+  ['en', 'destiny', 'English, one person'],
+  ['ko', 'compat', 'Korean, a couple'],
+  ['en', 'compat', 'English, a couple'],
+] as const
+
+/** The heading without names, dates and explanations, so that the same block of two people has the same name. */
+const blockName = (where: string, title: string) => {
+  const name = title.replace(/^[^:,]{1,40}: /, '').split(',')[0]
+  const plain = name.replace(/\d[\d.~:-]*/g, '#').replace(/\|/g, '/')
+  return where === 'user' ? plain : `${where}: ${plain}`
+}
+
+/** Estimated tokens per block of the first question, one table per kind: the languages name and weigh blocks differently. */
 export function blocks(byVersion: Record<string, TurnRecord[]>): string {
   const versions = Object.keys(byVersion)
-  const sums = new Map<string, Record<string, number>>()
-  for (const v of versions) {
-    const first = byVersion[v].filter((r) => r.turn === 1 && r.sizes.length)
-    for (const r of first)
-      for (const s of r.sizes) {
-        // Names and dates stand inside some headings; the block is the same.
-        const title = `${s.where}: ${s.title.replace(/[\d][\d.~:-]*/g, '#')}`
-        const row = sums.get(title) ?? {}
-        row[v] = (row[v] ?? 0) + s.tokens / first.length
-        sums.set(title, row)
+  return KINDS.flatMap(([lang, route, kind]) => {
+    const asked = versions.map((v) =>
+      byVersion[v].filter(
+        (r) => r.turn === 1 && r.lang === lang && r.route === route && r.sizes.length
+      )
+    )
+    if (!asked.flat().length) return []
+    const sums = new Map<string, number[]>()
+    asked.forEach((records, v) => {
+      for (const s of records.flatMap((r) => r.sizes)) {
+        const name = blockName(s.where, s.title)
+        const row = sums.get(name) ?? versions.map(() => 0)
+        row[v] += s.tokens / records.length
+        sums.set(name, row)
       }
-  }
-  const rows = [...sums].sort(
-    (a, b) => Math.max(...Object.values(b[1])) - Math.max(...Object.values(a[1]))
-  )
-  return table(
-    ['block', ...versions],
-    rows.map(([title, row]) => [
-      title.replace(/\|/g, '/'),
-      ...versions.map((v) => show(row[v] ?? 0)),
-    ])
-  )
+    })
+    const rows = [...sums].sort((a, b) => Math.max(...b[1]) - Math.max(...a[1]))
+    const all = versions.map((_, v) => rows.reduce((sum, [, row]) => sum + row[v], 0))
+    return [
+      `### ${kind} (${asked.map((records) => records.length).join(', ')} questions)`,
+      table(
+        ['block', ...versions],
+        [...rows, ['in all', all] as [string, number[]]].map(([name, row]) => [
+          name,
+          ...row.map((n) => show(n)),
+        ])
+      ),
+    ]
+  }).join('\n\n')
 }
 
 export function readingResult(result: ReturnType<typeof joinChoices>): string {

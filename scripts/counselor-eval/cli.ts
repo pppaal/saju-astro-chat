@@ -120,16 +120,15 @@ function run(): void {
     worst: worstPlanUsd(all[v], more),
   }))
   const expectedUsd = cost.reduce((sum, c) => sum + c.expected, 0)
-  const text = [
-    numbers(recordsOf(free)),
-    blocks(recordsOf(free)),
-    ...cost.map(
-      (c) =>
-        `${c.version}: ${c.calls} calls, expected $${c.expected.toFixed(2)}, long answers $${c.long.toFixed(2)}, worst $${c.worst.toFixed(2)}`
-    ),
-  ].join('\n\n')
-  writeFileSync(path.join(out, 'free.md'), `${text}\n`)
-  console.log(`\n${text}\n`)
+  const records = recordsOf(free)
+  const costs = cost.map(
+    (c) =>
+      `- ${c.version}: ${c.calls} calls, expected $${c.expected.toFixed(2)}, long answers $${c.long.toFixed(2)}, worst $${c.worst.toFixed(2)}`
+  )
+  const text = `${numbers(records)}\n\n${costs.join('\n')}`
+  const file = path.join(out, 'free.md')
+  writeFileSync(file, `${text}\n\n${blocks(records)}\n`)
+  console.log(`\n${text}\n\nWith the size of every block: ${file}\n`)
   if (!values.paid) return
 
   allowPaid(expectedUsd, Math.max(...Object.values(all).flat().map(worstUsdOf)))

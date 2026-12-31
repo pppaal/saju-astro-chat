@@ -12,6 +12,8 @@ import {
   type Talk,
 } from '../../../scripts/counselor-eval/blind'
 import { datesNotInRequest, givenText } from '../../../scripts/counselor-eval/dates'
+import type { TurnRecord } from '../../../scripts/counselor-eval/job'
+import { blocks } from '../../../scripts/counselor-eval/report'
 import { birthLine, readScenarios, visitorRequest } from '../../../scripts/counselor-eval/scenarios'
 import { sizesOf } from '../../../scripts/counselor-eval/tokens'
 
@@ -265,4 +267,31 @@ describe('blind reading', () => {
     expect(signTest(8, 2)).toBeCloseTo((2 * (1 + 10 + 45)) / 1024)
     expect(signTest(0, 0)).toBe(1)
   })
+})
+
+it('sizes of blocks: per kind of question, both people of a couple together, without names', () => {
+  const record = (route: string, lang: 'ko' | 'en', sizes: Array<[string, number]>) =>
+    ({
+      turn: 1,
+      route,
+      lang,
+      sizes: sizes.map(([title, tokens]) => ({ where: 'user', title, tokens })),
+    }) as unknown as TurnRecord
+  const text = blocks({
+    a: [
+      record('destiny', 'ko', [['월운', 100]]),
+      record('destiny', 'ko', [['월운', 300]]),
+      record('compat', 'en', [
+        ['Ann: PERIOD INDEX, the facts of 2026', 10],
+        ['Bo: PERIOD INDEX, the facts of 2027', 30],
+      ]),
+    ],
+    e1: [record('destiny', 'ko', [['월운', 50]])],
+  })
+  expect(text).toContain('### Korean, one person (2, 1 questions)')
+  expect(text).toContain('| 월운 | 200 | 50 |')
+  expect(text).toContain('### English, a couple (1, 0 questions)')
+  expect(text).toContain('| PERIOD INDEX | 40 | 0 |')
+  expect(text).toContain('| in all | 40 | 0 |')
+  expect(text).not.toMatch(/Ann|English, one/)
 })
