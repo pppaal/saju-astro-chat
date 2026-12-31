@@ -33,8 +33,6 @@ const cut = (s: string, most: number) => (s.length > most ? `${s.slice(0, most -
 /** 줄인 자리 앞까지만 — 줄인 글이 온전한 글 안에 있는지 볼 때. */
 const uncut = (s: string) => s.replace(/…$/, '')
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
-/** 모델에게 가는 대화와 같은 가림을 지난 글. */
-const safe = (s: string) => sanitizeForXmlTagBoundary(redactPersonalData(s))
 /** 굵게 표시와 줄바꿈이 달라도 같은 문장으로 보게. */
 const plain = (s: string) => s.replace(/\*\*|__/g, '').replace(/\s+/g, '')
 const said = (turns: readonly Turn[]): Said[] =>
@@ -54,7 +52,7 @@ function newest(readings: readonly string[], room: number): string[] {
 }
 
 /** 때를 말했는데 보내는 대화에 없는 문장. */
-function lostDates(answer: string, visible: string): string[] {
+function lostDates(answer: string, visible: string, safe: (s: string) => string): string[] {
   let room = MOST_PER_ANSWER
   return sentencesOf(answer).flatMap((sentence) => {
     const text = cut(safe(sentence), MOST_PER_SENTENCE)
@@ -68,8 +66,11 @@ function lostDates(answer: string, visible: string): string[] {
 export function buildEarlierReadings(
   before: readonly Turn[],
   sent: readonly Turn[],
-  lang: SheetLang
+  lang: SheetLang,
+  now?: Date
 ): string {
+  // 모델에게 가는 대화와 같은 가림을 지난 글.
+  const safe = (s: string) => sanitizeForXmlTagBoundary(redactPersonalData(s, now))
   const L = (en: string, ko: string) => (lang === 'ko' ? ko : en)
   const turns = said(before)
   const seen = (role: string) =>
@@ -85,7 +86,7 @@ export function buildEarlierReadings(
     .filter((t) => !words.includes(plain(uncut(t))))
     .slice(-MOST_OWN)
   const readings = turns.flatMap((t, i): string[] => {
-    const dates = t.role === 'assistant' ? lostDates(t.text, answers) : []
+    const dates = t.role === 'assistant' ? lostDates(t.text, answers, safe) : []
     if (!dates.length) return []
     const quoted = (at: number) =>
       turns[at]?.role === 'user' ? cut(safe(oneLine(turns[at].text)), MOST_QUOTED) : ''

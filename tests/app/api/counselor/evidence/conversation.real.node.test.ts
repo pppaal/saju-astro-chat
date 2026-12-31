@@ -1,5 +1,6 @@
 /**
- * The person sets the counselor right, and the whole request is read as it goes out, for one person and for two. The
+ * What the person wrote, read in the whole request as it goes out, for one person and for two. First: they set the
+ * counselor right. The
  * correction must arrive complete, nothing may state the wrong premise as a fact any more, and a date from the first
  * answer may come back only as the counselor's own earlier reading next to the question it answered.
  *
@@ -86,10 +87,14 @@ const BODY = {
     ].map((p) => ({ ...p, ...PLACE, timeZone: 'Asia/Seoul' })),
   },
 }
-const send = async (c: Correction): Promise<Sent> => {
+const send = (c: Correction) => sendTalk(c, talkOf(c))
+const sendTalk = async (
+  c: Pick<Correction, 'who' | 'lang'>,
+  talk: Array<{ role: string; content: string }>
+): Promise<Sent> => {
   const path = c.who === 'one' ? 'counselor/realtime' : 'compatibility/counselor'
   // The page sends the last twenty messages for one person, the last ten for two.
-  const messages = talkOf(c).slice(c.who === 'one' ? -20 : -10)
+  const messages = talk.slice(c.who === 'one' ? -20 : -10)
   const res = await (c.who === 'one' ? one : couple)(
     new NextRequest(`http://localhost/api/${path}`, {
       method: 'POST',
@@ -115,7 +120,7 @@ const blockOf = (text: string, head: string) => {
 const plain = (s: string) => s.replace(/\s+/g, '')
 const title = (c: Correction) => `${c.who}, ${c.lang}: ${c.correction}`
 
-describeRealEphemeris('after a correction', () => {
+describeRealEphemeris('what the person wrote', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T03:00:00Z') })
     // The couple route leaves the planets out in the test environment.
@@ -181,4 +186,31 @@ describeRealEphemeris('after a correction', () => {
     expect(sent.userPrompt).toMatch(c.premise)
     expect(JSON.stringify(sent)).not.toContain(c.correction)
   }, 60_000)
+
+  it.each([
+    ['one', 'ko', '여권 2027-03-15 만료예요. 그 전에 나가도 돼요?', '2027-03-15(월)'],
+    ['couple', 'ko', '3.15 4.20 5.30 6.12 중에 언제가 나아요?', '2027-04-20(화)'],
+    ['one', 'en', 'My passport is 2027-03-15 at the latest. Go before?', '2027-03-15 Mon'],
+    ['couple', 'en', '20270315-20270420, is that a good time?', '2027-04-20 Tue'],
+  ] as const)(
+    'a day still to come survives the masking (%s, %s): %s',
+    async (who, lang, question, row) => {
+      const secret =
+        lang === 'ko'
+          ? ' 계좌번호는 110-123-456789, 연락처는 010-1234-5678이에요.'
+          : ' SSN 123-45-6789.'
+      const talk = [{ role: 'user', content: `${question}${secret}` }]
+      const sent = await sendTalk({ who, lang }, talk)
+      const last = sent.userPrompt.split('\n\n').at(-1)!
+      expect(last.startsWith(question)).toBe(true)
+      expect(last).toContain('[number removed]')
+      // The rows of that day come with it.
+      expect(sent.userPrompt).toContain(`\n${row} | `)
+      expect(JSON.stringify(sent)).not.toMatch(/456789|1234-5678|123-45/)
+      vi.stubEnv('COUNSELOR_VARIANT', 'a')
+      const today = await sendTalk({ who, lang }, talk)
+      expect(today.userPrompt.split('\n\n').at(-1)!.startsWith(question)).toBe(false)
+    },
+    60_000
+  )
 })

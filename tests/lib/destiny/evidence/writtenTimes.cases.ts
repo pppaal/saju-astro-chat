@@ -166,6 +166,15 @@ export const KINDS: readonly TimeCase[] = [
   { q: 'The baby will be born on June 2, 2027. Are we ready?', days: ['2027-06-02'] },
   { q: 'She called two weeks ago. Is it real?', days: ['2026-12-16'] },
   { q: 'We signed on 2026-08-14. Was it right?', days: ['2026-08-14'], months: ['2026-08'] },
+  ...[
+    '3.15 4.20 5.30 중에 언제요?',
+    '3.15, 4.20, 5.30이 후보예요. 언제가 나아요?',
+    '2027.3.15 4.20 5.30 중에 골라 주세요',
+    '2027 3.15 4.20 5.30 중에 골라 주세요',
+    'The venue has 3-15 4-20 5-30. Which is best?',
+  ].map((q) => ({ q, days: ['2027-03-15', '2027-04-20', '2027-05-30'] })),
+  { q: '20270315-20270412 사이에 이사해도 돼요?', days: ['2027-03-15', '2027-04-12'] },
+  { q: 'I fly 20270315~20270412. Is that okay?', days: ['2027-03-15', '2027-04-12'] },
 ]
 
 /** Numbers and birth dates that are no time of the asker: nothing is added and no date is named. */
@@ -187,4 +196,6 @@ export const NO_TIME: readonly string[] = [
   'June and I fight a lot. Is June honest with me?',
   'I rated him 3/5. Was I unfair?',
   'My order is 20270315. Will it come?',
+  '학점이 3.15 4.0 3.5예요. 취업이 될까요?',
+  'I weigh 70.2 71.5 69.9 most days. Should I train?',
 ]

@@ -53,7 +53,7 @@ import {
 import type { SheetOptions, SheetPerson } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { asksAboutEclipses } from '@/lib/destiny/turnNeeds'
-import { writtenTimes, type CountedTime } from '@/lib/destiny/writtenTimes'
+import { withListedDates, writtenTimes, type CountedTime } from '@/lib/destiny/writtenTimes'
 import { logger } from '@/lib/logger'
 import { ziweiYear } from '@/lib/ziwei'
 
@@ -314,7 +314,9 @@ export function wantedFor(
   const { today, timeZone } = shown
   const { birthYear, names, ages, sources, evidence } = opts
   const read =
-    evidence === undefined ? texts : texts.map((t) => withoutBirthDates(t, { birthYear, today }))
+    evidence === undefined
+      ? texts
+      : texts.map((t) => withoutBirthDates(withListedDates(t), { birthYear, today }))
   const asked = askedTimes(read, { birthYear, today, timeZone, names, ages })
   const eclipses = asksAboutEclipses(texts.slice(0, 1))
   const own = wantedTables(asked, shown, { sources, eclipses })

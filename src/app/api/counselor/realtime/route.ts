@@ -613,9 +613,12 @@ export async function POST(req: NextRequest) {
     // 턴마다 박힌 sources 태그로 판정하고, 태그 없는 옛 턴은 '둘 다'로 본다(보수적).
     const inScope = scopePriorTurns(dialogTurns.slice(0, -1), sources, lang === 'en' ? 'en' : 'ko')
     // 연락처·ID 번호는 모델에 보내기 전에 가린다(H9) — 질문·첨부·이전 턴 모두.
+    // 근거 구성에서는 앞으로의 날이 번호나 주소에 쓸려 사라지지 않는다(upcomingDates).
+    const maskedAt = evidence === undefined ? undefined : now
     // 긴 답은 짧은 기억으로 바꿔 싣는다(counselor/priorAnswer) — 8,000자에서 자르면 뒤쪽을 잊는다.
     const priorTurns = redactPersonalDataInTurns(
-      sanitizePriorTurns(rememberAnswers(inScope, { long: isLong(form) }))
+      sanitizePriorTurns(rememberAnswers(inScope, { long: isLong(form) })),
+      maskedAt
     )
     const rawUserPromptRaw = dialogTurns[dialogTurns.length - 1]?.content ?? ''
     if (!rawUserPromptRaw.trim()) {
@@ -627,7 +630,7 @@ export async function POST(req: NextRequest) {
     // and try to break out of the wrapping block. sanitizeForXmlTagBoundary
     // replaces `<`/`>` with full-width equivalents that render identically
     // but don't trigger the model's tag-close lexer.
-    const rawUserPrompt = sanitizeForXmlTagBoundary(redactPersonalData(rawUserPromptRaw))
+    const rawUserPrompt = sanitizeForXmlTagBoundary(redactPersonalData(rawUserPromptRaw, maskedAt))
     // Prepend the user's attached file (if any) as XML-tagged context on the
     // current turn. Kept out of the cached birth context so a different file
     // (or none) on the next turn doesn't get a stale cache hit.
@@ -727,7 +730,7 @@ export async function POST(req: NextRequest) {
     const priorDates =
       evidence === undefined
         ? buildPriorDatesLine(inScope, lang === 'en' ? 'en' : 'ko')
-        : buildEarlierReadings(inScope, priorTurns, lang === 'en' ? 'en' : 'ko')
+        : buildEarlierReadings(inScope, priorTurns, lang === 'en' ? 'en' : 'ko', maskedAt)
     const userPrompt = `${turnBlock}${metaLine}${nextDays}${priorDates}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend

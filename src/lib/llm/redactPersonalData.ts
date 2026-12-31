@@ -23,7 +23,11 @@
  *
  * Dates, times, years and year lists ("1995-03-10 09:15", "2026-2027", "2025 2026 2027",
  * "1990 05 15 14 30") are deliberately left alone — the counselor needs them.
+ *
+ * With `now`, a day that is still to come also stays where a keyword, a run of digits or an address
+ * line would have taken it along ("passport 2027-03-15") — see upcomingDates. Without it, no change.
  */
+import { aheadOf, isUpcomingDays, upcomingDaysIn } from './upcomingDates'
 
 const EMAIL_TOKEN = '[email removed]'
 const PHONE_TOKEN = '[phone removed]'
@@ -126,8 +130,13 @@ function isDatesOrYears(groups: string[]): boolean {
 
 const digitCount = (s: string) => s.replace(/\D/g, '').length
 
-export function redactPersonalData(text: string): string {
+export function redactPersonalData(text: string, now?: Date): string {
   if (!text) return text
+  const ahead = now && aheadOf(text, now)
+  const number = (value: string) =>
+    ahead && isUpcomingDays(value.trim(), ahead) ? value : NUMBER_TOKEN
+  const address = (value: string) =>
+    [ADDRESS_TOKEN, ahead ? upcomingDaysIn(value, ahead).join(', ') : ''].filter(Boolean).join(' ')
   return (
     text
       .replace(FULL_WIDTH, (c) => c.normalize('NFKC'))
@@ -144,27 +153,30 @@ export function redactPersonalData(text: string): string {
       .replace(IBAN, (m) => (digitCount(m) >= 10 ? NUMBER_TOKEN : m))
       .replace(PASSPORT_LIKE, NUMBER_TOKEN)
       .replace(GROUPED_DIGITS, (m) =>
-        digitCount(m) >= 10 && !isDatesOrYears(m.split(/[ .-]/)) ? NUMBER_TOKEN : m
+        digitCount(m) >= 10 && !isDatesOrYears(m.split(/[ .-]/)) ? number(m) : m
       )
       .replace(LONG_DIGITS, NUMBER_TOKEN)
       // Whatever a keyword still points at (short groups, letters mixed in): mask the value.
       .replace(ID_KEYWORD_EN, (m, kw: string, sep: string, value: string) =>
-        digitCount(value) >= 6 ? `${kw}${sep}${NUMBER_TOKEN}` : m
+        digitCount(value) >= 6 ? `${kw}${sep}${number(value)}` : m
       )
       .replace(ID_KEYWORD_KO, (m, kw: string, sep: string, value: string) =>
-        digitCount(value) >= 6 ? `${kw}${sep}${NUMBER_TOKEN}` : m
+        digitCount(value) >= 6 ? `${kw}${sep}${number(value)}` : m
       )
       .replace(STREET_ADDRESS, ADDRESS_TOKEN)
       .replace(ADDRESS_KEYWORD_EN, (m, kw: string, sep: string, value: string) =>
-        /\d/.test(value) ? `${kw}${sep}${ADDRESS_TOKEN}` : m
+        /\d/.test(value) ? `${kw}${sep}${address(value)}` : m
       )
       .replace(ADDRESS_KEYWORD_KO, (m, kw: string, sep: string, value: string) =>
-        /\d/.test(value) ? `${kw}${sep}${ADDRESS_TOKEN}` : m
+        /\d/.test(value) ? `${kw}${sep}${address(value)}` : m
       )
   )
 }
 
 /** Same redaction over replayed chat turns (both roles); returns a new array. */
-export function redactPersonalDataInTurns<T extends { content: string }>(turns: T[]): T[] {
-  return turns.map((t) => ({ ...t, content: redactPersonalData(t.content) }))
+export function redactPersonalDataInTurns<T extends { content: string }>(
+  turns: T[],
+  now?: Date
+): T[] {
+  return turns.map((t) => ({ ...t, content: redactPersonalData(t.content, now) }))
 }

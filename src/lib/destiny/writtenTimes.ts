@@ -105,6 +105,28 @@ const countedTimes = (days: readonly AskedDay[], years: ReturnType<typeof writte
   ),
 ]
 
+const PAIR = String.raw`\d{1,2}[.-]\d{1,2}`
+const NEXT = String.raw`(?:\s*,\s*|\s+)${PAIR}`
+/** 점이나 줄표로만 쓴 날들 — '3.15 4.20 5.30', '2027.3.15 4.20'. 해 없이 하나나 둘은 점수나 무게일 수 있다. */
+const LISTED = new RegExp(
+  String.raw`(?<![\d.-])(?:(20\d\d)[.\s-]\s?${PAIR}|${PAIR}${NEXT})(?:${NEXT})+(?![.-]?\d)`,
+  'g'
+)
+const RANGE = /(?<!\d)(20\d\d)(\d\d)(\d\d)\s?[-~]\s?(20\d\d)(\d\d)(\d\d)(?!\d)/g
+
+/** 숫자로만 늘어놓은 날들을 다른 데서 읽는 꼴로 — '3/15, 4/20, 5/30', '2027-03-15~2027-04-20'. */
+export function withListedDates(t: TimeText): TimeText {
+  const plain = (text: string) =>
+    text.replace(RANGE, '$1-$2-$3~$4-$5-$6').replace(LISTED, (list, year?: string) => {
+      const days = (list.slice(year?.length ?? 0).match(/\d+[.-]\d+/g) ?? []).map((d) =>
+        d.split(/[.-]/)
+      )
+      if (!days.every(([m, d]) => +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31)) return list
+      return `${year ? `${year}/` : ''}${days.map((d) => d.join('/')).join(', ')}`
+    })
+  return typeof t === 'string' ? plain(t) : { ...t, text: plain(t.text) }
+}
+
 /** 이번 질문과 앞의 말에 적힌 때 — texts 는 timeTexts 의 것(첫째가 이번 질문), 태어난 날을 지운 것. */
 export function writtenTimes(texts: readonly TimeText[], opts: WrittenOptions): WrittenTimes {
   const { today, birthYear } = opts

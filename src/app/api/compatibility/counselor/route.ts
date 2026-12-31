@@ -432,6 +432,8 @@ export async function POST(req: NextRequest) {
     const form = counselorForm()
     // 견주는 구성(COUNSELOR_VARIANT) — 기본이면 evidence 가 없고 보내는 글이 지금과 같다.
     const { evidence } = counselorPlan()
+    // 근거 구성에서는 앞으로의 날이 번호나 주소에 쓸려 사라지지 않는다(upcomingDates).
+    const maskedAt = evidence === undefined ? undefined : now
     const priorTurns =
       lastUserIdxInDialog >= 0
         ? redactPersonalDataInTurns(
@@ -439,7 +441,8 @@ export async function POST(req: NextRequest) {
               // Long answers go back as a short memory (counselor/priorAnswer): cut at 8000 they
               // would lose their later parts.
               rememberAnswers(dialogTurns.slice(0, lastUserIdxInDialog), { long: isLong(form) })
-            )
+            ),
+            maskedAt
           )
         : []
     // sanitizeForXmlTagBoundary replaces `<`/`>` with full-width chars so
@@ -448,7 +451,7 @@ export async function POST(req: NextRequest) {
     // a detailed question was cut mid-sentence; H5).
     const rawUserQuestion = lastUser
       ? sanitizeForXmlTagBoundary(
-          guardText(redactPersonalData(lastUser.content), MAX_QUESTION_CHARS)
+          guardText(redactPersonalData(lastUser.content, maskedAt), MAX_QUESTION_CHARS)
         )
       : ''
     // Prepend the user's attached file (if any) as XML-tagged context on the
@@ -598,7 +601,7 @@ export async function POST(req: NextRequest) {
     const priorDates =
       evidence === undefined
         ? buildPriorDatesLine(before, lang === 'ko' ? 'ko' : 'en')
-        : buildEarlierReadings(before, priorTurns, lang === 'ko' ? 'ko' : 'en')
+        : buildEarlierReadings(before, priorTurns, lang === 'ko' ? 'ko' : 'en', maskedAt)
     // 앞의 답이 지금과 다른 쪽을 보고 쓴 것인가(표시가 없는 답은 둘 다 본 것으로 친다).
     const switched = switchedSources(before, sources)
     const scopeLine =
