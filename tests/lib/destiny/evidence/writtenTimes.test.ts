@@ -84,6 +84,58 @@ describe('other ways to write a time', () => {
   it.each(KINDS)('$q', (c) => expect(missingOf(c)).toEqual([]))
 })
 
+const named = (q: string, mode: Mode = 'evidence') => {
+  const w = wanted(q, [], mode)
+  return w ? countedLines(w, langOf(q)).join('\n') : ''
+}
+describe('a time counted from something else than today is no date', () => {
+  it.each([
+    '생일 지나고 일주일 뒤에 건강검진을 받아요. 괜찮을까요?',
+    '퇴사하고 딱 6개월 뒤에 가게를 열 거예요. 될까요?',
+    '졸업하면 한 달 뒤에 유학 가요. 잘할까요?',
+    '계약일로부터 30일 뒤에 잔금이에요. 될까요?',
+    '헤어진 지 3주 뒤에 연락이 왔어요. 왜일까요?',
+    '결혼하고 10년 뒤에 이혼했어요. 제 탓일까요?',
+    '결혼 5년 전부터 알던 사이예요. 계속 갈까요?',
+    '입사하고 5년 뒤면 승진 대상이래요. 될까요?',
+    "I haven't heard from my dad in 2 weeks. Is he angry?",
+    "I haven't been home in 5 years. Should I go?",
+    'I finished school in 3 years. Was it worth it?',
+    'The last Friday in July is my final day. Good?',
+  ])('%s', (q) => expect(named(q)).toBe(''))
+  it.each([
+    ['수술이 2주 뒤예요. 괜찮을까요?', '2주 뒤 = 2027-01-13'],
+    ['친구하고 2주 뒤에 여행 가요. 괜찮을까요?', '2주 뒤 = 2027-01-13'],
+    ['엄마 2주 전에 입원하셨어요. 괜찮을까요?', '2주 전 = 2026-12-16'],
+    ['헤어진 게 2주 전이에요. 돌아올까요?', '2주 전 = 2026-12-16'],
+    ['아빠가 10년 전에 떠났어요. 왜일까요?', '10년 전 = 2016'],
+    ['I leave in 2 weeks. Am I ready?', 'in 2 weeks = 2027-01-13'],
+    ["I haven't told him I leave in 2 weeks. Should I?", 'in 2 weeks = 2027-01-13'],
+  ])('but this one is: %s', (q, line) => expect(named(q)).toContain(line))
+})
+
+describe('a day without a year next to another sentence with one', () => {
+  const dates = (q: string) => wanted(q)?.dates ?? []
+  it.each([
+    ['전세 만기가 2028년 2월 20일이에요. 11월 6일에 이사해요. 괜찮을까요?', '2027-11-06'],
+    ['My visa ends in August 2030. The interview is July 22. Will I pass?', '2027-07-22'],
+    ['Next year I retire. On April 9 I tell my boss. Good idea?', '2027-04-09'],
+    ['2029년 4월 2일에 결혼해요. 4월 1일에 부모님이 오세요. 괜찮을까요?', '2029-04-01'],
+    ['내후년에 식을 올려요. 날짜는 6월 30일이에요. 좋은 날인가요?', '2028-06-30'],
+  ])('has the next one to come and the one of that year: %s', (q, day) =>
+    expect(dates(q)).toContain(day)
+  )
+  it.each([
+    ['2027년 12월 31일로 계약이 끝나요. 1월 10일에 새 회사로 가요. 괜찮을까요?', '2028-01-10'],
+    ['2024년 12월 24일에 만났어요. 1월 5일에 헤어졌어요. 왜일까요?', '2025-01-05'],
+    ['We met on December 24, 2024. We split on January 5. Why?', '2025-01-05'],
+    ['2025년 11월 20일에 헤어졌고 2월 14일에 다시 만났어요. 이번엔 갈까요?', '2026-02-14'],
+    ['I moved out on Nov 20, 2025. On Feb 14 he came back. Can I trust it?', '2026-02-14'],
+  ])('goes on across New Year: %s', (q, day) => expect(dates(q)).toContain(day))
+  it('reads a date with dashes like one with slashes', () =>
+    expect(dates('8-14-2027 is the wedding. Good?')).toContain('2027-08-14'))
+})
+
 const NOTHING: WantedTables = {
   ...{ years: [], months: [], dates: [], contacts: [], birthdays: [], fast: [] },
   ...{ eclipses: false, counted: [] },

@@ -15,6 +15,7 @@
  * (이번 질문과 앞선 질문 넷)을 오래된 것부터 읽어, 새로 말한 때가 앞의 때를 밀어낸다. 묻기 전에 말해 둔
  * 지난 일('We met in October. Is he the one?')의 때는 묻는 때가 아니다(isTold).
  */
+import { isFromToday } from '@/lib/destiny/countStart'
 
 // ─── 낱말로 쓴 수 ───────────────────────────────────────────────────────────────────────
 
@@ -1006,6 +1007,9 @@ const RANGE_JOIN =
   /^\s*(?:to|through|thru|until|till|[-–~]|부터|에서)\s*(?:early|mid|late)?[\s-]*$/i
 const KO_RANGE = /(?<!\d)\d{1,2}\s*[~–-]\s*\d{1,2}\s*월/
 
+/** 해와 그 달이 이만큼 가까우면 함께 적힌 것이다 — '2028년 2월', 'September 14, 2029', 'next year in March'. */
+const YEAR_BESIDE = 16
+
 const sameMonth = (a: MonthHit, b: MonthHit): boolean =>
   a.month === b.month && (a.year ?? b.year) === (b.year ?? a.year)
 
@@ -1019,9 +1023,13 @@ interface MonthOptions {
   /** 이야기하는 사람들의 이름 낱말(소문자) — 'June'이 짝의 이름이면 'Is June the one?'은 6월이 아니다. */
   names?: readonly string[]
   ages?: AgePeople
-  /** 묻는 때가 아니라 적힌 때를 모두 읽나 — 태어난 날의 자리도 내고, 부르는 쪽이 가린다(writtenMonths). */
-  written?: boolean
+  /**
+   * 묻는 때가 아니라 적힌 때를 모두 읽나 — 태어난 날의 자리도 내고, 부르는 쪽이 가린다(writtenMonths). 다른 문장의 해가 이 달의
+   * 해인지 글로는 정할 수 없으면 'near' 는 그 해, 'next' 는 다음에 오는 그달로 읽는다.
+   */
+  written?: YearReading
 }
+type YearReading = 'near' | 'next'
 
 /** 해를 글이나 앞 대화에서 얻은 달인가(dated) — 아니면 오늘에서 센 달이다. told 는 isTold 의 달. */
 type DatedMonth = NamedMonth & {
@@ -1045,7 +1053,7 @@ function datedMonths(
 ): DatedMonth[] {
   if (!text) return []
   const [ty, tm, td] = opts.today.split('-').map(Number)
-  const hits = monthHits(text, { year: ty, month: tm }, opts.lastMonth, opts.names, opts.written)
+  const hits = monthHits(text, { year: ty, month: tm }, opts.lastMonth, opts.names, !!opts.written)
   // 두 날이 한 달 안이면('3/15-3/20') 그 달의 날 줄이 답이다 — 달과 달 사이만 구간이다.
   const isRange = hits.some(
     (h, i) =>
@@ -1062,6 +1070,31 @@ function datedMonths(
     fallbackYear !== undefined && last?.year === fallbackYear && month + 12 - last.month <= 2
       ? fallbackYear + 1
       : fallbackYear
+  /** 적힌 때 — 가까이 적힌 해(near, said)에서 본 이 달의 해. 다음에 오는 그달로 읽을 것이면 undefined. */
+  const writtenYear = (h: MonthHit, near: { at: number }, said: number, past: boolean) => {
+    const next = opts.written === 'next'
+    const now = ty * 12 + tm
+    const apart = sentenceAt(text, near.at) !== sentenceAt(text, h.at)
+    const beside = (x: MonthHit) => Math.abs(x.at - near.at)
+    const own = hits
+      .filter((x) => beside(x) <= YEAR_BESIDE)
+      .sort((a, b) => beside(a) - beside(b))[0]
+    // '2027년 12월 31일로 끝나요. 1월 10일에 …' — 그 해와 함께 적힌 달과 해를 넘겨 이어진다.
+    const gap = own ? h.month - own.month : 0
+    const year = gap <= -10 ? said + 1 : apart && gap >= 10 ? said - 1 : said
+    // '2026년 11월에 헤어졌고 2월 14일에 다시 만났어요' — 지난 일은 차례대로 말하기 쉽다.
+    if (
+      past &&
+      next &&
+      year === said &&
+      gap < 0 &&
+      own.at < h.at &&
+      (said + 1) * 12 + h.month <= now
+    )
+      return said + 1
+    if (past || said < ty || !apart) return year
+    return next || year * 12 + h.month < now ? undefined : year
+  }
   const yearFor = (h: MonthHit): { year: number; dated: boolean } => {
     const past = asksPast(text, h.at) || tellsPast(text, h.at, h.end)
     const thisYearOf = (month: number) => (lateDecember && !past && month !== 12 ? ty + 1 : ty)
@@ -1071,12 +1104,13 @@ function datedMonths(
     if (h.cue === 'next') return { year: h.month > tm ? ty : ty + 1, dated: true }
     const near = [...years].sort((a, b) => Math.abs(a.at - h.at) - Math.abs(b.at - h.at))[0]
     if (near) {
-      const year = near.year ?? (near.offset === 0 ? thisYearOf(h.month) : ty + near.offset!)
+      const said = near.year ?? (near.offset === 0 ? thisYearOf(h.month) : ty + near.offset!)
+      const year = opts.written ? writtenYear(h, near, said, past) : said
       // 지난 해를 말한 뒤 앞날을 물으면('작년엔 왜 힘들었죠? 3월엔 나아질까요?') 그 해의 달이 아니다.
       // '2019년에 만났어요. 6월 12일에 결혼해요.' — 다른 문장의 지난 해는 지난 일을 말하는 달의 것이다.
       const apart = opts.written && !past && sentenceAt(text, near.at) !== sentenceAt(text, h.at)
       const ahead = apart || ASKS_AHEAD.test(sentenceAt(text, h.at))
-      if (year >= ty || !ahead) return { year, dated: true }
+      if (year !== undefined && (year >= ty || !ahead)) return { year, dated: true }
     }
     // 방금 말한 바로 그 달이면 같은 달이다('3월에 이직해도 돼요?' 뒤의 '3월은 왜요?').
     if (last?.month === h.month) return { year: last.year, dated: last.year === fallbackYear }
@@ -1286,12 +1320,13 @@ export function writtenMonths(
   earlier: readonly TimeText[],
   opts: Pick<MonthOptions, 'birthYear' | 'today' | 'ages'> & {
     names?: ReadonlyArray<string | null | undefined>
-  }
+  },
+  year: YearReading = 'near'
 ): SaidMonth[] {
   const names = (opts.names ?? []).flatMap((n) => (n ?? '').toLowerCase().split(/[^a-z]+/))
   const focus = focusOf(earlier, { ...opts, names })
   const own = { ...opts, names, fallbackYear: focus.year, lastMonth: focus.months.at(-1) }
-  return datedMonths(text, { ...own, written: true }, true, true).map(
+  return datedMonths(text, { ...own, written: year }, true, true).map(
     ({ year, month, at, end, dated, fromToday }) => ({
       ...{ year, month, at, end },
       dated: dated || fromToday,
@@ -1312,7 +1347,7 @@ export function withoutBirthDates(
   const text = timeWords(t, Number(opts.today.slice(0, 4)))
   // 부모의 생일은 이 사람이 태어나기 전이다 — 한 사람의 일생 밖의 해는 걸러지므로 앞 백 년도 따로 본다.
   const births = [opts.birthYear, opts.birthYear - 100].flatMap((birthYear) =>
-    datedMonths(text, { ...opts, birthYear, written: true }, true, true).filter((m) =>
+    datedMonths(text, { ...opts, birthYear, written: 'near' }, true, true).filter((m) =>
       saysBirth(text, m, opts.today)
     )
   )
@@ -1328,7 +1363,7 @@ export function withoutBirthDates(
 }
 /** '1955년에 태어나셨어요', '1960년 부산에서 태어난 어머니' — 누군가의 태어난 해는 물은 해가 아니다. */
 const YEAR_OF_BIRTH = /^\d{4}\s*년[^.?!,\n]{0,14}태어(?:나[셨신]|났|난(?!다))/
-/** 글에 적힌 한 해들 — 햇수로 센 해는 말한 그대로의 이름과 함께('10년 전'). */
+/** 글에 적힌 한 해들 — 햇수로 센 해는 말한 그대로의 이름과 함께('10년 전'). '결혼하고 10년 뒤에 이혼했어요' 는 오늘에서 센 해가 아니다. */
 export function writtenYears(
   text: string,
   thisYear: number
@@ -1337,6 +1372,12 @@ export function writtenYears(
   return singleYears(text).flatMap(({ at, year, offset = 0 }) => {
     if (YEAR_OF_BIRTH.test(text.slice(at))) return []
     const spot = counted.find((r) => r.at === at)
+    const later = offset > 0
+    if (
+      spot &&
+      (!isFromToday(text.slice(0, at), later) || (later && isToldTime(text, at, spot.end)))
+    )
+      return []
     const name = spot && text.slice(spot.at, spot.end).trim().replace(/\s+/g, ' ')
     return [{ year: year ?? thisYear + offset, ...(name ? { counted: name } : {}) }]
   })

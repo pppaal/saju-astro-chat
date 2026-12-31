@@ -5,6 +5,7 @@
  */
 import { writtenDays, type AskedDay } from '@/lib/destiny/askedDays'
 import { writtenSeasons } from '@/lib/destiny/askedSpan'
+import { withoutOtherCounts } from '@/lib/destiny/countStart'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import {
   timeWords,
@@ -82,9 +83,9 @@ const spanned = (text: string, said: readonly SaidMonth[]): NamedMonth[] => {
 }
 /** '작년 이맘때', 'this time last year' — 그해의 이달. */
 const THIS_TIME: ReadonlyArray<readonly [RegExp, number]> = [
-  [/재작년\s*(?:이맘때|이때쯤|이\s*무렵)/, -2],
+  [/재작년\s*(?:이맘때|이때쯤|이\s*무렵|오늘)/, -2],
   [
-    /(?:(?<!재)작년|지난해)\s*(?:이맘때|이때쯤|이\s*무렵)|\b(?:this|around\s+this)\s+time\s+last\s+year\b/i,
+    /(?:(?<!재)작년|지난해|1년\s*전|일\s*년\s*전)\s*(?:이맘때|이때쯤|이\s*무렵|오늘)|\b(?:a|one)\s+year\s+ago\s+today\b|\b(?:this|around\s+this)\s+time\s+last\s+year\b/i,
     -1,
   ],
   [/내년\s*(?:이맘때|이때쯤|이\s*무렵)|\bthis\s+time\s+next\s+year\b/i, 1],
@@ -114,9 +115,20 @@ const LISTED = new RegExp(
 )
 const RANGE = /(?<!\d)(20\d\d)(\d\d)(\d\d)\s?[-~]\s?(20\d\d)(\d\d)(\d\d)(?!\d)/g
 
-/** 숫자로만 늘어놓은 날들을 다른 데서 읽는 꼴로 — '3/15, 4/20, 5/30', '2027-03-15~2027-04-20'. */
+/** 'the last Friday in July', 'my last year of college' — 지난주 금요일이나 작년이 아니다. */
+const LAST_OF =
+  /\blast(?=\s+(?:week|weekend|month|year)\s+of\b|\s+(?:week|weekend|[a-z]+day)\s+(?:of|in)\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/gi
+/** '8-14-2027' — 빗금 날짜와 같은 차례다. */
+const DASHED = /(?<![\d-])(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])-(20\d\d)(?![\d-])/g
+/** '헤어진 게 2주 전이에요' — '2주 전에'와 같은 말이다. */
+const AGO_IS = /((?:\d|[가-힣])\s*(?:일|주|개월|달)\s*전)(?=이)/g
+
+/**
+ * 다른 데서 읽는 꼴로 다듬은 글 — 숫자로만 늘어놓은 날들은 '3/15, 4/20, 5/30' 으로, 오늘이 아니라 어떤 일에서 센 때는
+ * 지운다(countStart).
+ */
 export function withListedDates(t: TimeText): TimeText {
-  const plain = (text: string) =>
+  const listed = (text: string) =>
     text.replace(RANGE, '$1-$2-$3~$4-$5-$6').replace(LISTED, (list, year?: string) => {
       const days = (list.slice(year?.length ?? 0).match(/\d+[.-]\d+/g) ?? []).map((d) =>
         d.split(/[.-]/)
@@ -124,6 +136,11 @@ export function withListedDates(t: TimeText): TimeText {
       if (!days.every(([m, d]) => +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31)) return list
       return `${year ? `${year}/` : ''}${days.map((d) => d.join('/')).join(', ')}`
     })
+  const plain = (text: string) =>
+    withoutOtherCounts(listed(text))
+      .replace(LAST_OF, 'final')
+      .replace(DASHED, '$1/$2/$3')
+      .replace(AGO_IS, '$1 ')
   return typeof t === 'string' ? plain(t) : { ...t, text: plain(t.text) }
 }
 
@@ -132,27 +149,34 @@ export function writtenTimes(texts: readonly TimeText[], opts: WrittenOptions): 
   const { today, birthYear } = opts
   const here = ymOf(today)
   const text = timeWords(texts[0], here.year)
-  const said = writtenMonths(text, texts.slice(1), opts)
-  const days = writtenDays(text, { today, months: said })
+  // 어느 해의 달인지 글로 정할 수 없으면 두 해를 다 낸다 — 줄마다 해가 적혀 있다.
+  const read = (words: string, earlier: readonly TimeText[]) =>
+    (['near', 'next'] as const).map((year) => {
+      const months = writtenMonths(words, earlier, opts, year)
+      return { months, days: writtenDays(words, { today, months }) }
+    })
+  const own = read(text, texts.slice(1))
+  const days = own.flatMap((r) => r.days)
   const years = writtenYears(text, here.year)
   const thisTime = THIS_TIME.flatMap(([re, n]) =>
     re.test(text) ? [{ year: here.year + n, month: here.month }] : []
   )
   // 앞의 말은 날짜로 적은 것만 — '내일'은 그때의 내일이다.
   const before = texts.slice(1, 1 + EARLIER).map((t, i) => {
-    const words = timeWords(t, here.year)
-    const months = writtenMonths(words, texts.slice(i + 2), opts)
-    const said = writtenDays(words, { today, months }).filter((d) => !d.name && d.kind !== 'past')
-    return { months, days: said }
+    const said = read(timeWords(t, here.year), texts.slice(i + 2))
+    return {
+      months: said.flatMap((r) => r.months),
+      days: said.flatMap((r) => r.days).filter((d) => !d.name && d.kind !== 'past'),
+    }
   })
-  const own = days.filter((d) => !d.about)
+  const exact = days.filter((d) => !d.about)
   const alive = (year: number) => year >= birthYear
-  const dates = unique([...own, ...before.flatMap((b) => b.days)].flatMap(daysIn), (d) => d)
+  const dates = unique([...exact, ...before.flatMap((b) => b.days)].flatMap(daysIn), (d) => d)
   // 날짜로 적은 달은 그날이 답한다 — 달을 통째로 말한 것이 아니다.
   const dated = new Set(dates.map((d) => monthKey(ymOf(d))))
   const months = unique(
     [
-      ...spanned(text, said),
+      ...own.flatMap((r) => spanned(text, r.months)),
       ...days.flatMap((d) => (d.about ? [ymOf(d.from)] : [])),
       ...writtenSeasons(text, today).flat(),
       ...thisTime,

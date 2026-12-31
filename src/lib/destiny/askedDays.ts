@@ -5,6 +5,7 @@
  * 확실히 읽히는 꼴만 읽는다. 못 읽은 말은 그대로 둔다 — 늘 가는 표가 있고, 틀린 날의 줄은 없느니만 못하다.
  */
 import { weekdayNo, type DayRange } from '@/lib/destiny/askedSpan'
+import { isFromToday } from '@/lib/destiny/countStart'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import { namedHolidays } from '@/lib/destiny/holidayDates'
 import { isToldTime, type SaidMonth } from '@/lib/destiny/lifeYearQuery'
@@ -339,23 +340,6 @@ const sameName = (said: string): Readonly<Record<SheetLang, string>> => {
 /** 'the wedding is 3 months from now, how will the day be' — 그날을 묻는다. */
 const THE_DAY = /\bthe\s+day\b|그\s*날(?!씨)|당일/i
 
-/** 오늘에서 세는 말 앞에 오는 낱말 — 토씨가 붙은 말도 그렇다('남자친구랑 2주 전에'). */
-const BEFORE_COUNT = new Set(
-  '저 나 우리 딱 약 한 벌써 바로 정확히 대략 거의 겨우 불과 지금 오늘 앞으로 이제 혹시 그럼 그리고 사실 아마'.split(
-    ' '
-  )
-)
-const PARTICLE = /[은는이가을를에와과랑도서고데만면요터지로]$/
-const NOT_PARTICLE = /^(?:휴가|평가|회의|나이|진로|지도|피로)$/
-/**
- * '결혼식 3일 전에', '이사 2주 뒤에' — 오늘이 아니라 그 일에서 센 날이다. 앞말로 가리고, 모르면 읽지 않는다: 틀린
- * 날을 적느니 비워 둔다.
- */
-const isFromToday = (before: string): boolean => {
-  const word = /([가-힣]+)\s*$/.exec(before)?.[1]
-  return !word || BEFORE_COUNT.has(word) || (PARTICLE.test(word) && !NOT_PARTICLE.test(word))
-}
-
 function countedDays(text: string, { today, over, picking, written }: DayOptions): AskedDay[] {
   return COUNTED.flatMap(({ re, sign }) =>
     [...text.matchAll(re)].flatMap((m): AskedDay[] => {
@@ -365,7 +349,7 @@ function countedDays(text: string, { today, over, picking, written }: DayOptions
       const unit = m[2].toLowerCase()
       // '3일 전에 만난 사람' — 지난 날은 그날의 까닭을 물을 때만. '헤어진 지 3주 뒤' 는 오늘에서 센 것이 아니다.
       if (n < 1) return []
-      if (written ? !isFromToday(text.slice(0, at)) : sign < 0 ? !over : over) return []
+      if (written ? !isFromToday(text.slice(0, at), sign > 0) : sign < 0 ? !over : over) return []
       if (sign > 0 && isToldTime(text, at, end)) return []
       if (/지\s*$/.test(text.slice(0, at))) return []
       const half = !!m[3]?.trim()
