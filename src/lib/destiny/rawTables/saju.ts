@@ -6,6 +6,7 @@
  */
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
 import type { PeriodWindow } from '@/lib/calendar-engine/periodPillars'
+import type { EvidenceLevel } from '@/lib/config/counselorVariant'
 import { lastAndNextCivilBirthday, weekdayOf } from '@/lib/destiny/fullDate'
 import type { LifeCycle, LifeYear } from '@/lib/destiny/lifeMap'
 import { natalBalanceStability, natalPillarStability } from '@/lib/destiny/natalStability'
@@ -139,7 +140,7 @@ export function natalMeetingText(m: NatalMeeting, lang: SheetLang): string {
   return `${joined(m.at, lang)} ${m.letters} ${relationName(m.kind, lang)}${into}`
 }
 
-function usefulLine(v: SheetView, lang: SheetLang): string {
+function usefulLine(v: SheetView, lang: SheetLang, evidence?: EvidenceLevel): string {
   const { yongsin: y, johuYongsin: season } = factsOf(v)
   if (!v.saju?.natal.roles)
     return L(
@@ -152,11 +153,13 @@ function usefulLine(v: SheetView, lang: SheetLang): string {
   const seasonal = [season?.primaryYongsin, season?.secondaryYongsin].flatMap((x) =>
     x ? [el(x)] : []
   )
+  // 구신은 기신을 생하지 않는 사주도 많다 — 지금의 영어 이름은 근거 구성에서만 고친다.
+  const rival = evidence === undefined ? 'feeds the unhelpful' : 'second unhelpful'
   return [
     `${L(lang, 'Helpful element', '용신')}: ${el(y.primaryYongsin)}${L(lang, ` (${methodName(y.yongsinType, lang)})`, `(${methodName(y.yongsinType, lang)})`)}`,
     y.secondaryYongsin && `${L(lang, 'second helpful', '희신')}: ${el(y.secondaryYongsin)}`,
     y.kibsin && `${L(lang, 'unhelpful', '기신')}: ${el(y.kibsin)}`,
-    y.gusin && `${L(lang, 'feeds the unhelpful', '구신')}: ${el(y.gusin)}`,
+    y.gusin && `${L(lang, rival, '구신')}: ${el(y.gusin)}`,
     seasonal.length && `${L(lang, 'for the season of birth', '조후용신')}: ${seasonal.join(', ')}`,
   ]
     .filter(Boolean)
@@ -194,7 +197,7 @@ export function hiddenElement(v: SheetView, element: SheetElement, lang: SheetLa
 }
 
 /** 원국 — 기둥 넷과 그 아래 몇 줄. */
-export function natalTable(v: SheetView, lang: SheetLang): string[] {
+export function natalTable(v: SheetView, lang: SheetLang, evidence?: EvidenceLevel): string[] {
   const { pillars, dayMaster, strengthLevel5, geokguk, fiveElements } = factsOf(v)
   const day = pillars.day!
   const god = (stem: string) => tenGodName(sibsinOf(day.stem, stem), lang)
@@ -241,7 +244,7 @@ export function natalTable(v: SheetView, lang: SheetLang): string[] {
       ),
     ].join(' | '),
     `${L(lang, 'Elements counted', '오행')}: ${SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} ${fiveElements[e]}${hiddenElement(v, e, lang)}`).join(', ')}`,
-    ...sheetLine('helpful element', () => usefulLine(v, lang)),
+    ...sheetLine('helpful element', () => usefulLine(v, lang, evidence)),
     ...sheetLine('void letters', () => voidLine(v, lang)),
     ...sheetLine(
       'relations inside',

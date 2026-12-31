@@ -166,7 +166,7 @@ export const written = (part: RawTable['part'], tables: readonly Rows[]): RawTab
   })
 
 /** 태어난 순간에서 나오는 표 — 두 사람 표도 쓴다. */
-export function birthTables({ view: v, ziwei }: RawBase, lang: SheetLang): Rows[] {
+export function birthTables({ view: v, ziwei, evidence }: RawBase, lang: SheetLang): Rows[] {
   const { love } = v.who
   const years = v.map?.years ?? []
   // 만 90세까지, 해마다 표가 더 길면 거기까지 — 오늘이 아니라 해로 가른다(rawBirthStamp).
@@ -175,7 +175,7 @@ export function birthTables({ view: v, ziwei }: RawBase, lang: SheetLang): Rows[
     (c) => Number(c.from.slice(0, 4)) <= last
   )
   return [
-    ['natal', () => (v.saju ? natalTable(v, lang) : [])],
+    ['natal', () => (v.saju ? natalTable(v, lang, evidence) : [])],
     [
       'cycles',
       () =>

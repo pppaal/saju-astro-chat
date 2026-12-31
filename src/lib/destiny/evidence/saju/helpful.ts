@@ -93,8 +93,8 @@ export function helpfulLines(facts: SajuFacts, lang: SheetLang): string[] {
       ? [L(lang, 'chosen without looking at this structure', '이 격국은 보지 않고 고름')]
       : []),
   ]
-  // 희신만 용신과의 사이를 적는다 — 생하는 짝도 극하는 짝도 나온다. 기신은 무엇에 드는지만. 구신은 원국 표에 이름이
-  // 있고, 영어 이름('기신을 생함')이 참이 아닌 사주가 많아 되풀이하지 않는다.
+  // 희신만 용신과의 사이를 적는다 — 생하는 짝도 극하는 짝도 나온다. 기신은 무엇에 드는지만. 구신은 원국 표에 있어
+  // 되풀이하지 않는다.
   const second = y.secondaryYongsin
   const others = [
     second &&

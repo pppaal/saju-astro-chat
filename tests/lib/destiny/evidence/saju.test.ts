@@ -15,7 +15,7 @@ import { nearestBand } from '@/lib/destiny/evidence/saju/rulings'
 import { gapsIn } from '@/lib/destiny/rawTables/check'
 import { loadRawPerson, type RawPerson, type RawPersonOptions } from '@/lib/destiny/rawTables/load'
 import { ownNeeds } from '@/lib/destiny/rawTables/manifest'
-import { sheetOf, written, type Rows } from '@/lib/destiny/rawTables/person'
+import { buildRawTables, sheetOf, written, type Rows } from '@/lib/destiny/rawTables/person'
 import type { SheetPerson } from '@/lib/destiny/sheetRows'
 import { getStemElement } from '@/lib/saju/stemBranchUtils'
 import { strengthClassOf } from '@/lib/saju/strengthScore'
@@ -448,10 +448,25 @@ describe('random births against the second count', () => {
         const state = structure.split(' | ').at(-1)!
         expect(state, about(p)).not.toMatch(/^(partly formed|반성반파\(일부만 이뤄짐\))$/)
         if (/(nothing for or against found|받침도 걸림도 없음)$/.test(state)) bare++
-        // Its English name says that it feeds the unhelpful one, which is often not so; the birth chart names it.
-        expect(rows.join('\n'), about(p)).not.toMatch(/구신|feeds the unhelpful/)
+        // The birth table already names it.
+        expect(rows.join('\n'), about(p)).not.toMatch(/구신|(feeds the|second) unhelpful/)
       }
     expect(bare).toBeGreaterThan(20)
+  })
+
+  it('the second unhelpful element is not said to feed the first', async () => {
+    const birth = async (evidence?: 0 | 1 | 2) => {
+      const opts = { ...OPTS, evidence, lang: 'en' as const }
+      const two = await buildCoupleRawTables({ a: A, b: B }, opts)
+      return [(await buildRawTables(A, opts)).birth, two.birth]
+    }
+    for (const level of [0, 1, 2] as const)
+      for (const text of await birth(level)) {
+        expect(text).toMatch(/\| unhelpful: \w+ \| second unhelpful: \w+/)
+        expect(text).not.toContain('feeds the unhelpful')
+      }
+    // The versions without evidence stay as they are.
+    for (const text of await birth()) expect(text).toMatch(/\| feeds the unhelpful: \w+/)
   })
 
   it('nothing is missing, in both languages, and both say the same', async () => {
