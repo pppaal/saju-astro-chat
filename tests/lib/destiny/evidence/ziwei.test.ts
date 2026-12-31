@@ -69,7 +69,6 @@ const STARS: Record<string, { en: string; ko: string }> = Object.fromEntries(
     .map((x) => x.split(' '))
     .map(([hanja, en, ko]) => [hanja, { en: en.replace('_', ' '), ko }])
 )
-const SHA = '擎羊 陀羅 火星 鈴星 地空 地劫'.split(' ')
 const MAIN = '紫微 天機 太陽 武曲 天同 廉貞 天府 太陰 貪狼 巨門 天相 天梁 七殺 破軍'.split(' ')
 const CHANGES: Record<string, { en: string; ko: string }> = {
   祿: { en: 'Lu', ko: '화록' },
@@ -252,24 +251,24 @@ const theirs = (want: (typeof reference.charts)[number]) =>
     { timeBasis: 'clock', lunarCalendar: 'chinese' }
   )
 
-/** 'Career: Sun (Lu), sha Fire Star' taken apart. */
-function cellOf(cell: string, lang: Lang) {
+/** 'Career: Sun (Lu), Fire Star' taken apart. */
+function cellOf(cell: string) {
   const at = cell.indexOf(' ')
-  const [palace, rest] = [cell.slice(0, at).replace(/:$/, ''), cell.slice(at + 1)]
-  const [soft, sharp = ''] = rest.split(lang === 'en' ? /(?:, )?\bsha / : /(?:, )?살성 /)
-  const list = (x: string) => (x ? x.split(', ') : [])
-  return { palace, soft: list(soft), sharp: list(sharp) }
+  return {
+    palace: cell.slice(0, at).replace(/:$/, ''),
+    stars: cell.slice(at + 1).split(', '),
+  }
 }
-const seatsOf = (rows: readonly string[], lang: Lang) =>
+const seatsOf = (rows: readonly string[]) =>
   rows
     .slice(1)
-    .map((row) => row.split(' | ').map((pair) => pair.split(' ↔ ').map((x) => cellOf(x, lang))))
+    .map((row) => row.split(' | ').map((pair) => pair.split(' ↔ ').map((x) => cellOf(x))))
 
 describe('the palaces joined', () => {
   it('has all twelve palaces once, trines side by side and opposites across, by a count of its own', () => {
     for (const lang of LANGS) {
       const names = PALACES[lang].split(' ')
-      const rows = seatsOf(linksOf(rawOf(), lang), lang)
+      const rows = seatsOf(linksOf(rawOf(), lang))
       const at = rows.map((row) => row.map((pair) => pair.map((x) => names.indexOf(x.palace))))
       expect(at.flat(2).sort((a, b) => a - b)).toEqual(names.map((_, i) => i))
       for (const row of at) {
@@ -287,7 +286,7 @@ describe('the palaces joined', () => {
     (_name, want) => {
       const raw = rawOf({ birthDate: want.date }, { chart: theirs(want) })
       for (const lang of LANGS) {
-        const cells = seatsOf(linksOf(raw, lang), lang).flat(2)
+        const cells = seatsOf(linksOf(raw, lang)).flat(2)
         for (const given of want.palaces) {
           const [facts, stars] = given.split(/ \| ?/)
           const cell = cells.find(
@@ -301,14 +300,8 @@ describe('the palaces joined', () => {
             `${STARS[hanja][lang]}${change ? `${lang === 'en' ? ' ' : ''}(${CHANGES[change][lang]})` : ''}`
           const empty = !own.some(([hanja]) => MAIN.includes(hanja))
           const none = lang === 'en' ? 'no main star' : '주성 없음'
-          expect([...cell.soft].sort()).toEqual(
-            [...(empty ? [none] : []), ...own.filter(([x]) => !SHA.includes(x)).map(said)].sort()
-          )
-          expect([...cell.sharp].sort()).toEqual(
-            own
-              .filter(([x]) => SHA.includes(x))
-              .map(said)
-              .sort()
+          expect([...cell.stars].sort()).toEqual(
+            [...(empty ? [none] : []), ...own.map(said)].sort()
           )
         }
       }
@@ -316,8 +309,8 @@ describe('the palaces joined', () => {
   )
   it('never has two empty palaces across from each other, so there is always a star to borrow', () => {
     for (const want of reference.charts)
-      for (const pair of seatsOf(linksOf(rawOf({}, { chart: theirs(want) }), 'ko'), 'ko').flat())
-        expect(pair.filter((x) => x.soft[0] === '주성 없음').length).toBeLessThan(2)
+      for (const pair of seatsOf(linksOf(rawOf({}, { chart: theirs(want) }), 'ko')).flat())
+        expect(pair.filter((x) => x.stars[0] === '주성 없음').length).toBeLessThan(2)
   })
 })
 
@@ -380,11 +373,11 @@ describe('what is written', () => {
 
   it('names the palaces, the stars and what was given at birth', () => {
     expect(linksOf(rawOf(WINTER), 'ko').slice(1)).toEqual([
-      '명궁 천기, 천괴, 살성 화성 ↔ 천이궁 천량, 천월, 살성 타라 | 관록궁 거문 ↔ 부부궁 태양(화록), 우필, 살성 지공, 지겁 | 재백궁 천동(화기), 살성 경양 ↔ 복덕궁 태음(화과), 좌보, 살성 영성',
+      '명궁 천기, 천괴, 화성 ↔ 천이궁 천량, 천월, 타라 | 관록궁 거문 ↔ 부부궁 태양(화록), 우필, 지공, 지겁 | 재백궁 천동(화기), 경양 ↔ 복덕궁 태음(화과), 좌보, 영성',
       '형제궁 파군 ↔ 노복궁 염정, 천상 | 전택궁 탐랑, 문곡 ↔ 자녀궁 무곡(화권), 문창 | 질액궁 칠살, 녹존, 천마 ↔ 부모궁 자미, 천부',
     ])
     expect(linksOf(rawOf(LEAP), 'en')[1]).toBe(
-      'Life: no main star, sha Ram Blade, Fire Star ↔ Travel: Strategist, Sheltering Beam, sha Earth Void | Career: Sun (Quan), Great Gate (Lu), Night Noble ↔ Spouse: no main star, sha Spinning Top | Wealth: no main star, Day Noble, sha Earth Robbery ↔ Well-being: Harmony, Moon'
+      'Life: no main star, Ram Blade, Fire Star ↔ Travel: Strategist, Sheltering Beam, Earth Void | Career: Sun (Quan), Great Gate (Lu), Night Noble ↔ Spouse: no main star, Spinning Top | Wealth: no main star, Day Noble, Earth Robbery ↔ Well-being: Harmony, Moon'
     )
   })
   it('puts birth, ten years, year and month on one star side by side, each with its own time', () => {

@@ -8,7 +8,7 @@
  */
 import type { RawPerson } from '@/lib/destiny/rawTables/load'
 import type { Rows } from '@/lib/destiny/rawTables/person'
-import { L, NONE } from '@/lib/destiny/rawTables/words'
+import { L } from '@/lib/destiny/rawTables/words'
 import {
   changeName,
   mainStars,
@@ -35,22 +35,16 @@ const change = (t: { id: string; ko: string }, lang: SheetLang) => changeName(t,
 
 // ─── 궁과 궁 ──────────────────────────────────────────────────────────────────────────
 
-/** 궁 하나 — '관록궁 천상, 문창(화과), 살성 경양'. */
+/** 궁 하나 — '관록궁 천상, 문창(화과), 경양'. 잡성과 밝기는 명반의 표에 있다. */
 function palaceCell(p: ZiweiPalace, lang: SheetLang, love: boolean): string {
-  const named = (group: string) =>
-    p.stars
-      .filter((s) => s.group === group)
-      .map((s) => {
-        const born = s.transformation ? `(${change(s.transformation, lang)})` : ''
-        return `${starName(s, lang)}${born && L(lang, ` ${born}`, born)}`
-      })
-  const sharp = named('difficult')
-  const stars = [
-    ...(mainStars(p).length ? named('major') : [L(lang, 'no main star', '주성 없음')]),
-    ...named('helper'),
-    ...(sharp.length ? [`${L(lang, 'sha', '살성')} ${sharp.join(', ')}`] : []),
-  ]
-  return `${seat(p, lang, love)}${L(lang, ': ', ' ')}${stars.join(', ')}`
+  const main = mainStars(p)
+  const others = p.stars.filter((s) => s.group === 'helper' || s.group === 'difficult')
+  const stars = [...main, ...others].map((s) => {
+    const born = s.transformation ? `(${change(s.transformation, lang)})` : ''
+    return `${starName(s, lang)}${born && L(lang, ` ${born}`, born)}`
+  })
+  const none = main.length ? [] : [L(lang, 'no main star', '주성 없음')]
+  return `${seat(p, lang, love)}${L(lang, ': ', ' ')}${[...none, ...stars].join(', ')}`
 }
 
 function linkRows(c: ZiweiChart, lang: SheetLang, love: boolean): string[] {
@@ -187,8 +181,8 @@ function overlapRows(raw: RawPerson, c: ZiweiChart, lang: SheetLang): string[] {
   return [
     L(
       lang,
-      `[ZI WEI OVERLAPS, calculated facts] Where Lu or Ji of birth, ${decades ? 'ten-year period, ' : ''}year and month meet. palace | star: changes and times. Entries under one star meet on that star, different stars of a row only in the same palace, and only while their times overlap. Years are lunar (Lunar New Year ${newYears.join(', ')}). Counted: years ${years}, months ${months}; times not listed have none. Quan and Ke are not counted`,
-      `[자미두수 겹침, 계산한 사실] 타고난 것, ${decades ? '대한, ' : ''}유년, 유월의 화록과 화기가 한자리에 모이는 때. 궁 | 별: 사화와 기간. 한 별에 적힌 것끼리는 같은 별에서, 한 줄의 다른 별끼리는 같은 궁에서만 겹침(기간이 서로 겹치는 것끼리만). 해는 음력 해(설 ${newYears.join(', ')}). 센 범위는 유년 ${years}, 유월 ${months}이고 적지 않은 때는 겹침 없음. 화권과 화과는 세지 않음`
+      `[ZI WEI OVERLAPS, calculated facts] Where Lu or Ji of different times (birth, ${decades ? 'ten-year period, ' : ''}year, month) meet: under one star on that star, across the stars of a row only in the same palace, and only while the times overlap. Lunar years (Lunar New Year ${newYears.join(', ')}). In the years ${years} and the months ${months}, a time not listed has none. Quan and Ke are not counted`,
+      `[자미두수 겹침, 계산한 사실] 서로 다른 시기(타고난 것, ${decades ? '대한, ' : ''}유년, 유월)의 화록과 화기가 한자리에 모이는 때. 한 별에 적힌 것끼리는 같은 별에서, 한 줄의 다른 별끼리는 같은 궁에서만 겹치며, 기간이 겹치는 것끼리만이다. 음력 해 기준(설 ${newYears.join(', ')}). 유년 ${years}, 유월 ${months}에서 적지 않은 때는 겹침 없음. 화권과 화과는 세지 않음`
     ),
     // 비는 일이 없다: 열한 해 안에 태어난 해와 천간이 같은 해가 꼭 있고, 둘은 같은 별에 붙는다.
     ...rows,
