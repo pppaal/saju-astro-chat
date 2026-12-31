@@ -31,7 +31,7 @@ function spans(raw: Raw): Pair[] {
     v.saju
       ? [`saju years ${life}`, `세운 ${life}`]
       : hasHouses(v) && [`years ${life}`, `해 ${life}`],
-    v.saju &&
+    !!v.saju &&
       (ziwei
         ? [`saju and Zi Wei months ${months}`, `월운과 유월 ${months}`]
         : [`months ${months}`, `월운 ${months}`]),
