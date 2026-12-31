@@ -66,7 +66,7 @@ const shortChange = ({ transformation: t }: ZiweiTransformation, lang: SheetLang
 /** '천이궁, 록 복덕(유년 기), 권 재백, 과 명, 기 관록' — 넷이 있는 타고난 궁. 괄호는 같은 궁에 이미 있는 록이나 기. */
 function layerText(l: ZiweiLayer, under: readonly Under[], lang: SheetLang, love: boolean): string {
   const seat = (t: ZiweiTransformation) =>
-    palaceName(t.palace, lang, love).replace(L(lang, / Palace$/, /궁$/), '')
+    palaceName(t.palace, lang, love).replace(lang === 'ko' ? /궁$/ : / Palace$/, '')
   const changes = l.transformations.map((t) => {
     const shared = MEETING.includes(t.transformation.id)
       ? under.flatMap(([name, all]) =>

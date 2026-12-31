@@ -137,7 +137,7 @@ function leftOut(raw: RawPerson, { saju, ziwei }: Shown, end: string, lang: Shee
         'houses of Jupiter and Saturn, solar returns',
         '목성과 토성이 지나는 하우스, 솔라 리턴'
       ),
-    view.sky && L(lang, 'progressions', '프로그레션'),
+    !!view.sky && L(lang, 'progressions', '프로그레션'),
   ])
 }
 
