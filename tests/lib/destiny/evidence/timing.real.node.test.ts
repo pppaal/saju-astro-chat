@@ -446,7 +446,8 @@ describeRealEphemeris('the period index', () => {
     const lines = linesOf(await load(born('1991-04-27', '06:20', 'female'), '2026-12-31T03:00:00Z'))
     const head = lines.slice(0, 3).join('\n')
     expect(head).toContain('2027-12 뒤에 시작하는 월운과 유월')
-    expect(head).toContain('2029-12-31까지')
+    expect(head).toContain('2026-06~2036년')
+    expect(head).toContain('트랜짓은 2026-06-28~2029-12-31만 셈')
     expect(head).toContain('합화')
     expect(lines.filter((l) => /^2028-\d\d \|/.test(l))).toEqual([])
     // The table of the couple ends in December of the next year: in December nothing is left out.
@@ -458,6 +459,33 @@ describeRealEphemeris('the period index', () => {
       monthsThrough: 1,
     })
     expect(linesOf(pair).slice(0, 3).join('\n')).not.toContain('뒤에 시작하는 월운')
+  })
+
+  it('sends nobody to a table that this person does not have, and forgets none', () => {
+    const NAMED: ReadonlyArray<readonly [string, (t: RawTable) => boolean]> = [
+      ['월운', (t) => t.name === 'months'],
+      ['유월', (t) => t.name === 'ziwei months'],
+      ['일진', (t) => t.name === 'days'],
+      ['십이운성', (t) => t.name === 'months'],
+      ['사화가 붙는 별', (t) => t.name === 'ziwei years'],
+      ['목성과 토성이 지나는 하우스', (t) => t.name === 'years' && t.text.includes('목성')],
+      ['솔라 리턴', (t) => t.name === 'solar return'],
+      ['프로그레션', (t) => t.name.startsWith('progressions')],
+    ]
+    for (const { c, tables, ko } of made) {
+      const left = ko[2].split('표에만 있음: ')[1] ?? ''
+      for (const [name, there] of NAMED)
+        expect(left.includes(name), `${describeCase(c)} ${name}`).toBe(tables.some(there))
+    }
+  })
+
+  it('says nothing of a part that could not be calculated this time', async () => {
+    const raw = await load(born('1991-04-27', '06:20', 'female'), '2026-12-31T03:00:00Z')
+    const lines = linesOf({ ...raw, contacts: null, ziwei: null })
+    expect(lines.join('\n')).not.toMatch(/트랜짓|유월|유년|대한|\*/)
+    // The returns of a lifetime are calculated apart: they stay, in the row of their year.
+    expect(page(lines, '2026') ?? page(lines, '이미 이어지는 것')).toContain('목성 회귀')
+    expect(page(lines, '2027-06')).toMatch(/^2027-06 \| 06-06~07-06 병오 [^|]+$/)
   })
 
   it('is only in the version that asks for it, and the check of the tables finds it', async () => {
