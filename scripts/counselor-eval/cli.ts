@@ -224,8 +224,8 @@ function page(): void {
   })
   const bodies = calls.map((c) => JSON.parse(c.body) as ApiBody)
   const expected = sumUsd(planCalls(bodies, EXPECTED))
-  // Three calls run at a time, and each sets its worst case aside.
-  const needed = expected + 3 * Math.max(...calls.map((c) => c.worst))
+  // The last call still has to fit with its worst case.
+  const needed = expected + Math.max(...calls.map((c) => c.worst))
   if (!(maxUsd >= needed))
     throw new Refused(
       `these ${calls.length} calls need --max-usd ${needed.toFixed(2)} or more (expected $${expected.toFixed(2)})`
@@ -256,6 +256,7 @@ function take(): void {
     const record = takenRecord(readJson<TurnRecord>(`${from}.json`), answer, body)
     writeFileSync(`${to}.json`, JSON.stringify(record, null, 1))
     writeFileSync(`${to}.answer.txt`, answer.text)
+    if (answer.earlier) writeFileSync(`${to}.earlier.json`, JSON.stringify(answer.earlier, null, 1))
   }
   const result = numbers(recordsOf(paid))
   writeFileSync(path.join(out, 'paid.md'), `${result}\n`)

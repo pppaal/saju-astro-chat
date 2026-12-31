@@ -32,6 +32,8 @@ export interface Answer {
   firstMs?: number
   totalMs?: number
   usd?: number
+  /** Broken answers to the same question from before. */
+  earlier?: Answer[]
 }
 export interface AnswerFile {
   commit: string

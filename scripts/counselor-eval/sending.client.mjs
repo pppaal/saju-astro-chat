@@ -93,15 +93,19 @@ export const spentUsd = (state) => state.book.reduce((sum, b) => sum + (b.usd ??
 
 /**
  * All questions that have no answer yet. The first one goes alone: it shows for little money whether the account takes
- * these requests at all. Before every call its worst case is booked, so the limit cannot be passed.
- * Returns why it stopped early, if it did.
+ * these requests at all. Before every call its worst case is booked, so the limit cannot be passed; near the limit a
+ * call waits until the real costs of the others are known. Returns why it stopped early, if it did.
  */
 export async function sendAll({ calls, state, maxUsd, send, save, lanes = 3 }) {
   const open = calls.filter((c) => !state.answers[c.id]?.complete)
+  const running = new Set()
   let stop
   const next = async () => {
     const call = open.shift()
-    if (!call || stop) return false
+    if (!call) return false
+    while (!stop && running.size && spentUsd(state) + call.worst > maxUsd)
+      await Promise.race(running)
+    if (stop) return false
     if (spentUsd(state) + call.worst > maxUsd) {
       stop = `한도 $${maxUsd}에 닿기 전에 멈췄어요. 지금까지 $${spentUsd(state).toFixed(2)}예요.`
       return false
@@ -109,15 +113,20 @@ export async function sendAll({ calls, state, maxUsd, send, save, lanes = 3 }) {
     const line = { id: call.id, worst: call.worst }
     state.book.push(line)
     save(state)
-    let got
-    try {
-      got = await send(call)
-    } catch (err) {
-      got = { complete: false, text: '', error: String(err) }
-    }
-    if (got.usd !== undefined) line.usd = got.usd
-    state.answers[call.id] = got
-    save(state)
+    const work = send(call)
+      .catch((err) => ({ complete: false, text: '', error: String(err) }))
+      .then((got) => {
+        if (got.usd !== undefined) line.usd = got.usd
+        // A broken answer is kept beside the one that replaces it.
+        const { earlier = [], ...before } = state.answers[call.id] ?? {}
+        const broken = 'text' in before ? [...earlier, before] : earlier
+        state.answers[call.id] = broken.length ? { ...got, earlier: broken } : got
+        running.delete(work)
+        save(state)
+        return got
+      })
+    running.add(work)
+    const got = await work
     if (!got.complete)
       stop = `${call.id}: 답이 끝까지 오지 않았어요 (${got.status ?? '연결 끊김'}). ${got.error ?? ''}`
     return !stop

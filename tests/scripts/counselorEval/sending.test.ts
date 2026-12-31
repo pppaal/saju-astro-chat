@@ -91,6 +91,7 @@ describe('money', () => {
     const r = run(3.5, 0.9)
     expect(await r.go()).toContain('한도')
     expect(r.top()).toBeLessThanOrEqual(3.5)
+    // Three answers cost 2.7, and the worst case of a fourth no longer fits.
     expect(r.send).toHaveBeenCalledTimes(3)
     // Later, with a higher limit, only the open questions are asked.
     const more = vi.fn(async () => ({ text: 'x', complete: true, usd: 0.9 }))
@@ -100,11 +101,23 @@ describe('money', () => {
     expect(more).toHaveBeenCalledTimes(3)
   })
 
+  it('waits near the limit instead of stopping while real costs are still unknown', async () => {
+    const r = run(2.1, 0.2)
+    expect(await r.go()).toBeUndefined()
+    expect(r.send).toHaveBeenCalledTimes(6)
+    expect(r.top()).toBeLessThanOrEqual(2.1)
+  })
+
   it('stops after the first answer that does not come, and books it at its worst', async () => {
     const r = run(20, undefined, false)
     expect(await r.go()).toContain('끝까지 오지 않았어요')
     expect(r.send).toHaveBeenCalledTimes(1)
     expect(spentUsd(r.state)).toBe(1)
+    // The broken answer stays beside the whole one that comes later.
+    const send = async () => ({ text: 'whole', complete: true, usd: 0.1 })
+    await sendAll({ calls, state: r.state, maxUsd: 20, send, save: () => {} })
+    expect(r.state.answers['a X0.t1']).toMatchObject({ text: 'whole', earlier: [{ text: 'x' }] })
+    expect(spentUsd(r.state)).toBeCloseTo(1.6)
   })
 })
 
