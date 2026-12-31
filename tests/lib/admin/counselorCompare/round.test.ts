@@ -1,0 +1,223 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { answered, redis, store } from './fakeRedis'
+
+vi.mock('@/lib/cache/redis-cache', async () => (await import('./fakeRedis')).cacheFake)
+vi.mock('@/lib/logger', () => ({
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}))
+
+import { round } from '@/lib/admin/counselorCompare/ask'
+import { choose, claim, goOn, readBook, spentUsd } from '@/lib/admin/counselorCompare/book'
+import { CALLS, LETTERS, MAX_USD, TALKS } from '@/lib/admin/counselorCompare/questions'
+import { readFile, readTalk, readView } from '@/lib/admin/counselorCompare/view'
+import { pricingFor } from '@/lib/config/llm-policy'
+
+const model = CALLS[0].body.model
+const service = vi.fn<typeof fetch>()
+/** Which call a request was. */
+const idOf = (init?: RequestInit) => CALLS.find((c) => JSON.stringify(c.body) === init?.body)?.id
+
+beforeEach(() => {
+  store.clear()
+  redis.down = false
+  service.mockReset()
+  service.mockImplementation(async (_url, init) => answered(`Answer to ${idOf(init)}`, model))
+  vi.stubGlobal('fetch', service)
+  vi.stubEnv('ANTHROPIC_API_KEY', 'test-key')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+describe('the prepared questions', () => {
+  it('are eight talks with three answers each, and any two of them fit under the limit', () => {
+    expect(TALKS).toHaveLength(8)
+    expect(CALLS).toHaveLength(24)
+    for (const t of TALKS) {
+      const mine = CALLS.filter((c) => c.talk === t.id)
+      expect(mine.map((c) => c.letter).sort()).toEqual([...LETTERS])
+      expect(new Set(mine.map((c) => c.version)).size).toBe(3)
+    }
+    expect(Math.max(...CALLS.map((c) => c.worst)) * 2).toBeLessThan(MAX_USD)
+  })
+
+  it('do not always hide the same version behind the same letter', () => {
+    const order = (talk: string) =>
+      LETTERS.map((l) => CALLS.find((c) => c.talk === talk && c.letter === l)?.version).join()
+    expect(new Set(TALKS.map((t) => order(t.id))).size).toBeGreaterThan(2)
+  })
+})
+
+describe('a round', () => {
+  it('asks everything once, unchanged, and writes down what it really cost', async () => {
+    await round()
+    expect(service).toHaveBeenCalledTimes(24)
+    expect(new Set(service.mock.calls.map(([, init]) => idOf(init))).size).toBe(24)
+    const [url, init] = service.mock.calls[0]
+    expect(url).toBe('https://api.anthropic.com/v1/messages')
+    expect(new Headers(init?.headers).get('anthropic-beta')).toBe(CALLS[0].beta)
+
+    const view = await readView()
+    const price = pricingFor(model)
+    const one = (30_000 * price.input + 3000 * price.output) / 1e6
+    expect(view).toMatchObject({ done: 24, running: 0, all: 24, more: false })
+    expect(view.spentUsd).toBeCloseTo(24 * one, 6)
+  })
+
+  it('sends the first question alone', async () => {
+    let free = () => {}
+    service.mockImplementationOnce(
+      (_url, init) =>
+        new Promise((done) => (free = () => done(answered(`Answer to ${idOf(init)}`, model))))
+    )
+    const going = round()
+    await vi.waitFor(() => expect(service).toHaveBeenCalledTimes(1))
+    await new Promise((done) => setTimeout(done, 50))
+    expect(service).toHaveBeenCalledTimes(1)
+    free()
+    await going
+    expect(service).toHaveBeenCalledTimes(24)
+  })
+
+  it('asks nothing twice when two pages ask at the same time', async () => {
+    await Promise.all([round(), round(), round()])
+    expect(service).toHaveBeenCalledTimes(24)
+  })
+
+  it('never goes past the limit, whatever the answers cost', async () => {
+    service.mockImplementation(async () => answered('Long', model, 90_000))
+    let highest = 0
+    const set = store.set.bind(store)
+    vi.spyOn(store, 'set').mockImplementation((k, v) => {
+      if (k.endsWith(':book')) highest = Math.max(highest, spentUsd(JSON.parse(v)))
+      return set(k, v)
+    })
+    // Every answer is dear, but not dearer than its worst case: only the sum can go past the limit.
+    await round()
+    vi.restoreAllMocks()
+    const view = await readView()
+    expect(view.stop).toBe('limit')
+    expect(view.done).toBeLessThan(24)
+    expect(highest).toBeLessThanOrEqual(MAX_USD)
+    const sent = service.mock.calls.length
+    await goOn()
+    await round()
+    expect(service).toHaveBeenCalledTimes(sent)
+  })
+
+  it('stops at a refused request, which costs nothing, and goes on after the next press', async () => {
+    service.mockResolvedValueOnce(
+      new Response('{"error":{"message":"Your credit balance is too low"}}', { status: 400 })
+    )
+    await round()
+    expect(service).toHaveBeenCalledTimes(1)
+    expect(await readView()).toMatchObject({ done: 0, running: 0, spentUsd: 0, more: false })
+    expect((await readView()).stop).toContain('credit balance')
+
+    await goOn()
+    await round()
+    const view = await readView()
+    expect(view.done).toBe(24)
+    expect(view.stop).toBeUndefined()
+  })
+
+  it('counts a broken answer at its worst price, keeps it and asks again only after a press', async () => {
+    service.mockImplementationOnce(async () => answered('Only half', model, 0, false))
+    await round()
+    expect(service).toHaveBeenCalledTimes(1)
+    const broken = await readView()
+    expect(broken).toMatchObject({ done: 0, spentUsd: CALLS[0].worst, more: false })
+    expect(broken.stop).toBeTruthy()
+    // Half an answer is not shown as an answer.
+    expect(await readTalk(CALLS[0].talk)).toEqual({})
+
+    await goOn()
+    await round()
+    const { answers } = await readFile()
+    expect(answers[CALLS[0].id]).toMatchObject({
+      text: `Answer to ${CALLS[0].id}`,
+      earlier: [{ text: 'Only half', complete: false }],
+    })
+  })
+
+  it('waits and tries again when the service is busy', async () => {
+    vi.useFakeTimers()
+    service.mockResolvedValueOnce(
+      new Response('busy', { status: 429, headers: { 'retry-after': '2' } })
+    )
+    const going = round()
+    await vi.advanceTimersByTimeAsync(5000)
+    await vi.runAllTimersAsync()
+    await going
+    expect(service).toHaveBeenCalledTimes(25)
+    expect((await readFile()).answers[CALLS[0].id].retries).toBe(1)
+  })
+})
+
+describe('a call whose function was cut off', () => {
+  it('counts as lost after its time, stops the round and stays on the bill', async () => {
+    vi.useFakeTimers()
+    expect((await claim())?.id).toBe(CALLS[0].id)
+    expect(await claim()).toBeUndefined()
+    vi.setSystemTime(Date.now() + 400_000)
+    expect(await claim()).toBeUndefined()
+    expect(await readView()).toMatchObject({ stop: 'lost', spentUsd: CALLS[0].worst })
+    await goOn()
+    expect((await claim())?.id).toBe(CALLS[0].id)
+    expect(spentUsd(await readBook())).toBeCloseTo(2 * CALLS[0].worst, 6)
+  })
+
+  it('is not asked again when its answer had already come in', async () => {
+    vi.useFakeTimers()
+    await claim()
+    store.set(
+      `counselor-compare:first:answer:${CALLS[0].id}`,
+      JSON.stringify({ text: 'Here', blocks: [], retries: 0, complete: true, usd: 0.3 })
+    )
+    vi.setSystemTime(Date.now() + 400_000)
+    expect((await claim())?.id).toBe(CALLS[1].id)
+    expect(spentUsd(await readBook())).toBeCloseTo(0.3 + CALLS[1].worst, 6)
+  })
+})
+
+describe('without Redis', () => {
+  it('nothing is asked', async () => {
+    redis.down = true
+    await round()
+    expect(service).not.toHaveBeenCalled()
+    await expect(readView()).rejects.toThrow('cannot be read')
+  })
+})
+
+describe('what the page may know', () => {
+  it('names the versions only when all eight talks have a choice', async () => {
+    await round()
+    for (const [i, t] of TALKS.entries()) {
+      expect(JSON.stringify(await readView())).not.toMatch(/"(a|e0|e1)"|versions/)
+      await choose(t.id, { best: i ? '가' : 'same', good: i ? ['가', '다'] : [] })
+    }
+    const { talks } = await readView()
+    for (const t of talks) {
+      for (const l of LETTERS) {
+        const call = CALLS.find((c) => c.talk === t.id && c.letter === l)
+        expect(t.versions?.[l]).toBe(call?.version)
+      }
+    }
+    expect(talks[0].choice).toEqual({ best: 'same', good: [] })
+  })
+
+  it('shows the answer without the marker, and the questions offered below it', async () => {
+    service.mockImplementation(async () =>
+      answered('**Stay.** Because.\n\n||FOLLOWUP||["What about May?","And money?"]', model)
+    )
+    await round()
+    expect((await readTalk('D01'))['가']).toEqual({
+      text: '**Stay.** Because.',
+      next: ['What about May?', 'And money?'],
+    })
+    expect(await readTalk('nobody')).toEqual({})
+  })
+})

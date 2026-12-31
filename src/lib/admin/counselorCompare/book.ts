@@ -1,0 +1,182 @@
+// What has been asked, what it cost and what was chosen. The book lives in Redis and is changed under a lock only. Before
+// a call its worst case is written down, afterwards its real cost: so the limit cannot be passed, not by two open pages
+// and not when a call is cut off. Without Redis nothing is asked.
+import { randomUUID } from 'node:crypto'
+import {
+  cacheDelIfValue,
+  cacheGetManyResult,
+  cacheSetNx,
+  cacheSetResult,
+} from '@/lib/cache/redis-cache'
+import { CALLS, MAX_USD, TALKS, type Call, type Letter } from './questions'
+
+const NAME = 'counselor-compare:first'
+const BOOK = `${NAME}:book`
+const LOCK = `${NAME}:lock`
+const answerKey = (id: string) => `${NAME}:answer:${id}`
+const KEPT_SECONDS = 180 * 86_400
+const LOCK_SECONDS = 30
+
+/** So many questions at the same time. */
+const LANES = 4
+/** A server function ends after 300 seconds: a call without an end is lost by then. */
+const LOST_MS = 320_000
+
+export interface Answer {
+  status?: number
+  text: string
+  blocks: string[]
+  retries: number
+  /** The answer came to its end. */
+  complete: boolean
+  error?: string
+  model?: string
+  usage?: Record<string, unknown>
+  stop?: string
+  firstMs?: number
+  totalMs?: number
+  usd?: number
+  /** Broken answers to the same question from before. */
+  earlier?: Answer[]
+}
+
+interface Attempt {
+  at: number
+  worst: number
+  /** The real cost, once it is known. */
+  usd?: number
+  end?: 'done' | 'broken'
+}
+
+export interface Choice {
+  best: Letter | 'same'
+  /** Which answers are worth the money; none is an answer too. */
+  good: Letter[]
+}
+
+interface Book {
+  attempts: Record<string, Attempt[]>
+  choices: Record<string, Choice>
+  /** Why nothing more is asked until somebody presses the button again. */
+  stop?: string
+}
+
+export class BookError extends Error {
+  readonly name = 'BookError'
+}
+
+async function read<T>(keys: string[]): Promise<Array<T | null>> {
+  const got = await cacheGetManyResult<T>(keys)
+  if (!got.hit || !got.data) throw new BookError('the book cannot be read')
+  return got.data
+}
+async function write(key: string, value: unknown): Promise<void> {
+  const kept = await cacheSetResult(key, value, KEPT_SECONDS)
+  if (!kept.ok) throw new BookError('the book cannot be written')
+}
+
+export const readAnswers = (ids: string[]) => read<Answer>(ids.map(answerKey))
+export const readBook = async (): Promise<Book> =>
+  (await read<Book>([BOOK]))[0] ?? { attempts: {}, choices: {} }
+
+async function change<T>(work: (book: Book) => Promise<T> | T): Promise<T> {
+  const mine = randomUUID()
+  for (let tries = 0; ; tries++) {
+    const got = await cacheSetNx(LOCK, mine, LOCK_SECONDS)
+    if (got) break
+    if (got === null || tries === 350) throw new BookError('the book is not free')
+    await new Promise((done) => setTimeout(done, 100))
+  }
+  try {
+    const book = await readBook()
+    const result = await work(book)
+    await write(BOOK, book)
+    return result
+  } finally {
+    await cacheDelIfValue(LOCK, mine)
+  }
+}
+
+export type CallState = 'open' | 'running' | 'done' | 'broken'
+
+export function stateOf(attempts: Attempt[] | undefined, now: number): CallState {
+  const last = attempts?.at(-1)
+  if (!last) return 'open'
+  if (last.end) return last.end
+  return now - last.at < LOST_MS ? 'running' : 'broken'
+}
+
+/** The real cost where it is known, the worst case where it is not (yet). */
+export const spentUsd = (book: Book): number =>
+  Object.values(book.attempts)
+    .flat()
+    .reduce((sum, a) => sum + (a.usd ?? a.worst), 0)
+
+/** The call that may go now. The first one goes alone: it shows for little money whether these requests work at all. */
+export function nextCall(book: Book, now: number): Call | 'limit' | undefined {
+  if (book.stop) return undefined
+  const states = CALLS.map((call) => ({ call, state: stateOf(book.attempts[call.id], now) }))
+  const running = states.filter((s) => s.state === 'running').length
+  const lanes = states.some((s) => s.state === 'done') ? LANES : 1
+  const next = states.find((s) => s.state === 'open' || s.state === 'broken')?.call
+  if (!next || running >= lanes) return undefined
+  if (spentUsd(book) + next.worst <= MAX_USD) return next
+  return running ? undefined : 'limit'
+}
+
+/**
+ * Calls whose function ended before it could write the end down. The answer may have come in all the same. Returns
+ * whether one of them is really lost.
+ */
+async function settleLost(book: Book, now: number): Promise<boolean> {
+  const lost = Object.entries(book.attempts).flatMap(([id, attempts]) => {
+    const last = attempts.at(-1)
+    return last && !last.end && stateOf(attempts, now) === 'broken' ? [{ id, last }] : []
+  })
+  if (!lost.length) return false
+  const kept = await readAnswers(lost.map((l) => l.id))
+  lost.forEach(({ last }, i) => {
+    last.end = kept[i]?.complete ? 'done' : 'broken'
+    if (kept[i]?.complete) last.usd = kept[i]?.usd
+  })
+  return lost.some(({ last }) => last.end === 'broken')
+}
+
+/** Somebody pressed the button: what stopped the last round no longer counts. */
+export const goOn = () =>
+  change(async (book) => {
+    await settleLost(book, Date.now())
+    delete book.stop
+  })
+
+/** Takes the next call and writes down the most it can cost. */
+export const claim = (): Promise<Call | undefined> =>
+  change(async (book) => {
+    const now = Date.now()
+    if (await settleLost(book, now)) book.stop ??= 'lost'
+    const next = nextCall(book, now)
+    if (next === 'limit') book.stop = 'limit'
+    if (!next || next === 'limit') return undefined
+    ;(book.attempts[next.id] ??= []).push({ at: now, worst: next.worst })
+    return next
+  })
+
+/** Keeps the answer as it came, then the cost. A broken answer stops the round. */
+export async function keep(call: Call, answer: Answer): Promise<void> {
+  const [before] = await readAnswers([call.id])
+  const { earlier = [], ...broken } = before ?? {}
+  await write(answerKey(call.id), before ? { ...answer, earlier: [...earlier, broken] } : answer)
+  await change((book) => {
+    const last = book.attempts[call.id]?.at(-1)
+    if (!last) return
+    last.end = answer.complete ? 'done' : 'broken'
+    if (answer.usd !== undefined) last.usd = answer.usd
+    if (!answer.complete) book.stop = answer.error ?? `HTTP ${answer.status}`
+  })
+}
+
+export const choose = (talk: string, choice: Choice) =>
+  change((book) => void (book.choices[talk] = choice))
+
+/** Which letter was which version is told only when every talk has its choice. */
+export const allChosen = (book: Book): boolean => TALKS.every((t) => book.choices[t.id])

@@ -19,6 +19,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/admin/users', label: '유저 검색' },
       { href: '/admin/credits', label: '크레딧 관리' },
       { href: '/admin/reconcile', label: '결제 점검·복구' },
+      { href: '/admin/counselor-compare', label: '상담사 비교' },
     ],
   },
   {
