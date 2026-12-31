@@ -41,7 +41,10 @@ function watch() {
   const requests: string[] = []
   const reports: ClaudeStreamReport[] = []
   const observer: ClaudeCallObserver = {
-    onRequest: (why) => void requests.push(why),
+    onRequest: (why, asked) => {
+      expect(asked).toBe(model)
+      requests.push(why)
+    },
     onFinished: (r) => void reports.push(r),
   }
   return { requests, reports, observer }

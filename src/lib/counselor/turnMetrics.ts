@@ -178,8 +178,9 @@ export function startTurnMeter(
     },
     stream: {
       observer: {
-        onRequest(why) {
+        onRequest(why, model) {
           count.calls += 1
+          models = { ...models, requestedModel: modelName(model) }
           if (why === 'retry') count.retries += 1
           if (why === 'continuation') count.continuations += 1
           at.modelStartMs ??= since()

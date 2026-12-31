@@ -252,7 +252,8 @@ describe.each(ROUTES)('the numbers of a turn, $kind', (route) => {
     const paid = left()
     expect(lines).toEqual([expect.objectContaining(expected)])
     expect(JSON.stringify(lines)).not.toMatch(/MARK|Chicago|move|April/)
-    if (expected.outcome === 'answered') expect(lines[0].requestedModel).not.toBe('none')
+    // Failures are counted per model too, also when no answer began.
+    expect(lines[0].requestedModel).toMatch(/^claude-/)
     expect(paid === start).toBe(['failed', 'empty'].includes(String(expected.outcome)))
     // Counting that breaks, and no counting at all, change neither the answer nor the refund.
     for (const [metrics, breaks] of [

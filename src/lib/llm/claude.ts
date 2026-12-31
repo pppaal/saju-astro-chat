@@ -219,8 +219,8 @@ export interface ClaudeStreamReport {
 
 /** 세기만 하는 쪽. 보내는 요청도 받는 글도 바꾸지 못하고, 던진 예외는 무시한다. */
 export interface ClaudeCallObserver {
-  /** 요청 하나를 보낸다. */
-  onRequest?: (why: 'first' | 'retry' | 'continuation') => void
+  /** 요청 하나를 보낸다. model 은 부르는 모델 — 답이 시작되지 않아도 안다. */
+  onRequest?: (why: 'first' | 'retry' | 'continuation', model: string) => void
   onFinished?: (report: ClaudeStreamReport) => void
 }
 
@@ -898,7 +898,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
 
   const startStream = (why: 'first' | 'retry' | 'continuation') => {
     try {
-      observer?.onRequest?.(why)
+      observer?.onRequest?.(why, model)
     } catch {
       /* 세는 쪽의 예외가 호출을 깨지 않게 */
     }

@@ -56,15 +56,15 @@ describe('one turn', () => {
     meter.missing(2)
     clock.pass(100)
     const { observer, onFirstText, onSettled } = meter.stream
-    observer.onRequest('first')
-    observer.onRequest('retry')
+    observer.onRequest('first', MODEL)
+    observer.onRequest('retry', MODEL)
     clock.pass(5000)
     onFirstText()
     observer.onFinished({
       ...USAGE,
       usage: { ...USAGE.usage, thinkingTokens: 900 },
     })
-    observer.onRequest('continuation')
+    observer.onRequest('continuation', MODEL)
     clock.pass(20000)
     observer.onFinished({ ...USAGE, fallback: true, servedModel: 'claude-something-new' })
     onSettled({ text: 'Twelve chars||FOLLOWUP||["a?","b?"]', end: 'complete' })
@@ -105,10 +105,13 @@ describe('one turn', () => {
   it('leaves out what was not told: no thinking tokens, no first letter, no chart time', () => {
     const meter = startTurnMeter('destiny', ON)!
     meter.turn('ko')
-    meter.stream.observer.onRequest('first')
+    meter.stream.observer.onRequest('first', MODEL)
     meter.stream.onSettled({ text: '', end: 'error' })
     const record = lines[0][1] as Record<string, unknown>
-    expect(record).toMatchObject({ outcome: 'failed', variant: 'a', calls: 1, uncountedCalls: 1 })
+    expect(record).toMatchObject({
+      ...{ outcome: 'failed', variant: 'a', calls: 1, uncountedCalls: 1 },
+      ...{ requestedModel: MODEL, servedModel: 'none' },
+    })
     for (const key of ['thinkingTokens', 'firstTextMs', 'chartMs'])
       expect(record).not.toHaveProperty(key)
   })
@@ -171,7 +174,7 @@ describe('no place for words', () => {
     meter.turn('ko')
     const odd = 'SECRET-MARK' as unknown as number
     meter.missing(odd)
-    meter.stream.observer.onRequest('first')
+    meter.stream.observer.onRequest('first', 'claude-SECRET-MARK')
     meter.stream.observer.onFinished({
       requestedModel: 'claude-SECRET-MARK',
       servedModel: 'SECRET-MARK',
