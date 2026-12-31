@@ -173,35 +173,34 @@ describe('the limits', () => {
 })
 
 describe('a span of days that somebody can choose from', () => {
-  const saturdays = Array.from({ length: 8 }, (_, i) => addDaysYmd('2027-09-11', i * 7))
-  it.each([
-    'We need a Saturday for the wedding, anywhere from September 11 to October 30, 2027. Which one?',
-    'We need a Saturday for the wedding, between September 11 and October 30, 2027. Which one?',
-    '결혼식은 2027년 9월 11일부터 10월 30일 사이 토요일로 잡으려고요. 언제가 좋을까요?',
-  ])('brings every one of the weekdays they named: %s', (q) => {
-    const w = wanted(q)!
-    expect(w.dates).toEqual(saturdays)
-    expect(w.left ?? []).toEqual([])
-  })
-  it('keeps a day they ruled out, so that the reason can be said', () =>
-    expect(
-      wanted(
-        'We need a Saturday for the wedding, anywhere from September 11 to October 30, 2027. Not October 9, his brother is away. Which one?'
-      )!.dates
-    ).toEqual(saturdays))
-  it('takes the weekday from the next message', () =>
-    expect(
-      wanted('토요일이면 좋겠어요.', [
-        { role: 'user', content: '결혼식을 2027년 9월 11일부터 10월 30일 사이에 하려고요.' },
-      ])!.dates
-    ).toEqual(expect.arrayContaining(saturdays)))
   it.each([
     'We can hold the wedding any day from September 11 to October 30, 2027. Which one?',
     '결혼식은 2027년 9월 11일부터 10월 30일 사이면 아무 날이나 돼요. 언제가 좋을까요?',
+    'We need a Saturday for the wedding, anywhere from September 11 to October 30, 2027. Not October 9, his brother is away. Which one?',
+    '결혼식은 2027년 9월 11일부터 10월 30일 사이 토요일로 잡으려고요. 언제가 좋을까요?',
+    // A weekday of something else, or one that is ruled out, never hides the other days.
+    'My therapist sees me on Fridays. The wedding can be any day from September 11 to October 30, 2027. Which one?',
+    'Not a Saturday please. Between September 11 and October 30, 2027, which day for the wedding?',
+    '토요일은 안 돼요. 2027년 9월 11일부터 10월 30일 사이에 결혼하려면 언제가 좋아요?',
   ])('brings every day up to two months: %s', (q) => {
     const w = wanted(q)!
     expect(w.dates).toHaveLength(50)
     expect(w.left ?? []).toEqual([])
+  })
+  it('takes the span from the message before', () =>
+    expect(
+      wanted('토요일이면 좋겠어요.', [
+        { role: 'user', content: '결혼식을 2027년 9월 11일부터 10월 30일 사이에 하려고요.' },
+      ])!.dates
+    ).toEqual(
+      expect.arrayContaining(Array.from({ length: 50 }, (_, i) => addDaysYmd('2027-09-11', i)))
+    ))
+  it('beyond two months brings the weekday they named, and names the days without rows', () => {
+    const w = wanted('We need a Saturday between March 1 and August 31, 2028. Which one?')!
+    const saturdays = Array.from({ length: 26 }, (_, i) => addDaysYmd('2028-03-04', i * 7))
+    expect(w.dates).toEqual(saturdays)
+    expect(w.left).toHaveLength(27)
+    expect(w.left![1]).toBe('2028-03-05~2028-03-10')
   })
   it.each([
     ['We can marry any day from March 1 to August 31, 2027. Which one?', 'en', 2],

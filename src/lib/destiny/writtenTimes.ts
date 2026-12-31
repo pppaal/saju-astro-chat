@@ -51,7 +51,7 @@ const MOST_UNBORN = 4
 const MOST_IN_RANGE = 31
 /** 오는 구간은 그 안에서 하루를 고르는 말일 수 있다 — 두 달까지 하루하루. */
 const MOST_TO_CHOOSE = 62
-/** 요일을 말한 구간은 그 요일만 — 한 해까지. */
+/** 그보다 길고 요일을 말한 구간은 그 요일만 — 한 해까지. */
 const MOST_OF_WEEKDAY = 366
 /** 이보다 긴 동안은 달이 아니라 해로 답한다. */
 const MOST_MONTHS_BETWEEN = 12
@@ -69,18 +69,18 @@ const monthsBetween = (a: NamedMonth, b: NamedMonth): NamedMonth[] => {
     : [a, b]
 }
 
-/** 구간의 하루하루 — 한 달이 넘고 요일을 말했으면 그 요일만, 길면 두 끝만. */
+/**
+ * 구간의 하루하루 — 두 달까지는 요일을 말했어도 모두('토요일은 안 돼요', '금요일마다 병원에 가요' 가 다른 날을 가리지
+ * 않게). 더 길면 말한 요일만, 요일도 없으면 두 끝만 내고 줄이 없는 동안을 알린다(long).
+ */
 function daysIn({ from, through }: AskedDay, today: string, wish: readonly number[]) {
   const days: string[] = []
   for (let d = from; d <= through && days.length <= MOST_OF_WEEKDAY; d = addDaysYmd(d, 1))
     days.push(d)
-  if (days.length <= MOST_IN_RANGE) return { days, long: [] }
+  if (days.length <= (through < today ? MOST_IN_RANGE : MOST_TO_CHOOSE)) return { days, long: [] }
   if (through < today || days.length > MOST_OF_WEEKDAY) return { days: [from, through], long: [] }
   const wished = days.filter((d) => wish.includes(weekdayNo(d)))
-  if (wished.length) return { days: wished, long: [] }
-  return days.length <= MOST_TO_CHOOSE
-    ? { days, long: [] }
-    : { days: [from, through], long: [{ from, through }] }
+  return { days: wished.length ? wished : [from, through], long: [{ from, through }] }
 }
 
 /** 두 달 사이가 구간인가 — '2023년 3월부터 9월까지', 'March 5 to June 20'. */
