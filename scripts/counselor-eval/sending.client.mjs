@@ -128,7 +128,7 @@ export async function sendAll({ calls, state, maxUsd, send, save, lanes = 3 }) {
     running.add(work)
     const got = await work
     if (!got.complete)
-      stop = `${call.name ?? call.id}: 답이 끝까지 오지 않았어요 (${got.status ?? '연결 끊김'}). ${got.error ?? ''}`
+      stop = `${call.name ?? call.id}: 답이 끝까지 오지 않았어요 (${got.status ?? '연결 끊김'}). 2번을 다시 누르면 못 받은 답만 이어서 받아요. ${got.error ?? ''}`
     return !stop
   }
   if (await next())
@@ -206,7 +206,7 @@ function boot(job) {
       at('say').textContent = '답을 받고 있어요. 이 화면을 닫지 말아 주세요.'
       const send = (call) => ask(call, key(), job.prices)
       const stop = await sendAll({ calls: job.calls, state, maxUsd: job.maxUsd, send, save })
-      return stop ?? '다 받았어요. 아래의 저장하기를 눌러 파일을 보내 주세요.'
+      return stop ?? '다 받았어요. 위의 3번(결과 저장하기)을 눌러 파일을 보내 주세요.'
     })
   at('save').onclick = () => {
     const file = { commit: job.commit, maxUsd: job.maxUsd, ...state }
