@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answered, redis, store } from './fakeRedis'
+import { answered, broken, cacheFake, redis, store } from './fakeRedis'
 
 vi.mock('@/lib/cache/redis-cache', async () => (await import('./fakeRedis')).cacheFake)
 vi.mock('@/lib/logger', () => ({
@@ -27,6 +27,7 @@ const idOf = (init?: RequestInit) => CALLS.find((c) => JSON.stringify(c.body) ==
 
 beforeEach(() => {
   store.clear()
+  broken.clear()
   redis.down = false
   service.mockReset()
   service.mockImplementation(async (_url, init) => answered(`Answer to ${idOf(init)}`, model))
@@ -139,13 +140,18 @@ describe('a round', () => {
     expect(view.stop).toBeUndefined()
   })
 
-  it('counts a broken answer at its worst price, keeps it and asks again only after a press', async () => {
+  it('counts a broken answer at the most it can cost, keeps it and asks again only after a press', async () => {
     service.mockImplementationOnce(async () => answered('Only half', model, 0, false))
     await round()
     expect(service).toHaveBeenCalledTimes(1)
-    const broken = await readView()
-    expect(broken).toMatchObject({ done: 0, spentUsd: CALLS[0].worst, more: false })
-    expect(broken.stop).toBeTruthy()
+    const half = await readView()
+    expect(half).toMatchObject({ done: 0, more: false })
+    expect(half.stop).toBeTruthy()
+    // Its beginning told what went in; how long it would have become is not known.
+    const price = pricingFor(model)
+    const most = (30_000 * price.input + CALLS[0].body.max_tokens * price.output) / 1e6
+    expect(half.spentUsd).toBeCloseTo(most, 6)
+    expect(half.spentUsd).toBeLessThan(CALLS[0].worst)
     // Half an answer is not shown as an answer.
     expect(await readTalk(CALLS[0].talk)).toEqual({})
 
@@ -156,6 +162,12 @@ describe('a round', () => {
       text: `Answer to ${CALLS[0].id}`,
       earlier: [{ text: 'Only half', complete: false }],
     })
+  })
+
+  it('counts an answer that never began at its worst price', async () => {
+    service.mockRejectedValueOnce(new TypeError('fetch failed'))
+    await round()
+    expect(await readView()).toMatchObject({ done: 0, spentUsd: CALLS[0].worst, more: false })
   })
 
   it('stops at a refusal that says nothing', async () => {
@@ -199,6 +211,83 @@ describe('a round', () => {
     await going
     expect(service).toHaveBeenCalledTimes(25)
     expect((await readFile()).answers[CALLS[0].id].retries).toBe(1)
+  })
+})
+
+describe('when Redis stumbles', () => {
+  const answerOf = (id: string) => `counselor-compare:first:answer:${id}`
+  const BOOK = 'counselor-compare:first:book'
+
+  it.each([
+    ['the answer', answerOf(CALLS[0].id)],
+    ['the book', BOOK],
+  ])('keeps a paid answer although %s cannot be written for a minute', async (_what, key) => {
+    vi.useFakeTimers()
+    service.mockImplementation(async (_url, init) => {
+      const id = idOf(init)
+      if (id === CALLS[0].id) {
+        broken.add(key)
+        setTimeout(() => broken.delete(key), 60_000)
+      }
+      return answered(`Answer to ${id}`, model)
+    })
+    const going = round()
+    await vi.advanceTimersByTimeAsync(90_000)
+    await going
+    expect((await readView()).done).toBeGreaterThan(0)
+    // Without the book nothing new is asked. The next round goes on where this one ended.
+    const next = round()
+    await vi.advanceTimersByTimeAsync(90_000)
+    await next
+    expect(service).toHaveBeenCalledTimes(24)
+    const { answers } = await readFile()
+    expect(Object.keys(answers)).toHaveLength(24)
+    expect(answers[CALLS[0].id].earlier).toBeUndefined()
+    expect(await readView()).toMatchObject({ done: 24, running: 0 })
+  })
+
+  it('gives up before the function ends, and does not ask the same again', async () => {
+    vi.useFakeTimers()
+    service.mockImplementationOnce(async () => {
+      broken.add(BOOK)
+      return answered('Here', model)
+    })
+    const started = Date.now()
+    const going = round()
+    await vi.advanceTimersByTimeAsync(300_000)
+    await going
+    expect(service).toHaveBeenCalledTimes(1)
+    // The answer itself is there: the next one to look finds it, and nothing is asked twice.
+    broken.clear()
+    vi.setSystemTime(started + 400_000)
+    expect((await claim())?.id).toBe(CALLS[1].id)
+  })
+
+  it('does not wait for ever for a Redis that says nothing', async () => {
+    vi.useFakeTimers()
+    const silent = vi.spyOn(cacheFake, 'cacheSetNx').mockReturnValue(new Promise(() => {}))
+    const asked = expect(claim()).rejects.toThrow('not free')
+    await vi.advanceTimersByTimeAsync(9_000)
+    await asked
+    silent.mockRestore()
+  })
+
+  it('writes nothing once the lock has gone to somebody else', async () => {
+    await claim()
+    const before = store.get(BOOK)
+    const late = vi.spyOn(cacheFake, 'cacheGetManyResult').mockImplementationOnce(async () => {
+      store.set('counselor-compare:first:lock', JSON.stringify('somebody else'))
+      return { hit: true, data: [JSON.parse(before as string)] }
+    })
+    await expect(choose('D01', { best: 'same', good: [] })).rejects.toThrow('cannot be written')
+    late.mockRestore()
+    expect(store.get(BOOK)).toBe(before)
+    expect(store.get('counselor-compare:first:lock')).toBe(JSON.stringify('somebody else'))
+  })
+
+  it('counts the time from the beginning of the function', async () => {
+    await round(Date.now() - 80_000)
+    expect(service).not.toHaveBeenCalled()
   })
 })
 

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import {
   cacheDelIfValue,
   cacheGetManyResult,
+  cacheSetIfLocked,
   cacheSetNx,
   cacheSetResult,
 } from '@/lib/cache/redis-cache'
@@ -16,6 +17,8 @@ const LOCK = `${NAME}:lock`
 const answerKey = (id: string) => `${NAME}:answer:${id}`
 const KEPT_SECONDS = 180 * 86_400
 const LOCK_SECONDS = 30
+/** Redis has so long for one thing: well below the time of the lock. */
+const REDIS_MS = 8_000
 
 /** So often the scheduled job goes on by itself after a stop. What still fails then needs a person. */
 const ALONE_TIMES = 4
@@ -25,6 +28,8 @@ const LANES = 4
 const LOST_MS = 320_000
 
 export interface Answer {
+  /** When it was asked. */
+  at: number
   status?: number
   text: string
   blocks: string[]
@@ -38,6 +43,8 @@ export interface Answer {
   firstMs?: number
   totalMs?: number
   usd?: number
+  /** Broken off: the most it can have cost, as far as its beginning tells. */
+  atMost?: number
   /** Broken answers to the same question from before. */
   earlier?: Answer[]
 }
@@ -69,14 +76,23 @@ export class BookError extends Error {
   readonly name = 'BookError'
 }
 
-async function read<T>(keys: string[]): Promise<Array<T | null>> {
-  const got = await cacheGetManyResult<T>(keys)
-  if (!got.hit || !got.data) throw new BookError('the book cannot be read')
-  return got.data
+/** What Redis says, or nothing when it does not say it in time. */
+async function soon<T>(asked: Promise<T>): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<undefined>((done) => {
+    timer = setTimeout(() => done(undefined), REDIS_MS)
+  })
+  try {
+    return await Promise.race([asked, late])
+  } finally {
+    clearTimeout(timer)
+  }
 }
-async function write(key: string, value: unknown): Promise<void> {
-  const kept = await cacheSetResult(key, value, KEPT_SECONDS)
-  if (!kept.ok) throw new BookError('the book cannot be written')
+
+async function read<T>(keys: string[]): Promise<Array<T | null>> {
+  const got = await soon(cacheGetManyResult<T>(keys))
+  if (!got?.hit || !got.data) throw new BookError('the book cannot be read')
+  return got.data
 }
 
 export const readAnswers = (ids: string[]) => read<Answer>(ids.map(answerKey))
@@ -86,18 +102,20 @@ export const readBook = async (): Promise<Book> =>
 async function change<T>(work: (book: Book) => Promise<T> | T): Promise<T> {
   const mine = randomUUID()
   for (let tries = 0; ; tries++) {
-    const got = await cacheSetNx(LOCK, mine, LOCK_SECONDS)
+    const got = await soon(cacheSetNx(LOCK, mine, LOCK_SECONDS))
     if (got) break
-    if (got === null || tries === 350) throw new BookError('the book is not free')
+    if (got !== false || tries === 350) throw new BookError('the book is not free')
     await new Promise((done) => setTimeout(done, 100))
   }
   try {
     const book = await readBook()
     const result = await work(book)
-    await write(BOOK, book)
+    // Only while the lock is still mine: a write that came late must not undo what was noted after it.
+    const kept = await soon(cacheSetIfLocked(BOOK, book, KEPT_SECONDS, { key: LOCK, value: mine }))
+    if (!kept) throw new BookError('the book cannot be written')
     return result
   } finally {
-    await cacheDelIfValue(LOCK, mine)
+    await soon(cacheDelIfValue(LOCK, mine))
   }
 }
 
@@ -175,16 +193,21 @@ export const claim = (): Promise<Call | undefined> =>
     return next
   })
 
-/** Keeps the answer as it came, then the cost. A broken answer stops the round. */
+/** Keeps the answer as it came, then the cost. A broken answer stops the round. Can be done again when it failed. */
 export async function keep(call: Call, answer: Answer): Promise<void> {
   const [before] = await readAnswers([call.id])
-  const { earlier = [], ...broken } = before ?? {}
-  await write(answerKey(call.id), before ? { ...answer, earlier: [...earlier, broken] } : answer)
+  if (!before || before.at !== answer.at) {
+    const { earlier = [], ...broken } = before ?? {}
+    const whole = before ? { ...answer, earlier: [...earlier, broken] } : answer
+    const kept = await soon(cacheSetResult(answerKey(call.id), whole, KEPT_SECONDS))
+    if (!kept?.ok) throw new BookError('the answer cannot be written')
+  }
   await change((book) => {
     const last = book.attempts[call.id]?.at(-1)
     if (!last) return
     last.end = answer.complete ? 'done' : 'broken'
     if (answer.usd !== undefined) last.usd = answer.usd
+    else if (answer.atMost !== undefined) last.worst = Math.min(last.worst, answer.atMost)
     if (!answer.complete) book.stop = answer.error || `HTTP ${answer.status}`
   })
 }

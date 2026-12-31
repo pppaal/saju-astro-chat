@@ -24,7 +24,7 @@ export interface Call {
   /** The most this call can cost, in dollars. */
   worst: number
   beta: string
-  body: { model: string }
+  body: { model: string; max_tokens: number }
 }
 
 export const COMMIT: string = first.commit

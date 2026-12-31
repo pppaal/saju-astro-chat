@@ -40,6 +40,7 @@ import { TALKS } from '@/lib/admin/counselorCompare/questions'
 import { isAdminUser } from '@/lib/auth/admin'
 import { logAdminAction } from '@/lib/auth/adminAudit'
 import { getServerSession } from '@/lib/auth/session'
+import { rateLimit } from '@/lib/rateLimit'
 import { redis, store } from '../../../../lib/admin/counselorCompare/fakeRedis'
 
 const ADDRESS = 'http://localhost:3000/api/admin/counselor-compare'
@@ -54,7 +55,7 @@ const post = (body: unknown) =>
   )
 const answerOne = async (text: string) => {
   const call = await claim()
-  await keep(call!, { text, blocks: ['text'], retries: 0, complete: true, usd: 0.3 })
+  await keep(call!, { at: 1, text, blocks: ['text'], retries: 0, complete: true, usd: 0.3 })
   return call!
 }
 
@@ -93,6 +94,13 @@ describe('/api/admin/counselor-compare', () => {
     const { data } = await (await get()).json()
     expect(data.compare).toMatchObject({ done: 0, all: 24, spentUsd: 0, maxUsd: 12, more: true })
     expect(round).not.toHaveBeenCalled()
+  })
+
+  it('lets the page look every five seconds for a whole day', async () => {
+    await get()
+    const [, options] = vi.mocked(rateLimit).mock.calls[0]
+    // The counter of the limit never starts again while somebody keeps looking.
+    expect(options.limit).toBeGreaterThan((24 * 3600) / 5)
   })
 
   it('starts a round when the button is pressed and writes the press down', async () => {

@@ -21,6 +21,7 @@ export const maxDuration = 300
 const ROUTE = 'cron/counselor-compare'
 
 export async function GET(request: Request): Promise<NextResponse> {
+  const started = Date.now()
   const ip = getClientIp(request.headers)
   const { allowed } = await rateLimit(`cron:counselor-compare:${ip}`, {
     limit: 5,
@@ -47,7 +48,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     const before = await readView()
     if (before.done < before.all && before.stop !== 'limit') {
       await goOnAlone()
-      await round()
+      await round(started)
     }
     const { done, running, all, spentUsd, stop } = await readView()
     return NextResponse.json({ success: true, done, running, all, spentUsd, stop })

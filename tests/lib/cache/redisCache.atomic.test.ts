@@ -173,6 +173,24 @@ describe('with a mocked Upstash client', () => {
     expect(mockRedis.del).not.toHaveBeenCalled()
   })
 
+  it('cacheSetIfLocked: writes in one step, and only while the lock holds the same value', async () => {
+    mockRedis.eval
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0)
+      .mockRejectedValueOnce(new Error('down'))
+    const { cacheSetIfLocked } = await import('@/lib/cache/redis-cache')
+    const lock = { key: 'lock:f', value: 'tok-1' }
+    expect(await cacheSetIfLocked('book', { n: 1 }, 60, lock)).toBe(true)
+    expect(await cacheSetIfLocked('book', { n: 2 }, 60, lock)).toBe(false)
+    expect(await cacheSetIfLocked('book', { n: 3 }, 60, lock)).toBeNull()
+    expect(await cacheSetIfLocked('book', { n: 4 }, 0, lock)).toBeNull()
+    expect(mockRedis.eval).toHaveBeenCalledTimes(3)
+    const [script, keys, args] = mockRedis.eval.mock.calls[0]
+    expect(script).toContain("redis.call('get', KEYS[2]) == ARGV[2]")
+    expect(keys).toEqual(['book', 'lock:f'])
+    expect(args).toEqual([JSON.stringify({ n: 1 }), JSON.stringify('tok-1'), '60'])
+  })
+
   it('cacheDelIfValue: client error → null', async () => {
     mockRedis.eval.mockRejectedValueOnce(new Error('down'))
     const { cacheDelIfValue } = await import('@/lib/cache/redis-cache')

@@ -52,7 +52,14 @@ describe('/api/counselor-compare', () => {
 
   it('gives the answers with the key, not to be kept anywhere, and changes nothing', async () => {
     const call = (await claim())!
-    await keep(call, { text: 'Yes.', blocks: ['text'], retries: 0, complete: true, usd: 0.3 })
+    await keep(call, {
+      at: 1,
+      text: 'Yes.',
+      blocks: ['text'],
+      retries: 0,
+      complete: true,
+      usd: 0.3,
+    })
     const before = new Map(store)
     const res = await get('Bearer the-key')
     expect(res.status).toBe(200)

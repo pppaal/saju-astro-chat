@@ -1,22 +1,36 @@
 // Just enough of the cache module to hold the book: values are copied, a lock is taken once, and it can be down.
 export const store = new Map<string, string>()
 export const redis = { down: false }
+/** The same while it is down, and for every key that is told here. */
+const away = (key: string) => redis.down || broken.has(key)
+export const broken = new Set<string>()
 
 export const cacheFake = {
   cacheGetManyResult: async (keys: string[]) =>
-    redis.down
+    keys.some(away)
       ? { hit: false, data: null }
       : {
           hit: true,
           data: keys.map((k) => (store.has(k) ? JSON.parse(store.get(k) as string) : null)),
         },
   cacheSetResult: async (key: string, value: unknown) => {
-    if (redis.down) return { ok: false }
+    if (away(key)) return { ok: false }
     store.set(key, JSON.stringify(value))
     return { ok: true }
   },
+  cacheSetIfLocked: async (
+    key: string,
+    value: unknown,
+    _seconds: number,
+    lock: { key: string; value: string }
+  ) => {
+    if (away(key)) return null
+    if (store.get(lock.key) !== JSON.stringify(lock.value)) return false
+    store.set(key, JSON.stringify(value))
+    return true
+  },
   cacheSetNx: async (key: string, value: string) => {
-    if (redis.down) return null
+    if (away(key)) return null
     if (store.has(key)) return false
     store.set(key, JSON.stringify(value))
     return true

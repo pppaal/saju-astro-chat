@@ -24,8 +24,9 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 300
 
-// The open page looks every few seconds.
-const GUARD = createAdminGuard({ route: 'admin/counselor-compare', limit: 90 })
+// The open page looks every few seconds for as long as it is open, and each look keeps the counter of the limit alive
+// (redis-rate-limit.ts renews its end every time). So the limit holds a whole day of looking.
+const GUARD = createAdminGuard({ route: 'admin/counselor-compare', limit: 20_000 })
 
 const letter = z.enum(LETTERS as ['가', '나', '다'])
 const bodySchema = z.discriminatedUnion('action', [
@@ -65,6 +66,7 @@ export const GET = withApiMiddleware<object>(async (req: NextRequest, _context: 
 }, GUARD)
 
 export const POST = withApiMiddleware(async (req: NextRequest, context: ApiContext) => {
+  const started = Date.now()
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return apiError(ErrorCodes.VALIDATION_ERROR, 'invalid_payload')
   const wish = parsed.data
@@ -87,7 +89,7 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
       })
     }
     const compare = await readView()
-    if (compare.more) after(round)
+    if (compare.more) after(() => round(started))
     return apiSuccess({ compare })
   } catch (err) {
     return failed(err)

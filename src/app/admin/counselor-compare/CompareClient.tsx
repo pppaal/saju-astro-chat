@@ -164,7 +164,7 @@ function Progress({
             />
           </div>
           <p className="mt-2 text-sm text-stone-600">
-            지금까지 {view.spentUsd.toFixed(2)}달러 (한도 {view.maxUsd}달러)
+            지금까지 많아야 {view.spentUsd.toFixed(2)}달러 (한도 {view.maxUsd}달러)
           </p>
         </>
       )}
