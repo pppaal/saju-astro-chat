@@ -90,6 +90,8 @@ export interface AskedOptions {
   names?: ReadonlyArray<string | null | undefined>
   /** 나이를 셀 사람들 — 두 사람 상담이면 저마다의 태어난 해. */
   ages?: AgePeople
+  /** 다른 문장에서 말해 둔 지난 해를 이 달의 해로 읽지 않나 — 근거 구성만(lifeYearQuery). */
+  toldYears?: true
 }
 
 export const SOON_DAYS = 14

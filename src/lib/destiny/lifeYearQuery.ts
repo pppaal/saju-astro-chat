@@ -1028,8 +1028,15 @@ interface MonthOptions {
    * 해인지 글로는 정할 수 없으면 'near' 는 그 해, 'next' 는 다음에 오는 그달로 읽는다.
    */
   written?: YearReading
+  /**
+   * 다른 문장에서 말해 둔 지난 해는 이 달의 해가 아니다(근거 구성만) — '2021년에 만났어요. 7월 며칠이 좋아요?' 는 오는
+   * 7월이다. 지난 일을 묻는 글과 물은 해('2024년 3월은 어떤 달이었어요? 9월은요?')는 그대로 읽는다.
+   */
+  toldYears?: true
 }
 type YearReading = 'near' | 'next'
+/** 이 자리의 말이 든 문장은 물음이다. */
+const IN_A_QUESTION = /^[^.!\n]*[?？]/
 
 /** 해를 글이나 앞 대화에서 얻은 달인가(dated) — 아니면 오늘에서 센 달이다. told 는 isTold 의 달. */
 type DatedMonth = NamedMonth & {
@@ -1070,6 +1077,7 @@ function datedMonths(
     fallbackYear !== undefined && last?.year === fallbackYear && month + 12 - last.month <= 2
       ? fallbackYear + 1
       : fallbackYear
+  const toldYears = !!opts.toldYears && asksOfPast(text) === null
   /** 적힌 때 — 가까이 적힌 해(near, said)에서 본 이 달의 해. 다음에 오는 그달로 읽을 것이면 undefined. */
   const writtenYear = (h: MonthHit, near: { at: number }, said: number, past: boolean) => {
     const next = opts.written === 'next'
@@ -1108,7 +1116,10 @@ function datedMonths(
       const year = opts.written ? writtenYear(h, near, said, past) : said
       // 지난 해를 말한 뒤 앞날을 물으면('작년엔 왜 힘들었죠? 3월엔 나아질까요?') 그 해의 달이 아니다.
       // '2019년에 만났어요. 6월 12일에 결혼해요.' — 다른 문장의 지난 해는 지난 일을 말하는 달의 것이다.
-      const apart = opts.written && !past && sentenceAt(text, near.at) !== sentenceAt(text, h.at)
+      const apart =
+        !past &&
+        (opts.written || (toldYears && !IN_A_QUESTION.test(text.slice(near.at)))) &&
+        sentenceAt(text, near.at) !== sentenceAt(text, h.at)
       const ahead = apart || ASKS_AHEAD.test(sentenceAt(text, h.at))
       if (year !== undefined && (year >= ty || !ahead)) return { year, dated: true }
     }
@@ -1234,6 +1245,7 @@ export function pickDetailMonths(
     /** 이야기하는 사람들의 이름 — 달과 같은 이름('June')을 달로 읽지 않게. */
     names?: ReadonlyArray<string | null | undefined>
     ages?: AgePeople
+    toldYears?: true
     /** 이미 다른 줄이 그 달의 남은 날을 다 싣는가(## DAILY 14일). */
     isCovered?: (m: NamedMonth) => boolean
     max?: number
@@ -1272,7 +1284,7 @@ export interface SaidMonth extends NamedMonth {
 /** 날짜를 읽는 쪽(askedDays)이 달과 같은 잣대로 해를 알게. 구간의 달들도 낸다. */
 export function saidMonths(
   texts: readonly TimeText[],
-  opts: Pick<MonthOptions, 'birthYear' | 'today' | 'ages'> & {
+  opts: Pick<MonthOptions, 'birthYear' | 'today' | 'ages' | 'toldYears'> & {
     names?: ReadonlyArray<string | null | undefined>
   }
 ): SaidMonth[] {
@@ -1386,7 +1398,7 @@ export function writtenYears(
 /** 앞 대화가 짚고 있는 때 — 이번 질문이 때를 새로 말하지 않을 때 이어지는 해와 달들. */
 export function talkedTime(
   earlier: readonly TimeText[],
-  opts: Pick<MonthOptions, 'birthYear' | 'today' | 'ages'> & {
+  opts: Pick<MonthOptions, 'birthYear' | 'today' | 'ages' | 'toldYears'> & {
     names?: ReadonlyArray<string | null | undefined>
   }
 ): { year?: number; months: NamedMonth[] } {

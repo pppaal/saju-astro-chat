@@ -319,7 +319,10 @@ export function wantedFor(
     evidence === undefined
       ? texts
       : texts.map((t) => withoutBirthDates(withListedDates(t), { birthYear, today }))
-  const asked = askedTimes(read, { birthYear, today, timeZone, names, ages })
+  const asked = askedTimes(read, {
+    ...{ birthYear, today, timeZone, names, ages },
+    ...(evidence === undefined ? {} : { toldYears: true as const }),
+  })
   const eclipses = asksAboutEclipses(texts.slice(0, 1))
   const own = wantedTables(asked, shown, { sources, eclipses })
   const wanted =

@@ -136,6 +136,42 @@ describe('a day without a year next to another sentence with one', () => {
     expect(dates('8-14-2027 is the wedding. Good?')).toContain('2027-08-14'))
 })
 
+describe('a past year in another sentence is not the year of the month that is asked', () => {
+  const monthsOf = (q: string, mode: Mode = 'evidence') => [
+    ...new Set((wanted(q, [], mode)?.dates ?? []).map((d) => d.slice(0, 7))),
+  ]
+  const JULY = Array.from({ length: 31 }, (_, i) => addDaysYmd('2027-07-01', i))
+  it.each([
+    'We met in 2021. Which day in July is best for the wedding?',
+    'I bought the house in 2021. How is July?',
+    '2021년에 만났어요. 7월 며칠이 좋아요?',
+    '2021년에 만났어요. 7월에 결혼하려면 언제가 좋아요?',
+  ])('brings the days of the month to come: %s', (q) => expect(wanted(q)!.dates).toEqual(JULY))
+  it.each([
+    ['I bought the house in 2021. The roof work starts July 6. Will it hold?', '2021-07'],
+    ['I lost my job on 3/2/2025. I start a new one on 7/12. Will it last?', '2025-07'],
+    [
+      '2023년 5월 4일에 수술했고 6월 1일에 재발했대요. 7월 9일에 또 검사예요. 괜찮을까요?',
+      '2023-07',
+    ],
+  ])('and never that month of the past year: %s', (q, month) => {
+    expect(monthsOf(q)).toContain('2027-07')
+    expect(monthsOf(q)).not.toContain(month)
+  })
+  it.each([
+    ['Why was last year so hard? What about March?', '2025-03'],
+    ['작년엔 왜 힘들었죠? 3월은요?', '2025-03'],
+    ['2024 was brutal. Why? And what about September?', '2024-09'],
+    ['2024년 3월 12일은 어떤 날이었어요? 9월 14일은요?', '2024-09'],
+  ])('but a question about the past keeps its year: %s', (q, month) =>
+    expect(monthsOf(q)).toContain(month)
+  )
+  it('today’s version is left alone', () =>
+    expect(monthsOf('We met in 2021. Which day in July is best for the wedding?', 'today')).toEqual(
+      ['2021-07']
+    ))
+})
+
 const NOTHING: WantedTables = {
   ...{ years: [], months: [], dates: [], contacts: [], birthdays: [], fast: [] },
   ...{ eclipses: false, counted: [] },
