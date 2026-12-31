@@ -6,10 +6,11 @@
  * 날은 표의 세 해 밖을 부를 때, 빠른 행성의 날은 날 표가 없는 점성술만의 상담에서만. 두 사람 표도 쓴다.
  */
 import { monthWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
-import type { DayRange } from '@/lib/destiny/askedSpan'
+import { merged, outside, type DayRange } from '@/lib/destiny/askedSpan'
 import type { MissingTable } from '@/lib/destiny/counselorSheet'
+import type { EvidenceLevel } from '@/lib/config/counselorVariant'
 import { addDaysYmd, weekdayOf, ymdInTz } from '@/lib/destiny/fullDate'
-import type { AgePeople, TimeText } from '@/lib/destiny/lifeYearQuery'
+import { withoutBirthDates, type AgePeople, type TimeText } from '@/lib/destiny/lifeYearQuery'
 import {
   calendarSpans,
   contactsIn,
@@ -31,6 +32,13 @@ import {
   solarReturnTable,
 } from '@/lib/destiny/rawTables/sky'
 import { wholeExtras } from '@/lib/destiny/rawTables/whole'
+import { withWritten } from '@/lib/destiny/rawTables/writtenExtras'
+import {
+  hasZiweiYear,
+  ziweiMonthsIn,
+  ziweiMonthTable,
+  ziweiYearTable,
+} from '@/lib/destiny/rawTables/ziwei'
 import {
   askedTimes,
   datesOf,
@@ -44,7 +52,9 @@ import {
 import type { SheetOptions, SheetPerson } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { asksAboutEclipses } from '@/lib/destiny/turnNeeds'
+import { writtenTimes, type CountedTime } from '@/lib/destiny/writtenTimes'
 import { logger } from '@/lib/logger'
+import { ziweiYear } from '@/lib/ziwei'
 
 /** 표가 이미 싣는 것 — 그 밖의 때만 덧붙인다. */
 export interface ShownTables {
@@ -69,32 +79,17 @@ export interface WantedTables {
   fast: DayRange[]
   eclipses: boolean
   /** 코드가 센 날 — '50일 뒤', 'Chuseok'. 표 앞에 날짜를 한 줄로 적는다. */
-  counted: AskedTimes['counted']
+  counted: CountedTime[]
+  /** 표에 없는 유년의 음력 해와 유월의 동안 — 근거 구성만. */
+  ziwei?: { years: number[]; months: DayRange[] }
+  /** 글에 적혔지만 너무 많아 싣지 않은 때 — 근거 구성만. */
+  left?: string[]
 }
 
 const L = (lang: SheetLang, en: string, ko: string) => (lang === 'ko' ? ko : en)
 
 /** 날마다의 줄은 많아야 두 달 — 달을 셋 넘게 짚으면 달의 줄이 답이다. */
 const MOST_DAY_MONTHS = 2
-/** 겹치거나 잇닿은 동안은 하나로 — 사이가 gap 일 안이어도. */
-const merged = (ranges: readonly DayRange[], gap = 1): DayRange[] =>
-  [...ranges]
-    .sort((a, b) => a.from.localeCompare(b.from))
-    .reduce<DayRange[]>((out, r) => {
-      const last = out.at(-1)
-      if (!last || r.from > addDaysYmd(last.through, gap)) return [...out, { ...r }]
-      if (r.through > last.through) last.through = r.through
-      return out
-    }, [])
-/** 이미 실은 동안의 앞과 뒤만. */
-const outside = (r: DayRange, shown: DayRange): DayRange[] => {
-  const [before, after] = [addDaysYmd(shown.from, -1), addDaysYmd(shown.through, 1)]
-  return [
-    { from: r.from, through: r.through < before ? r.through : before },
-    { from: r.from > after ? r.from : after, through: r.through },
-  ].filter((x) => x.from <= x.through)
-}
-
 /** 질문이 부른 때 가운데 표에 없는 것. */
 function wantedTables(
   asked: AskedTimes,
@@ -156,16 +151,37 @@ function wantedTables(
     counted: asked.counted,
   }
 }
-/** 셀 표가 없나 — 날짜를 알리는 줄만 있거나 아무것도 없다. */
-export const wantsNoTable = ({ eclipses, counted: _, ...lists }: WantedTables): boolean =>
-  !eclipses && Object.values(lists).every((x) => !x.length)
 
+/** 셀 표가 없나 — 날짜를 알리는 줄만 있거나 아무것도 없다. */
+export const wantsNoTable = ({
+  eclipses,
+  counted: _,
+  left: __,
+  ziwei,
+  ...lists
+}: WantedTables): boolean =>
+  !eclipses &&
+  !ziwei?.years.length &&
+  !ziwei?.months.length &&
+  Object.values(lists).every((x) => !x.length)
+
+/** 센 때를 글로 — 날은 요일까지, 달과 해는 어림('18개월 뒤 = 2028-06쯤'). */
+const countedAs = ({ name, ymd }: CountedTime, lang: SheetLang): string =>
+  ymd.length === 10
+    ? `${name[lang]} = ${ymd} (${weekdayOf(ymd, lang)})`
+    : `${name[lang]} = ${L(lang, `about ${ymd}`, `${ymd}쯤`)}`
 /** 'Dates in the question: in 50 days = 2027-02-14 (Sun)' — 코드가 센 날은 상담사가 다시 세지 않는다. */
-export const countedLines = ({ counted }: WantedTables, lang: SheetLang): string[] => {
-  const days = counted.map(({ name, ymd }) => `${name[lang]} = ${ymd} (${weekdayOf(ymd, lang)})`)
-  if (!days.length) return []
+export const countedLines = ({ counted, left }: WantedTables, lang: SheetLang): string[] => {
+  const days = counted.map((c) => countedAs(c, lang))
   return [
-    `${L(lang, 'Dates in the question:', '질문이 말한 날:')} ${[...new Set(days)].join('; ')}`,
+    ...(days.length
+      ? [`${L(lang, 'Dates in the question:', '질문이 말한 날:')} ${[...new Set(days)].join('; ')}`]
+      : []),
+    ...(left?.length
+      ? [
+          `${L(lang, 'Written in the question but not calculated this time, too many at once:', '질문에 적혔지만 한꺼번에 너무 많아 이번에 계산하지 않은 때:')} ${left.join(', ')}`,
+        ]
+      : []),
   ]
 }
 
@@ -201,6 +217,7 @@ export async function extraTables(
     ['yearly house', () => lordsTable({ lords: lordsAt(v, ages) }, lang)],
     ['solar return', async () => solarReturnTable(await solarReturnsOf(v, returns), lang)],
     ['eclipses', () => (wanted.eclipses ? eclipseTable(raw, lang) : [])],
+    ...ziweiExtras(raw, wanted, lang),
   ]
   const out: string[] = []
   for (const [name, make] of parts) {
@@ -214,6 +231,27 @@ export async function extraTables(
     }
   }
   return out
+}
+
+/** 늘 가는 표에 없는 때의 자미두수 — 그 사람이 태어난 뒤의 음력 해만. */
+function ziweiExtras(
+  { view, ziwei }: RawBase,
+  wanted: WantedTables,
+  lang: SheetLang
+): Array<readonly [string, () => string[]]> {
+  if (!ziwei || !wanted.ziwei) return []
+  const { person, who } = view
+  const years = wanted.ziwei.years.filter((y) => hasZiweiYear(ziwei, y))
+  const months = wanted.ziwei.months.flatMap((r) => ziweiMonthsIn(ziwei, r.from, r.through))
+  const layers = () => years.map((y) => ziweiYear(ziwei, y))
+  return [
+    ...(years.length
+      ? [['ziwei years', () => ziweiYearTable(layers(), person, lang, who.love)] as const]
+      : []),
+    ...(months.length
+      ? [['ziwei months', () => ziweiMonthTable(months, lang, who.love)] as const]
+      : []),
+  ]
 }
 
 /** 질문에 덧붙는 글(없으면 '')과, 부른 때 가운데 만들지 못한 것. */
@@ -243,6 +281,7 @@ export const loadForExtras = (
     monthsThrough: 0,
     days: 1,
     evidence: undefined,
+    ...(wanted.ziwei ? { ziwei: true } : {}),
   })
 }
 
@@ -255,13 +294,27 @@ export function wantedFor(
     names?: ReadonlyArray<string | null | undefined>
     ages?: AgePeople
     sources: SheetOptions['sources']
+    /** 근거 구성이면 묻는 때만이 아니라 글에 적힌 때를 모두 싣는다. */
+    evidence?: EvidenceLevel
   }
 ): WantedTables | null {
   const { today, timeZone } = shown
-  const { birthYear, names, ages, sources } = opts
-  const asked = askedTimes(texts, { birthYear, today, timeZone, names, ages })
+  const { birthYear, names, ages, sources, evidence } = opts
+  const read =
+    evidence === undefined ? texts : texts.map((t) => withoutBirthDates(t, { birthYear, today }))
+  const asked = askedTimes(read, { birthYear, today, timeZone, names, ages })
   const eclipses = asksAboutEclipses(texts.slice(0, 1))
-  const wanted = wantedTables(asked, shown, { sources, eclipses })
+  const own = wantedTables(asked, shown, { sources, eclipses })
+  const wanted =
+    evidence === undefined
+      ? own
+      : withWritten(
+          own,
+          writtenTimes(read, { birthYear, today, names, ages }),
+          asked,
+          shown,
+          sources
+        )
   return wantsNoTable(wanted) && !wanted.counted.length ? null : wanted
 }
 
@@ -284,7 +337,7 @@ export async function buildRawExtras(
       ...calendarSpans(today, opts),
       contacts: contactSpan(today, opts.evidence),
     },
-    { birthYear: thisYear - back, sources }
+    { birthYear: thisYear - back, sources, evidence: opts.evidence }
   )
   if (!wanted) return NO_EXTRAS
   const counted = countedLines(wanted, lang)

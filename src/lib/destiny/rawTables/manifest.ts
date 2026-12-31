@@ -26,7 +26,7 @@ import {
 } from '@/lib/destiny/rawTables/load'
 import { ageOn } from '@/lib/destiny/rawTables/saju'
 import { bodyName, elementName, L, pillarName } from '@/lib/destiny/rawTables/words'
-import { palaceName, ZIWEI_YEARS, ziweiOff } from '@/lib/destiny/rawTables/ziwei'
+import { palaceName, ZIWEI_LAST_YEAR, ZIWEI_YEARS, ziweiOff } from '@/lib/destiny/rawTables/ziwei'
 import { sheetYoung, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
 import { SHEET_ELEMENTS, SHEET_PILLARS, type SheetLang } from '@/lib/destiny/sheetWords'
 import { FAST_BODIES, SLOW_PLANETS } from '@/lib/destiny/skyScan'
@@ -513,5 +513,35 @@ export function extraNeeds(
     ...wanted.contacts.map((r) => contactNeed('transits', r, lang, who)),
     ...wanted.fast.map((r) => contactNeed('fast planets', r, lang, who)),
     ...(astro && wanted.eclipses ? [listed(lang, who)('today', 'astro', 'eclipses')] : []),
+    ...ziweiExtraNeeds(p, wanted, lang, who),
   ])
+}
+/** 늘 가는 표 밖의 유년과 유월(근거 구성) — 태어난 해는 음력 해가 앞설 수 있어 그다음 해부터 부른다. */
+function ziweiExtraNeeds(
+  p: SheetPerson,
+  { ziwei }: WantedTables,
+  lang: SheetLang,
+  who?: Who
+): TableNeed[] {
+  if (!ziwei || ziweiOff(p)) return []
+  const born = Number(p.birthDate.slice(0, 4))
+  const years = ziwei.years.filter((y) => y > born && y <= ZIWEI_LAST_YEAR)
+  const months = ziwei.months.filter(
+    (r) => r.from > `${born}-12-31` && r.through < `${ZIWEI_LAST_YEAR}-12-31`
+  )
+  const add = listed(lang, who)
+  return [
+    ...(years.length
+      ? [
+          add('today', null, 'ziwei years', {
+            rows: years.map((y) => ({
+              starts: `${y} ${L(lang, `age ${y - born}`, `${y - born}세`)} | `,
+              cells: ZIWEI_CELLS.years,
+              label: `${y}`,
+            })),
+          }),
+        ]
+      : []),
+    ...(months.length ? [add('today', null, 'ziwei months', { least: 1 })] : []),
+  ]
 }

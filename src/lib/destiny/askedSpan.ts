@@ -10,6 +10,24 @@ export interface DayRange {
   from: string
   through: string
 }
+/** 겹치거나 잇닿은 동안은 하나로 — 사이가 gap 일 안이어도. */
+export const merged = (ranges: readonly DayRange[], gap = 1): DayRange[] =>
+  [...ranges]
+    .sort((a, b) => a.from.localeCompare(b.from))
+    .reduce<DayRange[]>((out, r) => {
+      const last = out.at(-1)
+      if (!last || r.from > addDaysYmd(last.through, gap)) return [...out, { ...r }]
+      if (r.through > last.through) last.through = r.through
+      return out
+    }, [])
+/** 이미 실은 동안의 앞과 뒤만. */
+export const outside = (r: DayRange, shown: DayRange): DayRange[] => {
+  const [before, after] = [addDaysYmd(shown.from, -1), addDaysYmd(shown.through, 1)]
+  return [
+    { from: r.from, through: r.through < before ? r.through : before },
+    { from: r.from > after ? r.from : after, through: r.through },
+  ].filter((x) => x.from <= x.through)
+}
 
 // ─── 달과 철 ───────────────────────────────────────────────────────────────────────────
 
@@ -202,6 +220,44 @@ export function askedSpan(text: string, today: string, talk: SpanTalk = {}): Nam
     .slice(0, 2)
     .flat()
     .sort((a, b) => at(a.year, a.month) - at(b.year, b.month))
+}
+/** 지난 해의 철 — 묻는 때를 읽을 때는 그해 열두 달이 답하므로 읽지 않는 꼴(ONE_SEASON). */
+const PAST_SEASON: readonly RegExp[] = [
+  /(?<CUE1>재작년|작년|지난해)\s*(?<WORD1>봄|여름|가을|겨울)/g,
+  new RegExp(`\\b(?<WORD1>${EN_SEASON})\\s+(?:of\\s+)?(?<YEAR_AFTER1>last\\s+year)\\b`, 'gi'),
+]
+/**
+ * 글에 적힌 철의 달들 — 묻는 철인지, 말해 둔 지난 철인지 가리지 않는다(writtenTimes). 해가 없으면 말해 둔 지난 일은 가장
+ * 최근의 그 철, 나머지는 다음에 오는 그 철이다. 많아야 둘.
+ */
+export function writtenSeasons(text: string, today: string): NamedMonth[][] {
+  const [ty, tm] = today.split('-').map(Number)
+  const now = at(ty, tm)
+  const out: NamedMonth[][] = []
+  const startOf = (p: Point, cue: string, told: boolean): number => {
+    if (/재작년/.test(cue)) return at(ty - 2, p.month)
+    if (/작년|지난해/.test(cue)) return at(ty - 1, p.month)
+    if (p.year !== undefined) return at(p.year, p.month)
+    const own = at(ty, p.month)
+    if (/last|지난/.test(cue)) return own + lastOf(p) >= now ? own - 12 : own
+    if (told) return own > now ? own - 12 : own
+    return own + lastOf(p) < now ? own + 12 : own
+  }
+  for (const re of [...PAST_SEASON, ...ONE_SEASON])
+    for (const m of text.matchAll(re)) {
+      const g = m.groups ?? {}
+      const told = isToldTime(text, m.index ?? 0, (m.index ?? 0) + m[0].length)
+      for (const tag of ['1', '2']) {
+        const lastYear = /^last/i.test(g[`YEAR_AFTER${tag}`] ?? '')
+        const cue = lastYear ? '작년' : (g[`CUE${tag}`] ?? '').toLowerCase()
+        const p = pointOf(g, tag, ty, true)
+        if (!p?.season) continue
+        const from = startOf(p, cue, told)
+        const months = [0, 1, 2].map((i) => monthAt(from + i))
+        if (!out.some((s) => sameStart(s, months))) out.push(months)
+      }
+    }
+  return out.slice(0, 2)
 }
 const sameStart = (a: readonly NamedMonth[], b: readonly NamedMonth[]): boolean =>
   a[0].year === b[0].year && a[0].month === b[0].month

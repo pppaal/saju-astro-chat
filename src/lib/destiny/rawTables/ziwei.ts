@@ -32,6 +32,8 @@ export const ZIWEI_LAST_AGE = 100
 export const ZIWEI_YEARS = 11
 /** 엔진이 세는 태어난 해 — 음력 표가 있는 동안이다. */
 const BIRTH_YEARS = { from: 1900, through: 2050 }
+/** 유년과 유월을 셀 수 있는 마지막 음력 해. */
+export const ZIWEI_LAST_YEAR = BIRTH_YEARS.through
 /** 유년과 유월을 셀 수 있는 음력 해인가 — 태어나기 전과, 음력 표가 끝난 뒤의 해는 엔진이 던진다. */
 export const hasZiweiYear = (c: ZiweiChart, lunarYear: number): boolean =>
   lunarYear >= c.birth.lunar.year && lunarYear <= BIRTH_YEARS.through

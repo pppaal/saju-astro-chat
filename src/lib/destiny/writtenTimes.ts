@@ -1,0 +1,147 @@
+/**
+ * 글에 적힌 때 — 근거 구성만(rawTables/extras). askedTimes 는 묻는 때를 고르므로 '4월 10일에 면접이에요. 붙을까요?' 처럼
+ * 때가 물음과 다른 문장에 있으면 그날을 놓친다. 여기서는 고르지 않는다: 이번 질문에 적힌 날, 달, 철, 해와 앞의 두 말에
+ * 적힌 날을 모두 낸다. 누군가의 태어난 날은 부르는 쪽이 지우고 준다(withoutBirthDates). 이야기의 갈래는 보지 않는다. 순수: 시계 없음.
+ */
+import { writtenDays, type AskedDay } from '@/lib/destiny/askedDays'
+import { writtenSeasons } from '@/lib/destiny/askedSpan'
+import { addDaysYmd } from '@/lib/destiny/fullDate'
+import {
+  timeWords,
+  writtenMonths,
+  writtenYears,
+  type AgePeople,
+  type NamedMonth,
+  type SaidMonth,
+  type TimeText,
+} from '@/lib/destiny/lifeYearQuery'
+import type { SheetLang } from '@/lib/destiny/sheetWords'
+
+/** 코드가 센 때 — '3주 뒤' = 2027-01-20, '18개월 뒤' = 2028-06, '10년 전' = 2016. */
+export interface CountedTime {
+  name: Readonly<Record<SheetLang, string>>
+  /** 날, 달수로 어림한 것은 달, 햇수로 센 것은 해. */
+  ymd: string
+}
+export interface WrittenTimes {
+  /** 짚은 하루하루 — 나온 순서, 구간이면 그 사이의 날까지. */
+  days: string[]
+  months: NamedMonth[]
+  years: number[]
+  counted: CountedTime[]
+}
+export interface WrittenOptions {
+  birthYear: number
+  /** 보는 사람의 오늘. */
+  today: string
+  names?: ReadonlyArray<string | null | undefined>
+  ages?: AgePeople
+}
+
+/** 앞의 말 둘까지 — 그보다 앞의 날짜는 이번 질문의 것이 아니기 쉽다. */
+const EARLIER = 2
+/** 이보다 긴 구간은 날이 아니라 달로 답한다. */
+const MOST_IN_RANGE = 31
+/** 이보다 긴 동안은 달이 아니라 해로 답한다. */
+const MOST_MONTHS_BETWEEN = 12
+
+const ymOf = (ymd: string): NamedMonth => ({
+  year: Number(ymd.slice(0, 4)),
+  month: Number(ymd.slice(5, 7)),
+})
+const no = (m: NamedMonth) => m.year * 12 + m.month - 1
+const monthNo = (k: number): NamedMonth => ({ year: Math.floor(k / 12), month: (k % 12) + 1 })
+const monthsBetween = (a: NamedMonth, b: NamedMonth): NamedMonth[] => {
+  const n = no(b) - no(a) + 1
+  return n > 0 && n <= MOST_MONTHS_BETWEEN
+    ? Array.from({ length: n }, (_, i) => monthNo(no(a) + i))
+    : [a, b]
+}
+
+/** 구간의 하루하루 — 길면 두 끝만. */
+function daysIn({ from, through }: AskedDay): string[] {
+  const days: string[] = []
+  for (let d = from; d <= through && days.length <= MOST_IN_RANGE; d = addDaysYmd(d, 1))
+    days.push(d)
+  return days.length > MOST_IN_RANGE ? [from, through] : days
+}
+
+/** 두 달 사이가 구간인가 — '2023년 3월부터 9월까지', 'March 5 to June 20'. */
+const JOIN =
+  /^(?:\s*\d{1,2}\s*일|\s+\d{1,2}(?:st|nd|rd|th)?,?)?(?:\s+(?:19|20|21)\d{2})?\s*(?:부터|에서|[-–~]|to|through|thru|until|till)\s*(?:(?:19|20|21)\d{2}\s*년\s*)?$/i
+const spanned = (text: string, said: readonly SaidMonth[]): NamedMonth[] => {
+  const sorted = [...said].sort((a, b) => a.at - b.at)
+  return sorted.flatMap((m, i) => {
+    const next = sorted[i + 1]
+    return next && JOIN.test(text.slice(m.end, next.at)) ? monthsBetween(m, next) : [m]
+  })
+}
+/** '작년 이맘때', 'this time last year' — 그해의 이달. */
+const THIS_TIME: ReadonlyArray<readonly [RegExp, number]> = [
+  [/재작년\s*(?:이맘때|이때쯤|이\s*무렵)/, -2],
+  [
+    /(?:(?<!재)작년|지난해)\s*(?:이맘때|이때쯤|이\s*무렵)|\b(?:this|around\s+this)\s+time\s+last\s+year\b/i,
+    -1,
+  ],
+  [/내년\s*(?:이맘때|이때쯤|이\s*무렵)|\bthis\s+time\s+next\s+year\b/i, 1],
+]
+
+const unique = <T>(xs: readonly T[], key: (x: T) => string): T[] => [
+  ...new Map(xs.map((x) => [key(x), x])).values(),
+]
+const monthKey = (m: NamedMonth) => `${m.year}-${m.month}`
+
+/** 코드가 센 때의 이름 — 말한 그대로('3주 뒤', 'last Friday', '추석'). */
+const countedTimes = (days: readonly AskedDay[], years: ReturnType<typeof writtenYears>) => [
+  ...days.flatMap(({ name, from, about }): CountedTime[] =>
+    name ? [{ name, ymd: about ? from.slice(0, 7) : from }] : []
+  ),
+  ...years.flatMap(({ year, counted }): CountedTime[] =>
+    counted ? [{ name: { en: counted, ko: counted }, ymd: `${year}` }] : []
+  ),
+]
+
+/** 이번 질문과 앞의 말에 적힌 때 — texts 는 timeTexts 의 것(첫째가 이번 질문), 태어난 날을 지운 것. */
+export function writtenTimes(texts: readonly TimeText[], opts: WrittenOptions): WrittenTimes {
+  const { today, birthYear } = opts
+  const here = ymOf(today)
+  const text = timeWords(texts[0], here.year)
+  const said = writtenMonths(text, texts.slice(1), opts)
+  const days = writtenDays(text, { today, months: said })
+  const years = writtenYears(text, here.year)
+  const thisTime = THIS_TIME.flatMap(([re, n]) =>
+    re.test(text) ? [{ year: here.year + n, month: here.month }] : []
+  )
+  // 앞의 말은 날짜로 적은 것만 — '내일'은 그때의 내일이다.
+  const before = texts.slice(1, 1 + EARLIER).map((t, i) => {
+    const words = timeWords(t, here.year)
+    const months = writtenMonths(words, texts.slice(i + 2), opts)
+    const said = writtenDays(words, { today, months }).filter((d) => !d.name && d.kind !== 'past')
+    return { months, days: said }
+  })
+  const own = days.filter((d) => !d.about)
+  const alive = (year: number) => year >= birthYear
+  const dates = unique([...own, ...before.flatMap((b) => b.days)].flatMap(daysIn), (d) => d)
+  // 날짜로 적은 달은 그날이 답한다 — 달을 통째로 말한 것이 아니다.
+  const dated = new Set(dates.map((d) => monthKey(ymOf(d))))
+  const months = unique(
+    [
+      ...spanned(text, said),
+      ...days.flatMap((d) => (d.about ? [ymOf(d.from)] : [])),
+      ...writtenSeasons(text, today).flat(),
+      ...thisTime,
+      ...before.flatMap((b) => b.months),
+    ],
+    monthKey
+  )
+    .map(({ year, month }) => ({ year, month }))
+    .filter((m) => alive(m.year) && !dated.has(monthKey(m)))
+  // '2024년 3월 9일'의 2024년도 해를 통째로 말한 것이 아니다.
+  const withDate = new Set([...dates.map((d) => ymOf(d).year), ...months.map((m) => m.year)])
+  return {
+    days: dates.filter((d) => alive(ymOf(d).year)),
+    months,
+    years: [...new Set(years.map((y) => y.year))].filter((y) => alive(y) && !withDate.has(y)),
+    counted: unique(countedTimes(days, years), (c) => c.name.ko),
+  }
+}

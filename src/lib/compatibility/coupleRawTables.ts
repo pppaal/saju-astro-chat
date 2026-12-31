@@ -392,6 +392,7 @@ export function coupleWanted(
       ...coupleBirths(input, names),
       names,
       sources,
+      evidence: opts.evidence,
     }
   )
 }

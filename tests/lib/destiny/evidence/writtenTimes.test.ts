@@ -1,0 +1,194 @@
+/**
+ * Every time written in the question gets its rows in the evidence versions, also when it stands in another sentence
+ * than the question. Without the evidence option nothing changes (last block).
+ *
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+import { coupleWanted } from '@/lib/compatibility/coupleRawTables'
+import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
+import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import {
+  countedLines,
+  wantedFor,
+  wantsNoTable,
+  type WantedTables,
+} from '@/lib/destiny/rawTables/extras'
+import { calendarSpans, contactSpan, wholeLife } from '@/lib/destiny/rawTables/load'
+import { MOST_WRITTEN } from '@/lib/destiny/rawTables/writtenExtras'
+import { KINDS, NO_TIME, SPLIT, type TimeCase } from './writtenTimes.cases'
+
+const NOW = new Date('2026-12-30T03:00:00Z')
+const TODAY = '2026-12-30'
+const SOURCES = { saju: true, astro: true }
+const ZONE = 'Asia/Seoul'
+const BORN = 1990
+const langOf = (q: string) => (/[가-힣]/.test(q) ? 'ko' : 'en')
+type Turn = { role: string; content: string }
+/** 'today' is the version without the evidence option. */
+type Mode = 'evidence' | 'today'
+
+const spansOf = (mode: Mode = 'evidence') => {
+  const evidence = mode === 'evidence' ? (0 as const) : undefined
+  const { ahead } = wholeLife({ birthDate: `${BORN}-04-18` } as never, TODAY)
+  return {
+    today: TODAY,
+    timeZone: ZONE,
+    years: { from: BORN, through: 2026 + ahead },
+    ...calendarSpans(TODAY, { evidence }),
+    contacts: contactSpan(TODAY, evidence),
+  }
+}
+const wanted = (q: string, earlier: Turn[] = [], mode: Mode = 'evidence') =>
+  wantedFor(timeTexts(q, earlier), spansOf(mode), {
+    birthYear: BORN,
+    sources: SOURCES,
+    ...(mode === 'evidence' ? { evidence: 0 as const } : {}),
+  })
+
+/** What the model has for this question: the standing tables plus the added rows. */
+function has(w: WantedTables | null, mode: Mode) {
+  const shown = spansOf(mode)
+  const within = (d: string, r: { from: string; through: string }) => d >= r.from && d <= r.through
+  return {
+    day: (d: string) => within(d, shown.days) || !!w?.dates.includes(d),
+    month: (m: string) =>
+      within(`${m}-15`, shown.months) ||
+      !!w?.months.some((x) => x.startDate <= `${m}-15` && x.endDate >= `${m}-15`),
+    year: (y: number) =>
+      within(`${y}`, { from: '1990', through: '2080' }) || !!w?.years.includes(y),
+  }
+}
+const missingOf = (c: TimeCase, mode: Mode = 'evidence') => {
+  const w = wanted(c.q, [], mode)
+  const got = has(w, mode)
+  const lines = w ? countedLines(w, langOf(c.q)).join('\n') : ''
+  return [
+    ...(c.days ?? []).filter((d) => !got.day(d)),
+    ...(c.months ?? []).filter((m) => !got.month(m)),
+    ...(c.years ?? []).filter((y) => !got.year(y)),
+    ...(c.named && !lines.includes(c.named) ? [`${c.named} | ${lines}`] : []),
+  ]
+}
+
+describe('a date in another sentence than the question', () => {
+  it('has 36 questions', () => expect(SPLIT).toHaveLength(36))
+  it.each(SPLIT)('$q', (c) => expect(missingOf(c)).toEqual([]))
+  it('today’s version is left alone: it still misses 15 of them', () => {
+    expect(SPLIT.filter((c) => missingOf(c, 'today').length)).toHaveLength(15)
+  })
+})
+
+describe('other ways to write a time', () => {
+  it('has at least 40 kinds', () => expect(KINDS.length).toBeGreaterThanOrEqual(40))
+  it.each(KINDS)('$q', (c) => expect(missingOf(c)).toEqual([]))
+})
+
+const NOTHING: WantedTables = {
+  ...{ years: [], months: [], dates: [], contacts: [], birthdays: [], fast: [] },
+  ...{ eclipses: false, counted: [] },
+}
+describe('numbers and birth dates are no asked times', () => {
+  it.each(NO_TIME)('%s', (q) => {
+    const { ziwei, left, ...w } = wanted(q) ?? NOTHING
+    expect(w).toEqual(NOTHING)
+    expect([ziwei?.years ?? [], ziwei?.months ?? [], left ?? []]).toEqual([[], [], []])
+  })
+})
+
+describe('the limits', () => {
+  const list = Array.from({ length: 40 }, (_, i) => addDaysYmd('2027-04-01', i * 5))
+  it('brings 31 written days and names the rest', () => {
+    const w = wanted(`후보가 많아요: ${list.join(', ')}. 다 좋은가요?`)!
+    expect(w.dates).toEqual(list.slice(0, MOST_WRITTEN.days))
+    expect(w.left).toEqual(list.slice(MOST_WRITTEN.days))
+    expect(countedLines(w, 'ko').join('\n')).toContain(`계산하지 않은 때: ${w.left![0]}`)
+  })
+  it('keeps at most twelve written months and three spans of exact days', () => {
+    const months = Array.from({ length: 20 }, (_, i) => `${2005 + i}년 ${1 + (i % 12)}월`)
+    const w = wanted(`이사를 자주 했어요. ${months.join(', ')}이었어요. 정착할 수 있을까요?`)!
+    expect(w.months.length).toBeLessThanOrEqual(2 * MOST_WRITTEN.months)
+    expect(w.contacts.length).toBeLessThanOrEqual(MOST_WRITTEN.contactSpans)
+    expect(w.left?.length).toBeGreaterThan(0)
+  })
+  it('a long span is answered by its months, not by its days', () => {
+    const w = wanted('2023년 3월 5일부터 9월 20일까지 병원에 있었어요. 다 나을까요?')!
+    expect(w.dates).toEqual(['2023-03-05', '2023-09-20'])
+    expect(w.months.map((m) => m.startDate.slice(0, 7))).toEqual(
+      expect.arrayContaining(['2023-04', '2023-06', '2023-08'])
+    )
+  })
+})
+
+describe('earlier messages', () => {
+  const turns: Turn[] = [
+    { role: 'user', content: '4월 10일에 면접이 있어요. 준비를 어떻게 할까요?' },
+    { role: 'assistant', content: '차분히 준비해요.' },
+  ]
+  it('a date of the last two messages keeps its rows', () =>
+    expect(wanted('붙으면 이사도 해야 할까요?', turns)?.dates).toContain('2027-04-10'))
+  it('a date from further back does not', () => {
+    const more = ['고마워요. 옷은요?', '말은 어떻게 할까요?'].flatMap((content) => [
+      { role: 'user', content },
+      { role: 'assistant', content: '편하게 해요.' },
+    ])
+    expect(wanted('붙으면 이사도 해야 할까요?', [...turns, ...more])?.dates ?? []).toEqual([])
+  })
+})
+
+describe('Zi Wei speaks of the same times as the other two', () => {
+  it('a past date brings its lunar year and month', () => {
+    const w = wanted('2024년 2월 5일에 헤어졌어요. 다시 만날까요?')!
+    // Lunar New Year 2024 was 10 February.
+    expect(w.ziwei).toEqual({
+      years: [2023],
+      months: [{ from: '2024-02-05', through: '2024-02-05' }],
+    })
+  })
+  it('a year inside the standing tables brings nothing', () =>
+    expect(wanted('2029년에 결혼해요. 괜찮을까요?')?.ziwei?.years ?? []).toEqual([]))
+  it('a year outside brings the row, for both people of a couple too', () => {
+    expect(wanted('2015년에 이민 왔어요. 돌아갈까요?')!.ziwei!.years).toEqual([2015])
+    const p = (birthDate: string, sex: 'male' | 'female') => ({
+      ...{ birthDate, birthTime: '10:15', sex, timeZone: ZONE, latitude: 37, longitude: 127 },
+    })
+    const pair = { a: p('1980-09-05', 'male'), b: p('1984-06-17', 'female') }
+    const texts = timeTexts('2009년 5월 9일에 결혼했어요. 계속 살아도 될까요?', [])
+    const w = coupleWanted(pair, { now: NOW, sources: SOURCES, texts, evidence: 0 })!
+    expect(w).toMatchObject({ dates: ['2009-05-09'], years: [2009], ziwei: { years: [2009] } })
+    const today = coupleWanted(pair, { now: NOW, sources: SOURCES, texts })
+    expect(today?.ziwei).toBeUndefined()
+  })
+})
+
+describe('whose today', () => {
+  it('counts from the day where the person is now', () => {
+    const late = new Date('2026-12-31T03:30:00Z') // 22:30 on the 30th in New York, 12:30 on the 31st in Seoul
+    expect(ymdInTz(late, 'America/New_York')).toBe('2026-12-30')
+    const days = ['America/New_York', 'Asia/Seoul'].map((timeZone) => {
+      const today = ymdInTz(late, timeZone)
+      const shown = { ...spansOf(), today, ...calendarSpans(today, { evidence: 0 }) }
+      return wantedFor(['100일 뒤에 개업해요. 어때요?'], shown, {
+        birthYear: BORN,
+        sources: SOURCES,
+        evidence: 0,
+      })!.counted[0].ymd
+    })
+    expect(days).toEqual(['2027-04-09', '2027-04-10'])
+  })
+})
+
+describe('without the evidence option', () => {
+  it('brings no Zi Wei rows, no written times and no left-out list', () => {
+    for (const { q } of [...SPLIT, ...KINDS]) {
+      const w = wanted(q, [], 'today')
+      if (!w) continue
+      expect(Object.keys(w)).not.toContain('ziwei')
+      expect(Object.keys(w)).not.toContain('left')
+      expect(wantsNoTable(w)).toBe(
+        ![w.years, w.months, w.dates, w.contacts, w.birthdays, w.fast].some((x) => x.length) &&
+          !w.eclipses
+      )
+    }
+  })
+})

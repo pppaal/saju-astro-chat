@@ -18,6 +18,8 @@ export interface AskedDay extends DayRange {
   rows: DayRange
   /** 코드가 센 날의 이름 — '50일 뒤', 'Chuseok'. 날짜를 글로도 알려 준다. */
   name?: Readonly<Record<SheetLang, string>>
+  /** 달수로 어림한 날('18개월 뒤') — 그날이 아니라 그달을 말한다. 적힌 날을 읽을 때만(writtenDays). */
+  about?: true
 }
 
 export interface DayOptions {
@@ -29,6 +31,8 @@ export interface DayOptions {
   over: boolean
   /** 어느 날이 좋은지 고르라고 하나. */
   picking: boolean
+  /** 묻는 날이 아니라 적힌 날을 모두 읽나(writtenDays) — 앞날도 지난날도, 말해 둔 일의 날도. */
+  written?: true
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -335,7 +339,24 @@ const sameName = (said: string): Readonly<Record<SheetLang, string>> => {
 /** 'the wedding is 3 months from now, how will the day be' — 그날을 묻는다. */
 const THE_DAY = /\bthe\s+day\b|그\s*날(?!씨)|당일/i
 
-function countedDays(text: string, { today, over, picking }: DayOptions): AskedDay[] {
+/** 오늘에서 세는 말 앞에 오는 낱말 — 토씨가 붙은 말도 그렇다('남자친구랑 2주 전에'). */
+const BEFORE_COUNT = new Set(
+  '저 나 우리 딱 약 한 벌써 바로 정확히 대략 거의 겨우 불과 지금 오늘 앞으로 이제 혹시 그럼 그리고 사실 아마'.split(
+    ' '
+  )
+)
+const PARTICLE = /[은는이가을를에와과랑도서고데만면요터지로]$/
+const NOT_PARTICLE = /^(?:휴가|평가|회의|나이|진로|지도|피로)$/
+/**
+ * '결혼식 3일 전에', '이사 2주 뒤에' — 오늘이 아니라 그 일에서 센 날이다. 앞말로 가리고, 모르면 읽지 않는다: 틀린
+ * 날을 적느니 비워 둔다.
+ */
+const isFromToday = (before: string): boolean => {
+  const word = /([가-힣]+)\s*$/.exec(before)?.[1]
+  return !word || BEFORE_COUNT.has(word) || (PARTICLE.test(word) && !NOT_PARTICLE.test(word))
+}
+
+function countedDays(text: string, { today, over, picking, written }: DayOptions): AskedDay[] {
   return COUNTED.flatMap(({ re, sign }) =>
     [...text.matchAll(re)].flatMap((m): AskedDay[] => {
       const at = m.index ?? 0
@@ -343,7 +364,9 @@ function countedDays(text: string, { today, over, picking }: DayOptions): AskedD
       const n = count(m[1])
       const unit = m[2].toLowerCase()
       // '3일 전에 만난 사람' — 지난 날은 그날의 까닭을 물을 때만. '헤어진 지 3주 뒤' 는 오늘에서 센 것이 아니다.
-      if (n < 1 || (sign < 0 ? !over : over || isToldTime(text, at, end))) return []
+      if (n < 1) return []
+      if (written ? !isFromToday(text.slice(0, at)) : sign < 0 ? !over : over) return []
+      if (sign > 0 && isToldTime(text, at, end)) return []
       if (/지\s*$/.test(text.slice(0, at))) return []
       const half = !!m[3]?.trim()
       const monthly = /^(?:month|개월|달)/.test(unit)
@@ -367,6 +390,7 @@ function countedDays(text: string, { today, over, picking }: DayOptions): AskedD
           name: sameName(
             m[0] + (weekday < 0 ? '' : /[가-힣]/.test(m[0]) ? ` ${KO_WEEKDAYS[weekday]}요일` : '')
           ),
+          ...(written && vague ? { about: true as const } : {}),
         },
       ]
     })
@@ -385,15 +409,38 @@ function laterWeek(text: string, { today, over }: DayOptions): AskedDay[] {
       : [addDaysYmd(monday, weekday), addDaysYmd(monday, weekday)]
   return [{ kind: 'range', from, through, rows: { from, through } }]
 }
+/** '다음 주 금요일', '이번 주 토요일', '다다음 주 화요일' — 며칠인지 상담사가 세지 않게. 'next Friday' 는 두 주로 읽혀 뺀다. */
+function weekdaysAhead(text: string, today: string): AskedDay[] {
+  const WEEKS: Readonly<Record<string, number>> = { 이번: 0, 다음: 1, 다다음: 2 }
+  const day = (said: string, weeks: number, weekday: number): AskedDay[] => {
+    const ymd = addDaysYmd(mondayOf(today), 7 * weeks + weekday)
+    const at = { from: ymd, through: ymd }
+    return ymd < today ? [] : [{ kind: 'counted', ...at, rows: at, name: sameName(said) }]
+  }
+  return [
+    ...[...text.matchAll(/(이번|다음|다다음)\s*주\s*([월화수목금토일])요일/g)].flatMap((m) =>
+      day(m[0], WEEKS[m[1]], KO_WEEKDAYS.indexOf(m[2]))
+    ),
+    ...[
+      ...text.matchAll(new RegExp(`\\b${EN_WEEKDAY}\\s+(?:of\\s+)?(next)\\s+week\\b`, 'gi')),
+    ].flatMap((m) => day(m[0], 1, EN_WEEKDAYS.indexOf(m[1].toLowerCase()))),
+    ...[
+      ...text.matchAll(new RegExp(`\\bnext\\s+week\\s+(?:on\\s+)?${EN_WEEKDAY}\\b`, 'gi')),
+    ].flatMap((m) => day(m[0], 1, EN_WEEKDAYS.indexOf(m[1].toLowerCase()))),
+  ]
+}
 
 // ─── 지나간 날 ──────────────────────────────────────────────────────────────────────────
 
 /** 어제, 지난주, 'last saturday' — 그날의 까닭을 물을 때만 읽는다(over). */
-function pastDays(text: string, { today, over }: DayOptions): AskedDay[] {
-  if (!over) return []
+function pastDays(text: string, { today, over, written }: DayOptions): AskedDay[] {
+  if (!over && !written) return []
   const out: AskedDay[] = []
-  const add = (from: string, through = from) =>
-    out.push({ kind: 'past', from, through, rows: { from, through } })
+  const add = (from: string, through = from, said = '') =>
+    out.push({
+      ...{ kind: 'past' as const, from, through, rows: { from, through } },
+      ...(written && said ? { name: sameName(said) } : {}),
+    })
   const ago = (n: number) => addDaysYmd(today, -n)
   const twoAgo = /그저께|그제|엊그제|\bthe\s+day\s+before\s+yesterday\b/i
   if (twoAgo.test(text)) add(ago(2))
@@ -401,32 +448,35 @@ function pastDays(text: string, { today, over }: DayOptions): AskedDay[] {
   const monday = addDaysYmd(mondayOf(today), -7)
   for (const m of text.matchAll(/(?:지난|저번)\s*주(?!말)/g)) {
     const weekday = weekdayIn(text.slice((m.index ?? 0) + m[0].length))
+    const day = addDaysYmd(monday, weekday)
     if (weekday < 0) add(monday, addDaysYmd(monday, 6))
-    else add(addDaysYmd(monday, weekday))
+    else add(day, day, `${m[0]} ${KO_WEEKDAYS[weekday]}요일`)
   }
   if (/\blast\s+week\b/i.test(text)) add(monday, addDaysYmd(monday, 6))
   // '이번 주 왜 이렇게 힘들었지' — 월요일부터 어제까지.
-  if (/이번\s*주|\bthis\s+week\b/i.test(text) && mondayOf(today) < today)
+  if (over && /이번\s*주|\bthis\s+week\b/i.test(text) && mondayOf(today) < today)
     add(mondayOf(today), ago(1))
   if (/(?:지난|저번)\s*주말|\blast\s+weekend\b/i.test(text))
     add(addDaysYmd(monday, 5), addDaysYmd(monday, 6))
   /** 오늘 앞의 가장 가까운 그 요일. */
-  const lastOf = (weekday: number) => {
+  const lastOf = (weekday: number, said: string) => {
     const back = (((weekdayNo(today) + 6) % 7) - weekday + 7) % 7 || 7
-    add(ago(back))
+    add(ago(back), ago(back), said)
   }
   for (const m of text.matchAll(new RegExp(`\\blast\\s+${EN_WEEKDAY}\\b`, 'gi')))
-    lastOf(EN_WEEKDAYS.indexOf(m[1].toLowerCase()))
-  for (const m of text.matchAll(/지난\s*([월화수목금토일])요일/g)) lastOf(KO_WEEKDAYS.indexOf(m[1]))
+    lastOf(EN_WEEKDAYS.indexOf(m[1].toLowerCase()), m[0])
+  for (const m of text.matchAll(/지난\s*([월화수목금토일])요일/g))
+    lastOf(KO_WEEKDAYS.indexOf(m[1]), m[0])
   return out
 }
 
 // ─── 이름으로 부른 날 ────────────────────────────────────────────────────────────────────
 
-function holidays(text: string, { today, over }: DayOptions): AskedDay[] {
+function holidays(text: string, { today, over, written }: DayOptions): AskedDay[] {
   const thisYear = Number(today.slice(0, 4))
   return namedHolidays(text).flatMap((h): AskedDay[] => {
-    if (!over && isToldTime(text, h.at, h.end)) return []
+    const told = !over && isToldTime(text, h.at, h.end)
+    if (told && !written) return []
     const [before, after] = [text.slice(0, h.at), text.slice(h.end)]
     const said =
       /((?:19|20|21)\d{2})\s*년?\s*$/.exec(before)?.[1] ??
@@ -436,7 +486,7 @@ function holidays(text: string, { today, over }: DayOptions): AskedDay[] {
     const shift = { 내후년: 2, 내년: 1, 올해: 0, 작년: -1, 재작년: -2, next: 1, this: 0, last: -1 }[
       cue ?? word ?? ''
     ]
-    const back = over || /(?:\blast|지난)\s+$/i.test(before)
+    const back = over || told || /(?:\blast|지난)\s+$/i.test(before)
     const years = said
       ? [Number(said)]
       : shift !== undefined
@@ -475,3 +525,15 @@ export function askedDays(text: string, opts: DayOptions): AskedDay[] {
     ...holidays(text, opts),
   ]
 }
+
+/**
+ * 글에 적힌 날 모두 — 묻는 날인지, 사정으로 나온 날인지, 지난 일의 날인지 가리지 않는다. 둘레의 날(rows)은 쓰지 않고
+ * 짚은 날과 구간만 본다. months 는 writtenMonths 의 것.
+ */
+export const writtenDays = (
+  text: string,
+  opts: Pick<DayOptions, 'today' | 'months'>
+): AskedDay[] => [
+  ...askedDays(text, { ...opts, over: false, picking: true, written: true }),
+  ...weekdaysAhead(text, opts.today),
+]
