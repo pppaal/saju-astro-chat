@@ -77,7 +77,7 @@ function usageUsd(u: AnthropicUsage, p: ModelPricing): number {
  * 호출 1건의 USD. `usage.iterations` 가 있으면 시도별 합(각 시도를 그 시도의 모델 단가로),
  * 없으면 최상위 usage 를 응답 모델(없으면 요청 모델) 단가로.
  */
-function calculateCallUsd(
+export function calculateCallUsd(
   usage: AnthropicUsageWithIterations | undefined,
   servedModel: string | undefined,
   requestedModel: string
