@@ -69,4 +69,20 @@ describeRealEphemeris('the zone where the person is now', () => {
     expect((await ask(0)).text).toContain('2031-02-03~')
     expect((await ask()).text).toContain('2031-02-04~')
   }, 60_000)
+  it('and so do the exact days and the eclipses it brings', async () => {
+    const at = async (place: object) =>
+      (
+        await buildRawExtras(PERSON, {
+          ...{ now: BEFORE, sources: SOURCES, evidence: 0, lang: 'en' },
+          ...{ texts: ['How is 2031 for me, and the next eclipse?'], ...place },
+        })
+      ).text
+    const there = await at({ viewerTimeZone: 'America/New_York' })
+    expect(there).toBe(
+      await at({ viewerTimeZone: 'America/New_York', timeZone: 'America/New_York' })
+    )
+    // Greatest eclipse 2027-07-18 16:03 UTC: the 18th in New York, the 19th in Seoul.
+    expect(there).toContain('2027-07-18 | penumbral lunar eclipse')
+    expect(await at({ viewerTimeZone: 'Asia/Seoul' })).toContain('2027-07-19 | penumbral')
+  }, 60_000)
 })

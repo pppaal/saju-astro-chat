@@ -293,6 +293,8 @@ export const loadForExtras = (
     years: { back: Math.max(0, ...away.map((n) => -n)), ahead: Math.max(0, ...away) },
     monthsThrough: 0,
     days: 1,
+    // 단계를 지우기 전에 시계를 정한다 — 아니면 덧붙는 날짜만 태어난 곳의 날짜가 된다.
+    timeZone: clockOf(person, opts),
     evidence: undefined,
     ...(wanted.ziwei ? { ziwei: true } : {}),
   })
