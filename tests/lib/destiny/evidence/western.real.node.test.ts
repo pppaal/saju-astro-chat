@@ -11,6 +11,7 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../../helpers/realEphemeris')
+const { getSwisseph } = await import('@/lib/astrology/foundation/ephe')
 const { describeCase } = await import('../../../accuracy/lib/sheetPeople')
 const { edgeCases, manyCases } = await import('../../../accuracy/lib/edgePeople')
 const { westernBirthRelations } = await import('@/lib/destiny/evidence/western')
@@ -149,12 +150,7 @@ const ASPECT: Record<string, number> = {
   trine: 120,
   opposition: 180,
 }
-const { default: swe } = (await import('swisseph')) as unknown as {
-  default: Record<string, number> & {
-    swe_calc_ut: (jd: number, id: number, flag: number) => { longitude: number }
-    swe_julday: (y: number, m: number, d: number, h: number, g: number) => number
-  }
-}
+type Sky = { swe_calc_ut: (jd: number, id: number, flag: number) => { longitude: number } }
 const IDS: Record<string, number> = Object.fromEntries(
   [
     'Sun',
@@ -170,6 +166,7 @@ const IDS: Record<string, number> = Object.fromEntries(
   ].map((name, i) => [name, i])
 )
 const orbAt = (jd: number, a: string, b: string, type: string) => {
+  const swe = getSwisseph() as unknown as Sky
   const [x, y] = [a, b].map((name) => swe.swe_calc_ut(jd, IDS[name], 2).longitude)
   const gap = Math.abs(((x - y + 540) % 360) - 180)
   return Math.abs(gap - ASPECT[type])
