@@ -529,20 +529,32 @@ describeRealEphemeris('the period index', () => {
       ziwei: true,
       evidence: 2,
     })
+    // The writer marks the second person itself.
+    const shown = { a: raw.a, b: { ...raw.b, second: true as const } }
     for (const lang of ['ko', 'en'] as const) {
       const { tables } = writeCoupleRaw(raw, lang)
       for (const who of ['a', 'b'] as const) {
         const own = tables.filter((t) => t.name === `${who.toUpperCase()} timing`)
         expect(own).toHaveLength(1)
         expect(own[0].text).toBe(
-          timingTable(raw[who], lang).join('\n').replace(/^\[/, `[{${who.toUpperCase()}}: `)
+          timingTable(shown[who], lang).join('\n').replace(/^\[/, `[{${who.toUpperCase()}}: `)
         )
       }
     }
+    // How to read it is said once; what each cell holds and what is left out is each person's own.
+    const [first, second] = [timingTable(shown.a, 'ko'), timingTable(shown.b, 'ko')]
+    expect(first[0]).toContain('여러 체계가 같은 때에 있다고 더 확실한 것이 아님')
+    expect(second[0]).toBe('[시기 색인, 2026-06~2036년] 읽는 법은 앞사람의 색인과 같음')
+    expect(second[1]).toBe(first[1])
+    expect(first[2]).toContain('. 합은 만남만 적음(합화 조건은 확인하지 않음). ')
+    expect(second[2]).toBe(first[2].replace('합은 만남만 적음(합화 조건은 확인하지 않음). ', ''))
+    expect(timingTable(shown.b, 'en')[0]).toBe(
+      "[PERIOD INDEX, 2026-06~2036] Read it like the first person's"
+    )
     // One clock for both: the solar months of the two begin on the same days.
     const days = (who: 'a' | 'b') =>
       ref
-        .readIndex(timingTable(raw[who], 'ko'))
+        .readIndex(timingTable(shown[who], 'ko'))
         .filter((f) => /^\S\S \S+\/\S+: |^세운/.test(f.text))
         .map((f) => f.from)
     expect(days('a')).toEqual(days('b'))

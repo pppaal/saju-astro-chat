@@ -147,23 +147,33 @@ function head(
   span: { since: string; first: string; end: string; last: string },
   lang: SheetLang
 ): string[] {
-  const { view, lords, evidence } = raw
+  const { view, lords, evidence, second } = raw
   const { saju, sky } = shown
   const { since, first, end, last } = span
   const counted = `${since}~${contactSpan(view.today, evidence).through}`
   const cells = columns(shown, lords.length > 0, lang)
   const left = leftOut(raw, shown, end, lang)
+  const range = `${first}~${last}`
+  // 읽는 법은 두 사람에게 같다 — 앞사람의 머리에 한 번만. 칸과 빠진 것은 사람마다 다를 수 있어 저마다 적는다.
+  const title = second
+    ? L(
+        lang,
+        `[PERIOD INDEX, ${range}] Read it like the first person's`,
+        `[시기 색인, ${range}년] 읽는 법은 앞사람의 색인과 같음`
+      )
+    : L(
+        lang,
+        `[PERIOD INDEX, the facts of ${range} in the tables again, in the order in which they begin] Nothing new and no judgment; several systems at one time do not make a thing more certain. Year and month are only the place to look: each fact has its own first~last day (or its one day) and stands once, where it begins`,
+        `[시기 색인, ${range}년에 걸친 표의 사실을 시작하는 날의 차례로 다시 놓은 것] 새 사실도 판단도 없고, 여러 체계가 같은 때에 있다고 더 확실한 것이 아님. 해와 달은 찾는 자리일 뿐: 사실마다 자기 첫날~끝날(하루의 일은 그날)이 있고, 시작하는 줄에 한 번만 적음`
+      )
   return [
-    L(
-      lang,
-      `[PERIOD INDEX, the facts of ${first}~${last} in the tables again, in the order in which they begin] Nothing new and no judgment; several systems at one time do not make a thing more certain. Year and month are only the place to look: each fact has its own first~last day (or its one day) and stands once, where it begins`,
-      `[시기 색인, ${first}~${last}년에 걸친 표의 사실을 시작하는 날의 차례로 다시 놓은 것] 새 사실도 판단도 없고, 여러 체계가 같은 때에 있다고 더 확실한 것이 아님. 해와 달은 찾는 자리일 뿐: 사실마다 자기 첫날~끝날(하루의 일은 그날)이 있고, 시작하는 줄에 한 번만 적음`
-    ),
+    title,
     ...(cells.length ? [`${L(lang, 'Month row', '달의 줄')}: ${cells.join(' | ')}`] : []),
     said([
       `${L(lang, 'Year row: the longer things beginning in it', '해의 줄: 그해에 시작하는 긴 것')}${sky ? L(lang, ` and the transits after ${end}`, `과 ${end} 뒤의 트랜짓`) : ''}`,
       sky && L(lang, `Transits counted only for ${counted}`, `트랜짓은 ${counted}만 셈`),
       saju &&
+        !second &&
         L(
           lang,
           'A combination is a meeting only, its transformation is not checked',
