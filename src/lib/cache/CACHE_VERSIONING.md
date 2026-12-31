@@ -118,11 +118,16 @@ the day (1 day) the viewer's date and what is missing; tables that miss a side o
 seconds. A copy that does not hold what `rawTables/manifest.ts` lists is thrown away on reading. Bump `vN`
 when a line of any table changes for the same engine output.
 
+The versions of `COUNSELOR_VARIANT` with evidence blocks (`e0`, `e1`, `e2`) add one part to both keys:
+`e{level}.{EVIDENCE_STORE_VERSION}`. Bump that constant when a text of `src/lib/destiny/evidence/` changes after a
+build that wrote to the shared store. `a` and `a-plus` have no such part and share the keys above.
+
 | Version | Change                                                                                                                         |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | v1      | First version, for one person and for two: a short sheet in plain words.                                                       |
 | v2      | The calculated tables themselves (`src/lib/destiny/rawTables/`, `src/lib/compatibility/coupleRawTables.ts`) replace the sheet. |
 | v3      | Korean name of the yearly-house table changed; Zi Wei tables (`src/lib/destiny/rawTables/ziwei.ts`) in the form `long`.        |
+| v4      | The table of the coming months ends on the same day as the monthly table.                                                      |
 
 ### Compat block format versions (`COMPAT_TIMING_FORMAT_VERSION`, `COMPAT_YEARS_FORMAT_VERSION`)
 

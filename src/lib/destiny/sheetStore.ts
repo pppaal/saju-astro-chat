@@ -22,7 +22,7 @@ import { ZIWEI_ENGINE_VERSION } from '@/lib/ziwei'
  */
 export const SHEET_STORE_VERSION = 'v4'
 /** 근거 구성이 더하는 글(destiny/evidence)이 바뀌면 올린다 — 지금의 상담사가 쓰는 키에는 들지 않는다. */
-export const EVIDENCE_STORE_VERSION = '1'
+const EVIDENCE_STORE_VERSION = '1'
 const FAILED_TTL_SEC = 60
 
 export interface SheetKeys {
