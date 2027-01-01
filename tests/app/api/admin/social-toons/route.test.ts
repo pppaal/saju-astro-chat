@@ -70,7 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   resetFixture()
   vi.stubEnv('SOCIAL_TOONS', 'hold')
-  vi.stubEnv('SOCIAL_TOONS_START', '2027-01-04')
+  vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', '2027-01-04')
   vi.mocked(getServerSession).mockResolvedValue({
     user: { id: 'a', email: 'admin@example.com' },
     expires: '2099-12-31',
@@ -151,14 +151,14 @@ describe('the button that makes new ones', () => {
   })
 
   it('a comics day that is over gets no new comics: nobody would see them', async () => {
-    vi.stubEnv('SOCIAL_TOONS_START', '2026-01-01')
+    vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', '2026-01-01')
     const res = await generate(post({ date: '2026-01-05' }, `${URL_}/../generate`))
     expect(res.status).toBe(400)
     expect(writer.writeToonPost).not.toHaveBeenCalled()
   })
 
   it('a day before the start: the old posts', async () => {
-    vi.stubEnv('SOCIAL_TOONS_START', '2027-02-01')
+    vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', '2027-02-01')
     vi.mocked(fillDailyDrafts).mockResolvedValue({ created: 1, total: 1 } as never)
     await make()
     expect(fillDailyDrafts).toHaveBeenCalledTimes(1)

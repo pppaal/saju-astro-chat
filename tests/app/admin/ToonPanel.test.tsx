@@ -132,7 +132,6 @@ describe('ToonPanel', () => {
   })
 
   it.each([
-    [{ start: null, day: null, comics: [] }, /SOCIAL_TOONS_START/],
     [{ start: '2099-01-04', day: null, comics: [] }, /1월 4일부터 나가요/],
     [{ autoPublish: false }, /자동 게시가 꺼져 있어서/],
     [{ mode: 'auto' as const }, /싫은 만화만 빼 주세요/],
@@ -146,7 +145,7 @@ describe('ToonPanel', () => {
   })
 
   it('switch off and no comics: nothing is shown', async () => {
-    mockFetch.mockResolvedValue(reply(day({ mode: null, start: null, day: null, comics: [] })))
+    mockFetch.mockResolvedValue(reply(day({ mode: null, day: null, comics: [] })))
     show()
     await waitFor(() => expect(mockFetch).toHaveBeenCalled())
     expect(screen.queryByLabelText('만화')).toBeNull()

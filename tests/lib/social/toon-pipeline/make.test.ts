@@ -55,7 +55,7 @@ const starterTitle = (day: number, series: ToonSeries) =>
 beforeEach(() => {
   resetFixture()
   vi.stubEnv('SOCIAL_TOONS', 'hold')
-  vi.stubEnv('SOCIAL_TOONS_START', START)
+  vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', START)
   vi.mocked(getSocialBudget).mockResolvedValue({ mode: 'full', reason: 'ok' } as never)
 })
 afterEach(() => vi.unstubAllEnvs())

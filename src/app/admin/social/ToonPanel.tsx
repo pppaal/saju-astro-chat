@@ -42,9 +42,6 @@ function koDay(date: string): string {
 /** 위에 한 줄로 — 지금 어떻게 돌아가는지. */
 function modeLine(v: ToonDayView): string {
   if (!v.mode) return '만화가 꺼져 있어서 아무것도 올라가지 않아요.'
-  if (!v.start) {
-    return '시작하는 날이 아직 없어요. Vercel 에서 SOCIAL_TOONS_START 에 날짜를 넣으면 그날부터 만화가 나가요.'
-  }
   if (v.day === null) return `만화는 ${koDay(v.start)}부터 나가요. 그날까지는 예전 글이 나가요.`
   if (!v.autoPublish) return '자동 게시가 꺼져 있어서 지금은 아무것도 올라가지 않아요.'
   return v.mode === 'hold'

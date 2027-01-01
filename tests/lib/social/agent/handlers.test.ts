@@ -514,7 +514,7 @@ describe('set_direction', () => {
 describe('comics days', () => {
   beforeEach(() => {
     vi.stubEnv('SOCIAL_TOONS', 'hold')
-    vi.stubEnv('SOCIAL_TOONS_START', DATE)
+    vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', DATE)
     return () => vi.unstubAllEnvs()
   })
 

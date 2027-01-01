@@ -1,6 +1,6 @@
 // src/lib/social/toon/starter/index.ts
 //
-// The hand-checked comics of the first seven days (day 1 = SOCIAL_TOONS_START). A day or series that is
+// The hand-checked comics of the first seven days (day 1 = toonStart() in pipeline/config.ts). A day or series that is
 // missing here is written by the writer instead. Threads shows days 6 and 7 on its first two days
 // (pipeline/make.ts), so nothing on those two days may depend on the date.
 

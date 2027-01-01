@@ -50,7 +50,7 @@ export interface ToonDayView {
   date: string
   /** the switch today: null = off */
   mode: ToonMode | null
-  start: string | null
+  start: string
   /** 1 = first day; null = not a comics day */
   day: number | null
   /** SOCIAL_AUTO_PUBLISH: without it nothing is posted by itself */
