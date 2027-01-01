@@ -1,6 +1,6 @@
-// The button of /admin/counselor-compare: eight prepared questions of made-up people to three versions of the counselor.
+// The button of /admin/counselor-compare: five prepared questions of made-up people to the joined counselor.
 // GET            what stands where (?talk=<id>: its answers, ?file=1: everything as a file)
-// POST start     somebody pressed the button; next: the open page asks for the next ones; choose: what was liked best
+// POST start     somebody pressed the button; next: the open page asks for the next ones; choose: is it worth it
 // Members, credits and the counselor on the site are not touched. The limit of the cost is kept in book.ts.
 import { after, NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -14,7 +14,7 @@ import {
 } from '@/lib/api/middleware'
 import { round } from '@/lib/admin/counselorCompare/ask'
 import { BookError, choose, goOn } from '@/lib/admin/counselorCompare/book'
-import { LETTERS, MAX_USD, TALKS } from '@/lib/admin/counselorCompare/questions'
+import { LETTERS, MAX_USD, ROUND, TALKS } from '@/lib/admin/counselorCompare/questions'
 import { readFile, readTalk, readView } from '@/lib/admin/counselorCompare/view'
 import { logAdminAction } from '@/lib/auth/adminAudit'
 import { isClaudeAvailable } from '@/lib/llm/claude'
@@ -28,14 +28,12 @@ export const maxDuration = 300
 // (redis-rate-limit.ts renews its end every time). So the limit holds a whole day of looking.
 const GUARD = createAdminGuard({ route: 'admin/counselor-compare', limit: 20_000 })
 
-const letter = z.enum(LETTERS as ['가', '나', '다'])
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['start', 'next']) }),
   z.object({
     action: z.literal('choose'),
     talk: z.enum(TALKS.map((t) => t.id) as [string, ...string[]]),
-    best: z.union([letter, z.literal('same')]),
-    good: z.array(letter).max(LETTERS.length),
+    good: z.array(z.enum(LETTERS)).max(LETTERS.length),
   }),
 ])
 
@@ -72,7 +70,7 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
   const wish = parsed.data
   try {
     if (wish.action === 'choose') {
-      await choose(wish.talk, { best: wish.best, good: wish.good })
+      await choose(wish.talk, { good: wish.good })
       return apiSuccess({ compare: await readView() })
     }
     if (!isClaudeAvailable()) return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'no_key')
@@ -83,7 +81,7 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
         adminUserId: context.userId ?? undefined,
         action: 'counselor.compare.start',
         targetType: 'counselor_compare',
-        targetId: 'first',
+        targetId: ROUND,
         metadata: { maxUsd: MAX_USD },
         ipAddress: context.ip,
       })

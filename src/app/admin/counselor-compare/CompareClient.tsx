@@ -1,13 +1,12 @@
 'use client'
 
-// 준비한 질문의 답은 cron/counselor-compare 가 저절로 받고, 여기서는 버튼으로도 받는다. 온 답을 버전 이름 없이 읽고
-// 고른다. 여덟 질문을 다 고르면 어느 답이 어느
-// 상담사였는지 나온다. 자료와 규칙은 src/lib/admin/counselorCompare.
+// 준비한 질문의 답은 cron/counselor-compare 가 저절로 받고, 여기서는 버튼으로도 받는다. 온 답을 읽고 돈이 아깝지
+// 않은지 고른다. 자료와 규칙은 src/lib/admin/counselorCompare.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CompareView } from '@/lib/admin/counselorCompare/view'
-import Summary from './Summary'
-import TalkCard, { type Pick } from './TalkCard'
+import type { Letter } from '@/lib/admin/counselorCompare/questions'
+import TalkCard from './TalkCard'
 
 const ADDRESS = '/api/admin/counselor-compare'
 const LOOK_EVERY_MS = 5000
@@ -75,15 +74,15 @@ export default function CompareClient() {
     if (!next) setGoing(false)
   }
 
-  const choose = async (id: string, pick: Pick) =>
-    (await talk({ action: 'choose', talk: id, ...pick })) !== null
+  const choose = async (id: string, good: Letter[]) =>
+    (await talk({ action: 'choose', talk: id, good })) !== null
 
   return (
     <div className="break-keep [overflow-wrap:anywhere]">
       <h1 className="text-2xl font-semibold tracking-tight">상담사 비교</h1>
       <p className="mt-2 max-w-2xl leading-relaxed text-stone-600">
-        지어낸 사람들의 질문 8개를 지금 상담사와 새 상담사 두 가지에 똑같이 물어요. 답을 읽고 어느
-        쪽이 나은지 골라 주세요. 손님이 쓰는 상담사는 바뀌지 않아요.
+        지어낸 사람들의 질문 5개를 첫 비교 뒤에 고친 상담사에게 물어요. 답을 읽고 돈이 아깝지 않은지
+        골라 주세요. 손님이 쓰는 상담사는 바뀌지 않아요.
       </p>
 
       {problem && (
@@ -96,7 +95,7 @@ export default function CompareClient() {
       {view && (
         <>
           <Progress view={view} going={going} onStart={() => void start()} />
-          <Summary talks={view.talks} ended={view.stop === 'limit'} />
+          <Chosen talks={view.talks} />
           {sameWords(view.talks) && (
             <p className="mt-6 text-stone-600">
               말이 똑같은 질문이 있어요. 사람마다 답이 달라지는지 보려는 거예요.
@@ -104,12 +103,23 @@ export default function CompareClient() {
           )}
           <div className="mt-8 space-y-6">
             {view.talks.map((t, i) => (
-              <TalkCard key={t.id} no={i + 1} talk={t} onChoose={(pick) => choose(t.id, pick)} />
+              <TalkCard key={t.id} no={i + 1} talk={t} onChoose={(good) => choose(t.id, good)} />
             ))}
           </div>
         </>
       )}
     </div>
+  )
+}
+
+function Chosen({ talks }: { talks: CompareView['talks'] }) {
+  const chosen = talks.flatMap((t) => t.choice ?? [])
+  if (!chosen.length) return null
+  return (
+    <p className="mt-6 font-medium">
+      질문 {talks.length}개 중에 {chosen.length}개를 골랐어요. 돈이 아깝지 않은 답은{' '}
+      {chosen.filter((c) => c.good.length).length}개예요.
+    </p>
   )
 }
 
@@ -145,7 +155,7 @@ function Progress({
       {!begun && !going && (
         <p className="mt-3 leading-relaxed text-stone-600">
           누르지 않아도 사이트가 정해진 시각에 저절로 받아요. 지금 바로 받고 싶을 때만 눌러 주세요.
-          API 잔액에서 8달러쯤 나가고, {view.maxUsd}달러를 넘기 전에 멈춰요.
+          API 잔액에서 돈이 나가고, {view.maxUsd}달러를 넘기 전에 멈춰요.
         </p>
       )}
       {(begun || going) && (
@@ -184,9 +194,6 @@ function Progress({
           >
             답 전부 파일로 받기
           </a>
-          <p className="mt-2 text-sm leading-relaxed text-stone-600">
-            이 파일에는 어느 답이 어느 상담사인지 적혀 있어요. 다 고른 다음에 받아 주세요.
-          </p>
         </div>
       )}
     </section>

@@ -65,8 +65,9 @@ describe('/api/counselor-compare', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     expect(await res.json()).toMatchObject({
+      round: 'second',
       done: 1,
-      all: 24,
+      all: 5,
       more: true,
       spentUsd: 0.3,
       answers: { [call.id]: { text: 'Yes.' } },

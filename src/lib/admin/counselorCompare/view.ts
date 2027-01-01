@@ -1,14 +1,12 @@
-// What the page may know. Which letter is which version stays here until every talk has its choice (see allChosen).
-import { allChosen, nextCall, readAnswers, readBook, spentUsd, stateOf } from './book'
+// What the page and the readers get to see.
+import { nextCall, readAnswers, readBook, spentUsd, stateOf } from './book'
 import type { Answer, CallState, Choice } from './book'
-import { CALLS, COMMIT, LETTERS, MAX_USD, TALKS } from './questions'
-import type { Letter, Talk, Version } from './questions'
+import { CALLS, COMMIT, LETTERS, MAX_USD, ROUND, TALKS } from './questions'
+import type { Letter, Talk } from './questions'
 
 export interface TalkView extends Talk {
   answers: Record<Letter, CallState>
   choice?: Choice
-  /** Only at the very end. */
-  versions?: Record<Letter, Version>
 }
 export interface CompareView {
   talks: TalkView[]
@@ -28,17 +26,15 @@ export async function readView(now = Date.now()): Promise<CompareView> {
   const book = await readBook()
   const states = CALLS.map((c) => ({ ...c, state: stateOf(book.attempts[c.id], now) }))
   const count = (state: CallState) => states.filter((s) => s.state === state).length
-  const byLetter = <T>(talk: string, read: (c: (typeof states)[number]) => T) =>
+  const answers = (talk: string) =>
     Object.fromEntries(
-      LETTERS.map((l) => [l, read(states.find((s) => s.talk === talk && s.letter === l)!)])
-    ) as Record<Letter, T>
-  const over = allChosen(book)
+      LETTERS.map((l) => [l, states.find((s) => s.talk === talk && s.letter === l)!.state])
+    ) as Record<Letter, CallState>
   return {
     talks: TALKS.map((t) => ({
       ...t,
-      answers: byLetter(t.id, (c) => c.state),
+      answers: answers(t.id),
       choice: book.choices[t.id],
-      ...(over ? { versions: byLetter(t.id, (c) => c.version) } : {}),
     })),
     done: count('done'),
     running: count('running'),
@@ -89,6 +85,7 @@ function split(raw: string): ReadAnswer {
 export async function readFile() {
   const [book, answers] = await Promise.all([readBook(), readAnswers(CALLS.map((c) => c.id))])
   return {
+    round: ROUND,
     commit: COMMIT,
     maxUsd: MAX_USD,
     spentUsd: spentUsd(book),

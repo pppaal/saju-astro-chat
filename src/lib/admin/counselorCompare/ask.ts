@@ -89,49 +89,39 @@ function note(got: Answer, data: string, started: number): void {
 }
 
 /**
- * One server function's worth of questions: whenever one is answered, the next ones go.
+ * One server function's worth of questions, one after the other.
  * @param started when the server function began
  */
 export async function round(started = Date.now()): Promise<void> {
   const end = started + ROUND_MS
   const signal = AbortSignal.timeout(Math.max(1, end - Date.now()))
-  const running = new Set<Promise<void>>()
-  const one = async (call: Call) => {
-    const answer = await ask(call, signal)
-    logger.info('[counselor-compare] answer', {
-      call: call.id,
-      complete: answer.complete,
-      status: answer.status,
-      usd: answer.usd,
-      ms: answer.totalMs,
-    })
-    for (;;) {
-      try {
-        return await keep(call, answer)
-      } catch (err) {
-        if (Date.now() - started > KEEP_MS) throw err
-        logger.warn('[counselor-compare] keeping the answer again', { call: call.id })
-        await pause(2_000)
-      }
-    }
-  }
-  let failed: unknown
   try {
-    while (!failed) {
-      while (end - Date.now() > ANSWER_MS) {
-        const call = await claim()
-        if (!call) break
-        const work: Promise<void> = one(call)
-          .catch((err: unknown) => void (failed = err))
-          .finally(() => running.delete(work))
-        running.add(work)
-      }
-      if (!running.size) break
-      await Promise.race(running)
+    while (end - Date.now() > ANSWER_MS) {
+      const call = await claim()
+      if (!call) return
+      const answer = await ask(call, signal)
+      logger.info('[counselor-compare] answer', {
+        call: call.id,
+        complete: answer.complete,
+        status: answer.status,
+        usd: answer.usd,
+        ms: answer.totalMs,
+      })
+      await keepSurely(call, answer, started + KEEP_MS)
     }
   } catch (err) {
-    failed = err
+    logger.error('[counselor-compare] round ended early', err)
   }
-  if (failed) logger.error('[counselor-compare] round ended early', failed)
-  await Promise.all(running)
+}
+
+async function keepSurely(call: Call, answer: Answer, until: number): Promise<void> {
+  for (;;) {
+    try {
+      return await keep(call, answer)
+    } catch (err) {
+      if (Date.now() > until) throw err
+      logger.warn('[counselor-compare] keeping the answer again', { call: call.id })
+      await pause(2_000)
+    }
+  }
 }
