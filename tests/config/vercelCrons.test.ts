@@ -3,7 +3,7 @@
 // vercel.json 크론 가드 — Hobby 플랜에서도 안전한 표현만 쓴다(하루 1회/주 1회
 // 고정 시각: 분·시는 단일 숫자, 일·월은 '*', 요일은 '*' 또는 한 자리 숫자 —
 // '*/n'·범위·목록 금지). 같은 경로를 여러 번 등록해 하루 여러 번 돌린다.
-// 소셜 스케줄은 발행 슬롯 상수(schedule.ts)와 1:1, 전체 개수는 40 이하.
+// 소셜 스케줄은 발행 슬롯 상수(schedule.ts)와 1:1, 전체 개수는 100 이하.
 
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
@@ -59,8 +59,11 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
     }
   })
 
-  it('total entries ≤ 40 (older Pro limit; 38 with 5 draft runs, the Thursday learn run and 4 year-report-settle runs)', () => {
-    expect(crons.length).toBeLessThanOrEqual(40)
+  // Vercel 문서(2026-12): 어느 플랜이든 프로젝트마다 100개. counselor-compare 30개는 답을 다 읽으면 지운다.
+  it('total entries ≤ 100, and ≤ 40 without the counselor comparison', () => {
+    expect(crons.length).toBeLessThanOrEqual(100)
+    const lasting = crons.filter((c) => c.path !== '/api/cron/counselor-compare')
+    expect(lasting.length).toBeLessThanOrEqual(40)
   })
 
   it('every cron path points at an existing route file', () => {

@@ -76,6 +76,7 @@ const ALLOWLIST = new Set([
   // machine caller. See SECURITY_AUDIT_REPORT "Cron routes authenticate with
   // CRON_SECRET".
   'src/app/api/cron/daily-fortune/route.ts',
+  'src/app/api/cron/counselor-compare/route.ts',
   'src/app/api/cron/reset-credits/route.ts',
   'src/app/api/cron/reconcile-activity/route.ts',
   'src/app/api/cron/social-drafts/route.ts',
