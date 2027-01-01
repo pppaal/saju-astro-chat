@@ -187,6 +187,86 @@
     },
     {
       "path": "/api/cron/counselor-compare",
+      "schedule": "3 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "9 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "15 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "21 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "27 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "33 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "39 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "45 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "51 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "57 18 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "3 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "9 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "15 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "21 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "27 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "33 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "39 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "45 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "51 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
+      "schedule": "57 19 * * *"
+    },
+    {
+      "path": "/api/cron/counselor-compare",
       "schedule": "3 20 * * *"
     },
     {
@@ -224,86 +304,6 @@
     {
       "path": "/api/cron/counselor-compare",
       "schedule": "57 20 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "3 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "9 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "15 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "21 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "27 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "33 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "39 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "45 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "51 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "57 21 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "3 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "9 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "15 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "21 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "27 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "33 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "39 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "45 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "51 22 * * *"
-    },
-    {
-      "path": "/api/cron/counselor-compare",
-      "schedule": "57 22 * * *"
     }
   ],
   "headers": [

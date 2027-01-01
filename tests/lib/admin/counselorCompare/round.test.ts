@@ -205,6 +205,8 @@ describe('a round', () => {
     // Half an answer is not shown as an answer.
     expect(await readTalk(CALLS[0].talk)).toEqual({})
 
+    // An answer is known by the millisecond it was asked in. The fake service is quicker than that.
+    await new Promise((done) => setTimeout(done, 5))
     await goOn()
     await round()
     const { answers } = await readFile()
