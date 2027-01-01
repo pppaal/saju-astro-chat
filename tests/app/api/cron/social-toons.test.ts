@@ -114,7 +114,7 @@ beforeEach(() => {
   for (const [k, v] of Object.entries({
     CRON_SECRET: 's',
     SOCIAL_TOONS: 'auto',
-    SOCIAL_TOONS_START: '2027-01-04',
+    SOCIAL_TOONS_FIRST_DAY: '2027-01-04',
     SOCIAL_AUTO_PUBLISH: 'en',
     THREADS_USER_ID: '1',
     THREADS_ACCESS_TOKEN: 'x',
@@ -159,8 +159,12 @@ afterEach(() => {
 })
 
 describe('the drafts cron', () => {
-  it.each(['hold', 'auto'])('%s: comics only, the old generator is not called', async (mode) => {
-    vi.stubEnv('SOCIAL_TOONS', mode)
+  it.each([
+    ['', 'hold'],
+    ['hold', 'hold'],
+    ['auto', 'auto'],
+  ])('%j: comics only, the old generator is not called', async (set, mode) => {
+    vi.stubEnv('SOCIAL_TOONS', set)
     const r = await make()
     expect(r).toMatchObject({ status: 200, body: { success: true, toons: { mode, total: 6 } } })
     expect(fillDailyDrafts).not.toHaveBeenCalled()
@@ -169,12 +173,12 @@ describe('the drafts cron', () => {
 
   it.each([
     ['off', '2027-01-04'],
-    ['', '2027-01-04'],
-    ['auto', ''],
+    ['off', ''],
+    ['', '2027-01-21'],
     ['auto', '2027-01-21'],
   ])('SOCIAL_TOONS=%j from %j: the old posts, no comic', async (mode, start) => {
     vi.stubEnv('SOCIAL_TOONS', mode)
-    vi.stubEnv('SOCIAL_TOONS_START', start)
+    vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', start)
     const r = await make()
     expect(r.status).toBe(200)
     expect(r.body).not.toHaveProperty('toons')
@@ -246,7 +250,7 @@ describe('the publish cron', () => {
 
   it('hold: the first week he has seen goes out by itself, without one tap', async () => {
     vi.stubEnv('SOCIAL_TOONS', 'hold')
-    vi.stubEnv('SOCIAL_TOONS_START', D)
+    vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', D)
     starter.STARTER = [1, 2, 3, 4, 5, 6, 7].flatMap((day) =>
       TOON_SERIES.map((series, i) => ({ day, series, post: comic(series, 200 + day * 3 + i) }))
     )

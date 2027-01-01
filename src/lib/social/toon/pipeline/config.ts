@@ -2,24 +2,25 @@
 //
 // The one switch of the automatic comics, read from the environment (nothing else, no clock).
 //
-//   SOCIAL_TOONS=off (default)  today's posts, nothing of the comics runs
-//   SOCIAL_TOONS=hold           comics are made every day; the starter pack goes out, new ones wait for a tap
-//   SOCIAL_TOONS=auto           comics are made and posted
-//   SOCIAL_TOONS_START          YYYY-MM-DD in US Eastern time: day 1. Until that day, and as long as the date
-//                               is missing or wrong, the old posts go on.
-
-import { logger } from '@/lib/logger'
+//   SOCIAL_TOONS=hold (default)  comics are made every day; the starter pack goes out, new ones wait for a tap
+//   SOCIAL_TOONS=auto            comics are made and posted
+//   SOCIAL_TOONS=off             the old posts, nothing of the comics runs
+//   SOCIAL_TOONS_FIRST_DAY       YYYY-MM-DD in US Eastern time, instead of FIRST_DAY below. Until day 1 the old
+//                                posts go on.
 
 export type ToonMode = 'hold' | 'auto'
 
 export interface ToonDay {
   mode: ToonMode
-  /** 1 on SOCIAL_TOONS_START */
+  /** 1 on the first day */
   day: number
 }
 
 /** A comic goes to Instagram on day D and to Threads this many days later. */
 export const THREADS_DELAY_DAYS = 2
+
+/** Day 1 of the comics, US Eastern. */
+const FIRST_DAY = '2027-01-02'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const DAY_MS = 86_400_000
@@ -38,41 +39,24 @@ export function shiftDate(date: string, n: number): string {
   return new Date((base + n) * DAY_MS).toISOString().slice(0, 10)
 }
 
-/** The switch. Anything but 'hold' and 'auto' is off. */
+/** The switch. Not set = 'hold'; any other word than 'hold' and 'auto' is off. */
 export function toonMode(): ToonMode | null {
-  const v = (process.env.SOCIAL_TOONS || '').trim().toLowerCase()
+  const v = (process.env.SOCIAL_TOONS || '').trim().toLowerCase() || 'hold'
   return v === 'hold' || v === 'auto' ? v : null
 }
 
-/** The first day, or null when it is missing or not a date. */
-export function toonStart(): string | null {
-  const v = (process.env.SOCIAL_TOONS_START || '').trim()
-  return dayNumber(v) === null ? null : v
-}
-
-let startWarned = false
-
-/** Test only: let the missing start date warn again. */
-export function resetToonWarningsForTests(): void {
-  startWarned = false
+/** The first day. Something that is not a date does not move it. */
+export function toonStart(): string {
+  const v = (process.env.SOCIAL_TOONS_FIRST_DAY || '').trim()
+  return dayNumber(v) === null ? FIRST_DAY : v
 }
 
 /** Is this social day (US Eastern) a comics day, and which one? null = the old posts. */
 export function toonDay(date: string): ToonDay | null {
   const mode = toonMode()
   if (!mode) return null
-  const start = toonStart()
-  if (!start) {
-    if (!startWarned) {
-      startWarned = true
-      logger.warn(
-        '[social/toon] SOCIAL_TOONS is on but SOCIAL_TOONS_START is missing: old posts go on'
-      )
-    }
-    return null
-  }
   const today = dayNumber(date)
-  const first = dayNumber(start)
+  const first = dayNumber(toonStart())
   if (today === null || first === null || today < first) return null
   return { mode, day: today - first + 1 }
 }

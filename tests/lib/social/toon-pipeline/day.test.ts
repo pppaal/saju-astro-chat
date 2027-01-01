@@ -37,7 +37,7 @@ const stateOf = async (d: SocialPostDraft, now = NOW) => {
 beforeEach(() => {
   resetFixture()
   vi.stubEnv('SOCIAL_TOONS', 'hold')
-  vi.stubEnv('SOCIAL_TOONS_START', '2027-01-04')
+  vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', '2027-01-04')
   vi.stubEnv('SOCIAL_AUTO_PUBLISH', 'en')
 })
 afterEach(() => vi.unstubAllEnvs())

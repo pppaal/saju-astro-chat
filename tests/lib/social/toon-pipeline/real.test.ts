@@ -42,7 +42,7 @@ const DATE = '2027-01-20'
 beforeEach(() => {
   resetFixture()
   vi.stubEnv('SOCIAL_TOONS', 'hold')
-  vi.stubEnv('SOCIAL_TOONS_START', '2027-01-04')
+  vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', '2027-01-04')
 })
 afterEach(() => vi.unstubAllEnvs())
 

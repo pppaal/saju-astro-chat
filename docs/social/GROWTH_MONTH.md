@@ -973,20 +973,20 @@ drawn by our own code from the script, so there is no image model and no picture
 
 | `SOCIAL_TOONS` | What happens                                                                                                                                                                                                |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| unset, `off`   | The posts of §1–§18. No comic is made, drawn or posted.                                                                                                                                                     |
-| `hold`         | The starter comics of the first week, looked at and approved before they were put into the code, go out by themselves. Every comic the writer makes waits on `/admin/social` and goes out only after a tap. |
+| unset, `hold`  | The starter comics of the first week, looked at and approved before they were put into the code, go out by themselves. Every comic the writer makes waits on `/admin/social` and goes out only after a tap. |
 | `auto`         | The comics are made and posted. **빼기** takes one out.                                                                                                                                                     |
+| `off`          | The posts of §1–§18. No comic is made, drawn or posted.                                                                                                                                                     |
 
-`SOCIAL_TOONS_START` (`YYYY-MM-DD`, US Eastern) is day 1. Until that day, and as long as it is empty or not
-a date, the old posts go on. Choose tomorrow or later: the comics of a day are made in the drafts runs (08:35 to
-10:35 UTC), so a start date set after that has no comics on its first day (the log says so once). On comics days the old generator, its judge and its pictures are not called.
-Stories (also in `hold`), replies, insights, learning, the pause buttons and the daily limits stay as they are.
+Day 1 is 2 January 2027, US Eastern (`FIRST_DAY` in `src/lib/social/toon/pipeline/config.ts`). `SOCIAL_TOONS_FIRST_DAY`
+(`YYYY-MM-DD`) moves it. Until that day the old posts go on. The comics of a day are made in the drafts runs
+(08:35 to 10:35 UTC), so a date set after that has no comics on its first day (the log says so once). On comics
+days the old generator, its judge and its pictures are not called. Stories (also in `hold`), replies, insights,
+learning, the pause buttons and the daily limits stay as they are.
 
-**Order for the first time:** set `SOCIAL_TOONS=hold` and the start date. The first week goes out without a
-tap. From the first comic of the writer on (day 8), look at the comics on `/admin/social`, tap **올려도 돼요**,
-and change to `auto` when they are good enough without a look. Which comics wait is said once a day in the error
-log (first publish run, 12:05 UTC) and all day long in the status box of `/admin/social`. A starter comic whose
-text somebody changed waits for a tap, too.
+**The first weeks:** the first week goes out without a tap. From the first comic of the writer on (day 8), look at
+the comics on `/admin/social`, tap **올려도 돼요**, and set `SOCIAL_TOONS=auto` when they are good enough without a
+look. Which comics wait is said once a day in the error log (first publish run, 12:05 UTC) and all day long in the
+status box of `/admin/social`. A starter comic whose text somebody changed waits for a tap, too.
 
 ### What goes out when
 
