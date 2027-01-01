@@ -281,10 +281,19 @@ export function proxy(request: NextRequest) {
     requestHeaders.set('x-pathname', `${effectivePath}${request.nextUrl.search}`)
   }
 
-  let nonce: string | null = null
+  // 페이지를 그리는 쪽(Next)은 *요청* 헤더의 CSP 에서 nonce 를 읽어 자기 스크립트에 붙인다. 응답에만
+  // 실으면 `next start` 는 응답 헤더를 요청에 베껴 줘서 로컬·CI 에선 멀쩡해 보이지만, 그러지 않는
+  // 호스트에선 Next 스크립트가 nonce 없이 나가 브라우저가 전부 막는다(모든 단추가 죽음, 2027-01-01).
+  // 클라이언트가 보낸 같은 이름의 헤더는 늘 지운다 — 남의 nonce 가 HTML 에 들어오지 않게.
+  requestHeaders.delete('x-nonce')
+  requestHeaders.delete('content-security-policy')
+  requestHeaders.delete('content-security-policy-report-only')
+  let csp: string | null = null
   if (isHtml) {
-    nonce = crypto.randomUUID()
+    const nonce = crypto.randomUUID()
+    csp = buildCsp(nonce, effectivePath.startsWith('/admin'))
     requestHeaders.set('x-nonce', nonce)
+    requestHeaders.set('content-security-policy', csp)
   }
 
   let response: NextResponse
@@ -295,11 +304,8 @@ export function proxy(request: NextRequest) {
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } })
   }
-  if (nonce) {
-    response.headers.set(
-      'Content-Security-Policy',
-      buildCsp(nonce, effectivePath.startsWith('/admin'))
-    )
+  if (csp) {
+    response.headers.set('Content-Security-Policy', csp)
   }
   response.headers.set('Content-Language', locale)
   // Tell crawlers/CDNs the same URL serves different content per cookie

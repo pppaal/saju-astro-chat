@@ -184,6 +184,39 @@ describe('proxy — non-API requests', () => {
     expect(res.headers.get('Content-Language')).toBe('ko')
   })
 
+  // Next 는 요청 헤더의 CSP 에서 nonce 를 읽어 자기 스크립트에 붙인다. 응답에만 실으면 `next start`
+  // 에서는 되고 운영에서는 모든 스크립트가 막힌다(단추가 전부 죽음). 그래서 요청 쪽을 따로 지킨다.
+  it.each(['/', '/auth/signin?callbackUrl=%2Fadmin', '/admin/users', '/ko/pricing'])(
+    'HTML 요청 %s: 페이지를 그리는 쪽에도 응답과 똑같은 CSP 를 넘긴다',
+    (path) => {
+      const res = proxy(req(path, { headers: { accept: 'text/html' } }))
+      const csp = res.headers.get('Content-Security-Policy')
+      const nonce = res.headers.get('x-middleware-request-x-nonce')
+      expect(nonce).toMatch(/^[0-9a-f-]{36}$/)
+      expect(csp).toContain(`'nonce-${nonce}'`)
+      expect(res.headers.get('x-middleware-request-content-security-policy')).toBe(csp)
+      const passed = (res.headers.get('x-middleware-override-headers') ?? '').split(',')
+      expect(passed).toContain('content-security-policy')
+      expect(passed).toContain('x-nonce')
+    }
+  )
+
+  it('방문자가 보낸 CSP·nonce 헤더는 페이지로 넘어가지 않는다', () => {
+    const sent = {
+      'x-nonce': 'evil',
+      'content-security-policy': "script-src 'nonce-evil'",
+      'content-security-policy-report-only': "script-src 'nonce-evil'",
+    }
+    for (const accept of ['text/html', 'text/x-component']) {
+      const res = proxy(req('/pricing', { headers: { ...sent, accept } }))
+      const all = [...res.headers.entries()].map(([k, v]) => `${k}: ${v}`).join('\n')
+      expect(all).not.toContain('evil')
+      const passed = (res.headers.get('x-middleware-override-headers') ?? '').split(',')
+      expect(passed).not.toContain('content-security-policy-report-only')
+      expect(passed.includes('content-security-policy')).toBe(accept === 'text/html')
+    }
+  })
+
   it('/admin HTML 경로는 CSP 에 unsafe-eval 을 허용한다', () => {
     const res = proxy(req('/admin/dashboard', { headers: { accept: 'text/html' } }))
     const csp = res.headers.get('Content-Security-Policy')
