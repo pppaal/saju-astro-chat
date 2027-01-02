@@ -60,6 +60,14 @@ export const BACK_RULES = {
 export const mayGoBack = (facts) =>
   Object.values(BACK_RULES).every((rule) => rule(facts)) ? 'may-go-back' : 'ring'
 
+/** The practice needs two healthy versions, so only the rules about the two of them count. */
+export const mayPractise = (facts) =>
+  [
+    'still the newest live version',
+    'the older version was healthy',
+    'no closed place between the two',
+  ].every((name) => BACK_RULES[name](facts))
+
 /**
  * May main get the old files back? `changed` are the files between the live version and main, and
  * `onlyThis` says that all of them came with the held version: work that came before it and that visitors

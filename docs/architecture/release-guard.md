@@ -123,8 +123,13 @@ Logs of this repository are public. Every step prints words from the list in `wo
 3. **Dry.** Actions, `after-release`, Run workflow, task `setup-way-in`: creates one pass at the host, so that the
    jobs can open a version's own address. Then set `RELEASE_GUARD` to `dry` and compare its words with reality
    for some releases.
-4. **On.** Set `RELEASE_GUARD` to `on`. Then run task `setup-on`: from now on a new version waits for `switch`.
-   The run refuses when the variable is not `on`, because then nobody would let versions go live.
+4. **Practice.** At a quiet hour, while the newest two versions are healthy, run task `setup-practice`. The older one
+   goes live and, a moment later, the newer one again. Right words: `went-back`, `promoted`, `done`. It writes no mark
+   and leaves `main` alone. `closed-place` means that these two do not fit: wait for the next release. The run ended
+   after `went-back`: start it once more, then it only goes forward.
+5. **On.** Set `RELEASE_GUARD` to `on`. Then run task `setup-on`: from now on a new version waits for `switch`.
+   The run refuses when the variable is not `on`, because then nobody would let versions go live. Release something
+   small next and watch it: `own`, `switch` and `live` say `healthy`, `promoted`, `healthy`.
 
 The set-up run is the only thing that changes settings of the host, it changes only these two, and it never starts
 by itself. It ends with `hold-on` or `hold-off`: that is what is true now.
@@ -150,11 +155,11 @@ message. Save a new key and start the workflow by hand with that commit.
 
 Actions, `after-release`, Run workflow, or the dispatch of another workflow:
 
-| Input    | Meaning                                                                                                        |
-| -------- | -------------------------------------------------------------------------------------------------------------- |
-| `commit` | A full commit on `main`. Empty: the newest                                                                     |
-| `task`   | `look` (also runs the other jobs as the variable says), `setup-way-in`, `setup-on`, `setup-off`                |
-| `repair` | `place:fault` in two short Korean words, for a release of the repair lane: a healthy release is then told once |
+| Input    | Meaning                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `commit` | A full commit on `main`. Empty: the newest                                                                        |
+| `task`   | `look` (also runs the other jobs as the variable says), `setup-way-in`, `setup-practice`, `setup-on`, `setup-off` |
+| `repair` | `place:fault` in two short Korean words, for a release of the repair lane: a healthy release is then told once    |
 
 Running it twice for the same commit is safe: it reads what is live first, and a sentence is never written twice.
 Use "Run workflow", not "Re-run failed jobs": that one keeps the answers of the first time, so the jobs that move the

@@ -138,7 +138,7 @@ export function vercel({ key, team, fetcher = fetch, sleep = wait }) {
 }
 
 /** The version of this commit at the host: the answer's word, and the version when all of it fits. */
-async function versionOf(host, gh, commit) {
+export async function versionOf(host, gh, commit) {
   const { address } = await gh.release(commit)
   if (!address) return { word: 'not-found' }
   const found = await host.version(address)

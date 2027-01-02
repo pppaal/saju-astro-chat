@@ -22,7 +22,7 @@ on:
       task:
         description: 'look, or one of the set-up runs that change the two settings of the host'
         type: choice
-        options: [look, setup-way-in, setup-on, setup-off]
+        options: [look, setup-way-in, setup-practice, setup-on, setup-off]
         default: look
       repair:
         description: 'For the repair lane: place:fault in plain words'
@@ -60,6 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -68,6 +69,12 @@ jobs:
         if: inputs.task == 'setup-way-in'
         run: node scripts/release-watch/setup.mjs way-in
         env:
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+      - name: One version back and forward again
+        if: inputs.task == 'setup-practice'
+        run: node scripts/release-watch/setup.mjs practice
+        env:
+          COMMIT: ${{ github.sha }}
           VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
       - name: New versions wait for the look
         if: inputs.task == 'setup-on'

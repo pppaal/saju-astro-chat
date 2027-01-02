@@ -4,7 +4,7 @@
 //   node scripts/release-watch/closed.mjs   asked for COMMIT, after the live look found it dead
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { mayGoBack } from './decide.mjs'
+import { mayGoBack, mayPractise } from './decide.mjs'
 import { github } from './github.mjs'
 import { hand, isCommit, start, tell } from './words.mjs'
 
@@ -127,6 +127,13 @@ export async function collect({ gh, git, commit, main, live, since, now = Date.n
     olderMark: older?.mark ?? null,
     closed: older ? whyNotBack(git, older.commit, commit) : null,
   }
+}
+
+/** For the practice: the version before this healthy one, when a machine may go back to it. Else null. */
+export async function healthyBefore(gh, commit, git = gitIn(process.cwd())) {
+  const facts = await collect({ gh, git, commit, main: 'refs/remotes/origin/main', since: 0 })
+  const ready = (await gh.mark(commit))?.word === 'healthy' && mayPractise(facts)
+  return ready ? facts.older : null
 }
 
 start(import.meta.url, async () => {

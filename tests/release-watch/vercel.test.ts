@@ -3,7 +3,7 @@
 // The made-up host gives every answer the real one can give, and none at all. Each ends in one fixed word,
 // a change is never asked for twice, and a job that was killed in the middle finds its own work done.
 import { describe, expect, it } from 'vitest'
-import { setUp } from '../../scripts/release-watch/setup.mjs'
+import { practise, setUp } from '../../scripts/release-watch/setup.mjs'
 import {
   NOTE,
   answerWord,
@@ -229,6 +229,55 @@ describe('the set-up run', () => {
     for (const task of ['on', 'off', 'way-in']) {
       const made = fresh({ read: status })
       expect(await setUp({ host: made.host, task, guard: 'on' })).toBe(answerWord(status))
+      expect(made.changes()).toEqual([])
+    }
+  })
+})
+
+describe('the practice: one version back and forward again', () => {
+  // B is live, A is the healthy one before it.
+  const go = (made: ReturnType<typeof start>, more = {}) =>
+    practise({ host: made.host, gh: made.made.gh, commit: B, older: A, guard: 'dry', ...more })
+
+  it('went back, came forward, and nothing is marked', async () => {
+    const made = start({ live: 1 })
+    expect(await go(made)).toEqual(['went-back', 'promoted', 'done'])
+    expect(made.changes()).toEqual([PROMOTE(0), PROMOTE(1)])
+    expect(made.state.live).toBe(1)
+    expect(await made.made.gh.mark(B)).toBeNull()
+  })
+  it('the host refuses the first way: it tries the second, like the real thing', async () => {
+    const made = start({ live: 1, promote: [403, 201] })
+    expect(await go(made)).toEqual(['went-back', 'promoted', 'done'])
+    expect(made.changes()).toEqual([PROMOTE(0), ROLLBACK(0), PROMOTE(1)])
+  })
+  it.each([401, 402])('the host says %i: its word, and the newer one stays', async (status) => {
+    const made = start({ live: 1, promote: [status], rollback: [status] })
+    expect(await go(made)).toEqual([answerWord(status)])
+    expect(made.state.live).toBe(1)
+  })
+  it('nobody knows whether it went back: the newer one comes again in any case', async () => {
+    const made = start({ live: 1, promote: [503, 201], works: true })
+    expect(await go(made)).toEqual(['went-back', 'promoted', 'done'])
+    expect(made.state.live).toBe(1)
+  })
+  it('killed in the middle and started again: only forward', async () => {
+    const made = start({ live: 0 })
+    expect(await go(made)).toEqual(['promoted', 'done'])
+    expect(made.changes()).toEqual([PROMOTE(1)])
+  })
+  it('forward fails: no "done", so the run is red', async () => {
+    const made = start({ live: 1, promote: [201, 403], rollback: [403] })
+    expect(await go(made)).toEqual(['went-back', 'not-allowed'])
+  })
+  it('nothing happens in look, without an older one, or when something else is live', async () => {
+    for (const [more, words, live] of [
+      [{ guard: 'look' }, ['would-set-up'], 1],
+      [{ older: null }, ['closed-place'], 1],
+      [{}, ['overtaken'], 2],
+    ] as const) {
+      const made = start({ live })
+      expect(await go(made, more)).toEqual(words)
       expect(made.changes()).toEqual([])
     }
   })

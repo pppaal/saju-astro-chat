@@ -555,8 +555,8 @@ describe('on: what a busy week brings', () => {
 })
 
 describe('the set-up run', () => {
-  const byHand = (task: string) => ({
-    event: { name: 'workflow_dispatch' as const, sha: '', inputs: { task } },
+  const byHand = (task: string, sha = '') => ({
+    event: { name: 'workflow_dispatch' as const, sha, inputs: { task } },
   })
   it('changes the two settings, and the reverse sets both back', () => {
     const made = make(day(), { passes: {} })
@@ -566,5 +566,30 @@ describe('the set-up run', () => {
     expect(Object.keys(made.world().passes)).toHaveLength(1)
     made.run(0, { ...byHand('setup-off'), guard: undefined })
     expect(made.world()).toMatchObject({ holds: false, passes: {} })
+  })
+  it('the practice: both ways at the host, no mark, no message, main untouched', () => {
+    const made = make(day({ ready: 0, seen: true }), { live: 1, holds: false })
+    made.change((world) => {
+      world.marks[made.line[1].commit] = [{ word: 'healthy', at: 0 }]
+    })
+    const head = made.git('ls-remote', 'origin', 'refs/heads/main')
+    const practice = () =>
+      made.run(1, { ...byHand('setup-practice', made.line[1].commit), guard: 'dry' })
+    expect(practice().results).toMatchObject({ setup: 'success', arrive: 'skipped' })
+    expect(made.changes()).toBe(2)
+    expect(made.world().live).toBe(1)
+    expect([made.mark(1), made.told()]).toEqual(['healthy', []])
+    expect(made.git('ls-remote', 'origin', 'refs/heads/main')).toBe(head)
+  })
+  it('the practice waits for two versions that nothing closed lies between', () => {
+    const write = { 'src/lib/credits/a.ts': 'x' }
+    const made = make(day({ ready: 0, seen: true, write }), { live: 1, holds: false })
+    made.change((world) => {
+      world.marks[made.line[1].commit] = [{ word: 'healthy', at: 0 }]
+    })
+    const run = made.run(1, { ...byHand('setup-practice', made.line[1].commit), guard: 'dry' })
+    expect(run.results.setup).toBe('failure')
+    expect(run.log).toContain('closed-place')
+    expect(made.changes()).toBe(0)
   })
 })
