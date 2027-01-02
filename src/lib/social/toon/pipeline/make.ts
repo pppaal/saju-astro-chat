@@ -13,21 +13,46 @@
 // A comic is stored only when it is complete: every check passed and every picture drawn once. Otherwise the
 // slot stays empty and the report names it; the cron raises the alarm after the last run.
 // The cron writes a slot at most MAX_TRIES times a day: what failed three times fails a fourth time, too.
+//
+// Every comic that the owner has not seen is looked at by the AI once (look.ts); its Threads post two days later keeps
+// that look. No answer: the next run asks again. Refused: written once more and looked at again. Refused twice, it
+// stays there for the owner and never goes out by itself, neither here nor on Threads.
+//
+// At the end the example card (product/post.ts): on Threads every day the lever post_example says so, and on either
+// platform when a comic of the day may not go out. So a day is never silent. Where it goes is decided in pick.ts.
+// The cron calls this for today and then for tomorrow: a refused comic has a day to be repaired.
 
 import { cacheGetResult, cacheIncr, cacheMGetNumbers, cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
-import { appendDrafts, getDrafts, replaceSlotDraft } from '../../draftStore'
+import { noteFixedChange, postExample, postGoal } from '@/lib/sales/store'
+import { YEAR_POSTS_UNTIL, type PostExample, type PostGoal } from '@/lib/sales/types'
+import {
+  appendDrafts,
+  getDrafts,
+  hasPublishRecord,
+  mutateWithRetry,
+  replaceSlotDraft,
+} from '../../draftStore'
 import { HANGUL_RE } from '../../publicTextRules'
 import { THREADS_SAFE_CHARS } from '../../publish/types'
 import { bannedCopyHits, platformDraftCounts } from '../../schedule'
 import { getSocialBudget } from '../../spend'
-import { draftSlotKey, toonSlotKey, type SocialPostDraft, type SocialToon } from '../../types'
+import {
+  draftSlotKey,
+  extraSlotKey,
+  toonSlotKey,
+  type SocialPostDraft,
+  type SocialToon,
+  type ToonLook,
+} from '../../types'
 import { TOON_SERIES, type ToonScript, type ToonSeries } from '../types'
 import { THREADS_DELAY_DAYS, shiftDate, toonDay, type ToonMode } from './config'
 import { buildToonDraft } from './draft'
-import { recentToons, toRecentToon, toonRepeats, type RecentToon } from './repeat'
+import { lookAtToon, mayWriteAgain } from './look'
+import { releases, seenByOwner, toonAllowed } from './pick'
+import { recentPosts, toRecentToon, toonLines, toonRepeats, type RecentToon } from './repeat'
 import { loadStage, loadStarter, type ToonPost } from './seams'
-import { loadWriter } from './writerSeam'
+import { loadProduct, loadWriter } from './writerSeam'
 
 /** Instagram and Threads take at most ten pictures in one post. */
 export const MAX_PICTURES = 10
@@ -35,8 +60,14 @@ export const MAX_PICTURES = 10
 const MAX_PICTURE_BYTES = 8 * 1024 * 1024
 /** Instagram takes 2,200 characters; the rest is room for the hashtags. */
 const MAX_IG_CAPTION = 2_000
+/** The owner took it out. */
+const isDropped = (d: SocialPostDraft): boolean =>
+  (d.toon ?? d.extra)?.choice === 'drop' || d.status === 'rejected'
+
 /** Less time than this is not enough for the writer: the next run tries again. */
 const WRITER_MIN_MS = 80_000
+/** The same for one look at the pictures. */
+const LOOK_MIN_MS = 20_000
 const PLATFORMS: ReadonlyArray<SocialToon['on']> = ['instagram', 'threads']
 const STARTER_DAYS = 7
 /** Tries of the writer that cost money and gave no comic, per slot and day. */
@@ -46,6 +77,8 @@ const TRIES_TTL_SECONDS = 2 * 86_400
 const DROPPED_TTL_SECONDS = 60 * 86_400
 
 const triesKey = (date: string, slot: string) => `social:toon:tries:${date}:${slot}`
+/** A comic that the look refused was written once more for this slot. */
+const againKey = (date: string, slot: string) => `social:toon:again:${date}:${slot}`
 /** A comic the owner took out and replaced: no draft remembers it any more. */
 const droppedKey = (comic: string) => `social:toon:dropped:${comic}`
 
@@ -61,9 +94,17 @@ export interface ToonFillReport {
   /** why a slot is empty (short codes, never text of the comic) */
   reasons: Record<string, string>
   platformDrafts: { threads: number; instagram: number }
+  /** comics that wait for the owner's tap: `toon:threads:sky` → what the look found, [] = nobody has looked yet */
+  waiting?: Record<string, readonly string[]>
+  /** platforms with an example card on this day */
+  cards?: Array<SocialToon['on']>
   /** why there is no AI money, when something is missing for that reason */
   budgetReason?: string
 }
+
+/** After 6 February nothing speaks of 2027 any more: the report is no longer the reason to post. */
+const yearIsOver = (texts: readonly string[], date: string): boolean =>
+  date > YEAR_POSTS_UNTIL && texts.some((t) => t.includes('2027'))
 
 /** Everything that forbids a comic, as short codes. Empty = fine. */
 export async function toonPostProblems(post: ToonPost, date: string): Promise<string[]> {
@@ -74,6 +115,9 @@ export async function toonPostProblems(post: ToonPost, date: string): Promise<st
   if ([...post.threadsText.trim()].length > THREADS_SAFE_CHARS) out.push('threads_too_long')
   if ([...post.igCaption].length > MAX_IG_CAPTION) out.push('caption_too_long')
   if (HANGUL_RE.test(JSON.stringify(post))) out.push('not_english')
+  if (yearIsOver([...toonLines(post.script), post.igCaption, post.threadsText], date)) {
+    out.push('year_over')
+  }
   const pictures = stage.toonPictureCount(post.script)
   if (!Number.isInteger(pictures) || pictures < 1 || pictures > MAX_PICTURES) out.push('pictures')
   // The publisher refuses banned copy; found only there, the slot would stay empty without an alarm.
@@ -112,6 +156,7 @@ type Made =
       source: SocialToon['source']
       comic?: string
       choice?: SocialToon['choice']
+      look?: ToonLook
     }
   | { failed: string }
 
@@ -121,6 +166,9 @@ interface Job {
   series: ToonSeries
   deadlineMs: number
   limitTries: boolean
+  now: Date
+  /** where all posts of the day lead; read once per day */
+  goal: PostGoal
   /** the last 30 days and today, both platforms; grows while the day is filled */
   recent: RecentToon[]
 }
@@ -175,7 +223,7 @@ async function fromWriter(job: Job, slot: string): Promise<Made> {
   }
 }
 
-async function writeOne(job: Job, onCost: (usd: number) => void): Promise<Made> {
+async function writeOne(job: Job, onCost: (usd: number) => void, bookAs?: 'look'): Promise<Made> {
   const [{ writeToonPost }, stage] = await Promise.all([loadWriter(), loadStage()])
   const post = await writeToonPost(
     {
@@ -184,13 +232,19 @@ async function writeOne(job: Job, onCost: (usd: number) => void): Promise<Made> 
       // A comic that ran on both platforms is one comic.
       recent: [...new Map(job.recent.map((r) => [r.comic, r.post])).values()],
       deadlineMs: job.deadlineMs,
+      goal: job.goal,
+      ...(bookAs ? { bookAs } : {}),
     },
     {
       onCost,
       // What does not fit or was there already is refused before the reader chooses, not after.
       extraProblems: (script) => {
         const again = toonRepeats({ script }, job.recent)
-        return [...stage.toonLayoutProblems(script), ...(again ? [`repeat:${again}`] : [])]
+        return [
+          ...stage.toonLayoutProblems(script),
+          ...(again ? [`repeat:${again}`] : []),
+          ...(yearIsOver(toonLines(script), job.date) ? ['year_over'] : []),
+        ]
       },
     }
   )
@@ -209,16 +263,20 @@ async function fromInstagram(job: Job): Promise<Made | null> {
   const toon = source?.toon
   if (!source || !toon) return null
   if (toon.choice === 'drop' || source.status === 'rejected') return null
-  const seen = job.recent.filter((r) => r.on === 'threads')
-  if (toonRepeats(toon.post, seen, toon.comic)) return null
   // Approved in the old draft list or by the agent counts as the owner's tap, too.
   const ok = toon.choice === 'ok' || source.status === 'approved'
+  // Refused on Instagram is refused here, too. Only his yes is stronger.
+  if (toon.look?.ok === false && !ok) return null
+  if (yearIsOver([...toonLines(toon.post.script), toon.post.threadsText], job.date)) return null
+  const seen = job.recent.filter((r) => r.on === 'threads')
+  if (toonRepeats(toon.post, seen, toon.comic)) return null
   return {
     post: toon.post,
     pictures: await provePictures(toon.post.script),
     source: toon.source,
     comic: toon.comic,
     ...(ok ? { choice: 'ok' as const } : {}),
+    ...(toon.look ? { look: toon.look } : {}),
   }
 }
 
@@ -231,6 +289,145 @@ async function makeOne(job: Job, on: SocialToon['on']): Promise<Made> {
         : await fromInstagram(job)
   return ready ?? (await fromWriter(job, toonSlotKey(on, job.series)))
 }
+
+/* ------------------------------------------------------------------ the look at the pictures */
+
+/** Neither the owner nor the AI has seen this comic, and it is not out. */
+const unseen = (d: SocialPostDraft): boolean =>
+  Boolean(d.toon) &&
+  !d.toon?.look &&
+  !d.toon?.choice &&
+  d.status === 'pending' &&
+  !seenByOwner(d) &&
+  !hasPublishRecord(d)
+
+const refused = (d: SocialPostDraft): boolean =>
+  d.toon?.look?.ok === false && !d.toon.choice && d.status === 'pending' && !hasPublishRecord(d)
+
+async function looked(job: Job, draft: SocialPostDraft): Promise<SocialPostDraft> {
+  if (!unseen(draft) || Date.now() > job.deadlineMs - LOOK_MIN_MS) return draft
+  const look = await lookAtToon(draft, { deadlineMs: job.deadlineMs })
+  return look && draft.toon ? { ...draft, toon: { ...draft.toon, look } } : draft
+}
+
+/** Another comic for a refused one, looked at as well. Once per slot, and only while there is money for it. */
+async function writtenAgain(
+  job: Job,
+  on: SocialToon['on'],
+  bad: SocialPostDraft
+): Promise<SocialPostDraft | null> {
+  if (Date.now() > job.deadlineMs - WRITER_MIN_MS) return null
+  const key = againKey(job.date, toonSlotKey(on, job.series))
+  if ((await cacheMGetNumbers([key]))[0] > 0 || !(await mayWriteAgain(job.now))) return null
+  // The refused one counts as seen, so the same idea does not come back.
+  const old = toRecentToon(bad)
+  const recent = old ? [old, ...job.recent.filter((r) => r.comic !== old.comic)] : job.recent
+  let paid = true
+  let ok = false
+  try {
+    const made = await writeOne(
+      { ...job, recent },
+      (usd) => {
+        paid = usd > 0
+      },
+      'look'
+    )
+    ok = !('failed' in made)
+    if ('failed' in made) return null
+    const { date, series, now } = job
+    return await looked(job, buildToonDraft({ date, on, series, now, ...made }))
+  } finally {
+    if (paid || ok) await cacheIncr(key, TRIES_TTL_SECONDS)
+  }
+}
+
+/** A comic as it may be stored: looked at, and written once more when the look refused it. Never throws. */
+async function checked(
+  job: Job,
+  on: SocialToon['on'],
+  draft: SocialPostDraft
+): Promise<SocialPostDraft> {
+  let best = draft
+  try {
+    best = await looked(job, draft)
+    return refused(best) ? ((await writtenAgain(job, on, best)) ?? best) : best
+  } catch (error) {
+    logger.warn('[social/toon] comic not looked at to the end', {
+      date: job.date,
+      slot: toonSlotKey(on, job.series),
+      error,
+    })
+    return best
+  }
+}
+
+/** Puts the look, or the other comic, in the place of `old`, unless the owner or the publisher was faster. */
+async function putInPlace(
+  date: string,
+  old: SocialPostDraft,
+  next: SocialPostDraft
+): Promise<boolean> {
+  const { saved } = await mutateWithRetry(date, (list) => {
+    const now = list.find((d) => d.id === old.id)
+    if (!now?.toon || now.toon.choice || now.status !== 'pending' || hasPublishRecord(now)) {
+      return null
+    }
+    const put: SocialPostDraft =
+      next.id === old.id
+        ? {
+            ...now,
+            toon: { ...now.toon, look: next.toon?.look },
+            updatedAt: new Date().toISOString(),
+          }
+        : next
+    return list.map((d) => (d === now ? put : d))
+  })
+  return Boolean(saved)
+}
+
+/* ------------------------------------------------------------------ the example card */
+
+/**
+ * Stores the example card where it belongs on this day. At most one per platform and day, the same on both. The owner
+ * took it out: then the day has none, and no other one goes out that he has not seen. Never throws: a missing card stops
+ * no comic.
+ */
+async function addCards(input: {
+  date: string
+  mode: ToonMode
+  now: Date
+  example: PostExample
+  recent: Awaited<ReturnType<typeof recentPosts>>['cards']
+}): Promise<void> {
+  const { date, mode, now, example } = input
+  try {
+    const [stored, may] = await Promise.all([getDrafts(date), releases(now)])
+    if (stored.some((d) => d.extra?.card && isDropped(d))) return
+    const slots = new Map(stored.map((d) => [draftSlotKey(d), d]))
+    const wanted = PLATFORMS.filter((on) => {
+      if (slots.has(extraSlotKey(on, 'product'))) return false
+      if (on === 'threads' && example !== 'ex_none') return true
+      return TOON_SERIES.some((series) => {
+        const comic = slots.get(toonSlotKey(on, series))
+        return !comic || !(hasPublishRecord(comic) || toonAllowed(comic, mode, may.comics))
+      })
+    })
+    if (wanted.length === 0) return
+    const { productPostDrafts, repeatsFrom } = await loadProduct()
+    const made = await productPostDrafts({
+      date,
+      on: wanted,
+      example: example === 'ex_none' ? 'ex_calendar' : example,
+      now,
+      recent: input.recent.filter((r) => r.date >= repeatsFrom(date)).map((r) => r.card),
+    })
+    if (made.length > 0) await appendDrafts(date, made)
+  } catch (error) {
+    logger.warn('[social/toon] no example card', { date, error })
+  }
+}
+
+/* ------------------------------------------------------------------ the day */
 
 /** Is a switched-off or used-up budget the reason that the writer gave nothing? */
 async function budgetOffReason(): Promise<string | undefined> {
@@ -259,19 +456,26 @@ export async function fillToonDay(
   if (!plan) throw new Error('not a comics day')
   const now = opts.now ?? new Date()
   const today = await getDrafts(date)
-  const isDropped = (d: SocialPostDraft) => d.toon?.choice === 'drop' || d.status === 'rejected'
   const replaced = new Map(
     opts.replaceDropped
       ? today.filter((d) => d.toon && isDropped(d)).map((d) => [draftSlotKey(d), d.toon?.comic])
       : []
   )
-  const taken = new Set(today.map(draftSlotKey).filter((k) => !replaced.has(k)))
+  const taken = new Map(
+    today.filter((d) => !replaced.has(draftSlotKey(d))).map((d) => [draftSlotKey(d), d])
+  )
+  const [past, goal, example] = await Promise.all([
+    recentPosts(date),
+    postGoal(date),
+    postExample(date),
+  ])
   const recent = [
     ...today.map(toRecentToon).filter((r): r is RecentToon => r !== null),
-    ...(await recentToons(date)),
+    ...past.toons,
   ]
   const reasons: Record<string, string> = {}
   let created = 0
+  let written = false
 
   await Promise.all(
     TOON_SERIES.map(async (series) => {
@@ -281,18 +485,31 @@ export async function fillToonDay(
         series,
         deadlineMs: opts.deadlineMs,
         limitTries: opts.limitTries === true,
+        now,
+        goal,
         recent,
       }
       for (const on of PLATFORMS) {
         const slot = toonSlotKey(on, series)
-        if (taken.has(slot)) continue
+        const there = taken.get(slot)
         try {
+          if (there) {
+            // Not looked at yet, or refused and not written again: an earlier run had no answer, time or money.
+            if (!unseen(there) && !refused(there)) continue
+            const next = await checked(job, on, there)
+            if (next === there || !(await putInPlace(date, there, next))) continue
+            if (next.id !== there.id) {
+              written = true
+              recent.unshift(toRecentToon(next) as RecentToon)
+            }
+            continue
+          }
           const made = await makeOne(job, on)
           if ('failed' in made) {
             reasons[slot] = made.failed
             continue
           }
-          const draft = buildToonDraft({ date, on, series, now, ...made })
+          const draft = await checked(job, on, buildToonDraft({ date, on, series, now, ...made }))
           const old = replaced.get(slot)
           // First the "no", then the new comic: otherwise the old one could come back another day.
           const saved = replaced.has(slot)
@@ -304,6 +521,7 @@ export async function fillToonDay(
             continue
           }
           created += 1
+          if (draft.toon?.source === 'writer') written = true
           recent.unshift(toRecentToon(draft) as RecentToon)
         } catch (error) {
           reasons[slot] = 'error'
@@ -313,10 +531,21 @@ export async function fillToonDay(
     })
   )
 
-  const final: SocialPostDraft[] = (await getDrafts(date)).filter((d) => d.toon)
+  await addCards({ date, mode: plan.mode, now, example, recent: past.cards })
+  // The new words of the comics are at work from here on: the numbers after this day are not the lever's alone.
+  if (written) await noteFixedChange('follow_reason', now).catch(() => false)
+
+  const [all, may] = await Promise.all([getDrafts(date), releases(now)])
+  const final: SocialPostDraft[] = all.filter((d) => d.toon)
   const present = new Set(final.map(draftSlotKey))
   const missing = PLATFORMS.flatMap((on) => TOON_SERIES.map((s) => toonSlotKey(on, s))).filter(
     (k) => !present.has(k)
+  )
+  const waiting = Object.fromEntries(
+    final
+      .filter((d) => !isDropped(d) && !hasPublishRecord(d))
+      .filter((d) => !toonAllowed(d, plan.mode, may.comics))
+      .map((d) => [draftSlotKey(d), d.toon?.look?.faults ?? []])
   )
   const budgetReason = missing.length > 0 ? await budgetOffReason() : undefined
   const report: ToonFillReport = {
@@ -328,6 +557,10 @@ export async function fillToonDay(
     missing,
     reasons,
     platformDrafts: platformDraftCounts(final),
+    waiting,
+    cards: PLATFORMS.filter((on) =>
+      all.some((d) => d.extra?.kind === 'product' && d.extra.on === on && !isDropped(d))
+    ),
     ...(budgetReason ? { budgetReason } : {}),
   }
   logger.info('[social/toon] day filled', { ...report })

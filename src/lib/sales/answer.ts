@@ -1,14 +1,17 @@
 // The check of what the sales AI wrote. Nothing it says reaches the admin page or a visitor unchecked:
-//   - the card is a number from the list, or nothing is changed
+//   - what to change is a number from the list, or nothing is changed
+//   - the work order is a number from the list, or the most urgent one is taken
 //   - every number means what it means in the report, and only what the leak rule found is called stuck (claims.ts)
+//   - whether a change helped is judged in code, so no text may say it
 //   - no promise of a sale, no proposal to touch prices, credits, payment or sign-in, nothing invented (wording.ts)
 // A text that fails is replaced by a sentence from code. `faults` names what failed, for the log, never the text.
 import { z } from 'zod'
 import type { Allowed } from './allowed'
-import { countedWord, missesLeak, wrongLeak, wrongNumber, type Given } from './claims'
+import { countedWord, missesLeak, wrongLeak, wrongNumber, wrongSetup, type Given } from './claims'
 import { leakPeople, PRODUCT_NAME } from './names'
 import { SALES_PRODUCTS, type LeakPair, type SalesPlan, type SalesReport } from './types'
 import {
+  claimsProof,
   guesses,
   hurries,
   invents,
@@ -18,14 +21,11 @@ import {
   speaksOfChange,
   touchesMoney,
 } from './wording'
+import type { OrderChoice } from './workOrders'
 
 /** Longer than the prompt asks for, so that only a text that forgot its place fails. */
-const LIMIT = { stuck: 320, cause: 320, week: 320, pickWhy: 240, proposal: 1400 } as const
+const LIMIT = { stuck: 320, cause: 320, week: 320, pickWhy: 240 } as const
 type Part = keyof typeof LIMIT
-
-/** Stands at the end of every proposal, whoever wrote it. */
-const HANDS_OFF =
-  '가격, 크레딧, 결제, 환불, 로그인 규칙은 바꾸지 말고, 다 만든 뒤 화면을 먼저 보여 주세요.'
 
 export type Fault =
   | 'empty'
@@ -40,16 +40,19 @@ export type Fault =
   | 'title'
   | 'link'
   | 'change'
+  | 'proof'
+  | 'setup'
 
-/** What is wrong with one text. `given`: what its writer had read. */
-export function faultsOf(text: string, given: Given, limit = Infinity): Fault[] {
+const named = (tests: readonly [Fault, boolean][]): Fault[] =>
+  tests.flatMap(([fault, found]) => (found ? [fault] : []))
+
+/** What is wrong with the words of a text, whatever the numbers are. */
+export function wordFaults(text: string, limit = Infinity): Fault[] {
   const shown = text.normalize('NFKC')
-  const tests: [Fault, boolean][] = [
+  return named([
     ['empty', !/[가-힣]/.test(shown)],
     ['long', shown.length > limit],
-    ['number', wrongNumber(shown, given)],
     ['word', countedWord(shown)],
-    ['leak', wrongLeak(shown, given)],
     ['promise', promises(shown)],
     ['money', touchesMoney(shown)],
     ['hurry', hurries(shown)],
@@ -57,17 +60,30 @@ export function faultsOf(text: string, given: Given, limit = Infinity): Fault[] 
     ['title', praises(shown)],
     ['link', links(shown)],
     ['change', speaksOfChange(shown)],
+    ['proof', claimsProof(shown)],
+  ])
+}
+
+/** What is wrong with one text. `given`: what its writer had read. */
+export function faultsOf(text: string, given: Given, limit = Infinity): Fault[] {
+  const shown = text.normalize('NFKC')
+  return [
+    ...wordFaults(text, limit),
+    ...named([
+      ['number', wrongNumber(shown, given)],
+      ['leak', wrongLeak(shown, given)],
+      ['setup', wrongSetup(shown, given)],
+    ]),
   ]
-  return tests.flatMap(([fault, found]) => (found ? [fault] : []))
 }
 
 // ── Sentences from code ──────────────────────────────────────────────────────────────────────────────────────────
 
-const LOOK_AT: Record<LeakPair, string> = {
-  got: '무료 결과가 나올 때까지 막히는 데가 없는지 봐 주세요.',
-  pressed: '끝까지 본 뒤 다음에 누를 버튼이 바로 보이는지 봐 주세요.',
-  signin: '로그인 창에서 왜 로그인하는지 바로 알 수 있는지 봐 주세요.',
-  checkout: '크레딧이 모자랄 때 뜨는 안내가 이해하기 쉬운지 봐 주세요.',
+const WATCH: Record<LeakPair, string> = {
+  got: '온 사람이 무료 결과까지 보는지 한 주 더 세어 봐요.',
+  pressed: '무료 결과를 본 사람이 다음 단계로 가는지 한 주 더 세어 봐요.',
+  signin: '로그인 창을 본 사람이 로그인까지 가는지 한 주 더 세어 봐요.',
+  checkout: '크레딧이 모자란 사람이 결제 창까지 가는지 한 주 더 세어 봐요.',
 }
 
 /** The one where the most people stopped. */
@@ -110,14 +126,14 @@ function codeAnalysis(report: SalesReport): Analysis {
         report,
         '숫자로는 어디서 멈췄는지만 보여요. 왜 멈췄는지는 아직 몰라요.'
       ),
-      week: `휴대폰으로 ${leak.name} 화면을 열어 손님처럼 가 보세요. ${LOOK_AT[leak.at]}`,
+      week: `이번 주에는 ${leak.name} 하나만 지켜봐요. ${WATCH[leak.at]}`,
     }
   const known = withoutLeak(report)
   if (known === 'unread')
     return {
       stuck: '못 읽은 숫자가 있어서 어디가 막혔는지 말할 수 없어요.',
       cause: '숫자를 읽지 못한 까닭은 아직 몰라요.',
-      week: '내일 이 화면을 다시 열어 숫자가 보이는지 봐 주세요.',
+      week: '내일 숫자를 다시 읽어 봐요.',
     }
   const visitors = `지난 7일에 온 사람은 ${report.site.last7.visitors}명이에요.`
   return {
@@ -131,19 +147,8 @@ function codeAnalysis(report: SalesReport): Analysis {
         ? '안 팔린 것이 우연일 수도 있어요. 숫자로는 까닭을 아직 몰라요.'
         : '온 사람이 적거나 세기 시작한 지 얼마 안 돼서 그래요.'
     ),
-    week: '아무것도 바꾸지 말고 한 주 더 세어 봐 주세요.',
+    week: '이번 주에는 온 사람 수만 지켜봐요. 한 주 더 세어 봐요.',
   }
-}
-
-function codeProposal(report: SalesReport): string {
-  const leak = biggestLeak(report)
-  return leak
-    ? withDeadButtons(
-        report,
-        `${leak.name} 화면을 휴대폰 크기로 열어 손님처럼 직접 가 봐 주세요. 지난 28일에 ${leak.counts}`
-      ) +
-        ` ${LOOK_AT[leak.at]} 손님이 멈출 만한 곳을 한 군데만 찾아 고쳐 주세요. 고치기 전과 뒤의 화면을 나란히 보여 주면 다 된 거예요.`
-    : '무료로 볼 수 있는 상품 하나를 소개하는 짧은 글을 영어로 써 주세요. 손님이 그 화면에서 실제로 보는 것만 써 주세요. 없는 후기나 숫자는 지어내지 마세요. 한국어 뜻도 함께 보여 주면 다 된 거예요.'
 }
 
 /** The AI may have picked well and only explained it badly. */
@@ -152,9 +157,9 @@ const WHY_FROM_CODE = '시험해 보려고 골랐어요. AI가 쓴 까닭은 틀
 // ── The check ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface Checked extends Analysis {
-  proposal: string
   pick: Allowed | null
   pickWhy: string
+  order: OrderChoice
   fromCode: SalesPlan['fromCode']
   faults: string[]
 }
@@ -166,18 +171,18 @@ const answerSchema = z.looseObject({
   week: text,
   pick: z.number().int().catch(-1),
   pickWhy: text,
-  proposal: text,
+  order: z.number().int().catch(-1),
 })
 
-/** null: this is no answer. */
+/** null: this is no answer. `orders` is never empty, the most urgent one first. */
 export function checkAnswer(
   raw: unknown,
-  given: Given & { allowed: readonly Allowed[] }
+  given: Given & { allowed: readonly Allowed[]; orders: readonly OrderChoice[] }
 ): Checked | null {
   const parsed = answerSchema.safeParse(raw)
   if (!parsed.success) return null
   const answer = parsed.data
-  if (!answer.stuck && !answer.cause && !answer.week && !answer.proposal) return null
+  if (!answer.stuck && !answer.cause && !answer.week) return null
 
   const faults: string[] = []
   const fine = (part: Part) => {
@@ -190,24 +195,26 @@ export function checkAnswer(
   }
   // All three are looked at, so that the log names every fault.
   const analysis = (['stuck', 'cause', 'week'] as const).map(fine).every(Boolean)
-  const proposal = fine('proposal')
   const listed = given.allowed.find(({ n }) => n === answer.pick) ?? null
   if (!listed && answer.pick !== 0) faults.push('pick')
   const why = listed !== null && fine('pickWhy')
   // Nothing it said about the numbers held, so its choice does not rest on them either.
   const pick = why || analysis ? listed : null
 
+  const order = given.orders.find(({ n }) => n === answer.order)
+  if (!order) faults.push('order')
+
   const { stuck, cause, week } = analysis ? answer : codeAnalysis(given.report)
   return {
     stuck: stuck.trim(),
     cause: cause.trim(),
     week: week.trim(),
-    proposal: `${(proposal ? answer.proposal : codeProposal(given.report)).trim()} ${HANDS_OFF}`,
     pick,
     pickWhy: why ? answer.pickWhy.trim() : WHY_FROM_CODE,
+    order: order ?? given.orders[0],
     fromCode: [
       ...(analysis ? [] : (['analysis'] as const)),
-      ...(proposal ? [] : (['proposal'] as const)),
+      ...(order ? [] : (['order'] as const)),
     ],
     faults,
   }

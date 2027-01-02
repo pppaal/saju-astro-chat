@@ -41,7 +41,7 @@ import { NOT_ON_SOLEMN_DAYS, quietDay } from './brief'
 import { FACT_MAX, THREADS_MAX } from './prompt'
 import { spokenLines } from './readAloud'
 import { textHits, zodiacMistakes } from './textRules'
-import { WRITABLE } from './writable'
+import { BACKWARDS_PROP, WRITABLE } from './writable'
 import { actorsIn, coverKey, faceKey, panelsOf } from './worn'
 
 const L = TOON_LIMITS
@@ -479,13 +479,20 @@ export function parseCandidate(
   const hook = isRaw(raw) && typeof raw.hook === 'string' ? tidy(raw.hook).slice(0, 60) : undefined
   try {
     const r = record(raw, 'script')
-    const s = fewerHearts(script(r, series, format))
+    const read = fewerHearts(script(r, series, format))
+    // every new list of twelve opens with all twelve heads; only the writer may set this
+    const s: ToonScript = read.format === 'twelve' ? { ...read, allTwelve: true } : read
     const candidate: ToonCandidate = {
       script: s,
       fact: text(r.fact, FACT_MAX, 'fact'),
       threads: text(r.threads, THREADS_MAX, 'threads'),
     }
     const problems = scriptProblems(s, opts)
+    const everybody = [
+      ...(s.format === 'strip' && s.cover ? s.cover.actors : []),
+      ...panelsOf(s).flatMap(actorsIn),
+    ]
+    if (everybody.some((a) => a.prop === BACKWARDS_PROP)) problems.push('prop_backwards')
     return problems.length > 0 ? { ok: false, problems, hook } : { ok: true, candidate }
   } catch (e) {
     if (e instanceof Broken) return { ok: false, problems: [e.message], hook }

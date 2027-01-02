@@ -4,8 +4,8 @@
  * 넣고, 화면 24시간 보기에서 기준 초과로 표시되는 유저 = 크론이 경보하는 유저인지
  * 확인한다. 데이터는 전부 합성.
  *
- * 예전엔 크론이 가입 보너스를 포함하고 회수분을 빼지 않아, 화면엔 기준 미만인 유저가
- * 이슈로 올라가거나 그 반대가 생길 수 있었다.
+ * 예전엔 크론이 가입 보너스를 포함하고 회수분을 빼지 않아, 화면엔 기준 미만인 유저로
+ * 경보가 울리거나 그 반대가 생길 수 있었다.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -36,9 +36,9 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   cacheGet: vi.fn().mockResolvedValue(null),
   cacheSet: vi.fn().mockResolvedValue(true),
 }))
-vi.mock('@/lib/ops/githubIssue', () => ({
-  isGithubAutofixConfigured: vi.fn(() => false),
-  createGithubIssue: vi.fn(),
+vi.mock('@/lib/admin/adminAlert', () => ({
+  raiseAdminAlert: vi.fn(async () => 'sent'),
+  deliverHeldAdminAlerts: vi.fn(async () => ({})),
 }))
 
 // 인메모리 lot·회수 — 두 라우트가 같은 행을 본다.
@@ -66,6 +66,7 @@ vi.mock('@/lib/db/prisma', () => ({
 import { GET as anomaliesGET } from '@/app/api/admin/anomalies/route'
 import { GET as cronGET } from '@/app/api/cron/anomaly-check/route'
 import { getServerSession } from '@/lib/auth/session'
+import { cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 
 const HOUR = 60 * 60 * 1000
@@ -84,6 +85,7 @@ describe('free-grant anomalies: admin page vs cron', () => {
     lots.length = 0
     revokes.length = 0
     vi.mocked(logger.warn).mockClear()
+    vi.mocked(cacheSet).mockClear()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -132,16 +134,15 @@ describe('free-grant anomalies: admin page vs cron', () => {
         })
       )
     ).json()
+    // 로그에는 누구인지 적지 않는다 — 크론이 누구를 봤는지는 "이미 알렸음" 열쇠에 있다.
     const cronFlagged = vi
-      .mocked(logger.warn)
-      .mock.calls.filter((c) => String(c[0]).includes('breach'))
-      .map((c) => c[1] as { kind: string; userId: string })
-      .filter((b) => b.kind === 'free_grant')
-      .map((b) => b.userId)
+      .mocked(cacheSet)
+      .mock.calls.flatMap(([key]) => /^anomaly:free_grant:([^:]+):/.exec(key)?.[1] ?? [])
       .sort()
 
     expect(cron.breaches).toBe(2)
     expect(pageFlagged).toEqual(['user41', 'user44'])
     expect(cronFlagged).toEqual(pageFlagged)
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toMatch(/user4\d/)
   })
 })

@@ -1,0 +1,21 @@
+/* The line at the top of the free 2027 result: part of the text, not a second buy card. */
+
+.offer {
+  margin-top: var(--site-gap-5);
+  padding-left: var(--site-gap-3);
+  border-left: 2px solid var(--site-seal);
+  color: var(--site-ink);
+  text-wrap: pretty;
+}
+
+.cost {
+  color: var(--site-ink-2);
+}
+
+/* On a row of its own: big enough for a thumb, and the lines above keep their distance. */
+.jump {
+  display: block;
+  width: fit-content;
+  padding-block: 10px;
+  font-weight: 600;
+}

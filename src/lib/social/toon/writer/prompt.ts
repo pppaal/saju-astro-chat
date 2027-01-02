@@ -16,7 +16,9 @@ import {
   TOON_TWELVE_KINDS,
 } from '../types'
 import type { ToonFormat, ToonSeries, ToonWho } from '../types'
+import type { PostGoal } from '@/lib/sales/types'
 import type { ToonPost } from './index'
+import { captionFrame } from './captions'
 import { SERIES_CAST, SERIES_FRAMES, TOON_BIBLE, capital, castOf, personaLine } from './bible'
 import {
   MAJOR_CARDS,
@@ -38,7 +40,7 @@ import {
   takeFromShelf,
 } from './shelf'
 import { spokenLines } from './readAloud'
-import { WRITABLE } from './writable'
+import { BACKWARDS_PROP, WRITABLE } from './writable'
 import { lastCovers, wornIn, wornOut } from './worn'
 
 const L = TOON_LIMITS
@@ -51,6 +53,7 @@ export const THREADS_MAX = 220
 const CRAFT = [
   'HOW A GOOD ONE IS MADE (do this silently, show only the result)',
   '1. Take a moment that everybody knows from last week. Not a topic, a moment: not "dating", but "the three dots appear and disappear".',
+  '   It happens with a phone, in a kitchen, in a queue, at work or on a birthday: a place where every American has been. The card, the animal or the planet is WHO does it, never what it is about.',
   '2. Ask: who in this cast is the worst or the most honest person to walk into that moment? Their fixed character makes the joke. If another character could say the same line, the joke is not finished.',
   '3. Write the LAST line first. It is the shortest and the funniest. It turns the story: a small thing behind a big fear, a big thing behind a small word, the wrong person knows, the rule-maker did it.',
   '4. Now build only what the last line needs. The first picture asks a question in the head of the reader. Every picture in between makes the reader more sure of the WRONG answer.',
@@ -66,7 +69,7 @@ const CRAFT = [
   '- The face can say the opposite of the words. Change the face from picture to picture: the same person with the same face twice is a copy, and readers see it.',
   '- An answer nobody can come up with alone: "Do you know the way?" "I know several."',
   '- The reader is on the right side of the joke. We laugh about habits, never at somebody who cannot help it.',
-  '- Spoken American English of today, contractions, short words. A person who never heard of tarot, Saju or star signs gets it.',
+  '- Spoken American English of today, contractions, short words. A person who knows no card, no planet and no zodiac animal gets it. The test: put your thumb over the name tags. If it is still funny, it is ready. If it only works for people who know what a card means, take another idea.',
   '',
   'WHAT KILLS IT (weak, then the same idea alive)',
   '- Explaining: "Do not worry, I represent transformation in your life." > "It means change." (silence) "Your password."',
@@ -85,6 +88,7 @@ const NEVER = [
   'NEVER, IN NO TEXT',
   '- stars or the universe as a feeling or a voice ("written in the stars", "the universe wants"), "vibes", "energy", "journey", "cosmic", "destiny", "fate", "aligned", puns on the word "sign".',
   '- any promise, warning or advice about the future, love, money, health or law of the reader. Nobody is told what will happen to them.',
+  '- a price or a sum of money, "guaranteed", "soulmate", asking for a like or a share.',
   '- bodies, weight, age as a fault, illness, therapy, sex, religion, politics, nations, poverty or debt, alcohol, drugs, smoking, weapons in use, violence, death of anybody. Death the character closes files and accounts, never people.',
   '- real people, brands, apps, shows, songs. Say "the app", "the show", "a text".',
   '- two animals as lovers or as a good or bad couple. They are roommates and may annoy each other.',
@@ -99,7 +103,7 @@ const FORMATS = [
   `title: at most ${L.title} characters, the name of the episode. Not shown in the picture.`,
   `hook: at most ${L.hook} characters. Drawn huge on the first picture, together with the strongest face of the first panel. It stops a thumb: somebody says it, asks it or screams it ("WE NEED TO TALK", "NO WORRIES IF NOT!"). It must work for somebody who has never heard of us or of the names in it. It never sounds like a course, a coach or an advertisement, it never gives the last line away, and no panel says it again.`,
   '',
-  'format "strip": "cover": {"ground":G,"actors":[1 or 2 actors]}: who stands under the hook, large. Another face or another person than in the first panel, and nothing of the end. "panels": 3 to 6 panels. Three or four are often better than five.',
+  'format "strip": "cover": {"ground":G,"actors":[1 or 2 actors]}: who stands under the hook. ONE person with ONE large face that shows a strong feeling is best, a second one only when both faces are needed. Another face or another person than in the first panel, and nothing of the end. "panels": 3 to 6 panels. Three or four are often better than five.',
   'format "spot": "panel": one single panel. Two lines are best, three are the limit.',
   `format "twelve": "kind": what the lines are, ONE kind for all twelve: ${list(TOON_TWELVE_KINDS)} (spoken | typed into a search bar | a message they send | a line that tells about them, for things they do); "lines": one line of at most ${L.twelveLine} characters and a face for each of the twelve animals; "star": the animal with the best line; "starLine": at most ${L.line} characters, what this animal says on the last picture, where it stands alone and large: the joke BEHIND its line, never the same words; "starFace": its face there. Hook: the theme.`,
   `format "pick": "hook": the question itself, in capitals, about the reader ("WHY ARE YOU STILL AWAKE?"), it is the reason to stop; "question": the small line under it, at most ${L.pickQuestion} characters: a bossy or cheeky invitation to pick a card, new every time, never just "PICK ONE."; "cards": exactly three, each with card (0 to 21), answer (at most ${L.pickAnswer} characters) and actor. The answers catch the reader at something; they never say what is going to happen. Do not repeat the name of the card in the answer.`,
@@ -117,7 +121,7 @@ const FORMATS = [
   `W: ${list([...TOON_ANIMALS, ...TOON_CARDFOLK, ...TOON_PLANETS, 'jess', 'max'])}`,
   `F: ${list(TOON_FACES)}`,
   `R: ${list(TOON_ARMS)}`,
-  `T: ${list(TOON_PROPS)}`,
+  `T: ${list(TOON_PROPS.filter((p) => p !== BACKWARDS_PROP))}`,
   `G: ${list(TOON_GROUNDS)}. Change it from panel to panel. night or black for the night, red for the one loudest panel, yellow and blue for the day.`,
   `P: ${list(TOON_PLACES)} (optional)`,
   'We put a name tag under everybody the first time they are seen ("DEATH XIII", "SATURN", "TIGER 1986 1998"), so nobody has to introduce themselves.',
@@ -319,11 +323,14 @@ export interface ToonAsk {
   round?: number
   /** what the reader said about the first round */
   notes?: readonly string[]
+  /** the page all posts point to on this day */
+  goal?: PostGoal
 }
 
 /** The part of the instruction that changes with the day. */
 export function toonUserPrompt(ask: ToonAsk): string {
-  const { date, series, format, recent, call, round = 0, notes = [] } = ask
+  const { date, series, format, recent, call, round = 0, notes = [], goal } = ask
+  const ours = captionFrame(date, series, goal)
   const frame = SERIES_FRAMES[series]
   const shown = shownLately(recent, series)
   const worn = wornOut(recent)
@@ -356,6 +363,7 @@ export function toonUserPrompt(ask: ToonAsk): string {
     covers.length > 0 && format !== 'twelve' && format !== 'pick'
       ? `FIRST PICTURES OF THE LAST DAYS (person:face): ${covers.join(', ')}. Not the same person with the same face again.`
       : '',
+    `AROUND YOUR "fact" our program writes by itself. Above it: "${ours.above}" Under it: "${ours.below.replace('\n', ' ')}" Do not repeat these lines, do not answer them and write nothing that leads to them.`,
     notes.length > 0
       ? `The first try was not good enough. What the test reader said: ${notes
           .map((s) => s.replace(/[<>\n]/g, ' ').slice(0, 160))

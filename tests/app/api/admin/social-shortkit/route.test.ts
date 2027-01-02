@@ -151,8 +151,8 @@ describe('GET /api/admin/social/shortkit — admin guard', () => {
     expect(data.date).toBe('2026-12-10')
     expect(data.days).toHaveLength(7)
     expect(data.bioLinks).toEqual({
-      tiktok: 'https://destinypal.com/free?utm_source=tiktok&utm_medium=bio',
-      youtube: 'https://destinypal.com/free?utm_source=youtube&utm_medium=bio',
+      tiktok: 'https://destinypal.com/go/tiktok',
+      youtube: 'https://destinypal.com/go/youtube',
     })
     // 반려 초안은 빠진다.
     expect(data.items.map((i: { draftId: string }) => i.draftId)).toEqual(['draft-1'])

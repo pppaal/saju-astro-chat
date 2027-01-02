@@ -6,7 +6,7 @@
 // 언어만 LLM" 이라는 제품 철학이 소셜 콘텐츠에도 그대로 적용된다.
 //
 // CTA 링크는 버티컬별 무료 진입점 — 소셜에서 들어온 사람이 로그인 없이 바로
-// 써보게 한다(유튜브 대본에만 URL, IG/Threads 는 구체적인 무료 혜택을 약속할 때만 "link in bio").
+// 써보게 한다(유튜브 대본에만 URL, IG/Threads 의 "link in bio" 는 그날 프로필 링크가 여는 것만 — bioTarget.ts).
 //
 // 하루 = America/New_York 소셜 데이(dayKey.ts), 슬롯 = 카테고리 × 각도(A/B) →
 // 기본 12건. 슬롯마다 후보 N(기본 3)을 쓰게 하고 결정론 검증 + 심사로 고른다
@@ -56,6 +56,7 @@ import {
   ELEMENT_TIMING_HOLIDAY_KO,
   ELEMENT_TIMING_KO,
 } from './elementTiming'
+import { bioBriefLineEn } from './bioTarget'
 import { holidayBriefLineEn, holidayJudgeLineEn, holidayNameEn } from './holidays'
 import {
   activeSeries,
@@ -221,12 +222,12 @@ function tarotSubject(date: string): Subject {
 // (크리스마스·밸런타인 카드 제목에 "Horse caution" 이 박히고 "closures"·"moving around" 문장이
 // 소재로 가던 것을 막는다. 브리프의 공휴일 메모와 각도가 서로 어긋나지 않게.)
 export const ZODIAC_HOLIDAY_ANGLE_KO =
-  '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 공휴일(미국 공휴일 또는 한국 설날)이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.'
+  '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 공휴일(미국 공휴일 또는 한국 설날)이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠의 하루 운세는 유튜브 링크에서만 확인하게 궁금증을 남겨라(프로필 링크에는 없다).'
 // 띠운세 글의 날 이름 — 오행만. 그날의 띠를 쓰면 독자의 띠와 짝지은 궁합으로 읽힌다.
 const ZODIAC_DAY_NAMING_EN =
   'Name the day by its element only (a Wood day), never by an animal and never with hanja; say how the day treats each sign in plain words (the day backs Rat-year people), not as one animal with another.'
 export const ZODIAC_HOLIDAY_ANGLE_EN =
-  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the other signs as a curiosity gap for the link. " +
+  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the daily readings of the other signs as a curiosity gap for the YouTube link only (the profile link does not show them). " +
   ZODIAC_DAY_NAMING_EN
 
 /**
@@ -591,7 +592,7 @@ const CATEGORY_ANGLE_KO: Record<SocialCategory, string> = {
   calendar:
     '"오늘은 이걸 하기 좋은 날 / 이건 미루는 게 나은 날"을 딱 하나 짚어 스크린샷하고 싶게 만들어라. 오늘·이번 주 바로 쓸 행동 1개. "오늘 이거 하려던 사람 잠깐!" 같은 가벼운 타이밍 알림 톤(겁주지 말 것). 각도의 질문엔 엔진 타이밍으로 답하라 — 답이 "시작하는 날이 아니라 기반 다지는 날"이어도.',
   zodiac:
-    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 후크는 이미지에 찍히므로 가장 잘 풀리는 띠 하나만 — 조심할 띠는 캡션에만. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
+    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 후크는 이미지에 찍히므로 가장 잘 풀리는 띠 하나만 — 조심할 띠는 캡션에만. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠의 하루 운세는 유튜브 링크에서만 확인하게 궁금증을 남겨라(프로필 링크에는 없다).',
 }
 
 const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
@@ -605,7 +606,7 @@ const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
   calendar:
     'Pin one thing that is "a good day to do X / better to hold off on Y" so it is screenshot-worthy. One action for today or this week. A light timing-alert tone ("about to do this today? hold on —"), never scary. Answer the angle question with the engine\'s timing, even when the answer is "not a launch day — do the groundwork". Never call the stem-branch relation a clash unless it says controlling.',
   zodiac:
-    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). The hook is printed on the image, so it names ONLY the luckiest animal; the take-care animal goes in the captions. Flow language, never doom; leave the other signs as a curiosity gap for the link. ' +
+    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). The hook is printed on the image, so it names ONLY the luckiest animal; the take-care animal goes in the captions. Flow language, never doom; leave the daily readings of the other signs as a curiosity gap for the YouTube link only (the profile link does not show them). ' +
     ZODIAC_DAY_NAMING_EN,
 }
 
@@ -812,7 +813,7 @@ export function buildDraftSystemPrompt(
     '  - Frame it as "Korean astrology" (rides the K-wave; instantly graspable to western readers who don\'t know "Saju") crossed with their familiar zodiac — lean into "your western sign says X, your Korean chart says Y" when it fits.',
     '- Plain words (important): write for someone who has never heard of Saju, tarot or astrology. Everyday words and short sentences. The first time a Korean-astrology term appears (day pillar, stem, branch, five elements, Ipchun), explain it in a few plain words of your own (a short gloss in parentheses, worded fresh for this post). Never stack jargon. Gloss a term in passing, at most once, and never open a post with a definition ("tarot is 78 picture cards…").',
     '- YouTube: a Shorts script (15-25s, hook -> body -> CTA).',
-    '- CTA: only the YouTube script may include the CTA URL given in the brief, written as "<that URL> (free, no sign-up)". NO URL in Instagram or Threads bodies — IG caption links aren\'t clickable and read as spam; no bare domains either. Mention the bio link only when the post promises a concrete free thing, and name it ("free compatibility check, no sign-up — link in bio"). Most posts need no CTA.',
+    '- CTA: only the YouTube script may include the CTA URL given in the brief, written as "<that URL> (free, no sign-up)". NO URL in Instagram or Threads bodies — IG caption links aren\'t clickable and read as spam; no bare domains either. Mention the bio link only when the post promises what the brief\'s "Profile link" line names, and say what it is in a few words before "link in bio". Nothing else is behind that link: no card draw, no compatibility check. Most posts need no CTA.',
     '- No engagement bait: never tell readers to comment, reply, type or drop a word or emoji, DM us, tag someone, or like, share, send, save or follow, on any platform. A plain question to readers is fine ("which one are you?"); just never say where or how to answer ("below", "in the comments", "in the replies").',
     '- Never write "we see you", "we saw it", "we\'ve all seen it", "has a name", or "that wasn\'t X. that was Y.".',
     '- Posts go out anytime from 7am to 11pm ET: no morning-only advice.',
@@ -845,6 +846,8 @@ export interface DraftPromptOptions {
   angleOverride?: string
   /** 그날 메모 한 줄(미국 공휴일 — holidayBriefLineEn). 없으면 줄 생략. */
   dayNote?: string
+  /** 그날 프로필 링크가 여는 것 한 줄(bioBriefLineEn). 없으면 줄 생략. */
+  profileLink?: string
   /** Threads 맺음 — threadsClosingFor. 없으면 줄 생략(예전 브리프와 같다). */
   closing?: ThreadsClosing
 }
@@ -910,6 +913,7 @@ export function buildDraftUserPrompt(
     opts.closing ? THREADS_CLOSING_EN[opts.closing] : '',
     `Tag anchors (real tags for this category): ${tagAnchorsEn(category, subject)}`,
     `YouTube script CTA (the only place a URL may appear): ${ctaUrl} (free, no sign-up)`,
+    opts.profileLink ?? '',
     opts.deep
       ? `Candidate direction: ${DEEP_DIRECTION_EN}`
       : opts.candidate
@@ -964,7 +968,7 @@ function buildPromptKo(
       '  · "우리는 다 알아", "그건 X가 아니라 Y였다" 같은 틀에 박힌 말버릇 금지. 게시는 미국 동부 오전 7시~밤 11시 아무 때나 — 아침 전용 조언 금지.',
       '  · 캡션은 해시태그 제외 420자 이내로 짧게(줄바꿈 포함). 길면 스크롤에서 진다.',
       '- 유튜브 톤: Shorts 대본(15~25초, 오프닝 훅→본문→CTA).',
-      `- CTA: 유튜브 대본에만 "${ctaUrl} (로그인 없이 무료)". 인스타·쓰레드 본문엔 URL 금지 — 인스타 캡션 링크는 클릭이 안 돼 스팸처럼 보일 뿐이다. 프로필 링크는 포스트가 구체적인 무료 혜택을 약속할 때만, 그 이름을 붙여서("무료 궁합 확인, 로그인 없이 — 프로필 링크"). 대부분의 포스트엔 CTA 가 필요 없다.`,
+      `- CTA: 유튜브 대본에만 "${ctaUrl} (로그인 없이 무료)". 인스타·쓰레드 본문엔 URL 금지 — 인스타 캡션 링크는 클릭이 안 돼 스팸처럼 보일 뿐이다. 프로필 링크는 포스트가 그 링크가 그날 여는 무료 쪽을 약속할 때만 말한다(카드 뽑기·궁합 확인은 거기 없다). 대부분의 포스트엔 CTA 가 필요 없다.`,
       `- 해시태그(인스타 3~5개): 사람들이 *실제로 검색하는 기존 태그만*. 지어낸 합성 태그 금지, 이 포스트 주제와 무관한 태그 금지(예: 궁합 포스트에 #타로). 소재 태그 1~2개 + 카테고리 태그 1~2개: ${CATEGORY_TAGS_KO[category]}. 특정 별자리/띠를 다루면 그 태그(#사수자리 #말띠)도 포함. 쓰레드는 0~1개만(도배는 스팸), 유튜브 #Shorts.`,
       '반드시 아래 JSON 만 출력:',
       '{"hook":"공통 후크 한 줄",',
@@ -1378,6 +1382,7 @@ export async function fillDailyDrafts(
     const recent = llmAllowed ? await loadRecentJudgeLines(date).catch(() => undefined) : undefined
     const jdn = jdnOf(date)
     const dayNote = holidayBriefLineEn(date)
+    const profileLink = bioBriefLineEn(date)
     const judgeDayNote = holidayJudgeLineEn(date)
     let llmStopped = !llmAllowed
     /**
@@ -1455,6 +1460,7 @@ export async function fillDailyDrafts(
             ...(p.deep ? { deep: true } : {}),
             ...(topic ? { angleOverride: topic.angleEn } : {}),
             ...(dayNote ? { dayNote } : {}),
+            profileLink,
             closing,
           })
         )
@@ -1736,6 +1742,7 @@ export async function generateExtraDrafts(
   const plan = await loadTopicPlan()
   const jdn = jdnOf(date)
   const dayNote = holidayBriefLineEn(date)
+  const profileLink = bioBriefLineEn(date)
   const judgeDayNote = holidayJudgeLineEn(date)
 
   const runJob = async (job: { category: SocialCategory; n: number }): Promise<void> => {
@@ -1763,6 +1770,7 @@ export async function generateExtraDrafts(
         ...(p.deep ? { deep: true } : {}),
         ...(note ? { note } : {}),
         ...(dayNote ? { dayNote } : {}),
+        profileLink,
         closing: threadsClosingFor({ format, date, category }),
       })
     )

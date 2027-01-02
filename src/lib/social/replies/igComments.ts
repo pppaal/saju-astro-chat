@@ -12,9 +12,9 @@
 // instagram_business_manage_comments. 에러는 classifyMetaError 로 분류한다.
 // 토큰은 로그·에러에 남기지 않는다.
 
+import { igGraph } from '../igVersion'
 import { classifyMetaError, isSafeMetaId, type MetaResult } from './classify'
 
-const GRAPH = 'https://graph.instagram.com/v21.0'
 const COMMENT_FIELDS =
   'id,text,timestamp,username,from{id,username},hidden,replies{id,username,from{id}}'
 const MAX_PAGES = 3
@@ -76,7 +76,7 @@ function nextCursor(body: unknown): string | null {
 /** 우리 IG 계정 식별(user_id, username). */
 export async function getIgIdentity(token: string): Promise<MetaResult<IgIdentity>> {
   const r = await getJson(
-    `${GRAPH}/me?fields=user_id,username&access_token=${encodeURIComponent(token)}`
+    `${igGraph()}/me?fields=user_id,username&access_token=${encodeURIComponent(token)}`
   )
   if (!r.ok) return r
   const o = asRecord(r.data) ?? {}
@@ -119,7 +119,7 @@ export async function listIgComments(
   let after: string | null = null
   for (let page = 0; page < MAX_PAGES; page++) {
     const url =
-      `${GRAPH}/${mediaId}/comments?fields=${encodeURIComponent(COMMENT_FIELDS)}` +
+      `${igGraph()}/${mediaId}/comments?fields=${encodeURIComponent(COMMENT_FIELDS)}` +
       (after ? `&after=${encodeURIComponent(after)}` : '') +
       `&access_token=${encodeURIComponent(token)}`
     const r = await getJson(url)
@@ -146,7 +146,7 @@ export async function postIgReply(input: {
   if (!isSafeMetaId(input.commentId)) return classifyMetaError(400, null)
   let res: Response
   try {
-    res = await fetch(`${GRAPH}/${input.commentId}/replies`, {
+    res = await fetch(`${igGraph()}/${input.commentId}/replies`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ message: input.text, access_token: input.token }),
@@ -172,7 +172,7 @@ export async function setIgCommentHidden(input: {
   if (!isSafeMetaId(input.commentId)) return classifyMetaError(400, null)
   let res: Response
   try {
-    res = await fetch(`${GRAPH}/${input.commentId}`, {
+    res = await fetch(`${igGraph()}/${input.commentId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({

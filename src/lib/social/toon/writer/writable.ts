@@ -11,3 +11,6 @@ export const WRITABLE: readonly ToonProp[] = [
   'calendar',
   'thermostat',
 ]
+
+/** The medal has a number on it, which stands backwards in a left hand. The starter comics keep it, new ones have none. */
+export const BACKWARDS_PROP: ToonProp = 'medal'

@@ -35,7 +35,7 @@ describe('getIgIdentity', () => {
       data: { userId: '178', username: 'destinypal' },
     })
     expect(String(fetchMock.mock.calls[0][0])).toBe(
-      'https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=tok'
+      'https://graph.instagram.com/v27.0/me?fields=user_id,username&access_token=tok'
     )
     fetchMock.mockResolvedValueOnce(json({ id: '9' }))
     expect(await getIgIdentity('tok')).toEqual({
@@ -88,7 +88,7 @@ describe('listIgComments', () => {
       },
     ])
     const url = new URL(String(fetchMock.mock.calls[0][0]))
-    expect(url.origin + url.pathname).toBe('https://graph.instagram.com/v21.0/555/comments')
+    expect(url.origin + url.pathname).toBe('https://graph.instagram.com/v27.0/555/comments')
     expect(url.searchParams.get('fields')).toBe(
       'id,text,timestamp,username,from{id,username},hidden,replies{id,username,from{id}}'
     )
@@ -114,7 +114,7 @@ describe('postIgReply', () => {
     const r = await postIgReply({ commentId: '1', token: 'tok', text: 'thank you!' })
     expect(r).toEqual({ ok: true, data: { id: 'R9' } })
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://graph.instagram.com/v21.0/1/replies')
+    expect(url).toBe('https://graph.instagram.com/v27.0/1/replies')
     expect(init.method).toBe('POST')
     expect(Object.fromEntries(new URLSearchParams(String(init.body)))).toEqual({
       message: 'thank you!',
@@ -146,7 +146,7 @@ describe('setIgCommentHidden', () => {
       ok: true,
       data: { success: true },
     })
-    expect(String(fetchMock.mock.calls[0][0])).toBe('https://graph.instagram.com/v21.0/k1')
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://graph.instagram.com/v27.0/k1')
     expect(fetchMock.mock.calls[0][1].method).toBe('POST')
     const form = Object.fromEntries(new URLSearchParams(String(fetchMock.mock.calls[0][1].body)))
     expect(form).toEqual({ hide: 'true', access_token: 'TK' })

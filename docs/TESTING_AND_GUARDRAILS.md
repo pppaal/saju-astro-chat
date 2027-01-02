@@ -203,6 +203,8 @@ E2E API run (`test:e2e:api`).
 - `security-check`: `npm audit` (moderate/high, non-blocking), `audit:unused`
   (knip), changed-file secret scan.
 - `coverage`: `test:coverage` + PR comment.
+- `pr-status`: the summary. Green only when all six jobs above ended with `success`; cancelled or
+  skipped counts as not passed.
 
 ### `security.yml` (PRs, weekly, manual)
 

@@ -92,7 +92,9 @@ describe('POST /api/admin/social/publish/[id] — comics', () => {
   it.each([
     ['the button', { toon: { choice: 'drop' } }],
     ['the old list', { toon: {}, status: 'rejected' }],
-  ])('a comic taken out with %s is not posted by hand either', async (_n, over) => {
+    ['the button, as an example card', { extra: { on: 'threads', choice: 'drop' } }],
+    ['the old list, as a written post', { extra: { on: 'threads' }, status: 'rejected' }],
+  ])('a post taken out with %s is not posted by hand either', async (_n, over) => {
     vi.mocked(getDrafts).mockResolvedValue([{ ...DRAFT, ...over }] as never)
     const res = await post({ date: '2026-12-09', platforms: ['threads'] })
     expect(res.status).toBe(400)

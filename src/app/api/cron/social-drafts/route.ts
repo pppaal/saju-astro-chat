@@ -17,8 +17,9 @@
 // 먼저 만든 몇 개(시리즈·타로 A/B·사주 A)에서만 고르면 IG 가 같은 소재·카테고리로 쏠린다.
 // 경보: 그날 초안 0 건 → no_drafts(500). 마지막 실행에 한 플랫폼만 나갈 초안 0 건 →
 // platform_starved:ig|threads(500, 비주얼은 돈 뒤).
-// 만화 날(SOCIAL_TOONS)에는 위 생성·비주얼 대신 그날 만화만 만든다(handleToons, 경보는 같다 —
-// 몇 자리만 비면 toon_missing:instagram:sky,…).
+// 만화 날(SOCIAL_TOONS)에는 위 생성·비주얼 대신 그날 만화를 만든다(handleToons, 경보는 같다 —
+// 몇 자리만 비면 toon_missing:instagram:sky,…). 그날 글 한 편(reach/texts.ts)도 저장하고, 시간이 남으면
+// 내일 것을 미리 만든다 — 그래서 거절된 만화를 다시 그릴 하루가 있다. 글·내일 것이 없어도 경보는 없다.
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -29,11 +30,12 @@ import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { socialDayKey } from '@/lib/social/dayKey'
+import { appendDrafts, getDrafts } from '@/lib/social/draftStore'
 import { fillDailyDrafts, moreDraftRunsToday } from '@/lib/social/generateDrafts'
 import { isPaused } from '@/lib/social/pause'
 import { starvedPlatforms } from '@/lib/social/schedule'
-import { toonDay } from '@/lib/social/toon/pipeline/config'
-import { fillToonDay, toonAlarm } from '@/lib/social/toon/pipeline/make'
+import { shiftDate, toonDay } from '@/lib/social/toon/pipeline/config'
+import { fillToonDay, toonAlarm, type ToonFillReport } from '@/lib/social/toon/pipeline/make'
 import { renderDailyVisuals, type VisualRunReport } from '@/lib/social/visuals'
 
 export const dynamic = 'force-dynamic'
@@ -50,6 +52,8 @@ const VISUALS_DEADLINE_MS = 275_000
 const RUN_LOCK_TTL_SECONDS = 290
 // 만화 날 — 작가는 이때까지, 그 뒤는 그림 확인과 저장.
 const TOON_WRITER_DEADLINE_MS = 220_000
+// 내일 만화는 이때까지만 시작한다 — 작가 한 번(80초)과 그림·저장이 마감 안에 끝나게.
+const TOMORROW_START_MS = 130_000
 // 오너가 일부러 소셜 AI 를 끈 예산 사유(spend.ts evaluateMode) — 초안 0 건이어도 오류가 아니다.
 const OWNER_OFF_REASONS = new Set(['kill_switch', 'budget_zero'])
 
@@ -63,22 +67,57 @@ function validateCronSecret(request: Request): boolean {
   return timingSafeCompare(authHeader ?? '', `Bearer ${cronSecret}`)
 }
 
+/** Stores the written post of a day, once. Never throws: a missing text stops no comic. */
+async function storeReachText(date: string, now: Date): Promise<void> {
+  try {
+    if (!toonDay(date) || (await getDrafts(date)).some((d) => d.extra?.kind === 'text')) return
+    const { reachTextDraft } = await import('@/lib/social/reach/texts')
+    const draft = await reachTextDraft(date, now)
+    if (draft) await appendDrafts(date, [draft])
+  } catch (error) {
+    logger.warn('[Cron social-drafts] no written post', { date, error })
+  }
+}
+
+/** Tomorrow's comics and text, while there is time. Never throws: tomorrow's own runs fill what is missing. */
+async function prepareTomorrow(date: string, start: number): Promise<ToonFillReport | null> {
+  const tomorrow = shiftDate(date, 1)
+  const now = new Date(start)
+  await storeReachText(tomorrow, now)
+  if (!toonDay(tomorrow) || Date.now() - start > TOMORROW_START_MS) return null
+  try {
+    return await fillToonDay(tomorrow, {
+      deadlineMs: start + TOON_WRITER_DEADLINE_MS,
+      now,
+      limitTries: true,
+    })
+  } catch (error) {
+    logger.warn('[Cron social-drafts] tomorrow could not be prepared', { date: tomorrow, error })
+    return null
+  }
+}
+
 /**
  * 만화 날(SOCIAL_TOONS=hold|auto, 시작일부터) — 예전 초안·비주얼 대신 그날 만화만 만든다. 경보는 예전과 같다:
  * 마지막 실행 뒤에도 빈 자리가 있으면 오류 로그 + 500, 오너가 AI 를 끈 날은 경고 + 200.
  */
 async function handleToons(date: string, start: number): Promise<NextResponse> {
+  const now = new Date(start)
   const toons = await fillToonDay(date, {
     deadlineMs: start + TOON_WRITER_DEADLINE_MS,
+    now,
     limitTries: true,
   })
+  await storeReachText(date, now)
+  const ahead = await prepareTomorrow(date, start)
+  const tomorrow = ahead ? { tomorrow: ahead } : {}
   if (toons.missing.length > 0 && OWNER_OFF_REASONS.has(toons.budgetReason ?? '')) {
     logger.warn('[Cron social-drafts] social AI is switched off — comics missing', {
       date,
       reason: toons.budgetReason,
       missing: toons.missing,
     })
-    return NextResponse.json({ success: true, date, skipped: 'llm_off', toons })
+    return NextResponse.json({ success: true, date, skipped: 'llm_off', toons, ...tomorrow })
   }
   const error = moreDraftRunsToday(start) ? null : toonAlarm(toons)
   if (error) {
@@ -87,9 +126,9 @@ async function handleToons(date: string, start: number): Promise<NextResponse> {
       error,
       reasons: toons.reasons,
     })
-    return NextResponse.json({ success: false, date, error, toons }, { status: 500 })
+    return NextResponse.json({ success: false, date, error, toons, ...tomorrow }, { status: 500 })
   }
-  return NextResponse.json({ success: true, date, toons })
+  return NextResponse.json({ success: true, date, toons, ...tomorrow })
 }
 
 async function handle(request: Request): Promise<NextResponse> {

@@ -7,10 +7,11 @@ import { toonLayoutProblems, toonPictureCount } from '@/lib/social/toon/stage'
 import { STARTER } from '@/lib/social/toon/starter'
 import type { StarterToon } from '@/lib/social/toon/starter'
 import { TOON_SERIES } from '@/lib/social/toon/types'
+import type { ToonFormat, ToonSeries } from '@/lib/social/toon/types'
 import { toonPostProblems } from '@/lib/social/toon/pipeline/make'
 import { toonRepeats } from '@/lib/social/toon/pipeline/repeat'
 import type { RecentToon } from '@/lib/social/toon/pipeline/repeat'
-import { toonFormatOf, toonProblems } from '@/lib/social/toon/writer'
+import { toonProblems } from '@/lib/social/toon/writer'
 import { altTextOf } from '@/lib/social/toon/writer/captions'
 import { spokenLines } from '@/lib/social/toon/writer/readAloud'
 import { dayMistakes, textHits, zodiacMistakes } from '@/lib/social/toon/writer/textRules'
@@ -22,6 +23,13 @@ const dateOf = (day: number) => `2027-01-${String(3 + day).padStart(2, '0')}`
 const nameOf = (s: StarterToon) => `day ${s.day} ${s.series}: ${s.post.script.hook}`
 const cases = STARTER.map((s) => [nameOf(s), s] as const)
 
+/** The kinds of the approved first week, day 1 to 7. The later comics follow another plan (writer/brief.ts). */
+const KINDS: Record<ToonSeries, readonly ToonFormat[]> = {
+  tarot: ['strip', 'spot', 'strip', 'spot', 'strip', 'pick', 'strip'],
+  animals: ['twelve', 'strip', 'spot', 'strip', 'twelve', 'strip', 'spot'],
+  sky: ['strip', 'spot', 'strip', 'strip', 'strip', 'spot', 'strip'],
+}
+
 describe('the first week', () => {
   it('has one comic for each of the 7 days and 3 series, in the format of that slot', () => {
     expect(STARTER).toHaveLength(21)
@@ -30,7 +38,7 @@ describe('the first week', () => {
         const s = STARTER.filter((x) => x.day === day && x.series === series)
         expect(s, `day ${day} ${series}`).toHaveLength(1)
         expect(s[0].post.script.series).toBe(series)
-        expect(s[0].post.script.format).toBe(toonFormatOf(dateOf(day), series))
+        expect(s[0].post.script.format).toBe(KINDS[series][day - 1])
       }
     }
   })

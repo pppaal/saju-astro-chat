@@ -5,7 +5,7 @@ import { SIGNUP_BONUS_CREDITS, signupQuestions } from '@/lib/config/signupBonus'
 import { YEAR_REPORT_PRICE_CREDITS, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import { FUNNEL_EVENT_SOURCE_RE } from '@/lib/metrics/funnelEventTypes'
 import { CARD_NAME, CARDS } from '@/lib/sales/cards'
-import { CARD_PLACES, CARDS_AT, FIRST_CARDS, type CardId } from '@/lib/sales/types'
+import { CARD_PLACES, CARDS_AT, FIRST_CARDS, VALUES_AT, type CardId } from '@/lib/sales/types'
 
 const all = CARD_PLACES.flatMap((place) => [...CARDS_AT[place]] as CardId[])
 const written = Object.entries(CARDS)
@@ -19,7 +19,7 @@ describe('the written cards', () => {
     expect(written.map(([id]) => id).sort()).toEqual(
       all.filter((id) => !firsts.includes(id)).sort()
     )
-    expect(Object.keys(CARD_NAME).sort()).toEqual([...all].sort())
+    expect(Object.keys(CARD_NAME).sort()).toEqual(Object.values(VALUES_AT).flat().sort())
     for (const place of CARD_PLACES) expect(CARDS_AT[place][0]).toBe(FIRST_CARDS[place])
   })
 

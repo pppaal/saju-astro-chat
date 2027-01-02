@@ -116,6 +116,15 @@ export default function WebhooksClient() {
               className="font-medium text-stone-600 underline underline-offset-2 hover:text-stone-900"
             >
               ↗ Stripe 웹훅
+            </a>{' '}
+            ·{' '}
+            <a
+              href="https://dashboard.stripe.com/disputes"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-stone-600 underline underline-offset-2 hover:text-stone-900"
+            >
+              ↗ Stripe 분쟁(손님이 카드사에 취소를 요청한 결제)
             </a>
           </p>
         </div>

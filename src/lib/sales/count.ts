@@ -27,6 +27,8 @@ import {
   type SalesProduct,
   type SalesStep,
   type SalesWindow,
+  type Side,
+  type Span,
   type WindowKey,
 } from './types'
 import { DAY_MS } from './windows'
@@ -39,12 +41,14 @@ export interface SalesDb {
 export type Windows = Record<WindowKey, SalesWindow>
 export type PerWindow = Record<WindowKey, number>
 
-const from = (w: SalesWindow) => new Date(w.from)
-const to = (w: SalesWindow) => new Date(w.to)
-/** The day before the first window: somebody may have signed in or looked at a product there. */
-const dayBefore = (w: Windows) => new Date(from(w.last28).getTime() - DAY_MS)
+const from = (w: Span) => new Date(w.from)
+const to = (w: Span) => new Date(w.to)
+/** The day before: somebody may have signed in or looked at a product there. */
+const dayBefore = (span: Span) => new Date(from(span).getTime() - DAY_MS)
+/** From the first moment of the oldest window to the last of the newest one. */
+export const wholeTime = (w: Windows): Span => ({ from: w.last28.from, to: w.today.to })
 
-const num = (v: unknown): number => {
+export const num = (v: unknown): number => {
   const n = Number(v)
   if (v === null || v === undefined || !Number.isFinite(n)) throw new Error('no number')
   return n
@@ -73,7 +77,7 @@ type SignedInTable = 'PageView' | 'FunnelEvent'
 export async function readSignedIn(
   db: SalesDb,
   table: SignedInTable,
-  w: Windows,
+  span: Span,
   adminIds: readonly string[]
 ): Promise<Known> {
   // "isLoggedIn" is there for its index.
@@ -83,7 +87,7 @@ export async function readSignedIn(
       : Prisma.sql`FROM "FunnelEvent" WHERE "userId" IS NOT NULL AND "visitorId" IS NOT NULL`
   const rows = await db.$queryRaw<{ visitorId: string; userId: string }[]>(Prisma.sql`
     SELECT DISTINCT "visitorId", "userId" ${signedIn}
-      AND "createdAt" >= ${dayBefore(w)} AND "createdAt" < ${to(w.today)}
+      AND "createdAt" >= ${dayBefore(span)} AND "createdAt" < ${to(span)}
     ORDER BY 1, 2`)
   const isAdmin = new Set(adminIds)
   const known: Known = { members: new Map(), admins: new Set() }
@@ -124,6 +128,12 @@ export function pieceOf(w: Windows, at: Date): number | null {
 }
 const inTimeSql = (w: Windows, at: Prisma.Sql) =>
   Prisma.sql`${at} >= ${from(w.last28)} AND ${at} < ${to(w.today)}`
+/** In one of these pieces of time. */
+export const inSpansSql = (spans: readonly Span[], at: Prisma.Sql) =>
+  Prisma.sql`(${Prisma.join(
+    spans.map((span) => Prisma.sql`(${at} >= ${from(span)} AND ${at} < ${to(span)})`),
+    ' OR '
+  )})`
 
 const peoplePerWindow = Prisma.join(
   SALES_WINDOWS.map(
@@ -143,11 +153,11 @@ const productOfPathSql = (path: Prisma.Sql) => Prisma.sql`
     ' '
   )} END`
 
-const knownSql = (known: Known) => Prisma.sql`
+export const knownSql = (known: Known) => Prisma.sql`
   SELECT * FROM unnest(
     ${[...known.members.keys()]}::text[], ${[...known.members.values()]}::text[]
   ) AS "k"("visitorId", "userId")`
-const notAdminSql = (visitorId: Prisma.Sql, known: Known) =>
+export const notAdminSql = (visitorId: Prisma.Sql, known: Known) =>
   Prisma.sql`COALESCE(${visitorId}, '') <> ALL(${[...known.admins]}::text[])`
 
 // ── Pages ─────────────────────────────────────────────────────────────────────
@@ -307,7 +317,7 @@ export async function countEvents(
   const rows = await db.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
     WITH "known" AS (${knownSql(known)}), "events" AS (
       SELECT COALESCE(e."userId", k."userId", e."visitorId") AS "who",
-             COALESCE(e."userId", k."userId") IS NULL AS "stranger",
+             COALESCE(e."userId", k."userId") IS NULL AS "noAccount",
              ${type} AS "type",
              CASE ${Prisma.join(cases, ' ')} END AS "product",
              ${pieceSql(w, Prisma.sql`e."createdAt"`)} AS "piece",
@@ -331,8 +341,8 @@ export async function countEvents(
           PAGE_EVENTS.no_credits,
         ]}::text[])),
         ('signin', "type" = ${PAGE_EVENTS.signin}),
-        ('stopped', "type" = ${PAGE_EVENTS.signin} AND "stranger" AND NOT "lost"),
-        ('unclear', "type" = ${PAGE_EVENTS.signin} AND "stranger" AND "lost"),
+        ('stopped', "type" = ${PAGE_EVENTS.signin} AND "noAccount" AND NOT "lost"),
+        ('unclear', "type" = ${PAGE_EVENTS.signin} AND "noAccount" AND "lost"),
         ('inapp', "type" = ${PAGE_EVENTS.inapp}),
         ('no_credits', "type" = ${PAGE_EVENTS.no_credits})
       ) AS "s"("step", "is")
@@ -378,6 +388,34 @@ export async function countCards(
   )
 }
 
+/**
+ * One side of a verdict: people who saw something, and those of them who pressed it. 'new': the event is younger than
+ * the first moment.
+ */
+export async function readSeenSide(
+  db: SalesDb,
+  what: { seen: string; pressed: string; source?: string },
+  born: Date | undefined,
+  spans: readonly Span[],
+  known: Known
+): Promise<Side> {
+  if (!born || born > from(spans[0])) return { seen: 'new', pressed: 'new' }
+  const source = what.source ? Prisma.sql`AND e."source" = ${what.source}` : Prisma.empty
+  const [row] = await db.$queryRaw<{ seen: unknown; pressed: unknown }[]>(Prisma.sql`
+    WITH "known" AS (${knownSql(known)}), "people" AS (
+      SELECT COALESCE(e."userId", k."userId", e."visitorId") AS "who",
+             bool_or(e."type" = ${what.seen}) AS "seen", bool_or(e."type" = ${what.pressed}) AS "pressed"
+      FROM "FunnelEvent" e LEFT JOIN "known" k ON k."visitorId" = e."visitorId"
+      WHERE e."type" = ANY(${[what.seen, what.pressed]}::text[]) ${source}
+        AND ${inSpansSql(spans, Prisma.sql`e."createdAt"`)}
+        AND ${notAdminSql(Prisma.sql`e."visitorId"`, known)}
+      GROUP BY 1
+    )
+    SELECT COUNT(*) FILTER (WHERE "seen") AS "seen",
+           COUNT(*) FILTER (WHERE "seen" AND "pressed") AS "pressed" FROM "people"`)
+  return { seen: num(row?.seen), pressed: num(row?.pressed) }
+}
+
 // ── Payment windows ───────────────────────────────────────────────────────────
 
 /** A way into the payment window, with the marks under which this person may have looked at a product. */
@@ -392,7 +430,7 @@ export async function readCheckouts(db: SalesDb, w: Windows, known: Known): Prom
   >(Prisma.sql`
     SELECT e."createdAt" AS "at", e."visitorId", e."userId", e."path" FROM "FunnelEvent" e
     WHERE e."type" = ${CHECKOUT_EVENT}
-      AND e."createdAt" >= ${dayBefore(w)} AND e."createdAt" < ${to(w.today)}
+      AND e."createdAt" >= ${dayBefore(w.last28)} AND e."createdAt" < ${to(w.today)}
       AND ${notAdminSql(Prisma.sql`e."visitorId"`, known)}`)
   const marksOf = new Map<string, string[]>()
   for (const [mark, member] of known.members) {

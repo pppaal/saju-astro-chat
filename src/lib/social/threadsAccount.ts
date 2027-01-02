@@ -18,6 +18,7 @@
 import { cacheGetMany, cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { recentSocialDayKeys, socialDayKey } from './dayKey'
+import { thrownText, withoutToken } from './metaText'
 import { getThreadsAccessToken } from './threadsToken'
 
 const GRAPH = 'https://graph.threads.net/v1.0'
@@ -114,9 +115,9 @@ async function userInsights(
       error?: { message?: string }
     } | null
     if (res.ok && Array.isArray(body?.data)) return { ok: true, data: body.data }
-    return { ok: false, error: body?.error?.message || `HTTP ${res.status}` }
+    return { ok: false, error: withoutToken(body?.error?.message || `HTTP ${res.status}`, token) }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'network_error' }
+    return { ok: false, error: thrownText(error, token, 'network_error') }
   }
 }
 

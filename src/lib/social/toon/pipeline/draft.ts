@@ -27,6 +27,8 @@ export function buildToonDraft(input: {
   /** The comic this draft shows again (the Threads post two days later). */
   comic?: string
   choice?: SocialToon['choice']
+  /** What the AI said about these pictures. The Threads post two days later keeps it. */
+  look?: SocialToon['look']
 }): SocialPostDraft {
   const { date, on, series, post, pictures } = input
   const id = randomUUID()
@@ -62,6 +64,7 @@ export function buildToonDraft(input: {
       pictures,
       post,
       ...(input.choice ? { choice: input.choice } : {}),
+      ...(input.look ? { look: input.look } : {}),
     },
   }
 }

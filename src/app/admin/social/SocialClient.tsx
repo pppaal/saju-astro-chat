@@ -94,6 +94,7 @@ const SPEND_KIND_LABEL: Record<string, string> = {
   judge: '심사',
   safety: '안전 검사',
   visual: '비주얼',
+  look: '그림 보기',
   reply: '답글',
   learn: '학습',
   agent: '에이전트',
@@ -217,8 +218,8 @@ type CategoryFilter = SocialCategory | 'all'
 export default function SocialClient() {
   const [date, setDate] = useState(() => socialDayKey())
   const [allDrafts, setDrafts] = useState<SocialPostDraft[]>([])
-  // 만화는 만화 칸에서만 — 아래 목록·탭 숫자에는 넣지 않는다.
-  const drafts = useMemo(() => allDrafts.filter((d) => !d.toon), [allDrafts])
+  // Comics, example card and written post have their own place above, not in the old list and its counts.
+  const drafts = useMemo(() => allDrafts.filter((d) => !d.toon && !d.extra), [allDrafts])
   const [toonRefresh, setToonRefresh] = useState(0)
   const [dates, setDates] = useState<string[]>([])
   const [publishConfigured, setPublishConfigured] = useState<SocialPlatform[]>([])
@@ -244,7 +245,7 @@ export default function SocialClient() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const toonDay =
-    allDrafts.some((d) => d.toon) || (Boolean(status?.toons) && date === status?.dayKey)
+    allDrafts.some((d) => d.toon || d.extra) || (Boolean(status?.toons) && date === status?.dayKey)
 
   const load = useCallback(async (d: string) => {
     setLoading(true)
@@ -460,8 +461,8 @@ export default function SocialClient() {
           {autoPublish.length > 0 ? (
             <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
               ⚡ 완전 자동 발행 켜짐 ({autoPublish.join(', ').toUpperCase()}) —{' '}
-              {status?.toons?.mode === 'hold'
-                ? '새로 만든 만화는 "올려도 돼요"를 눌러야 올라갑니다'
+              {status?.toons
+                ? '기다리는 만화는 "올려도 돼요"를 눌러야 올라갑니다'
                 : '매일 아침 승인 없이 게시됩니다'}
             </p>
           ) : null}

@@ -4,9 +4,9 @@
 import { CHECKOUT_EVENT_TYPES, PAID_NO_CREDIT_AFTER_MS } from '@/lib/admin/stripeEvents'
 import { prisma } from '@/lib/db/prisma'
 import { readCheckoutRefs } from '@/lib/stripe/eventRefs'
-import { attempt } from './report'
+import type { Count } from './types'
 
-async function openPayments(since: Date, now: Date): Promise<number> {
+export async function readPaidWithoutCredits(since: Date, now: Date): Promise<number> {
   const failed = await prisma.stripeEventLog.findMany({
     where: {
       processedAt: { gte: since, lt: new Date(now.getTime() - PAID_NO_CREDIT_AFTER_MS) },
@@ -43,13 +43,9 @@ async function openPayments(since: Date, now: Date): Promise<number> {
   return new Set(open.map((refs) => refs.paymentIntentId ?? refs.sessionId)).size
 }
 
-/** undefined: not read, so nothing is said. */
-export const countPaidWithoutCredits = (since: Date, now: Date): Promise<number | undefined> =>
-  attempt('paid without credits', () => openPayments(since, now))
-
 /** Stands before everything the AI says. */
-export function paidWithoutCreditsText(count: number | undefined): string {
-  return count
+export function paidWithoutCreditsText(count: Count): string {
+  return typeof count === 'number' && count > 0
     ? `돈을 냈는데 크레딧을 못 받은 결제가 ${count}건 있을 수 있어요. ‘결제·웹훅’ 화면을 먼저 봐 주세요. `
     : ''
 }

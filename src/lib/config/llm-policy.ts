@@ -192,6 +192,7 @@ export type LlmFeature =
   | 'social.reply'
   | 'social.learn'
   | 'social.visual'
+  | 'social.look'
   | 'social.agent' // src/lib/social/llm.ts 만 사용
   // 부스트 tier (spend.ts getSocialBoost 가 허용할 때만 — 장부 kind 는 그대로 draft/judge/reply)
   | 'social.draft.deep'
@@ -385,6 +386,15 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 12000,
     effort: 'medium',
     timeoutMs: 120000,
+  },
+  // 다 그린 만화를 한 번 보고 정해진 질문에 예/아니오만 답한다 (toon/pipeline/look.ts) — 짧은 답, 얕은 생각.
+  'social.look': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 4000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 4000,
+    effort: 'low',
+    timeoutMs: 60000,
   },
   // ── 부스트 tier: 남는 예산을 성장에 쓰는 날(spend.ts getSocialBoost stage 0)에만 ──
   // 4번째 'deep' 초안 후보 — 처음 보는 사람용 쉬운 말. 생각이 길어서 cap 10000, 150초.

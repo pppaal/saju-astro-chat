@@ -102,13 +102,13 @@ describe('platformDailyLimit', () => {
     expect(platformDailyLimit('instagram')).toBe(3)
   })
 
-  it('env 로 오버라이드 — Threads 는 10, IG 는 3 에서 캡', () => {
-    process.env.SOCIAL_THREADS_DAILY_LIMIT = '8'
+  it('env 로 오버라이드 — Threads 는 6, IG 는 3 에서 캡', () => {
+    process.env.SOCIAL_THREADS_DAILY_LIMIT = '4'
     process.env.SOCIAL_IG_DAILY_LIMIT = '2'
-    expect(platformDailyLimit('threads')).toBe(8)
+    expect(platformDailyLimit('threads')).toBe(4)
     expect(platformDailyLimit('instagram')).toBe(2)
     process.env.SOCIAL_THREADS_DAILY_LIMIT = '99'
-    expect(platformDailyLimit('threads')).toBe(10)
+    expect(platformDailyLimit('threads')).toBe(6)
   })
 
   it('잘못된 값(0·음수·문자)은 기본값', () => {

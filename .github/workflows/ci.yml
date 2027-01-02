@@ -48,7 +48,7 @@ jobs:
       - name: Install deps
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       # 실제 천체력 테스트(tests/golden · *.real.node · destiny release gate)는 native
       # swisseph 가 필요하다. npm ci 가 node-gyp 로 빌드하지만, 로드되지 않으면 여기서
@@ -62,33 +62,33 @@ jobs:
       - name: Verify token encryption
         run: node scripts/verify-token-encryption.js
         env:
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
 
       - name: Env check
         run: npm run check:env
         env:
           # Provide dummy placeholders so check:env only flags missing/placeholder values in CI
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-placeholder-32-characters-long-secret' }}
-          NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL || 'http://localhost:3000' }}
-          NEXTAUTH_COOKIE_DOMAIN: ${{ secrets.NEXTAUTH_COOKIE_DOMAIN || '.example.com' }}
-          NEXT_PUBLIC_BASE_URL: ${{ secrets.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000' }}
-          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN || 'ci-placeholder' }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET || 'ci-placeholder' }}
-          PUBLIC_METRICS_TOKEN: ${{ secrets.PUBLIC_METRICS_TOKEN || 'ci-metrics-token' }}
-          NEXT_PUBLIC_PUBLIC_METRICS_TOKEN: ${{ secrets.NEXT_PUBLIC_PUBLIC_METRICS_TOKEN || 'ci-metrics-token' }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgres://user:pass@host/db' }}
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
-          PUBLIC_API_TOKEN: ${{ secrets.PUBLIC_API_TOKEN || 'ci-placeholder' }}
-          NEXT_PUBLIC_API_TOKEN: ${{ secrets.NEXT_PUBLIC_API_TOKEN || 'ci-placeholder' }}
-          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY || 'ci-placeholder' }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY || 'ci-placeholder' }}
-          EMAIL_PROVIDER: ${{ secrets.EMAIL_PROVIDER || 'resend' }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || 'ci-placeholder' }}
-          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY || 'ci-placeholder' }}
-          SMTP_HOST: ${{ secrets.SMTP_HOST || 'ci-placeholder' }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
-          SMTP_USER: ${{ secrets.SMTP_USER || 'ci-placeholder' }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS || 'ci-placeholder' }}
+          NEXTAUTH_SECRET: ci-placeholder-32-characters-long-secret
+          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_COOKIE_DOMAIN: .example.com
+          NEXT_PUBLIC_BASE_URL: http://localhost:3000
+          ADMIN_API_TOKEN: ci-placeholder
+          CRON_SECRET: ci-placeholder
+          PUBLIC_METRICS_TOKEN: ci-metrics-token
+          NEXT_PUBLIC_PUBLIC_METRICS_TOKEN: ci-metrics-token
+          DATABASE_URL: postgres://user:pass@host/db
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
+          PUBLIC_API_TOKEN: ci-placeholder
+          NEXT_PUBLIC_API_TOKEN: ci-placeholder
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ci-placeholder
+          VAPID_PRIVATE_KEY: ci-placeholder
+          EMAIL_PROVIDER: resend
+          RESEND_API_KEY: ci-placeholder
+          SENDGRID_API_KEY: ci-placeholder
+          SMTP_HOST: ci-placeholder
+          SMTP_PORT: '587'
+          SMTP_USER: ci-placeholder
+          SMTP_PASS: ci-placeholder
 
       - name: Lint
         run: npm run lint
@@ -284,7 +284,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
 
       - name: SSR placeholder regression gate
         env:
@@ -295,12 +295,12 @@ jobs:
           # 500'd here until these runtime vars were provided — mirror the build
           # / env-check steps. (No DB needed: unauthenticated getServerSession
           # returns null and the page bails before any prisma query.)
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-placeholder-32-characters-long-secret' }}
-          NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL || 'http://localhost:3000' }}
-          NEXT_PUBLIC_BASE_URL: ${{ secrets.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000' }}
-          NEXT_PUBLIC_API_TOKEN: ${{ secrets.NEXT_PUBLIC_API_TOKEN || 'ci-placeholder' }}
-          PUBLIC_API_TOKEN: ${{ secrets.PUBLIC_API_TOKEN || 'ci-placeholder' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
+          NEXTAUTH_SECRET: ci-placeholder-32-characters-long-secret
+          NEXTAUTH_URL: http://localhost:3000
+          NEXT_PUBLIC_BASE_URL: http://localhost:3000
+          NEXT_PUBLIC_API_TOKEN: ci-placeholder
+          PUBLIC_API_TOKEN: ci-placeholder
         run: |
           nohup npm run start -- -p 3000 > .next-start.log 2>&1 &
           SERVER_PID=$!
@@ -394,10 +394,10 @@ jobs:
           # NextAuth needs its secret or /api/auth/session 500s, which makes the
           # E2E waitForServer() (loops until status < 500) hang for 60s and the
           # whole E2E API step fail.
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-placeholder-32-characters-long-secret' }}
+          NEXTAUTH_SECRET: ci-placeholder-32-characters-long-secret
           NEXTAUTH_URL: http://localhost:3000
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
           # 잡의 postgres 서비스 컨테이너(위 services: 참조). 연결 불가능한
           # DB 를 쓰면 cron(reset-credits)의 프리즈마 실패가 서버를 wedge 시켜
           # 이후 요청이 전부 행에 걸린다 — 실제 DB 가 유일한 결정적 구성.

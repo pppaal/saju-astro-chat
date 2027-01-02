@@ -83,6 +83,30 @@ export function yearLandingCopy(lang: Lang, year: number, price: number): YearLa
   }
 }
 
+/** 무료 결과 맨 위의 한 줄(YearOffer) — 전체 달력이 무엇이고 얼마인지, 그리고 구매 카드로 내려가는 말. */
+export interface YearOfferWords {
+  what: string
+  cost: string
+  jump: string
+}
+
+/** 값을 덮는 팩이 없으면 null — 살 수 없는 것은 말하지 않는다. */
+export function yearOfferWords(lang: Lang, year: number, price: number): YearOfferWords | null {
+  const cover = packCoverLine(lang, price)
+  if (!cover) return null
+  return lang === 'ko'
+    ? {
+        what: `${year}년의 중요한 몇 주와 표시한 날 전체가 ${price}크레딧이에요.`,
+        cost: `${cover}.`,
+        jump: '무엇을 받는지 보기',
+      }
+    : {
+        what: `All your key weeks and marked days of ${year} are ${price} credits.`,
+        cost: `${cover}.`,
+        jump: 'See what you get',
+      }
+}
+
 /** 폼 위 입춘 한 줄의 조각 — when 은 굵게. 'The Korean new year starts **Wed, Feb 3, 8:46 PM** your time (Eastern time).' */
 export interface IpchunLine {
   before: string

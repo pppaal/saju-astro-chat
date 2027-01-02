@@ -20,6 +20,7 @@ import {
 } from '@/lib/social/toon/stage/actors'
 import { bottom, boxInOval, inside, right, touches } from '@/lib/social/toon/stage/geometry'
 import { SIZES, solve } from '@/lib/social/toon/stage/layout'
+import { ALL_YEARS_SIZE } from '@/lib/social/toon/stage/heads'
 import { BORN, YEARS, nameOf, namePlate } from '@/lib/social/toon/stage/names'
 import { SITE, layoutPage } from '@/lib/social/toon/stage/pages'
 import { peopleSetups } from '@/lib/social/toon/stage/people'
@@ -253,6 +254,47 @@ describe('birth years on the twelve', () => {
       expect(years).toHaveLength(6)
       for (const y of years) expect(animalOfYear(y), String(y)).toBe(who)
     }
+  })
+})
+
+describe('the first picture of a new list of twelve', () => {
+  const old = TOON_EXAMPLES.map((e) => e.script).filter((s) => s.format === 'twelve')
+  const now = old.map((s) => ({ ...s, allTwelve: true as const }))
+
+  it('is one picture more, before the two with six animals', () => {
+    expect(now.length).toBeGreaterThan(0)
+    now.forEach((s, i) => expect(toonPictureCount(s)).toBe(toonPictureCount(old[i]) + 1))
+  })
+
+  it('has every head, in the order of the years, and nothing to complain about', () => {
+    for (const s of now) {
+      const page = layoutPage(s, 0)
+      expect(page.problems).toEqual([])
+      const order = TOON_ANIMALS.map((who) => page.drawn.indexOf(`data-head="${who}"`))
+      expect(order.every((at) => at > 0)).toBe(true)
+      expect(order).toEqual([...order].sort((a, b) => a - b))
+      expect(toonLayoutProblems(s)).toEqual([])
+    }
+  })
+
+  it('the years can be read on a phone', () => {
+    // a picture is 390 points wide there, and the field is 800 wide
+    expect((ALL_YEARS_SIZE * 390) / 800).toBeGreaterThanOrEqual(13)
+  })
+
+  it('holds the longest hook and every face', () => {
+    const d = diceOf(11)
+    for (let i = 0; i < 60; i++) {
+      const s = randomScript(d)
+      if (s.format !== 'twelve') continue
+      expect(
+        layoutPage({ ...s, allTwelve: true }, 0).problems.filter((p) => !/hook/.test(p))
+      ).toEqual([])
+    }
+  })
+
+  it('leaves a list without it as it was', () => {
+    for (const s of old) expect(layoutPage(s, 0).drawn).not.toContain('data-head')
   })
 })
 

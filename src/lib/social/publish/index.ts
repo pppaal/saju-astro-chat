@@ -13,6 +13,7 @@ import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { getDrafts, mutateDrafts } from '../draftStore'
 import { HANGUL_RE } from '../publicTextRules'
+import { reachTextHits } from '../reach/rules'
 import type { SocialPostDraft, SocialPlatform, SocialVariant } from '../types'
 import { buildPublishInput } from './input'
 import {
@@ -171,6 +172,9 @@ async function publishOneLocked(
   if (variantPublished(variant)) return { ok: false, platform, skipped: 'already_published' }
   const language = englishOnlyProblem(fresh, variant)
   if (language) return { ok: false, platform, error: language }
+  // 글(만화 날)은 만들 때 본 규칙을 올리기 직전에 한 번 더 본다 — 그 사이 누가 고쳤을 수 있다.
+  const hits = fresh.extra?.kind === 'text' ? reachTextHits(fresh) : []
+  if (hits.length > 0) return { ok: false, platform, error: `text_rules:${hits.join(',')}` }
   const marker = await readPublishMarker(draft.id, platform)
   // 마커를 못 읽으면(Redis 오류) 발행하지 않는다 — 중복 게시보다 한 번 쉬는 게 낫다.
   if (marker === 'error') return { ok: false, platform, error: 'publish_state_unreadable' }

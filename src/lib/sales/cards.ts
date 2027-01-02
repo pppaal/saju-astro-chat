@@ -4,7 +4,7 @@ import { NEXT_STEPS } from '@/components/site/nextSteps'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS, signupQuestions } from '@/lib/config/signupBonus'
 import { YEAR_REPORT_PRICE_CREDITS, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
-import type { CardId, WrittenCardId } from './types'
+import type { CardId, ValueId, WrittenCardId } from './types'
 
 export interface CardWords {
   title: string
@@ -159,8 +159,8 @@ export const CARDS: Record<WrittenCardId, WrittenCard> = {
 export const leadsToYear = (card: CardId): boolean =>
   card in CARDS && CARDS[card as WrittenCardId].goal === 'year'
 
-/** What the admin page and the AI call a card. */
-export const CARD_NAME: Record<CardId, string> = {
+/** What the admin page and the AI call a card, and every other value of the six places. */
+export const CARD_NAME: Record<ValueId, string> = {
   calendar_today: '원래 카드 (2027 링크 한 줄)',
   calendar_year: '2027 미리보기 카드',
   calendar_ask: '상담 질문 카드',
@@ -172,4 +172,15 @@ export const CARD_NAME: Record<CardId, string> = {
   daily_ask: '내 질문 카드 (값을 적음)',
   daily_three: '세 장 뽑기 카드',
   daily_year: '2027 미리보기 카드',
+  goal_own: '만화마다 자기 페이지',
+  goal_year: '모두 2027 페이지',
+  goal_calendar: '모두 캘린더',
+  ex_none: '예시 그림 없음',
+  ex_year: '2027 리포트 예시',
+  ex_calendar: '캘린더 예시',
+  ex_couple: '커플 리포트 예시',
+  ex_card: '오늘의 카드 예시',
+  year_none: '한 줄 없음',
+  year_price: '값을 적은 한 줄',
+  year_inside: '리포트 예시와 한 줄',
 }

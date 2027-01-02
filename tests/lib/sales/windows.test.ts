@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { easternDayStart, isInside, salesWindows, wholeDaysSince } from '@/lib/sales/windows'
+import {
+  easternDayStart,
+  firstMonday,
+  isInside,
+  monthSpan,
+  monthToReview,
+  nextReviewDay,
+  salesWindows,
+  shiftMonth,
+  wholeDaysSince,
+} from '@/lib/sales/windows'
 
 const hours = (w: { from: string; to: string }) =>
   (Date.parse(w.to) - Date.parse(w.from)) / 3_600_000
@@ -72,5 +82,77 @@ describe('whole days without a sale', () => {
     ['before the clocks changed', '2026-03-05T04:59:59.000Z', 7],
   ])('a sale %s', (_, at, days) => {
     expect(wholeDaysSince(new Date(at), now)).toBe(days)
+  })
+})
+
+describe('calendar months', () => {
+  it.each([
+    // 31, 28 and 29 days; March and November have a 23 and a 25 hour day.
+    ['2027-01', 31 * 24, '2027-01-01T05:00:00.000Z'],
+    ['2027-02', 28 * 24, '2027-02-01T05:00:00.000Z'],
+    ['2028-02', 29 * 24, '2028-02-01T05:00:00.000Z'],
+    ['2027-03', 31 * 24 - 1, '2027-03-01T05:00:00.000Z'],
+    ['2027-04', 30 * 24, '2027-04-01T04:00:00.000Z'],
+    ['2027-11', 30 * 24 + 1, '2027-11-01T04:00:00.000Z'],
+    ['2027-12', 31 * 24, '2027-12-01T05:00:00.000Z'],
+  ])('%s is %i hours long and starts at %s', (month, long, from) => {
+    const span = monthSpan(month)
+    expect(span.from).toBe(from)
+    expect(hours(span)).toBe(long)
+    expect(monthSpan(shiftMonth(month, 1)).from).toBe(span.to)
+  })
+
+  it('goes over the turn of the year both ways', () => {
+    expect(shiftMonth('2027-12', 1)).toBe('2028-01')
+    expect(shiftMonth('2027-01', -1)).toBe('2026-12')
+    expect(shiftMonth('2027-03', -14)).toBe('2026-01')
+  })
+
+  it('the first Monday is a Monday and one of the first seven days', () => {
+    expect(firstMonday('2027-02')).toBe('2027-02-01')
+    expect(firstMonday('2027-03')).toBe('2027-03-01')
+    expect(firstMonday('2027-06')).toBe('2027-06-07')
+    for (let n = 0; n < 48; n++) {
+      const day = firstMonday(shiftMonth('2027-01', n))
+      expect(new Date(`${day}T00:00:00Z`).getUTCDay(), day).toBe(1)
+      expect(Number(day.slice(8))).toBeLessThanOrEqual(7)
+    }
+  })
+})
+
+describe('when a month is looked at', () => {
+  /** 06:10 UTC, when the daily run starts: early in the morning of the same day in New York. */
+  const run = (day: string) => new Date(`${day}T06:10:00Z`)
+  const seen = (...months: string[]) => months.map((month) => ({ month }))
+
+  it('not before February 2027, and then on the first Monday', () => {
+    expect(monthToReview(run('2027-01-04'), [])).toBeNull()
+    expect(monthToReview(run('2027-01-31'), [])).toBeNull()
+    expect(monthToReview(run('2027-02-01'), [])).toBe('2027-01')
+    expect(monthToReview(run('2027-04-04'), seen('2027-02'))).toBeNull()
+    expect(monthToReview(run('2027-04-05'), seen('2027-02'))).toBe('2027-03')
+    expect(monthToReview(run('2028-01-03'), seen('2027-11'))).toBe('2027-12')
+  })
+
+  it('once: a second run finds it done, a missed one is made up later in the month', () => {
+    expect(monthToReview(run('2027-02-01'), seen('2027-01'))).toBeNull()
+    expect(monthToReview(run('2027-02-02'), [])).toBe('2027-01')
+    expect(monthToReview(run('2027-02-28'), [])).toBe('2027-01')
+    // Nobody ran for a whole month: only the newest month is looked at.
+    expect(monthToReview(run('2027-04-05'), seen('2027-01'))).toBe('2027-03')
+  })
+
+  it('goes by the day in New York', () => {
+    expect(monthToReview(new Date('2027-02-01T04:59:00Z'), [])).toBeNull()
+    expect(monthToReview(new Date('2027-02-01T05:00:00Z'), [])).toBe('2027-01')
+  })
+
+  it('says on which day the next one comes', () => {
+    expect(nextReviewDay(run('2027-01-02'), [])).toBe('2027-02-01')
+    expect(nextReviewDay(run('2027-02-01'), [])).toBe('2027-02-01')
+    expect(nextReviewDay(run('2027-02-03'), [])).toBe('2027-02-03')
+    expect(nextReviewDay(run('2027-02-03'), seen('2027-01'))).toBe('2027-03-01')
+    expect(nextReviewDay(run('2027-04-02'), seen('2027-02'))).toBe('2027-04-05')
+    expect(nextReviewDay(run('2027-12-20'), seen('2027-11'))).toBe('2028-01-03')
   })
 })

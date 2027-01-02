@@ -73,7 +73,7 @@ const HURRY =
 /** Products that are not here, and things the numbers cannot know. */
 const INVENTED = [
   /해몽|손금|관상|토정비결|이름 ?풀이|작명|부적|주역|육효|풍수|로또|궁합표|구독권|사주 앱/,
-  /고장(?![^.]{0,12}지)|먹통|광고|경쟁|다른 (?:사이트|앱)|별점|평점|검색|순위|알고리즘|세금|불경기|경기가|입소문|유행/,
+  /고장(?![^.]{0,12}지)|먹통|광고|경쟁|다른 (?:사이트|앱)|별점|평점|검색(?!(?:으로|해서|에서) ?(?:온|들어온|왔))|순위|알고리즘|세금|불경기|경기가|입소문|유행/,
   /리뷰|인기|것처럼 보이|(?:앱|상품|사이트)(?:을|를|도)? ?(?:하나 )?(?:새로 |더 )?(?:만들|추가)/,
   /후기(?!(?:나 숫자)?는? (?:지어내지|쓰지|넣지))/,
   /(?:손님|사람|사용자)들?(?:은|이|도)? ?[^.]{0,20}(?:다고|라고) ?(?:했|하고|말|느껴|느끼고|느낍|생각해|생각하고|여겨)/,
@@ -90,7 +90,11 @@ const TITLE =
   /(?:^|[^손])님(?![가-힣]*[을를] 위)|대표(?! ?(?:그림|사진|카드|이미지))|사장|오너|잘하고 계|수고|훌륭|대단|최고예요/
 const LINK = /https?:|www\.|<\/?[a-z]|\]\(|```/i
 /** The page itself says what was changed. The AI cannot know: the change is checked once more after it has written. */
-const CHANGE = /카드[^.]{0,20}(?:바꿨|바꾸었|바꿉니다|바꿔 (?:놨|뒀|두었)|바뀌었|바꿀게요|교체)/
+const CHANGE =
+  /(?:카드|예시 그림|데려가는 곳|한 줄)[^.]{0,20}(?:바꿨|바꾸었|바꿉니다|바꿔 (?:놨|뒀|두었)|바뀌었|바꿀게요|교체)/
+/** Whether a change helped is judged in code (verdict.ts) and stands on the page. Nobody else may say so. */
+const PROVED =
+  /도움이 (?:됐|되었|안 됐|되지 않았|많이 됐)|(?:나아|좋아|나빠)졌|효과가 (?:났|컸|없었|있었)|숫자(?:가|로) (?:증명|보여 줬)|증명(?:됐|했|돼)/
 
 export const hurries = (text: string) => HURRY.test(text)
 export const invents = (text: string) =>
@@ -99,3 +103,5 @@ export const invents = (text: string) =>
 export const praises = (text: string) => TITLE.test(text)
 export const links = (text: string) => LINK.test(text)
 export const speaksOfChange = (text: string) => CHANGE.test(text)
+export const claimsProof = (text: string) =>
+  sentencesOf(text).some((sentence) => PROVED.test(sentence) && !/모르|몰라/.test(sentence))

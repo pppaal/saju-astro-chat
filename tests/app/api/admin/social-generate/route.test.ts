@@ -29,7 +29,10 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   cacheSetNx: vi.fn(),
   cacheDel: vi.fn(async () => true),
 }))
-vi.mock('@/lib/social/dayKey', () => ({ socialDayKey: vi.fn(() => '2026-12-09') }))
+vi.mock('@/lib/social/dayKey', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/social/dayKey')>()),
+  socialDayKey: vi.fn(() => '2026-12-09'),
+}))
 vi.mock('@/lib/social/draftStore', () => ({ getDrafts: vi.fn() }))
 vi.mock('@/lib/social/generateDrafts', () => ({ fillDailyDrafts: vi.fn() }))
 

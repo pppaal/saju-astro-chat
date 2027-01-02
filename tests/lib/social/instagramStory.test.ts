@@ -62,7 +62,7 @@ describe('publishInstagramStory — container + publish', () => {
     expect(res).toEqual({ ok: true, id: 'STORY_1' })
     expect(calls).toHaveLength(2)
 
-    expect(calls[0].url).toBe('https://graph.instagram.com/v21.0/1784/media')
+    expect(calls[0].url).toBe('https://graph.instagram.com/v27.0/1784/media')
     expect(calls[0].params).toEqual({
       media_type: 'STORIES',
       image_url: STORY,
@@ -70,7 +70,7 @@ describe('publishInstagramStory — container + publish', () => {
     })
     expect(calls[0].params).not.toHaveProperty('caption')
 
-    expect(calls[1].url).toBe('https://graph.instagram.com/v21.0/1784/media_publish')
+    expect(calls[1].url).toBe('https://graph.instagram.com/v27.0/1784/media_publish')
     expect(calls[1].params).toEqual({ creation_id: 'CONTAINER_1', access_token: 'tok-secret' })
   })
 
@@ -138,7 +138,11 @@ describe('publishInstagramStory — container + publish', () => {
       )
     const res = await publishInstagramStory(STORY)
     expect(res).toEqual({ ok: false, code: 'container_400_m10_2207050', uncertain: false })
-    expect(calls).toHaveLength(1)
+    // 거절된 컨테이너는 이전 버전으로 한 번 더 — 둘 다 컨테이너 요청뿐이다.
+    expect(calls.map((c) => c.url.split('/').slice(3).join('/'))).toEqual([
+      expect.stringMatching(/^v2[2-9]\.0\/[^/]+\/media$/),
+      expect.stringMatching(/^v21\.0\/[^/]+\/media$/),
+    ])
     // 코드에는 토큰·본문 원문이 없다.
     expect(JSON.stringify(res)).not.toContain('tok-secret')
     expect(JSON.stringify(res)).not.toContain('permission')

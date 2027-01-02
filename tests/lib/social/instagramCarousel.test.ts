@@ -78,12 +78,12 @@ describe('Instagram carousel — happy path', () => {
     // 1) 자식 — 슬라이드 순서대로, 캡션 없음, is_carousel_item=true.
     SLIDES.forEach((u, i) => {
       const c = calls[i]
-      expect(c.url).toBe('https://graph.instagram.com/v21.0/1784/media')
+      expect(c.url).toBe('https://graph.instagram.com/v27.0/1784/media')
       expect(c.params).toEqual({ image_url: u, is_carousel_item: 'true', access_token: 'tok' })
     })
     // 2) 부모 — children 은 자식 id 를 순서대로 콤마로.
     const parent = calls[SLIDES.length]
-    expect(parent.url).toBe('https://graph.instagram.com/v21.0/1784/media')
+    expect(parent.url).toBe('https://graph.instagram.com/v27.0/1784/media')
     expect(parent.params.media_type).toBe('CAROUSEL')
     expect(parent.params.children).toBe('C1,C2,C3,C4,C5')
     expect(parent.params.caption).toBe(
@@ -92,7 +92,7 @@ describe('Instagram carousel — happy path', () => {
     expect(parent.params.image_url).toBeUndefined()
     // 3) 게시 — 부모 컨테이너 id.
     const pub = calls[SLIDES.length + 1]
-    expect(pub.url).toBe('https://graph.instagram.com/v21.0/1784/media_publish')
+    expect(pub.url).toBe('https://graph.instagram.com/v27.0/1784/media_publish')
     expect(pub.params).toEqual({ creation_id: 'C6', access_token: 'tok' })
     expect(res.externalId).toBe('POST_C6')
   })

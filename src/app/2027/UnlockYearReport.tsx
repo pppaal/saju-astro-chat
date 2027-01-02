@@ -14,7 +14,9 @@
      단어 수 — previewYearReportStream), 끝나면 보관된 리포트 페이지로 옮긴다.
    - 버튼 바로 위에 누구 생일로 만드는지 적는다(birthInWords). '바꾸기'는 첫 화면(YearLanding)과 같은 생년
      폼을 카드가 말한 값으로 채워 열고, 저장하면 미리보기가 그 생일로 다시 열린다. 화면의 말과 이동만
-     더한다 — 구매 요청(본문 · 키)은 그대로고, 새 미리보기가 열리는 동안 구매 버튼은 쉰다. */
+     더한다 — 구매 요청(본문 · 키)은 그대로고, 새 미리보기가 열리는 동안 구매 버튼은 쉰다.
+   - 로그인하고 돌아오면 이 버튼으로 내려와 다음 누름이 무엇을 하는지 말한다(returnToBuy). 저절로 사지 않는다.
+     로그인 상태를 읽는 동안 버튼은 기다린다고 말한다. */
 
 import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
@@ -37,6 +39,8 @@ import { Press, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { birthForForm, birthInWords } from './birthInWords'
 import { packCoverLine } from './packCover'
+import { rememberBuyCard, useReturnToBuy } from './returnToBuy'
+import { BUY_CARD_ID } from './YearOffer'
 import { yearLandingCopy } from './yearLandingCopy'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
@@ -122,6 +126,8 @@ export default function UnlockYearReport({
   const [formOpen, setFormOpen] = useState(false)
   const formBirth = formOpen ? birthForForm(birth, place, getStoredBirthInfo()) : null
   const [moving, startMove] = useTransition()
+  const buyButton = useRef<HTMLButtonElement>(null)
+  const returned = useReturnToBuy(buyButton, status === 'authenticated', price)
 
   /** 고친 생일로 미리보기를 다시 연다 — 첫 화면의 폼과 같은 주소(보는 사람 tz 는 지금 것 그대로). */
   function openPreview(info: StoredBirthInfo) {
@@ -284,7 +290,7 @@ export default function UnlockYearReport({
   const form = yearLandingCopy(lang, year, price)
 
   return (
-    <section className={styles.pay} aria-live="polite" aria-labelledby="yr-pay">
+    <section id={BUY_CARD_ID} className={styles.pay} aria-live="polite" aria-labelledby="yr-pay">
       <h2 id="yr-pay">{L(`나의 ${year} 달력 전체 받기`, `Get your whole ${year} calendar`)}</h2>
       <ul>
         {inside.map((x) => (
@@ -315,11 +321,15 @@ export default function UnlockYearReport({
         )}
       </p>
       <Button
+        ref={buyButton}
         wide
+        busy={status === 'loading'}
+        busyLabel={L('잠시만요…', 'One moment…')}
         onClick={() => {
           // 퍼널(성장 계획 #3) — '열기'를 누름(로그인 전 클릭 포함). 이름만 — 구매 흐름은 그대로.
           // unlock() 이 아무것도 안 하는 누름(진행 중 · 세션 확인 중)은 세지 않는다.
           if (!busy.current && status !== 'loading') trackFunnel('year.unlock_click')
+          if (status === 'unauthenticated') rememberBuyCard()
           void unlock()
         }}
         disabled={working || moving}
@@ -328,6 +338,16 @@ export default function UnlockYearReport({
           ? L('달력을 만드는 중…', 'Making your calendar…')
           : L(`${price}크레딧으로 열기`, `Unlock for ${price} credits`)}
       </Button>
+      {returned && phase.k === 'idle' ? (
+        <p className={styles.payNote}>
+          {returned === 'opens'
+            ? L('로그인했어요. 한 번 더 누르면 열려요.', 'You’re signed in. One more tap opens it.')
+            : L(
+                '로그인했어요. 한 번 더 누르면 이어져요.',
+                'You’re signed in. Tap once more to go on.'
+              )}
+        </p>
+      ) : null}
       {/* 크레딧이 실제로 얼마인지 — pricing.ts 의 팩 값(표시만, 결제 흐름과 무관). */}
       {cover ? (
         <p className={cx(styles.payCover, styles.payCoverCenter)} data-testid="year-price-cover">

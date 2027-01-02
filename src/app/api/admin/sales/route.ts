@@ -15,10 +15,12 @@ import {
   type ApiContext,
   type ErrorCode,
 } from '@/lib/api/middleware'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { loadSalesReport } from '@/lib/sales/report'
 import { runSales } from '@/lib/sales/run'
-import { readSales, setStopped, undoChange } from '@/lib/sales/store'
+import { readMonths, readSales, setStopped, undoChange } from '@/lib/sales/store'
 import type { RunOutcome, SalesAction, SalesActor, SalesAnswer, SalesView } from '@/lib/sales/types'
+import { readReach } from '@/lib/social/reach/numbers'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -38,8 +40,13 @@ const bodySchema = z.discriminatedUnion('action', [
 
 async function view(): Promise<SalesView> {
   const now = new Date()
-  const [store, report] = await Promise.all([readSales(now), loadSalesReport(now)])
-  return { ...store, report }
+  const [store, report, reach, months] = await Promise.all([
+    readSales(now),
+    loadSalesReport(now),
+    readReach(28, now).catch(() => null),
+    readMonths(),
+  ])
+  return { ...store, report, reach, months, yearOnSale: isYearReportEnabled() }
 }
 
 /** `words` is the key the page looks its sentence up with (src/app/admin/sales/words.ts). */

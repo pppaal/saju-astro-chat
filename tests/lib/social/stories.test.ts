@@ -819,7 +819,8 @@ describe('runIgStories', () => {
     let n = 0
     responder = (c) => {
       n += 1
-      if (n === 1) return json({ error: { code: 1 } }, 400)
+      // 첫 실행: 새 버전도 이전 버전도 거절.
+      if (n <= 2) return json({ error: { code: 1 } }, 400)
       return c.url.endsWith('/media_publish') ? json({ id: 'S2' }) : json({ id: 'C2' })
     }
     await run('2026-12-17T13:05:00Z')

@@ -28,6 +28,9 @@ vi.mock('@/lib/utils/clipboard', () => ({
   }),
 }))
 
+const track = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: track }))
+
 import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
 
 const KAKAOTALK_UA =
@@ -247,6 +250,14 @@ describe('GoogleLoginPanel — the way out of the app', () => {
     await tap('Open in Safari')
     expect(clip.copied).toHaveLength(1)
     expect(screen.getByRole('status')).toHaveTextContent('Link copied. If nothing opened')
+  })
+
+  it('counts a press on the button of the box as her own step out', async () => {
+    track.mockClear()
+    open(IG_IOS)
+    expect(track).not.toHaveBeenCalled()
+    await tap('Open in Safari')
+    expect(track.mock.calls).toEqual([['inapp_google_blocked', { source: 'open_button' }]])
   })
 
   it('never says "copied" when copying failed', async () => {

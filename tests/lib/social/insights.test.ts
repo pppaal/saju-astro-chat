@@ -84,7 +84,7 @@ describe('fetchIgInsights', () => {
     expect(await fetchIgInsights('media-3')).toEqual({ error: 'permission denied' })
   })
 
-  it('종류별 전체 지표(도달·저장)를 한 요청으로 묻고 v21.0 을 쓴다', async () => {
+  it('종류별 전체 지표(도달·저장)를 한 요청으로 묻는다', async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse(200, {
         data: [
@@ -106,7 +106,7 @@ describe('fetchIgInsights', () => {
     // 릴스는 profile_activity 를 묻지 않는다 — 요청 1번.
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const url = String(fetchMock.mock.calls[0][0])
-    expect(url).toContain('https://graph.instagram.com/v21.0/reel-1/insights?metric=')
+    expect(url).toContain('https://graph.instagram.com/v27.0/reel-1/insights?metric=')
     expect(url).toContain(`metric=${IG_METRICS_BY_KIND.reel.join(',')}`)
   })
 

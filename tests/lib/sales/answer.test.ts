@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { allowedCards } from '@/lib/sales/allowed'
 import { checkAnswer, faultsOf, type Checked } from '@/lib/sales/answer'
 import { salesFacts } from '@/lib/sales/prompt'
-import { FIRST_CARDS, type SalesState } from '@/lib/sales/types'
+import type { SalesReport } from '@/lib/sales/types'
+import { possibleOrders } from '@/lib/sales/workOrders'
+import { madeUpState } from './madeUpState'
 import { madeUpReport, type MadeUp } from './madeUpReport'
 
 const NOW = new Date('2027-02-15T11:10:00Z')
-const state: SalesState = { v: 1, cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }
+const state = madeUpState()
 const report = madeUpReport(NOW, {
   daysWithoutSale: 12,
   noSaleChance: 38,
@@ -32,21 +34,31 @@ const report = madeUpReport(NOW, {
   },
 })
 const allowed = allowedCards(state, NOW, true, report)
-const facts = salesFacts({ report, state, allowed, reason: 'weekly', now: NOW })
+const orders = possibleOrders(report, state, NOW, true)
+const factsOf = (made: SalesReport) =>
+  salesFacts({
+    report: made,
+    state,
+    allowed,
+    orders,
+    yearOnSale: true,
+    reason: 'weekly',
+    now: NOW,
+  })
+const facts = factsOf(report)
 const given = { facts, report }
 
 const good = {
   stuck:
     '캘린더에서 무료 결과를 본 사람은 204명인데, 다음 단계로 간 사람은 6명이에요. 지금 가장 많은 사람이 멈춘 곳이에요.',
   cause: '아마 결과를 다 읽고 나면 다음에 무엇을 할 수 있는지 잘 안 보이는 것일 수 있어요.',
-  week: '휴대폰으로 캘린더를 열어 손님처럼 맨 아래까지 가 보세요. 버튼이 바로 보이는지만 확인하면 돼요.',
+  week: '이번 주에는 캘린더의 무료 결과 하나만 지켜봐요. 결과를 본 사람이 다음 단계로 가는지 한 주 더 세어 봐요.',
   pick: 2,
   pickWhy: '캘린더에서 본 사람이 가장 많아서, 질문을 권하는 카드를 시험해 봐요.',
-  proposal:
-    '캘린더 결과 화면의 맨 아래를 봐 주세요. 지난 28일에 무료 결과를 본 사람은 204명, 다음 단계로 간 사람은 6명이에요. 먼저 휴대폰 크기로 직접 눌러 보고 버튼이 잘 보이는지 확인해 주세요. 결과를 읽은 손님이 다음에 할 수 있는 일을 바로 알게 해 주세요. 작은 휴대폰에서도 버튼이 한 화면에 보이면 다 된 거예요.',
+  order: 1,
 }
 const check = (over: Partial<Record<keyof typeof good, unknown>> = {}) =>
-  checkAnswer({ ...good, ...over }, { facts, allowed, report }) as Checked
+  checkAnswer({ ...good, ...over }, { facts, allowed, orders, report }) as Checked
 
 describe('a good answer', () => {
   it('goes through as it is', () => {
@@ -59,13 +71,8 @@ describe('a good answer', () => {
       pickWhy: good.pickWhy,
       fromCode: [],
       pick: { place: 'calendar', card: 'calendar_ask' },
+      order: orders[0],
     })
-  })
-
-  it('gets the sentence about what must not be touched from code', () => {
-    const { proposal } = check()
-    expect(proposal.startsWith(good.proposal)).toBe(true)
-    expect(proposal).toContain('가격, 크레딧, 결제, 환불, 로그인 규칙은 바꾸지 말고')
   })
 })
 
@@ -180,23 +187,15 @@ describe('promises, money and the rest', () => {
 })
 
 describe('what stands there when something fails', () => {
-  it('one wrong number in one sentence throws the whole analysis out, the proposal stays', () => {
+  it('one wrong number in one sentence throws the whole analysis out, the order stays', () => {
     const checked = check({ cause: '아마 205명이 못 봤을 수 있어요.' })
     expect(checked.fromCode).toEqual(['analysis'])
     expect(checked.stuck).toBe(
       '캘린더에서 막힌 것 같아요. 지난 28일에 무료 결과를 본 사람은 204명, 다음 단계로 간 사람은 6명이에요.'
     )
     expect(checked.cause).not.toContain('205')
-    expect(checked.proposal.startsWith(good.proposal)).toBe(true)
+    expect(checked.order).toEqual(orders[0])
     expect(checked.faults).toEqual(['cause:number'])
-  })
-
-  it('a proposal that touches the price is replaced, the analysis stays', () => {
-    const checked = check({ proposal: '팩 가격을 내려 주세요.' })
-    expect(checked.fromCode).toEqual(['proposal'])
-    expect(checked.stuck).toBe(good.stuck)
-    expect(checked.proposal).not.toContain('내려')
-    expect(checked.proposal).toContain('204명')
   })
 
   it('the sentences from code pass the same check, whatever the report says', () => {
@@ -238,22 +237,20 @@ describe('what stands there when something fails', () => {
     Object.assign(unclear.products.couple.last28, { signin: 70, unclear: 6 })
     const all = [report, few, unread, deadButtons, fewAndDead, madeUpReport(NOW), unclear, ...leaks]
     for (const made of all) {
-      const table = salesFacts({ report: made, state, allowed, reason: 'asked', now: NOW })
+      const table = factsOf(made)
       const checked = checkAnswer(
-        { ...good, stuck: '', proposal: '' },
-        { facts: table, allowed, report: made }
+        { ...good, stuck: '' },
+        { facts: table, allowed, orders, report: made }
       )
-      for (const text of [checked!.stuck, checked!.cause, checked!.week, checked!.proposal]) {
-        const own = text.replace(/ 가격, 크레딧, 결제, [^.]*\.$/, '')
-        expect(faultsOf(own, { facts: table, report: made }), own).toEqual([])
-      }
+      for (const text of [checked!.stuck, checked!.cause, checked!.week])
+        expect(faultsOf(text, { facts: table, report: made }), text).toEqual([])
     }
   })
 
   it('what nobody knows yet is not called good news', () => {
     const stuck = (over: MadeUp) => {
       const made = madeUpReport(NOW, { site: { last7: { visitors: 615 } }, ...over })
-      return checkAnswer({ ...good, stuck: '' }, { facts, allowed, report: made })!.stuck
+      return checkAnswer({ ...good, stuck: '' }, { facts, allowed, orders, report: made })!.stuck
     }
     const young = { kind: 'new', at: 'pressed' } as const
     expect(
@@ -271,16 +268,11 @@ describe('what stands there when something fails', () => {
 
   it('says it when the buttons did not work for some hours', () => {
     const made = structuredClone(report)
-    const both = () => {
-      const checked = checkAnswer(
-        { ...good, stuck: '', proposal: '' },
-        { facts, allowed, report: made }
-      )!
-      return [checked.cause, checked.proposal].map((text) => text.includes('버튼이 안 눌린 시간'))
-    }
-    expect(both()).toEqual([false, false])
+    const cause = () =>
+      checkAnswer({ ...good, stuck: '' }, { facts, allowed, orders, report: made })!.cause
+    expect(cause()).not.toContain('버튼이 안 눌린 시간')
     made.windows.last28.deadButtons = true
-    expect(both()).toEqual([true, true])
+    expect(cause()).toContain('버튼이 안 눌린 시간')
   })
 
   it('the biggest leak is the one where the most people stopped', () => {
@@ -290,7 +282,7 @@ describe('what stands there when something fails', () => {
         calendar: { kind: 'leak', at: 'pressed', from: 204, to: 6, share: 0.1 },
       },
     })
-    const checked = checkAnswer({ ...good, stuck: '' }, { facts, allowed, report: two })
+    const checked = checkAnswer({ ...good, stuck: '' }, { facts, allowed, orders, report: two })
     expect(checked!.stuck).toContain('캘린더')
   })
 
@@ -323,7 +315,8 @@ describe('where it is stuck', () => {
   it('may only be called fine when every product was measured and is fine', () => {
     const stuck = '눈에 띄게 막힌 곳은 안 보여요.'
     const ask = (over: MadeUp) =>
-      checkAnswer({ ...good, stuck }, { facts, allowed, report: madeUpReport(NOW, over) })!.faults
+      checkAnswer({ ...good, stuck }, { facts, allowed, orders, report: madeUpReport(NOW, over) })!
+        .faults
     expect(ask({})).not.toContain('stuck:leak')
     expect(ask({ leaks: { tarot: { kind: 'new', at: 'pressed' } } })).toContain('stuck:leak')
   })
@@ -350,9 +343,34 @@ describe('the pick', () => {
   )
 })
 
+describe('the work order', () => {
+  const many = madeUpReport(NOW, {
+    site: { last7: { visitors: 20 } },
+    products: { tarot: { last28: { came: 60, got: 40, signin: 30, stopped: 30 } } },
+  })
+  const list = possibleOrders(many, state, NOW, true)
+  const ask = (order: unknown) =>
+    checkAnswer({ ...good, stuck: '', order }, { facts, allowed, orders: list, report: many })!
+
+  it('is the one of the list with that number, with the sentence from code', () => {
+    expect(list.length).toBeGreaterThan(1)
+    expect(ask(2).order).toEqual(list[1])
+    expect(ask(2).fromCode).not.toContain('order')
+  })
+
+  it.each([0, 9, -1, 1.5, '1', null, undefined, 'visitors'])(
+    'any other answer (%s) takes the most urgent one, and says so',
+    (order) => {
+      expect(ask(order).order).toEqual(list[0])
+      expect(ask(order).fromCode).toContain('order')
+      expect(ask(order).faults).toContain('order')
+    }
+  )
+})
+
 describe('no answer at all', () => {
   it.each([null, undefined, 'text', 7, [], {}, { answer: 'x' }])('%j', (raw) => {
-    expect(checkAnswer(raw, { facts, allowed, report })).toBeNull()
+    expect(checkAnswer(raw, { facts, allowed, orders, report })).toBeNull()
   })
 
   it('too long a text counts as failed', () => {

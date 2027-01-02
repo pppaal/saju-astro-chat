@@ -40,8 +40,8 @@ const KIT = {
     '2026-12-04',
   ],
   bioLinks: {
-    tiktok: 'https://destinypal.com/free?utm_source=tiktok&utm_medium=bio',
-    youtube: 'https://destinypal.com/free?utm_source=youtube&utm_medium=bio',
+    tiktok: 'https://destinypal.com/go/tiktok',
+    youtube: 'https://destinypal.com/go/youtube',
   },
   items: [
     {

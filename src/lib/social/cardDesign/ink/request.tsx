@@ -226,7 +226,10 @@ function settle<S extends Rec>(
   return { spec, plan, steps }
 }
 
-/** The Ipchun countdown story's fixed words (ko/en pair; the card draws en). */
+/**
+ * The Ipchun countdown story's fixed words (ko/en pair; the card draws en). The day stories share its call
+ * to action while the profile link opens our 2027 pages (k=y2027, stories.ts).
+ */
 export const STORY_COUNTDOWN_MAST = { ko: '입춘 카운트다운', en: 'Ipchun countdown' } as const
 export const STORY_COUNTDOWN_CTA = {
   ko: '나의 2027 — 프로필 링크',
@@ -452,11 +455,9 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
       ...(lists.length ? { lists } : {}),
       cta: newpost
         ? 'See it on our profile'
-        : countdown
+        : countdown || q.get('k') === 'y2027'
           ? storyCountdownCta()
-          : art.kind === 'tarot'
-            ? 'Pull a card — link in bio'
-            : 'Your day — link in bio',
+          : 'Your day — link in bio',
     }
     const r = settle(
       spec as unknown as Rec,
@@ -530,13 +531,19 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
   )
 }
 
-/** Code-fixed words of the last carousel slide (the model never writes them). */
+/**
+ * Code-fixed words of the last carousel slide (the model never writes them). They lead to CTA_LINE, so they
+ * offer only what every page behind the profile link gives (bioTarget.ts): a reading from a birth date.
+ */
 const CTA_COPY: Record<'chart' | 'tarot' | 'astrology', { headline: string; body: string }> = {
   chart: {
     headline: 'Your chart has eight characters.',
     body: 'Your birth year gives you two. The month, day and hour give the other six.',
   },
-  tarot: { headline: 'Draw a card for yourself.', body: 'One card, read in plain English.' },
+  tarot: {
+    headline: 'That card was for everyone.',
+    body: 'A reading of your own starts with your birth date.',
+  },
   astrology: {
     headline: 'You are more than a Sun sign.',
     body: 'Your Moon and rising sign come from your birth time and place.',

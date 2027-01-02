@@ -1,7 +1,7 @@
-// /api/admin/sales with the real middleware; the three files behind it are replaced. MADE-UP numbers.
+// /api/admin/sales with the real middleware; the four files behind it are replaced. MADE-UP numbers.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import type { RunOutcome } from '@/lib/sales/types'
+import type { MonthRow, RunOutcome } from '@/lib/sales/types'
 
 vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))
@@ -25,7 +25,9 @@ vi.mock('@/lib/logger', () => ({
 }))
 vi.mock('@/lib/sales/report', () => ({ loadSalesReport: vi.fn() }))
 vi.mock('@/lib/sales/run', () => ({ runSales: vi.fn() }))
+vi.mock('@/lib/social/reach/numbers', () => ({ readReach: vi.fn() }))
 vi.mock('@/lib/sales/store', () => ({
+  readMonths: vi.fn(),
   readSales: vi.fn(),
   setStopped: vi.fn(),
   undoChange: vi.fn(),
@@ -37,8 +39,10 @@ import { isAdminUser } from '@/lib/auth/admin'
 import { csrfGuard } from '@/lib/security/csrf'
 import { loadSalesReport } from '@/lib/sales/report'
 import { runSales } from '@/lib/sales/run'
-import { readSales, setStopped, undoChange } from '@/lib/sales/store'
+import { readMonths, readSales, setStopped, undoChange } from '@/lib/sales/store'
+import { readReach } from '@/lib/social/reach/numbers'
 import { report, storeAway, view } from '../../../admin/salesView.fixture'
+import { madeUpMonth } from '../../../../lib/sales/madeUpMonth'
 
 const ADMIN = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 const BY = { email: 'admin@example.com', userId: 'admin-1' }
@@ -58,9 +62,11 @@ beforeEach(() => {
   vi.mocked(getServerSession).mockResolvedValue(ADMIN as never)
   vi.mocked(isAdminUser).mockResolvedValue(true)
   vi.mocked(csrfGuard).mockReturnValue(null)
-  const { report: counted, ...store } = view()
+  const { report: counted, reach, months, yearOnSale: _onSale, ...store } = view()
   vi.mocked(loadSalesReport).mockResolvedValue(counted)
+  vi.mocked(readReach).mockResolvedValue(reach)
   vi.mocked(readSales).mockResolvedValue(store)
+  vi.mocked(readMonths).mockResolvedValue(months)
   vi.mocked(setStopped).mockResolvedValue(true)
   vi.mocked(undoChange).mockResolvedValue('done')
   vi.mocked(runSales).mockResolvedValue('thought')
@@ -99,8 +105,30 @@ describe('GET', () => {
     expect(vi.mocked(loadSalesReport).mock.calls[0]).toEqual(vi.mocked(readSales).mock.calls[0])
   })
 
+  it('says whether the report on 2027 can be bought', async () => {
+    expect((await (await get()).json()).data.yearOnSale).toBe(true)
+    vi.stubEnv('YEAR_REPORT_2027', 'off')
+    expect((await (await get()).json()).data.yearOnSale).toBe(false)
+    vi.unstubAllEnvs()
+  })
+
+  it('the months that were looked at come along, also when they cannot be read', async () => {
+    for (const months of [[madeUpMonth()], 'unread'] as const) {
+      vi.mocked(readMonths).mockResolvedValue(months as MonthRow[] | 'unread')
+      expect((await (await get()).json()).data.months).toEqual(months)
+    }
+  })
+
+  it('still gives the numbers of the site when the numbers of Instagram and Threads cannot be read', async () => {
+    vi.mocked(readReach).mockRejectedValue(new Error('away'))
+    const res = await get()
+    expect(res.status).toBe(200)
+    expect((await res.json()).data).toEqual({ ...view(), reach: null })
+  })
+
   it('still gives the numbers when the store does not answer', async () => {
     vi.mocked(readSales).mockResolvedValue({ mode: 'no_store', state: null, spentUsd: null })
+    vi.mocked(readMonths).mockResolvedValue('unread')
     const res = await get()
     expect(res.status).toBe(200)
     expect((await res.json()).data).toEqual(storeAway())
@@ -114,9 +142,10 @@ describe('POST', () => {
   ])('%s carries who pressed and answers without counting again', async (action, stopped) => {
     const res = await post({ action })
     expect(res.status).toBe(200)
-    const { report: _counted, ...store } = view()
+    const { report: _counted, reach: _seen, months: _looked, yearOnSale: _, ...store } = view()
     expect((await res.json()).data).toEqual(JSON.parse(JSON.stringify(store)))
     expect(loadSalesReport).not.toHaveBeenCalled()
+    expect(readReach).not.toHaveBeenCalled()
     expect(setStopped).toHaveBeenCalledWith(stopped, BY, expect.any(Date))
   })
 

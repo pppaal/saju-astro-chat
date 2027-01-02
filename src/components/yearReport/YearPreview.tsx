@@ -2,7 +2,8 @@
 
 /* /2027 무료 미리보기 — 엔진만(모델 호출 · 과금 없음). 성장 계획 #6 순서(개인적이고 확인할 수 있는 것부터):
    머리(한 줄 해 표시 · 내 시간의 사주 새해 · 입춘을 한 번 쉬운 말로 + 해 막대, 막대 밑 작은 글은 뜻만) →
-   첫 중요한 몇 주(무료, 세 줄이 열린 채로) → 출생 시각이 없을 때의 한계 → 무료 'My 2027' 카드 저장(#5) →
+   첫 중요한 몇 주(무료, 세 줄이 열린 채로) → 출생 시각이 없을 때의 한계 → 전체 달력과 값 한 줄(offer 슬롯,
+   매출 AI 가 고른 때만) → 무료 'My 2027' 카드 저장(#5) →
    2월 작은 달력 → 잠긴 한 장 달력 → 구매(pay 슬롯 — 기존 UnlockYearReport) → 나의 그림(첫 화면 밖) → 만드는 방법. */
 
 import { useEffect, type ReactNode } from 'react'
@@ -22,12 +23,15 @@ export default function YearPreview({
   view,
   tz,
   serverToday,
+  offer,
   pay,
   ownedNote,
 }: {
   view: YearPreviewView
   tz: string
   serverToday: string
+  /** 전체 달력이 무엇이고 얼마인지 한 줄(app/2027/YearOffer). 이미 샀으면 없다. */
+  offer?: ReactNode
   /** 구매 카드(또는 이미 산 리포트 열기). */
   pay: ReactNode
   /** 계정에 다른 리포트가 있을 때의 작은 안내. */
@@ -120,6 +124,8 @@ export default function YearPreview({
                 <b>{view.unknown.title}:</b> {view.unknown.line}
               </p>
             ) : null}
+
+            {offer}
 
             {/* 성장 계획 #5 — 무료 'My 2027' 카드(이름 · 출생 정보 · 가격 없음). */}
             <Year2027Card card={view.card} seal={sealFor(lang, view.seal, view.year)} lang={lang} />

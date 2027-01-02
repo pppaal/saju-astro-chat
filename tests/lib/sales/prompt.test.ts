@@ -4,16 +4,23 @@ import { allowedCards } from '@/lib/sales/allowed'
 import { faultsOf } from '@/lib/sales/answer'
 import { SALES_SYSTEM, salesFacts } from '@/lib/sales/prompt'
 import {
-  FIRST_CARDS,
+  FIRST_VALUES,
   LEAK_MIN_PEOPLE,
+  START_VALUES,
+  type ChangeVerdict,
+  type Count,
   type PlanReason,
   type SalesReport,
   type SalesState,
 } from '@/lib/sales/types'
+import { FIXED_NAME } from '@/lib/sales/names'
+import { UNREAD_PARTS } from '@/lib/sales/unread'
+import { possibleOrders, WORK_ORDERS } from '@/lib/sales/workOrders'
+import { madeUpState } from './madeUpState'
 import { madeUpReport, type MadeUp } from './madeUpReport'
 
 const NOW = new Date('2027-02-15T11:10:00Z')
-const first: SalesState = { v: 1, cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }
+const first = madeUpState()
 const read = (
   over: MadeUp = {},
   state: SalesState = first,
@@ -22,7 +29,8 @@ const read = (
   const report = madeUpReport(NOW, over)
   edit?.(report)
   const allowed = allowedCards(state, NOW, true, report)
-  return salesFacts({ report, state, allowed, reason, now: NOW })
+  const orders = possibleOrders(report, state, NOW, true)
+  return salesFacts({ report, state, allowed, orders, yearOnSale: true, reason, now: NOW })
 }
 const line = (facts: string, start: string) =>
   facts.split('\n').find((one) => one.startsWith(start)) ?? ''
@@ -111,7 +119,7 @@ describe('the facts', () => {
       {},
       {
         ...first,
-        cards: { ...FIRST_CARDS, couple: 'couple_ask' },
+        cards: { ...FIRST_VALUES, couple: 'couple_ask' },
         changes: [
           {
             id: 'a',
@@ -155,9 +163,120 @@ describe('the facts', () => {
         changes: [made('a', '2027-02-14T11:10:00Z'), made('b', '2027-02-11T11:10:00Z')],
       }
     )
-    const list = facts.slice(facts.indexOf('## 고를 수 있는 번호'))
+    const list = facts.slice(
+      facts.indexOf('## 고를 수 있는 번호'),
+      facts.indexOf('## 클로드가 고칠 일')
+    )
     expect(list).toContain('오늘은 0만')
     expect(list).not.toMatch(/^[1-9]\. /m)
+  })
+})
+
+describe('the facts about ways in, paying and answers', () => {
+  it('a way nobody came by is left out, and said to be', () => {
+    const facts = read({ labels: { toon_tarot: { came: 31, got: 12 }, bio: { came: 'new' } } })
+    expect(line(facts, '타로 만화 |')).toBe('타로 만화 | 31 | 12 | 0 | 0 | 0 | 0')
+    expect(line(facts, '프로필 링크 |')).toMatch(/^프로필 링크 \| 아직 \|/)
+    expect(line(facts, '띠 만화 |')).toBe('')
+    expect(facts).toContain('여기 없는 길로는 아무도 안 왔어요.')
+  })
+
+  it('what could not be read is one line, or a word of its own, and never a 0', () => {
+    const facts = read({}, first, { edit: (report) => void Object.assign(report, UNREAD_PARTS) })
+    const part = facts.slice(facts.indexOf('## 들어온 길마다'), facts.indexOf('## 바꿀 수 있는'))
+    expect(part).toContain('## 들어온 길마다, 지난 28일\n못 읽음\n')
+    expect(line(part, '결제 설정:')).toBe('결제 설정: 못 읽음')
+    expect(line(part, '프로필 링크를')).toContain('못 읽음')
+    expect(part.replaceAll('28', '')).not.toMatch(/\d/)
+  })
+
+  it('tell the payment windows, the faults of the setup and what went wrong with answers', () => {
+    const facts = read(
+      {
+        pay: {
+          setup: { state: 'fault', faults: ['amount'] },
+          windows: { opened: 9, paid: 1, expired: 6, refused: 'unread' },
+          pressed: 34,
+          paidWithoutCredits: 2,
+        },
+      },
+      first,
+      { edit: (report) => void (report.answers = { failed: 5, missing: 1 }) }
+    )
+    expect(line(facts, '결제 설정:')).toBe('결제 설정: 달라요. 가격이 우리 표와 달라요.')
+    expect(line(facts, '유료 버튼을 누른 사람:')).toContain('34')
+    expect(line(facts, '열린 결제 창')).toContain(': 9')
+    expect(line(facts, '카드가 거절된 창')).toContain('못 읽음')
+    expect(line(facts, '돈을 냈는데')).toContain(': 2')
+    expect(line(facts, '답을 못 줘서')).toContain(': 5')
+    expect(line(facts, '크레딧만 줄고')).toContain(': 1')
+  })
+
+  it('few people in a week: in words, without our own limit', () => {
+    const words = '증거가 아니라 까닭으로'
+    const week = (visitors: Count) => read({ site: { last7: { visitors } } })
+    expect(week(499)).toContain(words)
+    expect(week(499)).not.toContain('500')
+    expect(week(500)).not.toContain(words)
+    expect(week('unread')).not.toContain(words)
+  })
+})
+
+describe('the facts about the six places', () => {
+  it('name what stands at every place today', () => {
+    const facts = read({}, { ...first, cards: START_VALUES })
+    const part = facts.slice(facts.indexOf('## 바꿀 수 있는'), facts.indexOf('## 지난 변경'))
+    expect(part.match(/^- /gm)).toHaveLength(6)
+    // After the Lunar New Year nothing we post leads to the 2027 page, whatever is kept.
+    expect(line(part, '- 글이 데려가는 곳')).toContain('지금: 모두 캘린더')
+    expect(line(part, '- 하루 한 장 예시 그림')).toContain('지금: 캘린더 예시')
+    expect(line(part, '- 2027 무료 결과 맨 위')).toContain('지금: 값을 적은 한 줄')
+  })
+
+  it('the verdict stands beside the change, in words', () => {
+    const change = {
+      id: 'a',
+      at: '2027-02-01T11:10:00Z',
+      place: 'couple',
+      from: 'couple_today',
+      to: 'couple_ask',
+      why: 'WHY',
+    } as const
+    const facts = (verdict?: ChangeVerdict, undoneAt?: string) =>
+      line(read({}, { ...first, changes: [{ ...change, verdict, undoneAt }] }), '- 2027-02-01')
+    const at = '2027-02-08T11:10:00Z'
+    const sides = { before: { seen: 71, pressed: 3 }, after: { seen: 73, pressed: 9 } }
+    expect(facts()).toContain('판정은 아직이에요.')
+    expect(facts({ at, is: 'more', because: 'numbers', ...sides })).toMatch(/판정: 늘었어요\.$/)
+    const overlap = facts({ at, is: 'cannot_tell', because: 'overlap', ...sides })
+    expect(overlap).toContain('판정: 아직 몰라요. 같은 때에 다른 것도 바뀌었어요.')
+    expect(facts({ at, is: 'fewer', because: 'numbers', ...sides })).not.toMatch(/7[13]/)
+    expect(facts(undefined, '2027-02-03T11:10:00Z')).not.toContain('판정')
+  })
+
+  it('what else was changed is named, so that nothing gets the credit for it', () => {
+    const fixed = [{ id: 'f', at: '2027-02-02T11:10:00Z', what: 'text_stopped' as const }]
+    expect(read({}, { ...first, fixed })).toContain(`- 2027-02-02 ${FIXED_NAME.text_stopped}`)
+  })
+
+  it('the direction of the month is never in the list of a week', () => {
+    const list = read({ labels: { toon_tarot: { came: 90 } } }).split('## 고를 수 있는 번호')[1]
+    expect(list).toContain('하루 한 장 예시 그림')
+    expect(list.split('## 클로드가')[0]).not.toContain('글이 데려가는 곳')
+  })
+})
+
+describe('the facts about the work orders', () => {
+  it('number, name, work and count, without the rule behind them', () => {
+    const facts = read({
+      site: { last7: { visitors: 20 } },
+      products: { tarot: { last28: { came: 60, got: 40, signin: 30, stopped: 30 } } },
+    })
+    const list = facts.split('## 클로드가 고칠 일')[1]
+    const { title, what, why } = WORK_ORDERS.door
+    expect(list).toContain(`1. ${title}. ${what} `)
+    expect(list).toContain('30명')
+    expect(list).not.toContain(why)
   })
 })
 
@@ -166,7 +285,9 @@ describe('the rules it is given', () => {
     ['few people say nothing', `${LEAK_MIN_PEOPLE}명보다 적으면`],
     ['a dry week can be chance', '판매가 0건인 것도 우연일 수 있어요'],
     ['one cause', '원인은 하나만'],
-    ['one step', '할 일도 하나만'],
+    ['one thing to watch', '지켜볼 것도 하나만'],
+    ['few visitors: reasons, no proof', '500명보다 적으면'],
+    ['the verdicts are not its own', '다시 판정하지 마세요'],
     ['a cause is a guess', '짐작이라고'],
     ['no promise', '약속하지 않아요'],
     ['hands off money', '값, 크레딧 수, 팩, 결제, 환불'],

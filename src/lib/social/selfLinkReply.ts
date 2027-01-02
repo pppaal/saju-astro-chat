@@ -1,10 +1,14 @@
 // src/lib/social/selfLinkReply.ts
 //
-// Threads 셀프 링크 댓글 — 하루 1번, 그날(ET) 첫 Threads 글에 *우리 계정이* 답글로 무료 페이지
-// 링크 한 줄을 단다(본문에는 링크를 넣지 않는 규칙은 그대로 — 링크는 이 답글에만 허용).
+// Threads 셀프 링크 댓글 — 만화가 나가는 날은 최대 3번(글당 1번), 그 밖의 날은 첫 글에 1번. 그날(ET)
+// *우리* Threads 글에 무료 페이지 링크 한 줄을 답글로 단다(본문에는 링크를 넣지 않는 규칙은 그대로 — 링크는 이 답글에만 허용).
 // 결정론 템플릿(Claude 없음). 남의 글에는 절대 달지 않는다(대상은 우리 초안의 externalId 뿐).
 //
-//   대상   그날 초안 중 Threads 로 발행된 variant 의 publishedAt 이 가장 이른 글(6시간 이내만).
+//   대상   그날 Threads 로 나간 글 중 6시간 이내인 것: 예시 카드(extra.product)가 먼저, 그다음 만화를 이른
+//          순서로. 둘 다 없는 날은 예전처럼 첫 글 하나. 글만 있는 글(extra.text)에는 절대 달지 않는다. 한 번 실행에 1개. 그날 이미 쓴 문장과 똑같아질
+//          글은 건너뛴다.
+//   페이지 만화는 그날의 post_goal(sales/store.ts): 각자 페이지 · /2027 · /calendar. 카드는 카드가 보여 준
+//          것의 페이지. utm_campaign = 글의 이름표(types.ts postLabel).
 //   문구   카테고리별 중립 한 문장 2개 중 날짜 해시로 하나 + 무료 페이지 URL(UTM). 첫 글이 시리즈
 //          초안(series.ts)이면 y2027 은 /2027(무료 미리보기) + utm_campaign=y27_<동물>, week12 는
 //          /fortune/<동물> + utm_campaign=wk_<동물> (여전히 하루 1번).
@@ -12,16 +16,19 @@
 //          우리 도메인만.
 //   게시   Threads 컨테이너(TEXT, reply_to_id) → threads_publish (threads_content_publish ·
 //          threads_manage_replies). 재시도 없음 — 결과가 불명이어도 중복 댓글을 피한다.
-//   잠금   social:selflink:day:{date}   (하루 1번, SET NX, 3일)  'pending' → 'done:{replyId}' | 'failed:{kind}'
+//   잠금   social:selflink:day:{date}, …:2, …:3 (하루 3자리, SET NX, 3일)  'pending' → 'done:{replyId}' |
+//          'failed:{kind}' — 실패한 자리도 쓴 자리다.
 //          social:selflink:post:{postId} (글당 1번, SET NX, 30일)
-//          잠금을 확인하지 못하면(Redis 없음) 게시하지 않는다. 실패해도 그날은 다시 시도하지 않는다.
-//   기록   social:selflink:rec:{date} = { date, postId, replyId, draftId, category, url, at } (60일)
+//          잠금을 확인하지 못하면(Redis 없음) 게시하지 않는다. 실패한 글에는 다시 시도하지 않는다.
+//   기록   social:selflink:rec:{date} (그날 첫 답글만) = { date, postId, replyId, draftId, category, url, at } (60일)
 //          — 인사이트·주간 학습이 "링크 단 날 vs 안 단 날" 첫 글 성과를 비교한다(compareSelfLinkDays).
 //   게이트 SOCIAL_SELF_LINK_REPLY (기본 on; off|false|0 ⇒ 없음) · 일시정지 threads/replies(읽지 못하면
 //          멈춤) · Threads 설정. 발행 크론(SOCIAL_AUTO_PUBLISH 가 켜졌을 때만 돈다) 끝에서 부른다.
 
 import { cacheGetManyResult, cacheSet, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
+import { aiMayAct, postGoal } from '@/lib/sales/store'
+import type { PostGoal } from '@/lib/sales/types'
 import { isPaused } from './pause'
 import {
   HANGUL_RE,
@@ -31,12 +38,15 @@ import {
   URL_OR_DOMAIN_RE,
   bannedHits,
 } from './publicTextRules'
+import type { ProductCard } from './product/types'
+import { PRODUCT_PATHS, PRODUCT_REPLIES } from './product/words'
 import { postThreadsReply } from './replies/threadsReplies'
 import { Y2027_CTA_PATH, seriesCampaign, y2027PreviewLinkOn } from './series'
 import { getThreadsAccessToken } from './threadsToken'
 import type { ToonSeries } from './toon/types'
 import {
   draftCategory,
+  postLabel,
   type SocialCategory,
   type SocialPostDraft,
   type SocialSeries,
@@ -46,7 +56,9 @@ import {
 export const SELF_LINK_DAY_LOCK_TTL_SECONDS = 3 * 86400
 export const SELF_LINK_POST_LOCK_TTL_SECONDS = 30 * 86400
 export const SELF_LINK_RECORD_TTL_SECONDS = 60 * 86400
-/** 이보다 오래된 첫 글에는 달지 않는다(기능을 낮에 켠 날 등). */
+/** Own link replies a day, at most. */
+export const SELF_LINKS_PER_DAY = 3
+/** 이보다 오래된 글에는 달지 않는다(기능을 낮에 켠 날 등). */
 export const SELF_LINK_MAX_POST_AGE_MS = 6 * 3_600_000
 const MAX_TEXT_CHARS = 300
 
@@ -91,15 +103,15 @@ export const SELF_LINK_TEMPLATES: Record<SocialCategory, readonly [string, strin
 
 /**
  * 시리즈 첫 글(series.ts)의 링크 앞 문장 — 질문·요청·예측 없음.
- * - y2027 → /2027 무료 미리보기: 생년월일로 내 사주 새해(입춘)가 내 시간대로 언제인지와 첫 구간.
- *   그래서 문장은 그것만 약속한다(돈 · 건강 · "you will" 없음, 가격 없음).
+ * - y2027 → /2027 무료 미리보기: 생년월일로 내 첫 구간과 사주 새해(입춘). 나머지 구간은 잠겨 있다.
+ *   그래서 문장은 '첫 모습'만 약속한다("whole" 없음, 돈 · 건강 · "you will" 없음, 가격 없음).
  * - week12 → /fortune/<slug> 는 *하루* 띠 운세 페이지다(주간 페이지가 아니다) — 문장은 페이지가 실제로
  *   주는 것("free daily reading")만 약속한다. "Today's" 도 쓰지 않는다 — /fortune 은 KST 날짜라 미 동부
  *   오전 10시부터는 다음 날 운세를 보여 준다.
  */
 export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, string]> = {
   y2027: [
-    'When your own 2027 starts, from your birth date, free:',
+    'Your 2027 in Korean saju, from your birth date, a free first look:',
     'A free preview of your 2027, from your birth date:',
   ],
   week12: [
@@ -137,6 +149,8 @@ export interface SelfLinkTarget {
   series?: SocialSeries
   /** 만화(toon) — 링크 앞 문장을 이 카테고리의 것으로 쓴다(글의 카테고리와 링크가 다를 때). */
   category?: SocialCategory
+  /** sentences of its own, before those of a series or a category (comics on a shared page, example cards) */
+  says?: readonly [string, string]
 }
 
 const ANIMAL_SLUG_RE = /^[a-z]{2,10}$/
@@ -147,27 +161,82 @@ export const Y2027_SELF_LINK_PATH = Y2027_CTA_PATH
 /** 동물 만화가 /2027 로 가는 마지막 날(미국 설날) — 그 뒤는 /calendar. 만화 글의 주소와 같은 날. */
 const TOON_YEAR_PAGE_UNTIL = '2027-02-06'
 
-/** 만화 시리즈 → 무료 페이지 (tarot 오늘의 카드 · animals 새해 전 /2027, 뒤 /calendar · sky 궁합). */
-function toonLinkTarget(series: ToonSeries, date: string): SelfLinkTarget {
+/** Sentences under the tarot and planet comics when all posts lead to one page (post_goal). */
+export const TOON_GOAL_TEMPLATES: Record<
+  'tarot' | 'sky',
+  Record<'year' | 'month', readonly [string, string]>
+> = {
+  tarot: {
+    year: [
+      'One card does one day. A free first look at your 2027, from your birth date:',
+      'Put the deck down for a minute. A free first look at your 2027:',
+    ],
+    month: [
+      'One card does one day. Your whole month, day by day, free:',
+      'Put the deck down for a minute. Your own month is here, free:',
+    ],
+  },
+  sky: {
+    year: [
+      'Your first key weeks of 2027, with real dates, from your birth date, free:',
+      'Your birth chart next to the year 2027, a free first look:',
+    ],
+    month: [
+      'Your own month from your birth chart, with a reason for every day, free:',
+      'Which day is good for what, from your birth date, free:',
+    ],
+  },
+}
+
+/**
+ * 만화 시리즈 → 무료 페이지. goal_own: tarot 오늘의 카드 · sky 궁합 · animals 새해 전 /2027, 뒤 /calendar.
+ * goal_year · goal_calendar: 셋 다 그 페이지 (2027 이 닫혀 있거나 지났으면 /calendar).
+ */
+function toonLinkTarget(series: ToonSeries, date: string, goal: PostGoal): SelfLinkTarget {
   const campaign = `toon_${series}`
-  if (series === 'tarot') return { path: SELF_LINK_PATHS.tarot, campaign, category: 'tarot' }
-  if (series === 'sky') {
-    return { path: SELF_LINK_PATHS.compatibility, campaign, category: 'compatibility' }
+  const yearOpen = date <= TOON_YEAR_PAGE_UNTIL && y2027PreviewLinkOn()
+  if (series === 'animals') {
+    return goal !== 'goal_calendar' && yearOpen
+      ? { path: Y2027_SELF_LINK_PATH, campaign, series: 'y2027' }
+      : { path: SELF_LINK_PATHS.calendar, campaign, category: 'calendar' }
   }
-  return date <= TOON_YEAR_PAGE_UNTIL && y2027PreviewLinkOn()
-    ? { path: Y2027_SELF_LINK_PATH, campaign, series: 'y2027' }
-    : { path: SELF_LINK_PATHS.calendar, campaign, category: 'calendar' }
+  if (goal === 'goal_own') {
+    const category = series === 'tarot' ? 'tarot' : 'compatibility'
+    return { path: SELF_LINK_PATHS[category], campaign, category }
+  }
+  const year = goal === 'goal_year' && yearOpen
+  return {
+    path: year ? Y2027_SELF_LINK_PATH : SELF_LINK_PATHS.calendar,
+    campaign,
+    says: TOON_GOAL_TEMPLATES[series][year ? 'year' : 'month'],
+  }
+}
+
+/** The example card leads to the page that makes the same thing for the reader. */
+function productLinkTarget(
+  product: ProductCard['product'],
+  campaign: string,
+  date: string
+): SelfLinkTarget {
+  const open = product !== 'year' || (date <= TOON_YEAR_PAGE_UNTIL && y2027PreviewLinkOn())
+  const shown = open ? product : 'calendar'
+  return { path: PRODUCT_PATHS[shown], campaign, says: PRODUCT_REPLIES[shown] }
 }
 
 /**
  * 초안 → 링크 대상. week12 slug 'all' 은 /fortune. y2027 은 판매 플래그(YEAR_REPORT_2027)가 꺼져 /2027 이
- * 404 면 예전처럼 /fortune/<동물>(y27_ 캠페인은 그대로).
+ * 404 면 예전처럼 /fortune/<동물>(y27_ 캠페인은 그대로). goal 은 만화에만 쓰인다(기본 = 각자 페이지).
  */
 export function selfLinkTarget(
   draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'> &
-    Partial<Pick<SocialPostDraft, 'date' | 'toon'>>
+    Partial<Pick<SocialPostDraft, 'date' | 'toon' | 'extra'>>,
+  goal: PostGoal = 'goal_own'
 ): SelfLinkTarget {
-  if (draft.toon) return toonLinkTarget(draft.toon.series, draft.date ?? '')
+  if (draft.toon) return toonLinkTarget(draft.toon.series, draft.date ?? '', goal)
+  const label = draft.extra?.card ? postLabel({ extra: draft.extra }) : null
+  if (label && draft.extra?.card) {
+    return productLinkTarget(draft.extra.card.product, label, draft.date ?? '')
+  }
   const category = draft.category ?? 'tarot'
   if (draft.series === 'y2027' && y2027PreviewLinkOn()) {
     const slug = (draft.seriesSlug ?? 'all').toLowerCase()
@@ -217,11 +286,13 @@ export function selfLinkText(
     const fixed = SERIES_SLUG_SELF_LINK_TEXT[slug]
     if (fixed) return `${fixed} ${url}`
   }
-  const pair = target?.series
-    ? target.series === 'y2027' && target.path !== Y2027_SELF_LINK_PATH
-      ? Y2027_FORTUNE_SELF_LINK_TEMPLATES
-      : SERIES_SELF_LINK_TEMPLATES[target.series]
-    : (SELF_LINK_TEMPLATES[target?.category ?? category] ?? SELF_LINK_TEMPLATES.saju)
+  const pair = target?.says
+    ? target.says
+    : target?.series
+      ? target.series === 'y2027' && target.path !== Y2027_SELF_LINK_PATH
+        ? Y2027_FORTUNE_SELF_LINK_TEMPLATES
+        : SERIES_SELF_LINK_TEMPLATES[target.series]
+      : (SELF_LINK_TEMPLATES[target?.category ?? category] ?? SELF_LINK_TEMPLATES.saju)
   return `${pair[dayHash(dayKey) % pair.length]} ${url}`
 }
 
@@ -257,25 +328,37 @@ export interface FirstThreadsPost {
   publishedAt: string
 }
 
-/** 그날 Threads 로 발행된 글 중 publishedAt 이 가장 이른 것(동률은 draft id 순). */
-export function pickFirstThreadsPost(drafts: readonly SocialPostDraft[]): FirstThreadsPost | null {
-  let best: FirstThreadsPost | null = null
+/** 그날 Threads 로 발행된 우리 글, 이른 순서(동률은 draft id 순). */
+function threadsPosts(drafts: readonly SocialPostDraft[]): FirstThreadsPost[] {
+  const out: FirstThreadsPost[] = []
   for (const draft of drafts) {
     for (const v of draft.variants ?? []) {
       if (v.platform !== 'threads') continue
       const postId = (v.externalId ?? '').trim()
       if (!postId || !v.publishedAt || !Number.isFinite(Date.parse(v.publishedAt))) continue
-      const cand: FirstThreadsPost = { draft, variant: v, postId, publishedAt: v.publishedAt }
-      if (
-        !best ||
-        Date.parse(cand.publishedAt) < Date.parse(best.publishedAt) ||
-        (cand.publishedAt === best.publishedAt && cand.draft.id < best.draft.id)
-      ) {
-        best = cand
-      }
+      out.push({ draft, variant: v, postId, publishedAt: v.publishedAt })
     }
   }
-  return best
+  return out.sort(
+    (a, b) =>
+      Date.parse(a.publishedAt) - Date.parse(b.publishedAt) ||
+      (a.draft.id < b.draft.id ? -1 : a.draft.id > b.draft.id ? 1 : 0)
+  )
+}
+
+/** 그날 Threads 로 발행된 글 중 publishedAt 이 가장 이른 것(동률은 draft id 순). */
+export const pickFirstThreadsPost = (drafts: readonly SocialPostDraft[]): FirstThreadsPost | null =>
+  threadsPosts(drafts)[0] ?? null
+
+/**
+ * The posts of the day that may get a link, in the order they get one: the example card, then the comics from the
+ * earliest. Never a written post. A day without both has the older kind of posts: then only the first one.
+ */
+export function postsForLinks(drafts: readonly SocialPostDraft[]): FirstThreadsPost[] {
+  const posts = threadsPosts(drafts).filter((p) => p.draft.extra?.kind !== 'text')
+  const cards = posts.filter((p) => p.draft.extra)
+  const comics = posts.filter((p) => p.draft.toon)
+  return cards.length + comics.length > 0 ? [...cards, ...comics] : posts.slice(0, 1)
 }
 
 // ── 기록 ──────────────────────────────────────────────────────────────────────
@@ -293,6 +376,9 @@ export interface SelfLinkRecord {
 }
 
 export const selfLinkDayKey = (date: string) => `social:selflink:day:${date}`
+/** The n-th reply of a day, 1 to SELF_LINKS_PER_DAY. The first one keeps the old name. */
+const selfLinkSlotKey = (date: string, n: number): string =>
+  n === 1 ? selfLinkDayKey(date) : `${selfLinkDayKey(date)}:${n}`
 export const selfLinkPostKey = (postId: string) => `social:selflink:post:${postId}`
 export const selfLinkRecordKey = (date: string) => `social:selflink:rec:${date}`
 
@@ -343,9 +429,29 @@ export interface SelfLinkResult {
   detail?: string
 }
 
+interface Chosen {
+  post: FirstThreadsPost
+  category: SocialCategory
+  url: string
+  text: string
+}
+
+/** What one post would get. */
+function replyFor(post: FirstThreadsPost, date: string, goal: PostGoal): Chosen {
+  const category = draftCategory(post.draft)
+  const target = selfLinkTarget(post.draft, goal)
+  return {
+    post,
+    category,
+    url: selfLinkUrl(category, target),
+    text: selfLinkText(category, date, target),
+  }
+}
+
 /**
- * 오늘(date) 첫 Threads 글에 셀프 링크 답글 1개. 절대 throw 하지 않는다.
- * getDrafts 는 호출자가 넘긴다(발행 크론이 방금 쓴 초안을 다시 읽도록 함수로).
+ * 오늘(date) 우리 Threads 글 하나에 셀프 링크 답글 1개 — 하루 최대 SELF_LINKS_PER_DAY 번(매출 AI가 꺼졌거나
+ * 멈췄으면 1번), 글당 1번.
+ * 절대 throw 하지 않는다. getDrafts 는 호출자가 넘긴다(발행 크론이 방금 쓴 초안을 다시 읽도록 함수로).
  */
 export async function runSelfLinkReply(input: {
   date: string
@@ -363,114 +469,114 @@ export async function runSelfLinkReply(input: {
       if (p.paused) return { status: 'paused', detail: `${target}:${p.by ?? 'unknown'}` }
     }
 
-    const first = pickFirstThreadsPost(await input.getDrafts(input.date))
-    if (!first) return { status: 'no_post' }
-    const age = now.getTime() - Date.parse(first.publishedAt)
-    if (age > SELF_LINK_MAX_POST_AGE_MS) {
-      return { status: 'too_old', postId: first.postId }
-    }
+    const all = postsForLinks(await input.getDrafts(input.date))
+    if (all.length === 0) return { status: 'no_post' }
+    const fresh = all.filter(
+      (p) => now.getTime() - Date.parse(p.publishedAt) <= SELF_LINK_MAX_POST_AGE_MS
+    )
+    if (fresh.length === 0) return { status: 'too_old', postId: all[0].postId }
 
-    const category = draftCategory(first.draft)
-    const target = selfLinkTarget(first.draft)
-    const url = selfLinkUrl(category, target)
-    const text = selfLinkText(category, input.date, target)
+    const tried = await cacheGetManyResult<unknown>(all.map((p) => selfLinkPostKey(p.postId)))
+    if (!tried.hit || !tried.data) return { status: 'lock_unavailable' }
+    const before = new Set(all.filter((_, i) => tried.data![i] !== null).map((p) => p.postId))
+    const open = fresh.filter((p) => !before.has(p.postId))
+    if (open.length === 0) return { status: 'already_done', postId: fresh[0].postId }
+
+    // one value for the whole day; only the comics ask for it
+    const goal: PostGoal = all.some((p) => p.draft.toon) ? await postGoal(input.date) : 'goal_own'
+    const said = new Set(
+      all.filter((p) => before.has(p.postId)).map((p) => replyFor(p, input.date, goal).text)
+    )
+    const chosen = open.map((p) => replyFor(p, input.date, goal)).find((c) => !said.has(c.text))
+    if (!chosen) return { status: 'already_done', postId: open[0].postId }
+
+    const { post, category, url, text } = chosen
     const problems = selfLinkTextProblems(text, url)
     if (problems.length > 0) {
       logger.error('[social/self-link] template failed public text rules', { category, problems })
       return { status: 'invalid_text', category, detail: problems.join(',') }
     }
 
-    const day = await cacheSetNx(
-      selfLinkDayKey(input.date),
-      'pending',
-      SELF_LINK_DAY_LOCK_TTL_SECONDS
-    )
-    if (day === null) return { status: 'lock_unavailable' }
-    if (day === false) return { status: 'already_done', postId: first.postId }
-    const post = await cacheSetNx(
-      selfLinkPostKey(first.postId),
-      'pending',
-      SELF_LINK_POST_LOCK_TTL_SECONDS
-    )
-    if (post !== true) {
-      await cacheSet(
-        selfLinkDayKey(input.date),
-        'skipped:post_lock',
-        SELF_LINK_DAY_LOCK_TTL_SECONDS
-      )
-      return post === null
-        ? { status: 'lock_unavailable', postId: first.postId }
-        : { status: 'already_done', postId: first.postId }
+    let slot: string | null = null
+    const most = (await aiMayAct(now)) ? SELF_LINKS_PER_DAY : 1
+    for (let n = 1; n <= most && slot === null; n++) {
+      const key = selfLinkSlotKey(input.date, n)
+      const mine = await cacheSetNx(key, 'pending', SELF_LINK_DAY_LOCK_TTL_SECONDS)
+      if (mine === null) return { status: 'lock_unavailable' }
+      if (mine) slot = key
+    }
+    if (slot === null) return { status: 'already_done', postId: post.postId }
+    const day = slot
+    const end = (how: string): Promise<boolean> =>
+      cacheSet(day, how, SELF_LINK_DAY_LOCK_TTL_SECONDS)
+
+    const postKey = selfLinkPostKey(post.postId)
+    const lock = await cacheSetNx(postKey, 'pending', SELF_LINK_POST_LOCK_TTL_SECONDS)
+    if (lock !== true) {
+      await end('skipped:post_lock')
+      return {
+        status: lock === null ? 'lock_unavailable' : 'already_done',
+        postId: post.postId,
+      }
     }
 
     const token = await getThreadsAccessToken()
     if (!token) {
-      await cacheSet(selfLinkDayKey(input.date), 'failed:no_token', SELF_LINK_DAY_LOCK_TTL_SECONDS)
-      return { status: 'no_token', postId: first.postId }
+      await end('failed:no_token')
+      return { status: 'no_token', postId: post.postId }
     }
-    // 게시 직전 정지 재확인 — 멈췄으면 잠금을 남겨 오늘은 다시 시도하지 않는다.
+    // 게시 직전 정지 재확인 — 멈췄으면 잠금을 남겨 이 글에는 다시 시도하지 않는다.
     const again = await isPaused('threads')
     if (again.paused) {
-      await cacheSet(selfLinkDayKey(input.date), 'skipped:paused', SELF_LINK_DAY_LOCK_TTL_SECONDS)
-      return { status: 'paused', postId: first.postId, detail: `threads:${again.by ?? 'unknown'}` }
+      await end('skipped:paused')
+      return { status: 'paused', postId: post.postId, detail: `threads:${again.by ?? 'unknown'}` }
     }
 
     const res = await postThreadsReply({
       userId,
       token,
-      replyToId: first.postId,
+      replyToId: post.postId,
       text,
       retryDelaysMs: [],
     })
     if (!res.ok) {
-      await cacheSet(
-        selfLinkDayKey(input.date),
-        `failed:${res.kind}`,
-        SELF_LINK_DAY_LOCK_TTL_SECONDS
-      )
-      await cacheSet(
-        selfLinkPostKey(first.postId),
-        `failed:${res.kind}`,
-        SELF_LINK_POST_LOCK_TTL_SECONDS
-      )
+      await end(`failed:${res.kind}`)
+      await cacheSet(postKey, `failed:${res.kind}`, SELF_LINK_POST_LOCK_TTL_SECONDS)
       logger.warn('[social/self-link] reply failed', {
         date: input.date,
-        postId: first.postId,
+        postId: post.postId,
         kind: res.kind,
         detail: res.detail,
       })
-      return { status: 'failed', postId: first.postId, category, detail: res.detail }
+      return { status: 'failed', postId: post.postId, category, detail: res.detail }
     }
 
     const replyId = res.data.id
+    await end(`done:${replyId}`)
+    await cacheSet(postKey, `done:${replyId}`, SELF_LINK_POST_LOCK_TTL_SECONDS)
+    // the comparison "with a link / without" looks at the first post of a day, so the first reply is enough
     const record: SelfLinkRecord = {
       date: input.date,
-      postId: first.postId,
+      postId: post.postId,
       replyId,
-      draftId: first.draft.id,
+      draftId: post.draft.id,
       category,
       url,
       at: now.toISOString(),
     }
-    await cacheSet(selfLinkDayKey(input.date), `done:${replyId}`, SELF_LINK_DAY_LOCK_TTL_SECONDS)
-    await cacheSet(
-      selfLinkPostKey(first.postId),
-      `done:${replyId}`,
-      SELF_LINK_POST_LOCK_TTL_SECONDS
-    )
-    const stored = await cacheSet(
-      selfLinkRecordKey(input.date),
-      record,
-      SELF_LINK_RECORD_TTL_SECONDS
-    )
+    const recorded =
+      day === selfLinkDayKey(input.date)
+        ? await cacheSet(selfLinkRecordKey(input.date), record, SELF_LINK_RECORD_TTL_SECONDS)
+        : false
     logger.info('[social/self-link] reply posted', {
       date: input.date,
-      postId: first.postId,
+      postId: post.postId,
       replyId,
       category,
-      recorded: stored,
+      label: postLabel(post.draft),
+      recorded,
     })
-    return { status: 'posted', postId: first.postId, replyId, category }
+    return { status: 'posted', postId: post.postId, replyId, category }
   } catch (error) {
     logger.error('[social/self-link] unexpected error', { date: input.date, error })
     return { status: 'failed', detail: 'exception' }
@@ -521,7 +627,7 @@ function group(rows: SelfLinkDayRow[]): SelfLinkGroup {
 
 /**
  * 날짜마다 그날 첫 Threads 글(지표가 있는 것만)을 한 행으로 — 기록이 있고 그 글에 단 날은
- * hasLink. 링크는 늘 첫 글에만 달리므로 비교도 "첫 글 vs 첫 글" 로 한다(시간대 편향 제거).
+ * hasLink. 기록은 그날 첫 답글이므로 비교도 "첫 글 vs 첫 글" 로 한다(시간대 편향 제거).
  * replies 에는 우리 셀프 답글 1개가 포함될 수 있다 — 조회수(views)로 판단한다.
  */
 export function compareSelfLinkDays(

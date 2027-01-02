@@ -44,7 +44,7 @@ import {
 import { activeSeries, socialSeriesEnabled } from './series'
 import { toonDay, type ToonMode } from './toon/pipeline/config'
 import { waitingToons } from './toon/pipeline/day'
-import { toonDailyLimit, toonDueCount } from './toon/pipeline/pick'
+import { toonPlaces } from './toon/pipeline/pick'
 import { readStoryStatus, type IgStoryStatus } from './stories'
 import { draftAngle, type SocialPostDraft, type SocialSeries } from './types'
 import { carouselsPerDay, kineticReelsPerDay } from './visuals'
@@ -274,12 +274,15 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     ? []
     : starvedPlatforms(counted.drafts.byPlatform, toons ? Infinity : counted.drafts.total)
   const waiting = toons ? await safe('toons.waiting', () => waitingToons(dayKey, now), []) : []
-  const limitOf = toons ? toonDailyLimit : platformDailyLimit
-  const threadsLimit = limitOf('threads')
-  const igLimit = limitOf('instagram')
-  const dueOf = (platform: 'threads' | 'instagram', limit: number): number =>
-    toons ? toonDueCount(platform, now) : duePublishCount(platform, now, limit)
-  const [threadsForfeited, igForfeited] = await Promise.all([
+  const placesOf = async (platform: 'threads' | 'instagram') => {
+    if (toons) return toonPlaces(dayKey, platform, now)
+    const limit = platformDailyLimit(platform)
+    return { limit, due: duePublishCount(platform, now, limit) }
+  }
+  const nothing = { limit: 0, due: 0 }
+  const [threads, instagram, threadsForfeited, igForfeited] = await Promise.all([
+    safe('places.threads', () => placesOf('threads'), nothing),
+    safe('places.instagram', () => placesOf('instagram'), nothing),
     safe('forfeit.threads', () => readForfeit('threads', dayKey), 0),
     safe('forfeit.instagram', () => readForfeit('instagram', dayKey), 0),
   ])
@@ -307,10 +310,10 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
       items: (playbook?.bullets ?? []).map((b) => ({ kind: b.kind, text: b.text })),
     },
     schedule: {
-      threadsLimit,
-      igLimit,
-      threadsDue: Math.max(0, dueOf('threads', threadsLimit) - threadsForfeited),
-      igDue: Math.max(0, dueOf('instagram', igLimit) - igForfeited),
+      threadsLimit: threads.limit,
+      igLimit: instagram.limit,
+      threadsDue: Math.max(0, threads.due - threadsForfeited),
+      igDue: Math.max(0, instagram.due - igForfeited),
       threadsForfeited,
       igForfeited,
       threadsPublished: publishedPlatformCount(drafts, 'threads'),

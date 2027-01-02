@@ -1,45 +1,40 @@
 'use client'
 
-// 매출 AI — 폰에서 위에서 아래로 한 번 읽는 화면: 판매와 방문자, AI 의 분석, 상품 다섯 개, 바꾼 것,
-// 제안, 켜고 끄기. 자료는 GET·POST /api/admin/sales, 말은 words.ts.
+// 매출 AI — 첫 화면이 네 가지에 답한다: 팔렸나, 몇 명 왔나, AI가 무엇을 바꿨나, 고장 난 곳이 있나.
+// 나머지는 접혀 있고, 닫힌 채로도 한 줄로 답이 보인다. 결제가 고장 났을 때만 그것이 맨 위에 온다.
+// 자료는 GET·POST /api/admin/sales, 말은 words.ts 와 옆의 *Words.ts.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { CARD_NAME } from '@/lib/sales/cards'
-import { PLACE_NAME, PRODUCT_NAME, SITE_NAME, STEP_NAME } from '@/lib/sales/names'
-import {
-  CARD_PLACES,
-  SALES_PRODUCTS,
-  SALES_STEPS,
-  SITE_STEPS,
-  type CardChange,
-  type CardPlace,
-  type Count,
-  type SalesAction,
-  type SalesAnswer,
-  type SalesMode,
-  type SalesPlan,
-  type SalesReport,
-  type SalesState,
-  type SalesView,
-  type WindowKey,
+import Link from 'next/link'
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
+import type {
+  Count,
+  SalesAction,
+  SalesAnswer,
+  SalesMode,
+  SalesReport,
+  SalesState,
+  SalesView,
 } from '@/lib/sales/types'
 import { isAbortError, useLatestRequest } from '../useLatestRequest'
+import { Changes } from './Changes'
+import * as glance from './glanceWords'
+import { Orders } from './Orders'
+import {
+  CARD,
+  DeadButtons,
+  Fold,
+  keyOf,
+  MAIN_BUTTON,
+  QUIET_BUTTON,
+  SaidLine,
+  type Said,
+} from './parts'
+import { Months, Pay } from './PayAndMonths'
+import { Products } from './Products'
+import { Reach, WaysIn } from './WaysIn'
 import * as words from './words'
 
 const API = '/api/admin/sales'
-const CARD = 'rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5'
-const QUIET_BUTTON =
-  'min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50'
-const MAIN_BUTTON =
-  'min-h-11 rounded-full bg-stone-900 px-5 text-sm font-semibold text-white transition hover:bg-stone-700 disabled:opacity-50'
-
-/** 단추 옆에 보여 줄 말. `key` 는 누른 단추. */
-interface Said {
-  key: string
-  text: string
-  bad?: boolean
-}
-const keyOf = (action: SalesAction) => (action.action === 'undo' ? action.id : action.action)
 
 async function read<T extends SalesAnswer>(res: Response): Promise<T> {
   const json = (await res.json().catch(() => null)) as {
@@ -56,7 +51,7 @@ export default function SalesClient() {
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
-  const analysis = useRef<HTMLElement>(null)
+  const analysis = useRef<HTMLDetailsElement>(null)
 
   const beginRequest = useLatestRequest()
   const load = useCallback(async () => {
@@ -98,14 +93,20 @@ export default function SalesClient() {
       // 분석만 다시 센다. 다른 단추는 숫자를 안 바꾸니 지금 숫자를 그대로 둔다.
       setView((now) => {
         const report = next.report ?? now?.report
-        return report ? { ...next, report } : now
+        if (!report) return now
+        const { reach = now?.reach ?? null, months = now?.months ?? 'unread' } = next
+        const yearOnSale = next.yearOnSale ?? now?.yearOnSale ?? false
+        return { ...next, report, reach, months, yearOnSale }
       })
       if (next.report) setFailed(false)
       const notDone = analyzing
         ? words.outcomeText(next.state?.lastRun?.outcome, next.spentUsd)
         : null
       setSaid(notDone ? { key, text: notDone, bad: true } : { key, text: done })
-      if (analyzing && !notDone) analysis.current?.scrollIntoView?.({ block: 'center' })
+      if (analyzing && !notDone && analysis.current) {
+        analysis.current.open = true
+        analysis.current.scrollIntoView?.({ block: 'center' })
+      }
     } catch (err) {
       const code = err instanceof Error ? err.message : undefined
       setSaid({ key, text: words.refusedText(code, analyzing), bad: true })
@@ -154,40 +155,49 @@ export default function SalesClient() {
           </div>
         )
       ) : (
-        <div className="space-y-7">
+        <div className="space-y-5">
+          <PayAlert pay={view.report.pay} />
           <ModeNote mode={view.mode} />
           <Top report={view.report} />
-          {view.state && (
-            <Analysis
-              ref={analysis}
-              plan={view.state.plan}
-              changes={view.state.changes}
-              problem={
-                said?.key === 'analyze'
-                  ? null
-                  : (words.outcomeText(view.state.lastRun?.outcome, view.spentUsd) ??
-                    words.oldPlanText(view, view.report.at))
-              }
-            />
-          )}
-          <Products report={view.report} />
-          {view.state && (
-            <Changes
-              state={view.state}
-              mode={view.mode}
-              report={view.report}
-              busy={busy}
-              said={said}
-              onUndo={(id) => void act({ action: 'undo', id }, `되돌렸어요. ${words.MINUTES}`)}
-            />
-          )}
-          {view.state?.plan?.proposal && <Proposal plan={view.state.plan} />}
+          <Glance view={view} />
+          <Lines report={view.report} />
+          <div className="space-y-2.5">
+            {view.state && (
+              <>
+                <Changes
+                  state={view.state}
+                  mode={view.mode}
+                  report={view.report}
+                  yearOnSale={view.yearOnSale}
+                  busy={busy}
+                  said={said}
+                  onUndo={(id) => void act({ action: 'undo', id }, `되돌렸어요. ${words.MINUTES}`)}
+                />
+                <Orders state={view.state} months={view.months} now={view.report.at} />
+                <Analysis ref={analysis} state={view.state} problem={problemOf(view, said)} />
+              </>
+            )}
+            <Products report={view.report} />
+            <WaysIn report={view.report} reach={view.reach} />
+            <Reach reach={view.reach} now={view.report.at} />
+            <Pay report={view.report} />
+            <Months months={view.months} now={view.report.at} />
+          </div>
           {(view.mode === 'on' || view.mode === 'stopped') && (
             <Switches view={view} busy={busy} said={said} act={act} />
           )}
         </div>
       )}
     </div>
+  )
+}
+
+/** 분석이 못 끝난 까닭이나 글이 오래됐다는 말. 방금 누른 단추 옆에 이미 나온 말은 또 하지 않는다. */
+function problemOf(view: SalesView, said: Said | null): string | null {
+  if (said?.key === 'analyze') return null
+  return (
+    words.outcomeText(view.state?.lastRun?.outcome, view.spentUsd) ??
+    words.oldPlanText(view, view.report.at)
   )
 }
 
@@ -225,19 +235,25 @@ function ModeNote({ mode }: { mode: SalesMode }) {
   )
 }
 
-function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="mb-2 text-base font-semibold text-stone-900">{children}</h2>
-}
-
-function SaidLine({ said, at }: { said: Said | null; at: string }) {
-  if (said?.key !== at) return null
+/** 결제가 고장 났을 때만. 아니면 아무것도 그리지 않는다. */
+function PayAlert({ pay }: { pay: SalesReport['pay'] }) {
+  const trouble = glance.payTrouble(pay)
+  if (trouble.length === 0) return null
   return (
-    <p
-      role={said.bad ? 'alert' : 'status'}
-      className={`mt-2 text-sm ${said.bad ? 'text-rose-700' : 'text-emerald-700'}`}
+    <div
+      role="alert"
+      className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900"
     >
-      {said.text}
-    </p>
+      <p className="text-[15px] font-semibold">결제에 문제가 있어요.</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        {trouble.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <Link href="/admin/revenue" className="mt-1 inline-block py-2 font-medium underline">
+        결제 설정 점검 열기
+      </Link>
+    </div>
   )
 }
 
@@ -247,7 +263,6 @@ function Top({ report }: { report: SalesReport }) {
   const { last7, prev7 } = report.site
   const reached = typeof last7.sales === 'number' && last7.sales >= words.WEEK_GOAL
   const where = words.soldWhere(report, 'last7')
-  const dead = words.deadButtonsText(report.windows, 'top')
   // 칸이 좁아서 숫자가 없을 때는 짧은 말로.
   const people = (count: Count) =>
     typeof count === 'number' ? words.countText(count, '명') : words.cellText(count)
@@ -291,426 +306,117 @@ function Top({ report }: { report: SalesReport }) {
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-stone-500">
-        지난 7일은 {words.windowDays(report.windows.last7)}이에요 (미국 날짜).
-      </p>
+      {where && <p className="mt-3 text-sm font-semibold text-emerald-800">{where}</p>}
+    </section>
+  )
+}
 
-      <ul className="mt-3 space-y-1 text-sm text-stone-700">
-        {where && <li className="font-semibold text-emerald-800">{where}</li>}
+// ── 2. 한눈에: 바꾼 것, 이번 달 방향, 고장 난 곳 ─────────────────────────────
+
+function Glance({ view }: { view: SalesView }) {
+  const now = view.report.at
+  const broken = glance.brokenText(view)
+  const rows: { name: string; text: string; tone?: string }[] = [
+    { name: '이번 주', text: glance.thisWeekText(view, now) },
+    { name: '이번 달 방향', text: glance.monthText(view, now) },
+    {
+      name: '고장 난 곳',
+      text: broken.text,
+      tone: broken.bad ? 'text-rose-700 font-semibold' : '',
+    },
+  ]
+  const proposal = glance.waitsForAYes(view)
+  if (proposal) {
+    rows.push({ name: '정해 주실 것', text: proposal, tone: 'text-rose-700 font-semibold' })
+  }
+  return (
+    <section aria-label="한눈에">
+      <dl className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-4 shadow-sm">
+        {rows.map(({ name, text, tone = '' }) => (
+          <div key={name} className="flex gap-3 py-2.5">
+            <dt className="w-[5.5rem] shrink-0 text-[13px] leading-6 text-stone-500">{name}</dt>
+            <dd className={`text-[15px] leading-6 ${tone || 'text-stone-900'}`}>{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+// ── 3. 숫자를 읽는 말 ─────────────────────────────────────────────────────────
+
+function Lines({ report }: { report: SalesReport }) {
+  const dead = words.deadButtonsText(report.windows, 'top')
+  const reasons = glance.reasonsNotProof(report)
+  return (
+    <section aria-label="숫자 풀이">
+      <ul className="space-y-1 text-sm text-stone-700">
         {words.topLines(report).map((line) => (
           <li key={line}>{line}</li>
         ))}
+        {reasons && <li>{reasons}</li>}
+        <li className="text-xs text-stone-500">
+          지난 7일은 {words.windowDays(report.windows.last7)}이에요 (미국 날짜).
+        </li>
       </ul>
       {dead && <DeadButtons text={dead} />}
     </section>
   )
 }
 
-function DeadButtons({ text }: { text: string }) {
-  return (
-    <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
-      {text}
-    </p>
-  )
-}
-
-// ── 2. AI 의 분석 ─────────────────────────────────────────────────────────────
+// ── 4. AI 의 분석 (접힘) ──────────────────────────────────────────────────────
 
 function Analysis({
-  plan,
-  changes,
+  state: { plan, changes },
   problem,
   ref,
 }: {
-  plan: SalesPlan | null
-  changes: CardChange[]
-  problem: string | null
-  ref: React.Ref<HTMLElement>
-}) {
-  return (
-    <section ref={ref} aria-label="AI의 분석">
-      <SectionTitle>AI의 분석</SectionTitle>
-      <div className={CARD}>
-        {problem && (
-          <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{problem}</p>
-        )}
-        {plan ? (
-          <>
-            <p className="text-xs text-stone-500">{words.planWhen(plan)}</p>
-            <dl className="mt-2 space-y-3 text-[15px] leading-relaxed text-stone-900">
-              {(
-                [
-                  ['막힌 것 같은 곳', plan.stuck],
-                  ['왜 그럴까', plan.cause],
-                  ['이번 주에 할 일', plan.week],
-                ] as const
-              ).map(([name, text]) => (
-                <div key={name}>
-                  <dt className="text-[13px] font-semibold text-stone-500">{name}</dt>
-                  <dd>{text}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-3 border-t border-stone-100 pt-3 text-sm text-stone-700">
-              {words.planPick(plan, changes)}
-            </p>
-            {plan.fromCode.includes('analysis') && (
-              <p className="mt-2 text-xs text-stone-500">{words.FROM_CODE.analysis}</p>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-stone-700">{words.FIRST_ANALYSIS}</p>
-        )}
-      </div>
-    </section>
-  )
-}
-
-// ── 3. 상품 다섯 개 ───────────────────────────────────────────────────────────
-
-const NUMBER = 'px-0.5 py-1.5 text-right align-baseline tabular-nums'
-
-function Products({ report }: { report: SalesReport }) {
-  const dead = words.deadButtonsText(report.windows, 'table')
-  const forAll = words.sameForAll(report)
-  return (
-    <section aria-label="상품 다섯 개">
-      <SectionTitle>
-        상품 다섯 개 <span className="text-sm font-normal text-stone-500">지난 28일</span>
-      </SectionTitle>
-      {report.site.last28.visitors === 0 ? (
-        <div className={`${CARD} text-sm text-stone-700`}>
-          지난 28일에 온 사람이 없어서 보여 줄 숫자가 없어요.
-        </div>
-      ) : (
-        <div className={CARD}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-xs text-stone-500">
-                  <th scope="col" className="pb-2 text-left font-medium">
-                    상품
-                  </th>
-                  {words.COLUMNS.map(({ step, head }) => (
-                    <th key={step} scope="col" className="w-[15%] pb-2 text-right font-medium">
-                      {head[0]} <br />
-                      {head[1]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              {SALES_PRODUCTS.map((product) => (
-                <ProductRows key={product} product={product} report={report} quiet={!!forAll} />
-              ))}
-            </table>
-          </div>
-          {forAll && (
-            <p className="border-t border-stone-200 py-3 text-sm text-stone-900">{forAll}</p>
-          )}
-          <p className="border-t border-stone-200 pt-3 text-xs leading-relaxed text-stone-500">
-            {words.tableNotes(report).join(' ')}
-          </p>
-          {dead && <DeadButtons text={dead} />}
-          <AllNumbers report={report} />
-          <details className="border-t border-stone-100 text-sm text-stone-700">
-            <summary className="cursor-pointer select-none py-3 font-medium">
-              어떻게 셌나요?
-            </summary>
-            <ul className="list-disc space-y-1 pb-2 pl-5 text-[13px]">
-              {words.HOW_WE_COUNT.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </details>
-        </div>
-      )}
-    </section>
-  )
-}
-
-function ProductRows({
-  product,
-  report,
-  quiet,
-}: {
-  product: (typeof SALES_PRODUCTS)[number]
-  report: SalesReport
-  /** 막힌 곳을 한 줄로 따로 말했으니 여기서는 숫자만. */
-  quiet: boolean
-}) {
-  const counts = report.products[product].last28
-  const leak = report.leaks[product]
-  const { place, text } = words.leakWords(leak, product, counts)
-  return (
-    <tbody className="border-t border-stone-200">
-      <tr className="text-stone-900">
-        <th scope="row" className="whitespace-nowrap py-1.5 text-left align-baseline font-semibold">
-          {PRODUCT_NAME[product]}
-        </th>
-        {words.COLUMNS.map(({ step, leak: pair }) => {
-          const here = leak.kind === 'leak' && pair === leak.at
-          const count = counts[step]
-          return (
-            <td key={step} className={NUMBER}>
-              <span
-                className={
-                  here
-                    ? 'rounded bg-rose-100 px-1.5 py-0.5 font-bold text-rose-800'
-                    : typeof count === 'number'
-                      ? ''
-                      : 'text-xs text-stone-500'
-                }
-              >
-                {words.cellText(count)}
-              </span>
-            </td>
-          )
-        })}
-      </tr>
-      {!quiet && (
-        <tr>
-          <td colSpan={words.COLUMNS.length + 1} className="pb-2.5 text-[13px] text-stone-600">
-            {place && <strong className="block font-semibold text-rose-800">{place}</strong>}
-            {text}
-          </td>
-        </tr>
-      )}
-    </tbody>
-  )
-}
-
-const ALL_WINDOWS: { key: WindowKey; head: string }[] = [
-  { key: 'yesterday', head: '어제' },
-  { key: 'last7', head: '7일' },
-  { key: 'prev7', head: '그 전 7일' },
-  { key: 'last28', head: '28일' },
-]
-
-function AllNumbers({ report }: { report: SalesReport }) {
-  const [shown, setShown] = useState<'site' | (typeof SALES_PRODUCTS)[number]>('site')
-  const rows: { key: string; name: string; counts: Count[]; money?: boolean }[] =
-    shown === 'site'
-      ? SITE_STEPS.map((step) => ({
-          key: step,
-          name: SITE_NAME[step],
-          counts: ALL_WINDOWS.map(({ key }) => report.site[key][step]),
-          money: step === 'cents',
-        }))
-      : SALES_STEPS.map((step) => ({
-          key: step,
-          name: STEP_NAME[step],
-          counts: ALL_WINDOWS.map(({ key }) => report.products[shown][key][step]),
-        }))
-  return (
-    <details className="mt-3 border-t border-stone-100 text-sm text-stone-700">
-      <summary className="cursor-pointer select-none py-3 font-medium">모든 숫자 보기</summary>
-      <div className="flex flex-wrap gap-1.5 pb-3">
-        {(['site', ...SALES_PRODUCTS] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={shown === key}
-            onClick={() => setShown(key)}
-            className={`min-h-11 rounded-full px-3 text-[13px] font-medium ${
-              shown === key ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700'
-            }`}
-          >
-            {key === 'site' ? '사이트 전체' : PRODUCT_NAME[key]}
-          </button>
-        ))}
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="text-xs text-stone-500">
-              <th scope="col" className="pb-1 text-left font-medium">
-                무엇
-              </th>
-              {ALL_WINDOWS.map(({ key, head }) => (
-                <th key={key} scope="col" className="pb-1 pl-1 text-right font-medium">
-                  {head}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key} className="border-t border-stone-100">
-                <th scope="row" className="py-1.5 pr-1 text-left font-normal">
-                  {row.name}
-                </th>
-                {row.counts.map((count, i) => (
-                  <td key={ALL_WINDOWS[i].key} className={`${NUMBER} whitespace-nowrap`}>
-                    {row.money ? words.moneyText(count) : words.cellText(count)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
-  )
-}
-
-// ── 4. 바꾼 것 ────────────────────────────────────────────────────────────────
-
-function Changes({
-  state,
-  mode,
-  report,
-  busy,
-  said,
-  onUndo,
-}: {
   state: SalesState
-  mode: SalesMode
-  report: SalesReport
-  busy: string | null
-  said: Said | null
-  onUndo: (id: string) => void
+  problem: string | null
+  ref: Ref<HTMLDetailsElement>
 }) {
-  // 지금 서 있는 카드의 변경만 되돌릴 수 있다 (store.ts 의 undoChange 와 같은 규칙). 나머지는 지난 기록.
-  const standing = (place: CardPlace): CardChange | undefined => {
-    const change = state.changes.find((c) => c.place === place && !c.undoneAt)
-    return change && state.cards[place] === change.to ? change : undefined
-  }
-  const past = state.changes.filter((c) => standing(c.place) !== c)
   return (
-    <section aria-label="AI가 바꾼 것">
-      <SectionTitle>AI가 바꾼 것</SectionTitle>
-      <p className="mb-2 text-sm text-stone-600">
-        {state.changes.length === 0 ? '아직 바꾼 게 없어요. ' : ''}AI는 무료 결과 아래의 안내 카드만
-        바꿀 수 있어요.
-        {state.changes.length > 0 && ' 숫자는 지난 28일과 오늘을 센 거예요.'}
-        {mode !== 'on' && ' 지금은 손님에게 원래 카드가 보이고, 다시 켜면 아래 카드가 보여요.'}
-      </p>
-      {state.changes.length > 0 && (
-        <div className={`${CARD} divide-y divide-stone-100 !py-1`}>
-          {CARD_PLACES.map((place) => {
-            const change = standing(place)
-            const card = state.cards[place]
-            return (
-              <div key={place} className="py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] text-stone-500">{PLACE_NAME[place]}</p>
-                    <p className="text-[15px] font-semibold text-stone-900">{CARD_NAME[card]}</p>
-                  </div>
-                  {change && (
-                    <button
-                      type="button"
-                      onClick={() => onUndo(change.id)}
-                      disabled={busy !== null}
-                      aria-label={`${PLACE_NAME[place]} 되돌리기`}
-                      className={`${QUIET_BUTTON} shrink-0`}
-                    >
-                      {busy === change.id ? '되돌리는 중…' : '되돌리기'}
-                    </button>
-                  )}
-                </div>
-                {change && (
-                  <p className="mt-0.5 text-sm text-stone-700">
-                    {words.dayText(change.at)}에 바꿨어요. {change.why}
-                  </p>
-                )}
-                <p className="text-[13px] text-stone-600">
-                  {words.cardCountText(report.cards[card])}
-                </p>
-                {state.changes
-                  .filter((c) => c.place === place)
-                  .map((c) => (
-                    <SaidLine key={c.id} said={said} at={c.id} />
-                  ))}
+    <Fold
+      ref={ref}
+      title="AI의 분석"
+      hint={problem ? '봐 주세요.' : plan ? words.planWhen(plan) : '아직 분석한 적이 없어요.'}
+      warn={problem !== null}
+    >
+      {problem && (
+        <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{problem}</p>
+      )}
+      {plan ? (
+        <>
+          {problem && <p className="text-xs text-stone-500">{words.planWhen(plan)}</p>}
+          <dl className="space-y-3 text-[15px] leading-relaxed text-stone-900">
+            {(
+              [
+                ['막힌 것 같은 곳', plan.stuck],
+                ['왜 그럴까', plan.cause],
+                ['이번 주', plan.week],
+              ] as const
+            ).map(([name, text]) => (
+              <div key={name}>
+                <dt className="text-[13px] font-semibold text-stone-500">{name}</dt>
+                <dd>{text}</dd>
               </div>
-            )
-          })}
-        </div>
-      )}
-      {past.length > 0 && (
-        <details className="mt-1 text-sm text-stone-700">
-          <summary className="cursor-pointer select-none py-3 font-medium">
-            지난 기록 {past.length}개
-          </summary>
-          <ul className="space-y-2 text-[13px]">
-            {past.map((c) => (
-              <li key={c.id}>
-                <span className="text-stone-500">
-                  {words.dayText(c.at)} · {PLACE_NAME[c.place]}
-                </span>
-                <br />
-                {CARD_NAME[c.from]} → {CARD_NAME[c.to]}
-                {c.undoneAt && <strong> ({words.dayText(c.undoneAt)}에 되돌림)</strong>}
-              </li>
             ))}
-          </ul>
-        </details>
-      )}
-    </section>
-  )
-}
-
-// ── 5. 제안 ───────────────────────────────────────────────────────────────────
-
-/** 이보다 길면 앞부분만 보여 준다. 복사는 늘 전부. */
-const PROPOSAL_SHORT = 120
-
-function Proposal({ plan }: { plan: SalesPlan }) {
-  const [open, setOpen] = useState(plan.proposal.length <= PROPOSAL_SHORT)
-  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(plan.proposal)
-      setCopied('ok')
-    } catch {
-      setCopied('fail')
-    }
-  }
-  return (
-    <section aria-label="더 큰 일 제안">
-      <SectionTitle>더 큰 일 제안</SectionTitle>
-      <div className={CARD}>
-        <p className="text-sm text-stone-600">
-          AI가 혼자 못 하는 일이에요. 복사해서 Claude에 붙여 넣으세요.
-        </p>
-        <div className="mt-3 rounded-xl bg-stone-50 p-3">
-          <p
-            className={`select-text whitespace-pre-wrap text-[15px] leading-relaxed text-stone-900 ${open ? '' : 'line-clamp-4'}`}
-          >
-            {plan.proposal}
+          </dl>
+          <p className="mt-3 border-t border-stone-100 pt-3 text-sm text-stone-700">
+            {words.planPick(plan, changes)}
           </p>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => void copy()} className={QUIET_BUTTON}>
-            복사하기
-          </button>
-          {!open && (
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="min-h-11 px-2 text-sm font-medium text-stone-700 underline"
-            >
-              다 읽기
-            </button>
+          {plan.fromCode.includes('analysis') && (
+            <p className="mt-2 text-xs text-stone-500">{words.FROM_CODE.analysis}</p>
           )}
-          {copied && (
-            <span
-              role={copied === 'ok' ? 'status' : 'alert'}
-              className={`text-sm ${copied === 'ok' ? 'text-emerald-700' : 'text-rose-700'}`}
-            >
-              {copied === 'ok' ? '복사했어요.' : '복사가 안 돼요. 글을 길게 눌러 복사해 주세요.'}
-            </span>
-          )}
-        </div>
-        {plan.fromCode.includes('proposal') && (
-          <p className="mt-2 text-xs text-stone-500">{words.FROM_CODE.proposal}</p>
-        )}
-      </div>
-    </section>
+        </>
+      ) : (
+        <p className="text-sm text-stone-700">{words.FIRST_ANALYSIS}</p>
+      )}
+    </Fold>
   )
 }
 
-// ── 6. 지금 분석하기, 멈추기, 다시 켜기 ───────────────────────────────────────
+// ── 5. 지금 분석하기, 멈추기, 다시 켜기 ───────────────────────────────────────
 
 function Switches({
   view,
@@ -726,7 +432,7 @@ function Switches({
   const stopped = view.mode === 'stopped'
   return (
     <section aria-label="켜고 끄기">
-      <SectionTitle>켜고 끄기</SectionTitle>
+      <h2 className="mb-2 text-base font-semibold text-stone-900">켜고 끄기</h2>
       <div className={`${CARD} space-y-4`}>
         {stopped ? (
           <div>
@@ -736,7 +442,7 @@ function Switches({
               onClick={() =>
                 void act(
                   { action: 'start' },
-                  `다시 켰어요. 골라 둔 카드가 돌아와요. ${words.MINUTES}`
+                  `다시 켰어요. 골라 둔 것이 돌아와요. ${words.MINUTES}`
                 )
               }
               className={`${MAIN_BUTTON} w-full sm:w-auto`}
@@ -758,7 +464,7 @@ function Switches({
               <p className="mt-2 text-[13px] text-stone-600">
                 {busy === 'analyze'
                   ? '몇 분 걸려요. 이 화면을 켜 두세요.'
-                  : '몇 분 걸려요. 카드가 바뀔 수도 있어요. 하루에 몇 번만 돼요.'}
+                  : '몇 분 걸려요. 하나가 바뀔 수도 있어요. 하루에 몇 번만 돼요.'}
               </p>
               <SaidLine said={said} at="analyze" />
             </div>
@@ -772,7 +478,8 @@ function Switches({
                 {busy === 'stop' ? '멈추는 중…' : '멈추기'}
               </button>
               <p className="mt-2 text-[13px] text-stone-600">
-                누르면 AI가 쉬어요. 손님은 원래 카드를 봐요.
+                누르면 AI가 쉬어요. 손님은 처음 화면을 보고, 새 만화와 글은 눌러 줘야 올라가요.
+                숫자는 계속 세요.
               </p>
             </div>
           </>

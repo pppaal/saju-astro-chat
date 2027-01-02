@@ -11,6 +11,7 @@
 
 import { logger } from '@/lib/logger'
 import { getDrafts } from '../../draftStore'
+import type { ProductCard } from '../../product/types'
 import { SIMILARITY_THRESHOLD, contentTokens, repeatGuardEnabled } from '../../repeatGuard'
 import type { SocialPostDraft, SocialToon } from '../../types'
 import type { ToonScript } from '../types'
@@ -94,10 +95,13 @@ export function toRecentToon(d: SocialPostDraft): RecentToon | null {
 }
 
 /**
- * The comics of the 30 days before `date`, newest first (`date` itself is added by the caller, who already has
- * it). A day that cannot be read is left out with a warning: a missing day must not stop today's comics.
+ * What was made for the 30 days before `date` (`date` itself is added by the caller, who already has it): the comics,
+ * newest first, and the example cards, oldest first, one per day although both networks had it. A day that cannot be
+ * read is left out with a warning: a missing day must not stop today's comics.
  */
-export async function recentToons(date: string): Promise<RecentToon[]> {
+export async function recentPosts(
+  date: string
+): Promise<{ toons: RecentToon[]; cards: Array<{ date: string; card: ProductCard }> }> {
   const days = Array.from({ length: TOON_REPEAT_DAYS }, (_, i) => shiftDate(date, -(i + 1)))
   const lists = await Promise.all(
     days.map((day) =>
@@ -107,8 +111,14 @@ export async function recentToons(date: string): Promise<RecentToon[]> {
       })
     )
   )
-  return lists
+  const toons = lists
     .flat()
     .map(toRecentToon)
     .filter((r): r is RecentToon => r !== null)
+  const cards = new Map<string, { date: string; card: ProductCard }>()
+  for (const d of [...lists].reverse().flat()) {
+    const card = d.extra?.card
+    if (card) cards.set(`${d.date}|${card.title}`, { date: d.date, card })
+  }
+  return { toons, cards: [...cards.values()] }
 }

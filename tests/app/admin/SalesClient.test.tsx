@@ -2,12 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import AuditClient from '@/app/admin/audit/AuditClient'
+import { reachRows } from '@/app/admin/sales/postWords'
 import SalesClient from '@/app/admin/sales/SalesClient'
-import { checkAnswer } from '@/lib/sales/answer'
 import { CARD_NAME } from '@/lib/sales/cards'
-import { salesFacts } from '@/lib/sales/prompt'
 import {
   AI_ACTOR,
+  FIRST_VALUES,
+  LABELS,
   SALES_AUDIT,
   SALES_PRODUCTS,
   SALES_STEPS,
@@ -15,11 +16,26 @@ import {
   SITE_STEPS,
   type Count,
   type Leak,
+  type MonthRow,
   type SalesAnswer,
   type SalesReport,
   type SalesView,
 } from '@/lib/sales/types'
-import { firstDay, PLAN, report, saleWeek, state, storeAway, view } from './salesView.fixture'
+import { MONTH_ORDERS, orderText, WORK_ORDERS } from '@/lib/sales/workOrders'
+import { labelCounts } from '@/lib/sales/unread'
+import type { ReachDay, ReachNetworkDay, ReachView } from '@/lib/social/reach/types'
+import {
+  firstDay,
+  halfYear,
+  payBroken,
+  PLAN,
+  REACH,
+  report,
+  saleWeek,
+  state,
+  storeAway,
+  view,
+} from './salesView.fixture'
 
 const fetchMock = global.fetch as unknown as ReturnType<typeof vi.fn>
 
@@ -102,12 +118,30 @@ describe('a normal week without a sale', () => {
     await show(view())
     expect(screen.getAllByRole('region').map((el) => el.getAttribute('aria-label'))).toEqual([
       '판매와 방문자',
+      '한눈에',
+      '숫자 풀이',
+      'AI가 바꾼 것',
+      '클로드가 고칠 일',
       'AI의 분석',
       '상품 다섯 개',
-      'AI가 바꾼 것',
-      '더 큰 일 제안',
+      '어디서 왔나',
+      '인스타그램과 쓰레드',
+      '결제와 답',
+      '달마다',
       '켜고 끄기',
     ])
+  })
+
+  it('a hurried look needs no tap: everything that is not in the first screen is closed', async () => {
+    await show(view())
+    expect([...document.querySelectorAll('details')].filter((el) => el.open)).toEqual([])
+    const first = ['판매와 방문자', '한눈에', '숫자 풀이', '켜고 끄기']
+    for (const region of screen.getAllByRole('region')) {
+      const folded = region.firstElementChild?.tagName === 'DETAILS'
+      expect(folded, region.getAttribute('aria-label') ?? '').toBe(
+        !first.includes(region.getAttribute('aria-label') ?? '')
+      )
+    }
   })
 
   it('puts sales, the goal and visitors side by side', async () => {
@@ -117,25 +151,26 @@ describe('a normal week without a sale', () => {
     expect(top.getByText('목표는 1건이에요')).toBeInTheDocument()
     expect(top.getByText('약 138명')).toBeInTheDocument()
     expect(top.getByText('그 전 7일 약 121명')).toBeInTheDocument()
-    expect(top.getByText('판매 없이 26일이 지났어요.')).toBeInTheDocument()
+    const lines = part('숫자 풀이')
+    expect(lines.getByText('판매 없이 26일이 지났어요.')).toBeInTheDocument()
     expect(
-      top.getByText(
+      lines.getByText(
         '이 정도 손님이면 하나도 안 팔리는 주가 100번에 50번쯤이에요. 그러니 이번 주만 보고는 아직 몰라요.'
       )
     ).toBeInTheDocument()
     expect(
-      top.getByText('오늘(미국 날짜)은 지금까지 약 11명이 왔고, 판매는 0건이에요.')
+      lines.getByText('오늘(미국 날짜)은 지금까지 약 11명이 왔고, 판매는 0건이에요.')
     ).toBeInTheDocument()
   })
 
   it.each([
     [1, /100번에 한 번도 안 돼요/],
-    [2, /100번에 2번쯤이에요\. 아래에서 막힌 곳을/],
+    [2, /100번에 2번쯤이에요\. 어디서 막히는지는 ‘상품 다섯 개’에/],
     [98, /100번에 98번쯤이에요\. 그러니 이번 주만/],
     [99, /거의 늘 하나도 안 팔려요/],
   ])('a chance of %i percent is never told as 0 or as certain', async (noSaleChance, words) => {
     await show(view({ report: report({ noSaleChance }) }))
-    const top = screen.getByRole('region', { name: '판매와 방문자' })
+    const top = screen.getByRole('region', { name: '숫자 풀이' })
     expect(within(top).getByText(words)).toBeInTheDocument()
     expect(top.textContent).not.toMatch(/\b0%|100%|0번쯤/)
   })
@@ -179,7 +214,7 @@ describe('a normal week without a sale', () => {
     await show(view())
     expect(
       part('상품 다섯 개').getByText(
-        '앞 단계는 괜찮아 보여요. 크레딧이 모자란 사람은 6명뿐이라 그다음은 아직 몰라요.'
+        '크레딧이 모자란 사람이 6명뿐이라 그다음은 아직 몰라요. 그 앞은 괜찮아 보여요.'
       )
     ).toBeInTheDocument()
   })
@@ -231,7 +266,7 @@ describe('a normal week without a sale', () => {
     cleanup()
     // The good news of the first steps is not lost in one line for all.
     await show(all({ kind: 'few', at: 'checkout', from: 6, fineBefore: true }))
-    expect(words().getAllByText(/앞 단계는 괜찮아 보여요/)).toHaveLength(5)
+    expect(words().getAllByText(/그 앞은 괜찮아 보여요/)).toHaveLength(5)
   })
 
   it('a card that is not counted yet has words instead of 0', async () => {
@@ -273,7 +308,7 @@ describe('a normal week without a sale', () => {
     expect(within(counselor).getAllByRole('cell')[1]).toHaveTextContent('–')
     const tarot = products.getAllByRole('row', { name: /^타로/ })[0]
     expect(within(tarot).getAllByRole('cell')[1]).toHaveTextContent('아직')
-    expect(products.getByText(/–는 그 상품에 없는 칸이에요/)).toBeInTheDocument()
+    expect(products.getByText(/–는 그 상품에는 없는 단계라는 뜻이에요/)).toBeInTheDocument()
   })
 
   it('shows all steps of one product in the fold', async () => {
@@ -290,7 +325,7 @@ describe('a normal week without a sale', () => {
         /^한국 시간 1월 1일에 8시간쯤 사이트 버튼이 안 눌렸어요. 그래서 지난 28일 숫자는/
       )
     ).toBeInTheDocument()
-    expect(part('판매와 방문자').queryByText(/버튼이 안 눌렸어요/)).not.toBeInTheDocument()
+    expect(part('숫자 풀이').queryByText(/버튼이 안 눌렸어요/)).not.toBeInTheDocument()
   })
 
   it('names every window with dead buttons, today and yesterday too', async () => {
@@ -301,7 +336,7 @@ describe('a normal week without a sale', () => {
     ])
     await show(view({ report: report({ windows: { ...windows, ...Object.fromEntries(dead) } }) }))
     expect(
-      part('판매와 방문자').getByText(/그래서 오늘, 어제, 지난 7일, 지난 28일 숫자는 실제보다/)
+      part('숫자 풀이').getByText(/그래서 오늘, 어제, 지난 7일, 지난 28일 숫자는 실제보다/)
     ).toBeInTheDocument()
     expect(part('상품 다섯 개').queryByText(/버튼이 안 눌렸어요/)).not.toBeInTheDocument()
   })
@@ -326,9 +361,11 @@ describe('a normal week without a sale', () => {
   })
 
   it('says when code wrote a part instead of the AI', async () => {
-    await show(view({ state: state({ plan: { ...PLAN, fromCode: ['analysis', 'proposal'] } }) }))
+    await show(view({ state: state({ plan: { ...PLAN, fromCode: ['analysis', 'order'] } }) }))
     expect(part('AI의 분석').getByText(/^AI 글에 틀린 데가 있어서 뺐어요/)).toBeInTheDocument()
-    expect(part('더 큰 일 제안').getByText(/미리 준비해 둔 글이에요/)).toBeInTheDocument()
+    expect(
+      part('클로드가 고칠 일').getByText(/^AI가 고른 번호가 목록에 없어서/)
+    ).toBeInTheDocument()
   })
 
   it('says when the text is older than a week, because a failed Monday leaves the old one', async () => {
@@ -356,8 +393,8 @@ describe('the other states', () => {
     expect(top.getByText('목표 1건을 채웠어요')).toBeInTheDocument()
     expect(top.getByText('$9.99')).toBeInTheDocument()
     expect(top.getByText('팔린 곳: 2027 리포트 1건')).toBeInTheDocument()
-    expect(top.queryByText(/하나도 안 팔리는 주/)).not.toBeInTheDocument()
-    expect(top.queryByText(/판매 없이/)).not.toBeInTheDocument()
+    expect(part('숫자 풀이').queryByText(/하나도 안 팔리는 주/)).not.toBeInTheDocument()
+    expect(part('숫자 풀이').queryByText(/판매 없이/)).not.toBeInTheDocument()
   })
 
   it('a pack without a known price: said, and the known money stays', async () => {
@@ -366,7 +403,7 @@ describe('the other states', () => {
     await show(view({ report: { ...week, unpricedSales } }))
     expect(part('판매와 방문자').getByText('$9.99')).toBeInTheDocument()
     expect(
-      part('판매와 방문자').getByText('팔린 팩 1건은 값을 몰라서 들어온 돈에 안 넣었어요.')
+      part('숫자 풀이').getByText('팔린 팩 1건은 값을 몰라서 들어온 돈에 안 넣었어요.')
     ).toBeInTheDocument()
     expect(part('상품 다섯 개').getByText(/팔린 팩 2건은 값을 몰라서/)).toBeInTheDocument()
   })
@@ -388,22 +425,29 @@ describe('the other states', () => {
     ).toBeInTheDocument()
   })
 
-  it('never run yet: says when it will think, shows no undo and no proposal', async () => {
+  it('never run yet: says when it will think, shows no undo and no work', async () => {
     await show(firstDay())
     expect(screen.getByText('AI가 아직 한 번도 안 봤어요.')).toBeInTheDocument()
-    expect(part('AI의 분석').getByText(/아직 분석한 적이 없어요/)).toBeInTheDocument()
-    expect(part('AI가 바꾼 것').getByText(/아직 바꾼 게 없어요/)).toBeInTheDocument()
+    expect(
+      part('AI의 분석').getByText(/^아직 분석한 적이 없어요\. 매주 월요일/)
+    ).toBeInTheDocument()
+    expect(part('AI가 바꾼 것').getByText('아직 바꾼 게 없어요.')).toBeInTheDocument()
+    expect(part('클로드가 고칠 일').getByText('첫 분석 뒤에 정해요.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /복사하기/ })).not.toBeInTheDocument()
+    expect(part('인스타그램과 쓰레드').getAllByText(/아직 모은 숫자가 없어요/)).not.toHaveLength(0)
     expect(screen.queryByRole('button', { name: /되돌리기/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: '더 큰 일 제안' })).not.toBeInTheDocument()
-    expect(part('상품 다섯 개').getAllByText(/어디서 막히는지 몰라요/)).toHaveLength(1)
+    expect(
+      part('상품 다섯 개').getByText('사람이 아직 적어서 어디서 막히는지 몰라요.')
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '지금 분석하기' })).toBeEnabled()
   })
 
   it('no visitors: asks to look whether the site opens', async () => {
     await show(view({ report: allCounts(0) }))
     expect(part('판매와 방문자').getByText('그 전 7일 0명')).toBeInTheDocument()
-    expect(part('판매와 방문자').getByText(/사이트가 열리는지/)).toBeInTheDocument()
-    expect(part('판매와 방문자').queryByText(/안 팔려요|안 팔리는 주/)).not.toBeInTheDocument()
+    expect(part('숫자 풀이').getByText(/사이트가 열리는지/)).toBeInTheDocument()
+    expect(part('숫자 풀이').queryByText(/안 팔려요|안 팔리는 주/)).not.toBeInTheDocument()
+    expect(part('한눈에').getByText('7일 동안 아무도 안 왔어요.')).toBeInTheDocument()
     expect(
       part('상품 다섯 개').getByText('지난 28일에 온 사람이 없어서 보여 줄 숫자가 없어요.')
     ).toBeInTheDocument()
@@ -434,9 +478,16 @@ describe('the other states', () => {
     await show(storeAway())
     expect(screen.getByText('저장해 둔 기록을 지금 못 읽어요.')).toBeInTheDocument()
     expect(part('판매와 방문자').getByText('약 138명')).toBeInTheDocument()
-    expect(screen.getAllByRole('region')).toHaveLength(2)
+    expect(part('한눈에').getByText('저장해 둔 기록을 못 읽었어요.')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /분석하기|멈추기|다시 켜기|되돌리기/ })
+      part('한눈에').getByText('저장해 둔 기록을 못 읽어요. AI가 쉬고 있어요.')
+    ).toBeInTheDocument()
+    for (const name of ['AI가 바꾼 것', '클로드가 고칠 일', 'AI의 분석', '켜고 끄기']) {
+      expect(screen.queryByRole('region', { name })).not.toBeInTheDocument()
+    }
+    expect(part('달마다').getAllByText(/못 읽었어요/)).not.toHaveLength(0)
+    expect(
+      screen.queryByRole('button', { name: /분석하기|멈추기|다시 켜기|되돌리기|복사하기/ })
     ).not.toBeInTheDocument()
   })
 
@@ -490,7 +541,7 @@ describe('the buttons', () => {
       view(),
       kept({
         state: state({
-          cards: { calendar: 'calendar_today', couple: 'couple_today', daily: 'daily_today' },
+          cards: FIRST_VALUES,
           changes: [undone, older],
         }),
       })
@@ -506,9 +557,16 @@ describe('the buttons', () => {
     expect(part('판매와 방문자').getByText('약 138명')).toBeInTheDocument()
   })
 
-  it('only the card that stands now can be undone', async () => {
+  it('only what stands now can be undone: every place of its own', async () => {
     await show(view())
-    expect(screen.getAllByRole('button', { name: /되돌리기/ })).toHaveLength(1)
+    expect(
+      screen.getAllByRole('button', { name: /되돌리기/ }).map((el) => el.getAttribute('aria-label'))
+    ).toEqual([
+      '캘린더 결과 아래 되돌리기',
+      '글이 데려가는 곳 되돌리기',
+      '하루 한 장 예시 그림 되돌리기',
+      '2027 무료 결과 맨 위 되돌리기',
+    ])
     expect(part('AI가 바꾼 것').getByText('지난 기록 1개')).toBeInTheDocument()
   })
 
@@ -594,43 +652,244 @@ describe('the buttons', () => {
 
   it('while stopped, the page says that visitors see the first cards', async () => {
     await show(view({ mode: 'stopped' }))
-    expect(part('AI가 바꾼 것').getByText(/지금은 손님에게 원래 카드가 보이고/)).toBeInTheDocument()
+    expect(
+      part('AI가 바꾼 것').getByText(/^지금은 손님에게 처음 화면이 보여요/)
+    ).toBeInTheDocument()
+    expect(part('한눈에').getByText('멈춰 있어서 아무것도 안 바꿔요.')).toBeInTheDocument()
   })
 })
 
-it('the made-up plan of these tests and pictures is one the check lets through', () => {
-  const given = report()
-  const { stuck, cause, week, pick, fromCode } = PLAN
-  // The last sentence of a proposal is put there by code, and speaks of prices on purpose.
-  const proposal = PLAN.proposal.replace(/ 가격, 크레딧, .*$/, '')
-  const facts = salesFacts({
-    report: given,
-    state: state(),
-    allowed: [],
-    reason: 'weekly',
-    now: new Date(PLAN.at),
+describe('paying: on top only when something is wrong', () => {
+  it('a fault stands above everything, in plain words, and the glance and the work point to it', async () => {
+    await show(payBroken())
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('결제에 문제가 있어요.')
+    expect(alert).toHaveTextContent('돈 단위가 달라요.')
+    expect(alert).toHaveTextContent('애플페이나 구글페이가 꺼져 있어요.')
+    expect(alert).toHaveTextContent('돈은 냈는데 크레딧이 안 간 결제가 1건 있어요.')
+    expect(within(alert).getByRole('link')).toHaveAttribute('href', '/admin/revenue')
+    expect(
+      alert.compareDocumentPosition(screen.getByRole('region', { name: '판매와 방문자' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(part('한눈에').getByText('결제가 이상해요. 맨 위를 봐 주세요.')).toBeInTheDocument()
+    expect(part('클로드가 고칠 일').getByText(/고치기 전에 먼저 물어봐요/)).toBeInTheDocument()
   })
-  const answer = { stuck, cause, week, pick: 0, pickWhy: '', proposal }
-  const checked = checkAnswer(answer, { facts, report: given, allowed: [] })
-  expect(checked).toMatchObject({ stuck, cause, week, fromCode, faults: [] })
-  expect(checked?.proposal).toBe(PLAN.proposal)
-  expect(pick).toBe('calendar_year')
+
+  it('all fine: nothing on top, one word below', async () => {
+    await show(view())
+    expect(screen.queryByText('결제에 문제가 있어요.')).not.toBeInTheDocument()
+    expect(part('한눈에').getByText('없어요.')).toBeInTheDocument()
+    expect(part('결제와 답').getByText(/애플페이와 구글페이가 모두 맞아요/)).toBeInTheDocument()
+  })
+
+  it('not read is not fine and not a fault: no alarm, but said', async () => {
+    const pay: SalesReport['pay'] = {
+      setup: { state: 'unread' },
+      windows: { opened: 'unread', paid: 'unread', expired: 'unread', refused: 'unread' },
+      pressed: 'unread',
+      paidWithoutCredits: 'unread',
+    }
+    const answers = { failed: 'unread', missing: 'unread' } as const
+    await show(view({ report: report({ pay, answers }) }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(
+      part('한눈에').getByText(
+        '지금 확인 못 한 것: 결제 설정, 돈을 낸 사람의 크레딧, 결제 창 수, 답이 안 나온 일, 못 받은 답. 나머지는 괜찮아요.'
+      )
+    ).toBeInTheDocument()
+    const fold = screen.getByRole('region', { name: '결제와 답' })
+    expect(fold.textContent).not.toMatch(/0명|0번|0건/)
+  })
+
+  it('numbers of the last 28 days, each with its own unit', async () => {
+    await show(view())
+    const rows = part('결제와 답')
+    for (const [name, value] of [
+      ['유료 버튼을 누른 사람', '13명'],
+      ['결제 창이 열린 횟수', '4번'],
+      ['안 내고 닫힌 횟수', '3번'],
+      ['카드가 거절된 횟수', '0번'],
+      ['답이 안 나와서 크레딧을 돌려준 일', '1건'],
+    ]) {
+      expect(rows.getByText(name).nextElementSibling).toHaveTextContent(value)
+    }
+  })
 })
 
-describe('the proposal', () => {
+describe('at a glance', () => {
+  it('what was changed this week, where the posts lead, and the first review day', async () => {
+    await show(view())
+    const rows = part('한눈에')
+    expect(rows.getByText('캘린더 결과 아래: ‘2027 미리보기 카드’로 바꿨어요.')).toBeInTheDocument()
+    expect(
+      rows.getByText('모든 글을 2027 페이지로 보내요. 첫 달 점검은 2월 1일이에요.')
+    ).toBeInTheDocument()
+    expect(rows.queryByText('정해 주실 것')).not.toBeInTheDocument()
+  })
+
+  it('the report is not on sale: no sentence says that posts or pages lead to it', async () => {
+    await show(view({ yearOnSale: false }))
+    expect(part('한눈에').getByText(/^모든 글을 캘린더로 보내요\./)).toBeInTheDocument()
+    expect(screen.queryByText(/2027 페이지로 보내요/)).not.toBeInTheDocument()
+    expect(
+      part('AI가 바꾼 것').getAllByText(/^2027 리포트를 지금 안 팔아서 지금은 ‘/)
+    ).toHaveLength(4)
+  })
+
+  it('says how much it may change, and that taking back what did worse comes on top', async () => {
+    await show(view())
+    expect(
+      part('AI가 바꾼 것').getByText(/한 주에 둘까지만 바꿔요\. 나빠져서 되돌리는 것은 빼고요\./)
+    ).toBeInTheDocument()
+  })
+
+  it('counts what the machine did besides: a brake and what it took back by itself', async () => {
+    const [change, older, ...rest] = state().changes
+    const undone = {
+      ...older,
+      undoneAt: '2027-01-24T06:12:00.000Z',
+      verdict: {
+        at: '2027-01-24T06:12:00.000Z',
+        is: 'fewer' as const,
+        because: 'numbers' as const,
+        before: { seen: 210, pressed: 41 },
+        after: { seen: 198, pressed: 12 },
+      },
+    }
+    const fixed = [{ id: 'f2', at: '2027-01-26T01:00:00.000Z', what: 'text_stopped' as const }]
+    await show(view({ state: state({ changes: [change, undone, ...rest], fixed }) }))
+    expect(
+      part('한눈에').getByText(
+        '하루 한 번 쓰는 글을 멈췄어요. 만화보다 훨씬 적게 봤어요. 그 밖에 2가지 더 있어요.'
+      )
+    ).toBeInTheDocument()
+    expect(part('AI가 바꾼 것').getByText('(1월 24일에 줄어서 스스로 되돌림)')).toBeInTheDocument()
+  })
+
+  it('a quiet week says so', async () => {
+    await show(view({ state: state({ changes: [], fixed: [], cards: FIRST_VALUES }) }))
+    expect(part('한눈에').getByText('아무것도 안 바꿨어요.')).toBeInTheDocument()
+  })
+
+  it('few visitors: reasons, not proof. Enough visitors: no such sentence', async () => {
+    const words = '아직 온 사람이 적어서, AI가 짐작으로 골라요.'
+    await show(view())
+    expect(part('숫자 풀이').getByText(words)).toBeInTheDocument()
+    cleanup()
+    const base = report()
+    const last7 = { ...base.site.last7, visitors: 640 }
+    await show(view({ report: report({ site: { ...base.site, last7 } }) }))
+    expect(screen.queryByText(words)).not.toBeInTheDocument()
+  })
+})
+
+describe('what the AI changed', () => {
+  it('tells how it went, with the numbers of both sides, and never as a proof', async () => {
+    await show(view())
+    const changes = part('AI가 바꾼 것')
+    expect(
+      changes.getByText(
+        '아직 몰라요. 차이가 우연일 수 있어요. 전: 본 사람 92명, 누른 사람 3명. 뒤: 본 사람 104명, 누른 사람 6명.'
+      )
+    ).toBeInTheDocument()
+    expect(changes.getAllByText('결과는 아직 세는 중이에요.')).toHaveLength(3)
+  })
+
+  it('a stopped post can be started again', async () => {
+    const fixed = [{ id: 'f2', at: '2027-01-24T01:00:00.000Z', what: 'text_stopped' as const }]
+    const again = [{ ...fixed[0], undoneAt: '2027-01-26T08:30:00.000Z' }]
+    await show(view({ state: state({ fixed }) }), kept({ state: state({ fixed: again }) }))
+    press('멈춘 글 되돌리기')
+    expect(await screen.findByRole('status')).toHaveTextContent('되돌렸어요.')
+    expect(screen.getByText('(1월 26일에 되돌림)')).toBeInTheDocument()
+    expect(sent()).toEqual({ action: 'undo', id: 'f2' })
+  })
+
+  it('the other fixed changes are told, without a button that cannot work', async () => {
+    await show(view())
+    const changes = part('AI가 바꾼 것')
+    expect(changes.getByText('1월 5일: 쓰레드에 하루 다섯 자리를 써요.')).toBeInTheDocument()
+    expect(changes.queryByRole('button', { name: '멈춘 글 되돌리기' })).not.toBeInTheDocument()
+  })
+
+  it('names the days it was stopped', async () => {
+    const pauses = [{ from: '2027-01-08T01:00:00.000Z', to: '2027-01-10T01:00:00.000Z' }]
+    await show(view({ state: state({ pauses }) }))
+    expect(part('AI가 바꾼 것').getByText('AI가 쉬었던 때: 1월 8일~1월 10일')).toBeInTheDocument()
+  })
+
+  describe('comics, read only once the fold is open', () => {
+    const comic = (id: string, over: object) => ({
+      id,
+      on: 'instagram',
+      series: 'animals',
+      title: `COMIC ${id}`,
+      caption: '',
+      tags: [],
+      pictures: [],
+      state: 'planned',
+      ...over,
+    })
+    const look = (ok: boolean, ...faults: string[]) => ({ ok, faults, at: '2027-01-25T18:00:00Z' })
+    const open = async (answer: unknown) => {
+      await show(view(), answer)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const fold = screen.getByRole('region', { name: 'AI가 바꾼 것' }).querySelector('details')!
+      fold.open = true
+      fireEvent(fold, new Event('toggle'))
+    }
+
+    it('released and refused, with the reason, and the way to the pictures', async () => {
+      const comics = [
+        comic('a', { look: look(true) }),
+        comic('b', { look: look(false, 'cut_off', 'joke_unclear'), state: 'waiting' }),
+        // Threads has the same comic two days later; a tap of a person is not the work of the AI.
+        comic('c', { look: look(true), on: 'threads' }),
+        comic('d', { look: look(true), choice: 'ok' }),
+        comic('e', {}),
+      ]
+      await open({ ok: true, json: async () => ({ data: { toons: { comics } } }) })
+      const changes = part('AI가 바꾼 것')
+      expect(
+        await changes.findByText('AI가 보고 올린 만화 1개, 탈이 있어서 안 올린 만화 1개.')
+      ).toBeInTheDocument()
+      expect(
+        changes.getByText('COMIC b: 잘리거나 가려진 데가 있어요, 무슨 농담인지 알기 어려워요.')
+      ).toBeInTheDocument()
+      expect(changes.getByRole('link', { name: '그림을 보고 빼거나 올리기' })).toHaveAttribute(
+        'href',
+        '/admin/social'
+      )
+    })
+
+    it('not read is said', async () => {
+      await open({ ok: false, json: async () => ({}) })
+      expect(await part('AI가 바꾼 것').findByText('못 읽었어요.')).toBeInTheDocument()
+    })
+  })
+})
+
+describe('the work for Claude', () => {
   const clipboard = (writeText: () => Promise<void>) => {
     const spy = vi.fn(writeText)
     vi.stubGlobal('navigator', { clipboard: { writeText: spy } })
     return spy
   }
+  const work = () => part('클로드가 고칠 일')
+  const COPY = '이번 주 일 복사하기'
 
-  it('copies the whole text, also while only its start is shown', async () => {
+  it('nobody has read it: says so and offers the whole text', async () => {
     const writeText = clipboard(async () => undefined)
     await show(view())
-    expect(screen.getByRole('button', { name: '다 읽기' })).toBeInTheDocument()
-    press('복사하기')
+    expect(work().getByRole('heading', { name: WORK_ORDERS.card.title })).toBeInTheDocument()
+    expect(work().getByText(/본 사람 70명 가운데 2명이 갔어요\.$/)).toBeInTheDocument()
+    expect(
+      work().getByText('아직 아무도 안 가져갔어요. 지금 시키려면 복사해서 클로드에게 주세요.')
+    ).toBeInTheDocument()
+    press(COPY)
     expect(await screen.findByText('복사했어요.')).toBeInTheDocument()
-    expect(writeText).toHaveBeenCalledWith(PLAN.proposal)
+    expect(writeText).toHaveBeenCalledWith(orderText(PLAN.order!))
   })
 
   it('says how to copy by hand when the phone refuses', async () => {
@@ -638,14 +897,263 @@ describe('the proposal', () => {
       throw new Error('denied')
     })
     await show(view())
-    press('복사하기')
+    press(COPY)
     expect(await screen.findByRole('alert')).toHaveTextContent('글을 길게 눌러 복사해 주세요.')
   })
 
-  it('opens the whole text', async () => {
+  it('picked up: says when, and offers no copy', async () => {
+    await show(view({ state: state({ ordersReadAt: '2027-01-26T01:00:00.000Z' }) }))
+    expect(work().getByText('1월 26일에 클로드가 읽어 갔어요.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
+  })
+
+  it('read more than eight days ago: nobody picks work up any more', async () => {
+    await show(view({ state: state({ ordersReadAt: '2027-01-10T01:00:00.000Z' }) }))
+    expect(work().getByText(/^아직 아무도 안 가져갔어요/)).toBeInTheDocument()
+    expect(work().getByText(/클로드에게 시키면 만들고/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: COPY })).toBeInTheDocument()
+  })
+
+  it('somebody reads the work, and this one is new: it is fetched next time, nothing to copy', async () => {
+    await show(view({ state: state({ ordersReadAt: '2027-01-24T01:00:00.000Z' }) }))
+    expect(
+      work().getByText('클로드가 1월 24일에 마지막으로 봤어요. 다음에 볼 때 가져가요.')
+    ).toBeInTheDocument()
+    expect(work().queryByText(/아직 아무도 안 가져갔어요/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
+  })
+
+  it('the same work asked for again after it was read stays picked up', async () => {
+    const given = (at: string, id: 'card' | 'pages' = 'card') => ({ at, id })
+    const orders = [given(PLAN.at), given('2027-01-18T06:10:00Z'), given('2027-01-11T06:10:00Z')]
+    const read = { ordersReadAt: '2027-01-20T01:00:00.000Z' }
+    await show(view({ state: state({ ...read, orders }) }))
+    expect(work().getByText('1월 20일에 클로드가 읽어 갔어요.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
+    cleanup()
+    // Other work in between: the later one is new again.
+    const broken = [given(PLAN.at), given('2027-01-22T06:10:00Z', 'pages'), orders[2]]
+    await show(view({ state: state({ ...read, orders: broken }) }))
+    expect(work().getByText(/다음에 볼 때 가져가요/)).toBeInTheDocument()
+  })
+
+  it('says whom the long text is for', async () => {
     await show(view())
-    press('다 읽기')
-    expect(screen.queryByRole('button', { name: '다 읽기' })).not.toBeInTheDocument()
+    expect(work().getByText('아래는 클로드가 읽는 글이에요.')).toBeInTheDocument()
+  })
+
+  it('nothing to build: says so, without a button', async () => {
+    const plan = { ...PLAN, order: { id: 'none' as const, counts: '' } }
+    await show(view({ state: state({ plan }) }))
+    expect(work().getByText('지금은 없어요.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /복사하기/ })).not.toBeInTheDocument()
+  })
+
+  it('the month has its own bigger work', async () => {
+    await show(halfYear())
+    expect(
+      work().getByRole('heading', { name: MONTH_ORDERS.month_couple.title })
+    ).toBeInTheDocument()
+  })
+})
+
+describe('where people came from', () => {
+  it('one line per way in: seen, came, free result, payment window, sold', async () => {
+    await show(view())
+    const ways = part('어디서 왔나')
+    expect(ways.getByText('28일 동안 우리 글에서 51명이 왔어요.')).toBeInTheDocument()
+    expect(ways.getByRole('row', { name: /^타로 만화.* 410 14 5 0 0$/ })).toBeInTheDocument()
+    expect(ways.getByRole('row', { name: /^검색.* – 118 64 1 0$/ })).toBeInTheDocument()
+    expect(
+      ways.getByText('아무도 안 온 곳: 캘린더 예시 그림, 커플 예시 그림, 오늘의 카드 예시 그림.')
+    ).toBeInTheDocument()
+    expect(
+      ways.getByText(/링크가 없는 글은 몇 번 봤는지만 알아요: 2027 짧은 글 96번/)
+    ).toBeInTheDocument()
+    expect(
+      ways.getByText('프로필 링크로 31명이 왔어요. 가장 많이 간 곳은 /free 예요 (12명).')
+    ).toBeInTheDocument()
+    expect(ways.getByText(/인스타그램은 사람, 쓰레드는 횟수/)).toBeInTheDocument()
+  })
+
+  it('day by day: the last seven days somebody came, not four weeks of lines', async () => {
+    const labelDays = Array.from({ length: 28 }, (_, i) => ({
+      day: `2027-01-${String(28 - i).padStart(2, '0')}`,
+      counts: { bio: labelCounts(3) },
+    }))
+    await show(view({ report: report({ labelDays }) }))
+    const ways = part('어디서 왔나')
+    expect(ways.getByText('1월 22일')).toBeInTheDocument()
+    expect(ways.queryByText('1월 21일')).not.toBeInTheDocument()
+  })
+
+  it('not read is never 0 people', async () => {
+    const unread = Object.fromEntries(
+      LABELS.map((label) => [label, labelCounts('unread')])
+    ) as never
+    await show(
+      view({
+        report: report({
+          labels: unread,
+          labelDays: [],
+          profileLink: { kind: 'unread' },
+        }),
+        reach: null,
+      })
+    )
+    const ways = screen.getByRole('region', { name: '어디서 왔나' })
+    expect(within(ways).getByText('못 읽었어요.')).toBeInTheDocument()
+    expect(within(ways).queryByText(/아무도 안 온 곳/)).not.toBeInTheDocument()
+    expect(part('인스타그램과 쓰레드').getAllByText(/못 읽었어요/)).not.toHaveLength(0)
+  })
+})
+
+describe('Instagram and Threads', () => {
+  it('new people yesterday and in seven days, the profile, the followers and their change', async () => {
+    await show(view())
+    const reach = part('인스타그램과 쓰레드')
+    expect(
+      reach.getByRole('row', { name: /^인스타그램 48명 384명 17번 23명 7일에 \+1$/ })
+    ).toBeInTheDocument()
+    expect(
+      reach.getByRole('row', { name: /^쓰레드 38번 326번 3번 6명 7일에 그대로$/ })
+    ).toBeInTheDocument()
+    expect(reach.getAllByText(/참고하는 숫자예요\. 목표는 판매예요\.$/)).toHaveLength(2)
+    expect(reach.getByText(/AI는 이 숫자를 보지 않아요/)).toBeInTheDocument()
+  })
+
+  it('a setting that holds posts back is said, in the first screen too', async () => {
+    const reach = {
+      ...REACH,
+      threads: { planned: 5, limit: 3 },
+      topicRefused: '2027-01-20T10:00:00.000Z',
+    }
+    await show(view({ reach }))
+    const fold = part('인스타그램과 쓰레드')
+    // Once while it is closed, once inside.
+    expect(fold.getAllByText(/사이트 설정이 3개까지만 허락해요/)).toHaveLength(2)
+    expect(fold.getByText(/주제 없이 올렸어요 \(1월 20일\)/)).toBeInTheDocument()
+    expect(
+      part('한눈에').getByText('사이트 설정 때문에 쓰레드 글이 덜 올라가요.')
+    ).toBeInTheDocument()
+  })
+})
+
+describe('month by month', () => {
+  it('before the first review: the day it comes', async () => {
+    await show(view())
+    expect(part('달마다').getByText('첫 점검은 2월 1일이에요.')).toBeInTheDocument()
+    expect(part('달마다').queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('the last six months, the newest first, and what the last review said', async () => {
+    await show(halfYear())
+    const months = part('달마다')
+    const rows = months.getAllByRole('row').slice(1)
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual([
+      '6월',
+      '5월',
+      '4월',
+      '3월',
+      '2월',
+      '1월',
+    ])
+    expect(months.getByRole('row', { name: /^6월 1,480 690 9 2 \$19\.98$/ })).toBeInTheDocument()
+    expect(months.getByText(/커플 카드를 바꿨는데 누른 사람이 줄어서/)).toBeInTheDocument()
+    expect(months.getByText(/1월은 첫날부터 센 달이 아니라서/)).toBeInTheDocument()
+    expect(months.getByText(/1월에는 몇 시간 동안 버튼이 안 눌렸어요/)).toBeInTheDocument()
+    expect(
+      part('한눈에').getByText(/^모든 글을 캘린더로 보내요\. 다음 달 점검은/)
+    ).toBeInTheDocument()
+  })
+
+  it('a proposal about a price or a product waits for a yes, and the first screen says so', async () => {
+    const proposal = '가장 싼 팩을 더 작게 나누는 게 어떨까요?'
+    const months = halfYear().months as MonthRow[]
+    await show(halfYear({ months: [{ ...months[0], proposal }, ...months.slice(1)] }))
+    expect(part('한눈에').getByText('정해 주실 것')).toBeInTheDocument()
+    expect(
+      part('한눈에').getByText(`${proposal} Claude에게 좋아요 또는 싫어요라고 말해 주세요.`)
+    ).toBeInTheDocument()
+    expect(part('달마다').queryByText(proposal)).not.toBeInTheDocument()
+  })
+
+  it('the same proposal among the work for Claude is named as the same', async () => {
+    const months = halfYear().months as MonthRow[]
+    const order = { id: 'month_offer' as const, counts: '' }
+    const row = { ...months[0], order, proposal: '가장 싼 팩을 나누는 게 어떨까요?' }
+    await show(halfYear({ months: [row, ...months.slice(1)] }))
+    expect(
+      part('클로드가 고칠 일').getByText(/맨 위 ‘정해 주실 것’과 같은 일이에요/)
+    ).toBeInTheDocument()
+  })
+})
+
+describe('the rule sentence for a network', () => {
+  const NOW = '2027-01-26T08:20:00.000Z'
+  const network = (over: Partial<ReachNetworkDay>): ReachNetworkDay => ({
+    planned: 3,
+    posts: 3,
+    views: null,
+    reached: null,
+    strangers: null,
+    profile: null,
+    followers: null,
+    sends: null,
+    ...over,
+  })
+  /** 14 days alike, the follower number moving by `step` a day. */
+  const fortnight = (over: Partial<ReachNetworkDay>, step: number | null = null): ReachView => ({
+    ...REACH,
+    days: Array.from(
+      { length: 14 },
+      (_, i): ReachDay => ({
+        day: new Date(Date.UTC(2027, 0, 25 - i)).toISOString().slice(0, 10),
+        instagram: network({ ...over, followers: step === null ? null : 40 - i * step }),
+        threads: network({}),
+      })
+    ),
+  })
+  it.each([
+    ['nothing read', fortnight({}), '본 횟수를 못 읽어서 아직 몰라요.'],
+    ['too few views', fortnight({ views: 50 }), '14일 동안 700번 보여서, 말하기에는 너무 적어요.'],
+    ['hardly shown', fortnight({ views: 90 }), '글 하나를 30번쯤 봐요. 거의 안 보여 주고 있어요.'],
+    [
+      'shown, profile not read',
+      fortnight({ views: 300 }),
+      '보는 사람은 있어요. 프로필을 연 횟수는 못 읽었어요.',
+    ],
+    [
+      'shown, but nobody opens the profile',
+      fortnight({ views: 300, profile: 1 }, 0),
+      '보는 사람은 있는데 프로필을 거의 안 열어요. 누구인지 궁금해하지 않아요.',
+    ],
+    [
+      'opened and followed',
+      fortnight({ views: 300, profile: 3 }, 1),
+      '프로필을 열고 팔로우하는 사람이 있어요.',
+    ],
+    [
+      'opened, not followed',
+      fortnight({ views: 300, profile: 3 }, 0),
+      '프로필은 여는데 팔로우는 안 해요. 프로필에 팔로우할 까닭이 안 보여요.',
+    ],
+    [
+      'opened, followers not read',
+      fortnight({ views: 300, profile: 3 }),
+      '프로필을 여는 사람이 있어요. 팔로우로 이어지는지는 아직 몰라요.',
+    ],
+  ])('%s', (_name, reach, sentence) => {
+    expect(reachRows(reach, NOW)[0].rule).toBe(`${sentence} 참고하는 숫자예요. 목표는 판매예요.`)
+  })
+
+  it('days that were not read are missing days, not zeros', () => {
+    const days = REACH.days.map((d, i) =>
+      i === 0 || i === 2 ? { ...d, instagram: network({}) } : d
+    )
+    const [row] = reachRows({ ...REACH, days }, NOW)
+    expect(row.yesterday).toBe('모름')
+    expect(row.onlyDays).toBe(5)
   })
 })
 
@@ -687,6 +1195,18 @@ describe('the log of admin actions', () => {
               from: 'nothing known',
               to: 'calendar_year',
             }),
+            line(
+              'e',
+              SALES_AUDIT.undo,
+              {
+                changeId: 'c1',
+                from: 'calendar_year',
+                to: 'calendar_today',
+                verdict: 'fewer',
+              },
+              AI_ACTOR.email
+            ),
+            line('f', SALES_AUDIT.fixed, { changeId: 'f1', what: 'text_stopped' }, AI_ACTOR.email),
             line('c', SALES_AUDIT.stop, {}),
             line('d', SALES_AUDIT.start, null),
           ],
@@ -694,11 +1214,13 @@ describe('the log of admin actions', () => {
       }),
     })
     render(<AuditClient />)
-    expect(await screen.findByText('매출 AI가 카드 바꿈')).toBeInTheDocument()
+    expect(await screen.findByText('매출 AI가 바꿈')).toBeInTheDocument()
     expect(
-      screen.getByText(`${CARD_NAME.calendar_today} → ${CARD_NAME.calendar_year}`)
+      screen.getByText(`캘린더 결과 아래: ${CARD_NAME.calendar_today} → ${CARD_NAME.calendar_year}`)
     ).toBeInTheDocument()
-    expect(screen.getByText('매출 AI 카드 되돌림')).toBeInTheDocument()
+    expect(screen.getAllByText('매출 AI가 바꾼 것 되돌림')).toHaveLength(2)
+    expect(screen.getByText(/ · 줄어서 스스로 되돌림$/)).toBeInTheDocument()
+    expect(screen.getByText(/^하루 한 번 쓰는 글을 멈췄어요/)).toBeInTheDocument()
     expect(screen.getByText('매출 AI 멈춤')).toBeInTheDocument()
     expect(screen.getByText('매출 AI 다시 켬')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/undefined|nothing known/)

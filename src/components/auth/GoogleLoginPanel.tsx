@@ -192,7 +192,15 @@ export default function GoogleLoginPanel({
     >
       <p className={look.warningTitle}>{words.title}</p>
       <p className={look.warningText}>{words.text}</p>
-      <button type="button" onClick={handleOpenExternal} className={look.warningButton}>
+      <button
+        type="button"
+        onClick={() => {
+          handleOpenExternal()
+          // Her own press on "open in browser", counted apart from a stopped Google sign-in.
+          trackFunnelEvent('inapp_google_blocked', { source: 'open_button' })
+        }}
+        className={look.warningButton}
+      >
         {words.button}
       </button>
       {openHint ? (

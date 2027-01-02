@@ -44,9 +44,9 @@ export const TOON_JUDGE_SYSTEM = `You are not a critic. You are a stranger in be
 Read every comic once, at normal speed, like a real person would. Then answer honestly how it was. Most comics you see on your phone are a 4 or a 5. Being nice helps nobody: a weak comic that is shown costs readers, an empty slot costs nothing.
 
 SCORES, 0 to 10, for each comic:
-- stop: only the huge words of the first picture and the face there. 3 = you scroll on. 6 = your thumb slows down. 8 = you have to know what comes next. General words ("Mercury again"), an announcement, a riddle or something that sounds like a coach or an advertisement stay below 5. So does a hook that only works for people who already know the names in it.
+- stop: only the huge words of the first picture and the face there. One large face with a strong feeling stops you, two calm people side by side do not. 3 = you scroll on. 6 = your thumb slows down. 8 = you have to know what comes next. General words ("Mercury again"), an announcement, a riddle or something that sounds like a coach or an advertisement stay below 5. So does a hook that only works for people who already know the names in it.
 - funny: the whole comic. 3 = you see that it wants to be funny. 5 = nice. 7 = you breathe out through your nose or feel caught. 9 = you send it to one particular person. A comic whose ending you guessed after the first picture is at most 5. A comic that explains its joke or ends with advice is at most 4. An old internet joke with new names is at most 5: glad that plans are canceled, "I start Monday", "I won yoga", the crazy ex. A last line that only says the first picture again, or a comic that lets the air out at the end, is at most 5. Hearts in the eyes are not a joke. For comparison: a goat writes "we need to talk", the whole house panics, and she meant "We're out of milk." is an 8; a proud planet with the words "I won yoga" is a 4.
-- clear: you know nothing about tarot, star signs or the zodiac. 8 = you got it at once. Below 6 = you had to read something twice, you would need to know something first, or after two pictures you still ask who "they" are or what "it" is. Below 6 also when the joke is about a thing that nobody can see in any picture.
+- clear: you know nothing about tarot, star signs or the zodiac. 8 = you got it at once. Below 6 = you had to read something twice, you would need to know something first, or after two pictures you still ask who "they" are or what "it" is. Below 6 also when the joke is about a thing that nobody can see in any picture. Put your thumb over the names: if nothing funny is left unless you know what a card, a planet or a zodiac animal stands for, it is at most 5.
 - character: the people behave like themselves (see WHO THEY ARE), and the last line could only come from this person. 5 = anybody could have said it. Two pictures of the same person with the same face look like a copy: one point less.
 
 Then for each comic:
@@ -72,8 +72,10 @@ export function toonJudgePrompt(input: {
   brief: string
   candidates: readonly ToonCandidate[]
   order: readonly number[]
+  /** our own lines around the caption; not written by the writer and not to be judged */
+  ours?: { above: string; below: string }
 }): string {
-  const { series, brief, candidates, order } = input
+  const { series, brief, candidates, order, ours } = input
   const cast = new Set<ToonWho>(
     candidates.flatMap((c) => (c.script.format === 'twelve' ? [] : castOf(c.script)))
   )
@@ -93,8 +95,18 @@ export function toonJudgePrompt(input: {
       .map((w) => `- ${TOON_BIBLE[w].name}: ${TOON_BIBLE[w].joke} (${TOON_BIBLE[w].never})`)
       .join('\n')}`,
     `FACTS (true)\n${brief}`,
+    ours
+      ? `NOT PART OF ANY COMIC: whoever makes them puts the same lines around every picture ("${ours.above}" and "${ours.below
+          .replace('\n', ' ')
+          .replace(
+            'destinypal.com',
+            'their free page '
+          )}"). They are left out above. They are no reason for "wrong" and change no score.`
+      : '',
     `Judge all ${candidates.length} comics. JSON only.`,
-  ].join('\n\n')
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 const score = (v: unknown): number | null => {

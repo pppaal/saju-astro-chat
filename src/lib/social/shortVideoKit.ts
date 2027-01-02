@@ -320,8 +320,8 @@ export function kitItemsFromDrafts(drafts: SocialPostDraft[]): ShortVideoKitItem
 }
 
 export async function loadShortVideoKit(date: string): Promise<ShortVideoKitItem[]> {
-  // 만화(toon)는 영상으로 만들지 않는다.
-  return kitItemsFromDrafts((await getDrafts(date)).filter((d) => !d.toon))
+  // 만화(toon)와 예시 그림·직접 쓴 글(extra)은 영상으로 만들지 않는다.
+  return kitItemsFromDrafts((await getDrafts(date)).filter((d) => !d.toon && !d.extra))
 }
 
 /* ===================== 즉석 렌더 ===================== */

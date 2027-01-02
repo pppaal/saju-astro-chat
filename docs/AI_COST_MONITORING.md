@@ -80,16 +80,15 @@ USD 비용은 `calculateUsdCost(model, input, output, cacheRead)` 가 위 표로
 `UserCredits`, `BonusCreditPurchase`)은 있지만 이는 결제·크레딧 추적용이며
 LLM 토큰 비용과는 무관하다.
 
-LLM 비용 가시성은 **프로세스 메모리 내 메트릭 카운터**로만 존재한다
-(`src/lib/metrics.ts` — in-memory `counters`/`timings`/`gauges` 객체). 프로세스
-재시작 시 초기화된다. 매 Claude 호출 후 emit 되는 카운터:
+LLM 비용은 **프로세스 메모리 내 메트릭 카운터**(`src/lib/metrics.ts` — in-memory
+`counters`/`timings`/`gauges` 객체, 프로세스 재시작 시 초기화)와 아래의 비용 장부로 본다. 매 Claude 호출 후 emit 되는 카운터:
 
 ```
 claude.tokens.input          { model, label }
 claude.tokens.output         { model, label }
 claude.tokens.cache_read     { model, label }
 claude.cache.hit_ratio_x1000 { model, label }
-claude.cost.usd_micro        { model, label }   # 비스트리밍만 — USD * 1,000,000 정수
+claude.cost.usd_micro        { model, label }   # USD * 1,000,000 정수
 ```
 
 추가로 매 호출마다 `recordExternalCall('anthropic', model, status, 0, {input, output})`
@@ -101,9 +100,10 @@ external.anthropic.duration  { model }
 external.anthropic.tokens    { model, type: 'input' | 'output' }
 ```
 
-> 차이 주의: `claude.cost.usd_micro` 는 **비스트리밍 (`callClaude`) 경로에서만**
-> emit 된다. 스트리밍 경로(`callClaudeStream`)는 토큰·cache 카운터와
-> `recordExternalCall` 은 기록하지만 `usd_micro` 카운터는 기록하지 않는다.
+`claude.cost.usd_micro` 는 비스트리밍과 스트리밍(끝까지 받은 답) 양쪽에서 나온다. 이 카운터는
+메모리에만 남지 않고 비용 장부(`src/lib/llm/costBook.ts`, Redis)에도 한국 날짜·달별로 label 하나씩
+더해진다 — 그 일이 늦거나 실패해도 손님의 답은 기다리지 않는다. 장부를 읽는 곳은 `readCost`,
+label 이 어느 일인지는 `TEAM_OF_LABEL`. 새 label 을 쓰면 여기에 한 줄을 넣는다(테스트가 확인).
 
 로그(logger) 기록도 매 호출 발생:
 

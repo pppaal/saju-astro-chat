@@ -18,7 +18,7 @@ import { buildToonDraft } from '@/lib/social/toon/pipeline/draft'
 import { withTarotStoryDraft } from '@/lib/social/toon/pipeline/tarotStory'
 import { TOON_SERIES, type ToonSeries } from '@/lib/social/toon/types'
 import type { SocialPostDraft } from '@/lib/social/types'
-import { comic, putDrafts, resetFixture } from './fixture'
+import { cardDraft, comic, putDrafts, resetFixture } from './fixture'
 
 const DATE = '2027-01-20'
 const mk = (series: ToonSeries, date = DATE): SocialPostDraft =>
@@ -118,7 +118,16 @@ describe('Stories', () => {
   })
 })
 
-it('comics are not turned into short videos', async () => {
-  putDrafts(DATE, [mk('tarot'), mk('sky')])
+it('comics, example cards and written posts are not turned into short videos', async () => {
+  const card = cardDraft(DATE, 'threads')
+  const text = {
+    ...cardDraft(DATE, 'threads'),
+    extra: { kind: 'text', on: 'threads', label: 'text' },
+  }
+  putDrafts(DATE, [mk('tarot'), mk('sky'), card, text as SocialPostDraft])
   expect(await loadShortVideoKit(DATE)).toEqual([])
+  // the same draft without the mark is an old post, and old posts have one
+  const { extra: _extra, ...old } = card
+  putDrafts(DATE, [old as SocialPostDraft])
+  expect(await loadShortVideoKit(DATE)).toHaveLength(1)
 })

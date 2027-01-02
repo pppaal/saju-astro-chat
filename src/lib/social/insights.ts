@@ -10,7 +10,7 @@
 // 않는 지표가 하나라도 있으면 Meta 가 요청 전체를 거절하기 때문. 폴백 순서:
 //   종류별 전체(full) → 예전부터 쓰던 4개(core: views·likes·comments·shares) →
 //   기본 필드(basic: like_count·comments_count). 프로필 링크 탭은 별도 요청(breakdown)이라
-//   실패해도 나머지 지표는 남는다. 지표 이름은 코드가 고정한 API v21.0 기준이며, Meta 문서를
+//   실패해도 나머지 지표는 남는다. 지표 이름은 igVersion.ts 의 API 버전 기준이며, Meta 문서를
 //   이 환경에서 열 수 없어 UNVERIFIED — 실패해도 폴백이 받아낸다(docs/social/GROWTH_MONTH.md §8).
 //
 // 요구 권한: Threads 는 threads_manage_insights, IG 는
@@ -25,6 +25,8 @@
 import { logger } from '@/lib/logger'
 import { getThreadsAccessToken } from './threadsToken'
 import { getIgAccessToken } from './igToken'
+import { igGraph } from './igVersion'
+import { thrownText, withoutToken } from './metaText'
 import { getDrafts, mutateDrafts } from './draftStore'
 import { classifyMetaError } from './replies/classify'
 import {
@@ -36,7 +38,6 @@ import {
 
 const GRAPH = 'https://graph.threads.net/v1.0'
 const METRICS = 'views,likes,replies,reposts,quotes' as const
-const IG_GRAPH = 'https://graph.instagram.com/v21.0'
 
 /** IG 미디어 종류 — variant.mediaKind(발행기가 기록) 기준. 구버전·텍스트는 unknown. */
 export type IgMediaKind = 'image' | 'carousel' | 'reel' | 'unknown'
@@ -45,7 +46,7 @@ export type IgMediaKind = 'image' | 'carousel' | 'reel' | 'unknown'
 export const IG_CORE_METRICS: readonly string[] = ['views', 'likes', 'comments', 'shares']
 
 /**
- * 종류별 요청 지표 (API v21.0, UNVERIFIED). 지금은 네 종류가 같은 목록이지만 따로 둔다 — 한
+ * 종류별 요청 지표 (UNVERIFIED). 지금은 네 종류가 같은 목록이지만 따로 둔다 — 한
  * 종류에서 거절되는 지표가 생기면 그 종류만 고치면 되고, 실행 중 거절된 종류는 memo 가 core 로
  * 돌린다. 프로필 링크 탭(profile_activity)은 breakdown 이 붙는 별도 요청이고 피드만 묻는다.
  */
@@ -154,8 +155,10 @@ export async function fetchThreadsInsights(
     } | null
     if (!res.ok || !body?.data) {
       const msg = body?.error?.message || `HTTP ${res.status}`
-      return { error: msg }
+      return { error: withoutToken(msg, t) }
     }
+    // No views in the answer: not known. Never a 0 that was not read.
+    if (!body.data.some((e) => e.name === 'views')) return { error: 'no_views' }
     const read = (name: string): number => {
       const entry = body.data!.find((e) => e.name === name)
       if (!entry) return 0
@@ -174,7 +177,7 @@ export async function fetchThreadsInsights(
     }
   } catch (error) {
     logger.warn('[social/insights] fetch failed', { mediaId, error })
-    return { error: error instanceof Error ? error.message : 'network_error' }
+    return { error: thrownText(error, t, 'network_error') }
   }
 }
 
@@ -192,7 +195,7 @@ async function igInsightsCall(
 ): Promise<IgCall> {
   try {
     const res = await fetch(
-      `${IG_GRAPH}/${encodeURIComponent(mediaId)}/insights?metric=${metrics.join(',')}${extraQuery}&access_token=${encodeURIComponent(token)}`,
+      `${igGraph()}/${encodeURIComponent(mediaId)}/insights?metric=${metrics.join(',')}${extraQuery}&access_token=${encodeURIComponent(token)}`,
       { cache: 'no-store' }
     )
     const body = (await res.json().catch(() => null)) as {
@@ -204,13 +207,13 @@ async function igInsightsCall(
     const kind = res.ok ? 'transient' : classifyMetaError(res.status, body).kind
     return {
       ok: false,
-      error: body?.error?.message || `HTTP ${res.status}`,
+      error: withoutToken(body?.error?.message || `HTTP ${res.status}`, token),
       rejected: kind === 'permanent' || kind === 'permission' || kind === 'token',
     }
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : 'network_error',
+      error: thrownText(error, token, 'network_error'),
       rejected: false,
     }
   }
@@ -318,7 +321,7 @@ export async function fetchIgInsights(
     // insights 권한/지표 미지원 → 기본 필드 폴백 (조회수는 못 얻지만
     // 좋아요/댓글은 instagram_business_basic 만으로 읽힌다).
     const fbRes = await fetch(
-      `${IG_GRAPH}/${encodeURIComponent(mediaId)}?fields=like_count,comments_count&access_token=${encodeURIComponent(t)}`,
+      `${igGraph()}/${encodeURIComponent(mediaId)}?fields=like_count,comments_count&access_token=${encodeURIComponent(t)}`,
       { cache: 'no-store' }
     )
     const fb = (await fbRes.json().catch(() => null)) as {
@@ -339,10 +342,10 @@ export async function fetchIgInsights(
         },
       }
     }
-    return { error: firstError || fb?.error?.message || `HTTP ${fbRes.status}` }
+    return { error: firstError || withoutToken(fb?.error?.message || `HTTP ${fbRes.status}`, t) }
   } catch (error) {
     logger.warn('[social/insights] ig fetch failed', { mediaId, error })
-    return { error: error instanceof Error ? error.message : 'network_error' }
+    return { error: thrownText(error, t, 'network_error') }
   }
 }
 

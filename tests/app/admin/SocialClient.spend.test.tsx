@@ -219,4 +219,26 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     expect(starved).toHaveTextContent('오늘 만화가 없는 곳: Instagram, Threads')
     expect(starved).toHaveTextContent('빈자리에 새 만화 만들기')
   })
+
+  it('comics, example card and written post stay out of the old list, they have their own place', async () => {
+    const draft = (id: string, over: object) => ({
+      id,
+      date: '2026-12-26',
+      locale: 'en',
+      status: 'pending',
+      title: id,
+      hashtags: [],
+      variants: [],
+      ...over,
+    })
+    serve(status(), [
+      draft('comic', { toon: { on: 'threads', series: 'zodiac' } }),
+      draft('card', { extra: { on: 'instagram', kind: 'product' } }),
+      draft('text', { extra: { on: 'threads', kind: 'text' } }),
+      draft('old', {}),
+    ])
+    render(<SocialClient />)
+    expect(await screen.findByText('전체 (1)')).toBeInTheDocument()
+    expect(screen.queryByText('전체 (3)')).toBeNull()
+  })
 })

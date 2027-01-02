@@ -18,46 +18,50 @@ Build contract and design notes live with the code:
 Unset variables fall back to the defaults below. Values already set in Vercel override
 them, so check the project's env first (the publish limits in particular may be pinned).
 
-| Variable                        | Default when unset           | Recommended for production | What it does / kill switch                                                                     |
-| ------------------------------- | ---------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
-| `SOCIAL_AUTO_PUBLISH`           | empty (manual only)          | `en`                       | Empty stops all automatic posting. `en` posts the English drafts.                              |
-| `SOCIAL_THREADS_DAILY_LIMIT`    | 6                            | unset                      | Threads posts per ET day, 1–10. `4` = the old pace.                                            |
-| `SOCIAL_IG_DAILY_LIMIT`         | 3                            | unset                      | Instagram posts per ET day, 1–3 (owner rule; a larger value is clamped to 3 with a warning).   |
-| `SOCIAL_REPEAT_GUARD`           | on                           | unset                      | No-repeat guard on Threads and Instagram, each vs its own posts (§15). `off` ⇒ none.           |
-| `SOCIAL_LLM`                    | on                           | unset                      | **Master kill switch**: `off` ⇒ no social Claude call at all.                                  |
-| `SOCIAL_LLM_MONTHLY_BUDGET_USD` | 200                          | 200                        | Monthly cap, clamped to 0–200. `0` = off. Lean at 85 %, off at 100 %.                          |
-| `SOCIAL_DRAFT_CANDIDATES`       | 3 (4 on boost days)          | unset                      | A **ceiling** 1–4. `3` ⇒ never the 4th "deep" candidate, `1` = no judge call.                  |
-| `SOCIAL_BOOST`                  | auto                         | unset                      | Spend governor (§15). `off` ⇒ never boost (pre-2026-12 behavior), `on` ⇒ boost above the line. |
-| `SOCIAL_BOOST_TARGET_USD`       | 155                          | unset                      | Governor's monthly target, clamped to ≤ 160 and ≤ 80 % of the budget.                          |
-| `SOCIAL_KIND_CAP_DRAFT_USD` …   | 115 / 45 / 10 / 12 / 30 / 5  | unset                      | Monthly cap per kind (draft / judge / safety / visual / reply / learn). Can only be lowered.   |
-| `SOCIAL_DEEP_CANDIDATE`         | on                           | unset                      | 4th "deep" plain-words candidate on boost days. `off` ⇒ never.                                 |
-| `SOCIAL_JUDGE_V2`               | on                           | unset                      | Judge rubric v2 (§15). `off` ⇒ the v1 judge prompt.                                            |
-| `SOCIAL_SERIES`                 | on                           | unset                      | Daily series slot (2027 Fire Goat countdown, then 12-animal week ahead). `off` ⇒ none.         |
-| `SOCIAL_TOPIC_PLAN`             | on                           | unset                      | Topic plan from learning, used on half of the days. `off` ⇒ ignored.                           |
-| `SOCIAL_DRAFT_ANGLES`           | 2                            | unset                      | `1` = back to 6 drafts/day (angle A only).                                                     |
-| `SOCIAL_TEMPLATE_FALLBACK`      | off                          | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot.      |
-| `SOCIAL_AUTO_REPLY`             | off                          | `on`                       | Required for any comment reply. Unset = replies stop.                                          |
-| `SOCIAL_REPLY_DAILY_LIMIT`      | 40                           | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                            |
-| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ no push, no crisis-only scan.        |
-| `SOCIAL_AUTO_HIDE`              | shadow (record only)         | `on` after ~2 weeks (§11)  | Scam/impersonation comments (§11). `shadow` lists them, `on` hides, `off` ⇒ no check.          |
-| `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                           | unset                      | Hides (or shadow records) per ET day (both platforms), 0–100. `0` ⇒ none.                      |
-| `SOCIAL_SELF_LINK_REPLY`        | on                           | unset (2-week test, §12)   | One free-page link reply on our first Threads post of the ET day. `off` ⇒ none.                |
-| `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no learning call (Monday, and Thursday while boosting) and no playbook in prompts.     |
-| `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day. `2` = the pre-ink mix (no single card).     |
-| `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                               |
-| `SOCIAL_CARD_DESIGN`            | ink                          | unset                      | Card image design (§16). `legacy` ⇒ every card URL renders the old gradient card (rollback).   |
-| `SOCIAL_IG_STORIES`             | on                           | unset                      | Instagram Stories (§17). `off`/`false`/`0` ⇒ no story is posted (kill switch).                 |
-| `SOCIAL_IG_STORIES_PER_DAY`     | 2 (+1 evening, see §17)      | unset                      | Stories per ET day, 0–3 (§17). `2` = 3 a day Dec 26 – Feb 3 (countdown), else 2–3 (tarot).     |
-| `BLOB_READ_WRITE_TOKEN`         | —                            | set                        | Needed to store rendered reels. Without it no reel is rendered.                                |
-| `ANTHROPIC_API_KEY`             | —                            | set                        | Without it every social Claude call is skipped (mode off).                                     |
-| `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.       |
-| `SOCIAL_AGENT_DAILY_USD`        | 5                            | unset                      | Agent cap per UTC day in full mode, 0–20 (lean: `SOCIAL_AGENT_LEAN_DAILY_USD`, 2, 0–5).        |
-| `SOCIAL_AGENT_MONTHLY_USD`      | 50                           | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).         |
-| `SOCIAL_AGENT_HELPERS`          | on                           | unset                      | Agent drafting helpers (comment options, creator DM). `off` ⇒ both refuse.                     |
-| `SOCIAL_AGENT_HELPERS_PER_DAY`  | 20                           | unset                      | Drafting-helper calls per ET day, 0–50 (Redis counter; unreadable ⇒ refused).                  |
-| `THREADS_USER_ID`               | —                            | set                        | Needed for the daily Threads account snapshot (followers, link clicks).                        |
-| `SOCIAL_IG_HANDLE`              | empty                        | the public IG handle       | Printed under the domain on 9:16 story share images (§14). Built into the page: redeploy.      |
-| `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                                  |
+| Variable                        | Default when unset               | Recommended for production | What it does / kill switch                                                                          |
+| ------------------------------- | -------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `SOCIAL_AUTO_PUBLISH`           | empty (manual only)              | `en`                       | Empty stops all automatic posting. `en` posts the English drafts.                                   |
+| `SOCIAL_THREADS_DAILY_LIMIT`    | 6                                | unset                      | Threads posts per ET day, 1–6. `4` = the old pace.                                                  |
+| `SOCIAL_IG_DAILY_LIMIT`         | 3                                | unset                      | Instagram posts per ET day, 1–3 (owner rule; a larger value is clamped to 3 with a warning).        |
+| `SOCIAL_REPEAT_GUARD`           | on                               | unset                      | No-repeat guard on Threads and Instagram, each vs its own posts (§15). `off` ⇒ none.                |
+| `SOCIAL_LLM`                    | on                               | unset                      | **Master kill switch**: `off` ⇒ no social Claude call at all.                                       |
+| `SOCIAL_LLM_MONTHLY_BUDGET_USD` | 200                              | 200                        | Monthly cap, clamped to 0–200. `0` = off. Lean at 85 %, off at 100 %.                               |
+| `SOCIAL_DRAFT_CANDIDATES`       | 3 (4 on boost days)              | unset                      | A **ceiling** 1–4. `3` ⇒ never the 4th "deep" candidate, `1` = no judge call.                       |
+| `SOCIAL_BOOST`                  | auto                             | unset                      | Spend governor (§15). `off` ⇒ never boost (pre-2026-12 behavior), `on` ⇒ boost above the line.      |
+| `SOCIAL_BOOST_TARGET_USD`       | 155                              | unset                      | Governor's monthly target, clamped to ≤ 160 and ≤ 80 % of the budget.                               |
+| `SOCIAL_KIND_CAP_DRAFT_USD` …   | 115 / 45 / 15 / 12 / 15 / 30 / 5 | unset                      | Monthly cap per kind (draft / judge / safety / visual / look / reply / learn). Can only be lowered. |
+| `SOCIAL_DEEP_CANDIDATE`         | on                               | unset                      | 4th "deep" plain-words candidate on boost days. `off` ⇒ never.                                      |
+| `SOCIAL_JUDGE_V2`               | on                               | unset                      | Judge rubric v2 (§15). `off` ⇒ the v1 judge prompt.                                                 |
+| `SOCIAL_SERIES`                 | on                               | unset                      | Daily series slot (2027 Fire Goat countdown, then 12-animal week ahead). `off` ⇒ none.              |
+| `SOCIAL_TOPIC_PLAN`             | on                               | unset                      | Topic plan from learning, used on half of the days. `off` ⇒ ignored.                                |
+| `SOCIAL_DRAFT_ANGLES`           | 2                                | unset                      | `1` = back to 6 drafts/day (angle A only).                                                          |
+| `SOCIAL_TEMPLATE_FALLBACK`      | off                              | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot.           |
+| `SOCIAL_AUTO_REPLY`             | off                              | `on`                       | Required for any comment reply. Unset = replies stop.                                               |
+| `SOCIAL_REPLY_DAILY_LIMIT`      | 40                               | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                                 |
+| `SOCIAL_CRISIS_ALERT`           | on                               | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ no push, no crisis-only scan.             |
+| `SOCIAL_AUTO_HIDE`              | shadow (record only)             | `on` after ~2 weeks (§11)  | Scam/impersonation comments (§11). `shadow` lists them, `on` hides, `off` ⇒ no check.               |
+| `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                               | unset                      | Hides (or shadow records) per ET day (both platforms), 0–100. `0` ⇒ none.                           |
+| `SOCIAL_SELF_LINK_REPLY`        | on                               | unset (§12)                | Own link replies on Threads: at most 3 on a comics day, else 1. `off` ⇒ none.                       |
+| `SOCIAL_PRODUCT_POST`           | on                               | unset                      | The example card of the day (§19). `off` ⇒ none.                                                    |
+| `SOCIAL_REACH_TEXT`             | on                               | unset                      | The one written post of the day on Threads (§19). `off` ⇒ none.                                     |
+| `SOCIAL_TOON_LOOK`              | on, releases nothing yet         | unset                      | The AI's look at new comics (§19). `off` ⇒ it never releases one.                                   |
+| `IG_GRAPH_VERSION`              | the version in `igVersion.ts`    | unset                      | Instagram API version, for example `v22.0`. Sets it back without a change of the code.              |
+| `SOCIAL_LEARNING`               | on                               | unset                      | `off` ⇒ no learning call (Monday, and Thursday while boosting) and no playbook in prompts.          |
+| `SOCIAL_IG_CAROUSELS`           | on (1/day)                       | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day. `2` = the pre-ink mix (no single card).          |
+| `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token)     | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                                    |
+| `SOCIAL_CARD_DESIGN`            | ink                              | unset                      | Card image design (§16). `legacy` ⇒ every card URL renders the old gradient card (rollback).        |
+| `SOCIAL_IG_STORIES`             | on                               | unset                      | Instagram Stories (§17). `off`/`false`/`0` ⇒ no story is posted (kill switch).                      |
+| `SOCIAL_IG_STORIES_PER_DAY`     | 2 (+1 evening, see §17)          | unset                      | Stories per ET day, 0–3 (§17). `2` = 3 a day Dec 26 – Feb 3 (countdown), else 2–3 (tarot).          |
+| `BLOB_READ_WRITE_TOKEN`         | —                                | set                        | Needed to store rendered reels. Without it no reel is rendered.                                     |
+| `ANTHROPIC_API_KEY`             | —                                | set                        | Without it every social Claude call is skipped (mode off).                                          |
+| `SOCIAL_AGENT`                  | on                               | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.            |
+| `SOCIAL_AGENT_DAILY_USD`        | 5                                | unset                      | Agent cap per UTC day in full mode, 0–20 (lean: `SOCIAL_AGENT_LEAN_DAILY_USD`, 2, 0–5).             |
+| `SOCIAL_AGENT_MONTHLY_USD`      | 50                               | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).              |
+| `SOCIAL_AGENT_HELPERS`          | on                               | unset                      | Agent drafting helpers (comment options, creator DM). `off` ⇒ both refuse.                          |
+| `SOCIAL_AGENT_HELPERS_PER_DAY`  | 20                               | unset                      | Drafting-helper calls per ET day, 0–50 (Redis counter; unreadable ⇒ refused).                       |
+| `THREADS_USER_ID`               | —                                | set                        | Needed for the daily Threads account snapshot (followers, link clicks).                             |
+| `SOCIAL_IG_HANDLE`              | empty                            | the public IG handle       | Printed under the domain on 9:16 story share images (§14). Built into the page: redeploy.           |
+| `CRON_SECRET`                   | —                                | set                        | Every cron route rejects requests without it.                                                       |
 
 Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `THREADS_*`, `IG_*`.
 
@@ -122,7 +126,11 @@ platform; nothing else breaks. Hiding scam comments (§11) uses the same two sco
 | Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`)                               |
 | Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)                                |
 | Scam-comment auto-hide       | unset `SOCIAL_AUTO_HIDE` (back to shadow) or set it `off`                                 |
-| Threads self-link reply      | `SOCIAL_SELF_LINK_REPLY=off` (or pause Threads)                                           |
+| Own link replies on Threads  | `SOCIAL_SELF_LINK_REPLY=off` (or pause Threads)                                           |
+| The example card (§19)       | `SOCIAL_PRODUCT_POST=off`                                                                 |
+| The written post (§19)       | `SOCIAL_REACH_TEXT=off`                                                                   |
+| Posts without a tap (§19)    | the button **멈추기** on `/admin/sales`: new comics, cards and texts wait for a tap       |
+| An AI yes for a comic (§19)  | `SOCIAL_TOON_LOOK=off`                                                                    |
 | Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                                                     |
 | Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`                                    |
 | The ink card design (§16)    | `SOCIAL_CARD_DESIGN=legacy` (stored card URLs roll back too)                              |
@@ -178,7 +186,7 @@ memory ledger: it would restart at $0 on every cold start and the month cap woul
 Since 2026-12 the owner wants more of the unused credit spent on Threads and Instagram, so a
 **spend governor** (§15) uses part of the headroom while keeping the month near $155 and under
 the lean line ($170): about $140–160/month in full mode (about $4.6/day on a boost day). Every
-kind also has its own monthly cap (draft $115, judge $45, safety $15, visual $12, reply $30,
+kind also has its own monthly cap (draft $115, judge $45, safety $15, visual $12, look $15, reply $30,
 learn $5, agent $50); a reservation past a cap is refused with `kind_cap` and rolled back. An
 admin "force regenerate" costs one more draft + judge round (about $3.6 while boosting, ~$2.2
 otherwise).
@@ -197,7 +205,7 @@ otherwise).
   ("$X.XX / $200 this month"), `social-drafts`, `social-publish`, `social-replies`,
   `social-visuals`, `social-learning`.
 - **Redis ledger** (micro-USD integers): `social:spend:{YYYY-MM}:total`,
-  `social:spend:{YYYY-MM}:{draft|judge|safety|reply|learn|visual|agent}`,
+  `social:spend:{YYYY-MM}:{draft|judge|safety|reply|learn|visual|look|agent}`,
   `social:spend:day:{YYYY-MM-DD}` and `social:spend:day:{YYYY-MM-DD}:agent` (UTC). Months/days are UTC; the content day is ET.
 - **Logs**: one `[social/llm]` line per call with kind, mode, usd, model and reason (never
   prompt text). Weekly learning logs `[social/learn]`.
@@ -226,6 +234,10 @@ keeps runs from overlapping and nothing depends on the exact minute.
 The publish cron also posts the Instagram Stories (§17) at the end of the same runs: morning
 13–17 UTC, "new on the feed" 19–23 UTC, evening tarot 01–03 UTC, and from Dec 26 to Feb 3 the
 Ipchun countdown 23–01 UTC instead of tarot. There is no separate cron entry.
+
+On comics days (§19) the drafts cron first fills the gaps of today, stores the written post, and then prepares tomorrow
+while there is time, so a comic that was refused can be made again on the day before it is due. The insights cron also
+reads how many people our posts reached (§19).
 
 Every run is idempotent and guarded by a Redis run lock, so a duplicate or late delivery
 does not double-post or double-spend. Without Redis no run spends (mode `off`), and a publish
@@ -347,8 +359,8 @@ cannot classify, are flagged for the admin, never answered); "link in bio" appea
 most about 1 in 4 replies and the same reply text is never posted twice on one platform in a
 day; posts and visuals never name planets, houses, aspects or transits (no planetary
 positions are computed for social) and visuals never predict ("you will / you'll"); zodiac-animal pair compatibility is never a topic; no URLs or bare
-domains in Instagram or Threads bodies (the bio link is named only when a post promises a
-concrete free thing); no engagement bait ("send this to", "save this", "tag a friend",
+domains in Instagram or Threads bodies (the bio link is named only when a post promises what
+that link opens on its day, §13); no engagement bait ("send this to", "save this", "tag a friend",
 "quietly like", "comment below") and no template tics ("we see you", "we saw it", "we've all
 seen it"); the auto-publish picker skips any stored draft whose hook or caption hits one of
 these bans (it never fails the run on them); Instagram carries 3–5 real hashtags
@@ -465,7 +477,16 @@ hides it from everyone else.
 - Optional manual layer (no code): Instagram app → Settings → Hidden Words, and Threads →
   Settings → Hidden words, both filter on the platform side.
 
-## 12. Threads self-link reply (2-week test)
+## 12. Own link replies on Threads
+
+**On comics days** (§19) up to three of our own Threads posts get one link reply each: the example card first, then the
+comics from the earliest on, one per run. A written post never gets one. The link of a comic follows the page of the
+month: its own page, `/2027` or `/calendar`, as the month review of the sales AI decided
+([sales-ai.md](../architecture/sales-ai.md)). The link of a card leads to what the card shows. `utm_campaign` is the
+label of the post, so every visit can be told apart. The same sentence does not stand twice on one day.
+
+The rest of this chapter describes the days without comics, where it is one reply under the first post. The locks, the
+checks and the switch are the same on both kinds of days.
 
 The publish cron, after its platform batches, posts **one** reply under **our own first
 Threads post of the ET day**: a neutral one-line sentence plus a link to the free page for
@@ -499,7 +520,7 @@ birth date:"), never a price. The `/fortune` and `/fortune/<animal>` sentences n
 (regular zodiac: "Free daily Chinese zodiac fortune for every sign:"): those pages run on the KST
 date, so from about 10 am ET they show the next day's reading.
 
-- At most 1 per day (Redis `social:selflink:day:{date}`) and 1 per post
+- At most 1 per day, on comics days 3 (Redis `social:selflink:day:{date}`, then `:2` and `:3`), and 1 per post
   (`social:selflink:post:{postId}`). If a lock cannot be confirmed, nothing is posted. A
   failed reply is **not retried** that day (a retry could double-comment). The post must be
   under 6 hours old (so turning the switch on mid-day does not comment on a stale post).
@@ -542,14 +563,16 @@ daily-rotating anonymous visitor hash is unchanged.
   visitor-day takes its source from that day's first page view with any source signal; Threads
   and Instagram signals win over generic tags. It also lists visits per in-app browser and the
   top tag combinations.
-- **Owner step — bio links.** Set the Threads bio link to
-  `https://destinypal.com/free?utm_source=threads&utm_medium=bio` and the Instagram bio link to
-  `https://destinypal.com/free?utm_source=instagram&utm_medium=bio`. Without the tag, visits from
+- **Owner step — set these two links once,** as soon as `/go/threads` opens on the live site, and
+  copy them exactly (small letters). Threads profile: `https://destinypal.com/go/threads`.
+  Instagram profile: `https://destinypal.com/go/instagram`. (Film accounts: `/go/tiktok`,
+  `/go/youtube`.) They stay as they are: the site sends the visitor on to the page of the day, by the
+  same US Eastern day as the posts. The one table is `src/lib/social/bioTarget.ts`: `/2027` from
+  Dec 26 to Feb 6 while that page is open, otherwise `/calendar`; always `/calendar` when the sales AI
+  lets all posts lead to the calendar. The tags are added on the way
+  (`utm_source=<place>&utm_medium=bio&utm_campaign=bio_y27` or `bio_cal`). Without a tag, visits from
   the in-app browsers are still counted by the app token, and visits from a desktop browser by
-  the referrer. Growth plan (free-first, 2026-12-18): once pack 1 is live, move both bio links to
-  `https://destinypal.com/calendar?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_cal`;
-  from Dec 26 to Feb 6 use `https://destinypal.com/2027?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_y27`,
-  then back to the `/calendar` link. Tags stay lowercase and never carry birth data.
+  the referrer. Tags stay lowercase and never carry birth data.
 - Saved calendar files (`.ics` from `/calendar` and the free `/2027` preview) carry a `URL:` line
   and the description line "Your full month: destinypal.com/calendar?utm_source=ics", so visits
   from a saved date show as `ics` in the tag list (the `URL:` line adds `utm_medium=cal_file` or
@@ -884,7 +907,8 @@ not affected either way.
   holidays). A text that fails is skipped for the next candidate. There is no new Claude call and
   no safety call. On holidays nothing says "careful", and no frame uses night paper.
 - The frame itself says "link in bio" (the API cannot add link stickers). Add a real link sticker
-  by hand in the app when you want one.
+  by hand in the app when you want one. The words before it follow the profile link of that day (§13):
+  "Your 2027" while it opens `/2027`, "Your day" while it opens `/calendar`.
 
 ### Once only, even when runs overlap
 
@@ -955,8 +979,8 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
    (`textProblem`) and the ink route's drawn-text choke point; no hook text, no link, no "you
    will", no money or health words. The call to action is "Your 2027 — link in bio" while the
    free 2027 preview is open, and "Free reading — link in bio" when `YEAR_REPORT_2027` is off
-   (`/2027` is then a 404; the same switch moves the y2027 self-links to `/fortune`). The owner
-   moves the bio to `/2027` by hand on Dec 26 (plan §7). The legacy design draws the headline
+   (`/2027` is then a 404; the same switch moves the y2027 self-links to `/fortune`). The profile
+   link opens `/2027` from Dec 26 by itself (§13). The legacy design draws the headline
    and the two time lines; it parses the `li` lines from the URL and draws only lines that pass
    the same drawn-text rules (`drawnTextHits`).
 4. **Retired calendar angles.** "a day to sign?" (`k1`) and "spend or save today?" (`k4`) are
@@ -969,13 +993,14 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
 
 Three short comics a day, one per series: Jess and her tarot cards, the twelve animals of the Korean
 zodiac in one house, the planets and their victim Max. The words are written by the social writer; every picture is
-drawn by our own code from the script, so there is no image model and no picture is stored.
+drawn by our own code from the script, so there is no image model and no picture is stored. Beside them stand one
+example card of what the site calculates and, on Threads, one short written post.
 
-| `SOCIAL_TOONS` | What happens                                                                                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| unset, `hold`  | The starter comics of the first week, looked at and approved before they were put into the code, go out by themselves. Every comic the writer makes waits on `/admin/social` and goes out only after a tap. |
-| `auto`         | The comics are made and posted. **빼기** takes one out.                                                                                                                                                     |
-| `off`          | The posts of §1–§18. No comic is made, drawn or posted.                                                                                                                                                     |
+| `SOCIAL_TOONS` | What happens                                                                                                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unset, `hold`  | The starter comics of the first week, looked at and approved before they were put into the code, go out by themselves. A comic the writer makes waits on `/admin/social` for a tap, or for the AI's look at its pictures (below). |
+| `auto`         | The same as `hold` since the AI looks at the pictures. **빼기** takes one out.                                                                                                                                                    |
+| `off`          | The posts of §1–§18. No comic is made, drawn or posted.                                                                                                                                                                           |
 
 Day 1 is 2 January 2027, US Eastern (`FIRST_DAY` in `src/lib/social/toon/pipeline/config.ts`). `SOCIAL_TOONS_FIRST_DAY`
 (`YYYY-MM-DD`) moves it. Until that day the old posts go on. The comics of a day are made in the drafts runs
@@ -983,28 +1008,62 @@ Day 1 is 2 January 2027, US Eastern (`FIRST_DAY` in `src/lib/social/toon/pipelin
 days the old generator, its judge and its pictures are not called. Stories (also in `hold`), replies, insights,
 learning, the pause buttons and the daily limits stay as they are.
 
-**The first weeks:** the first week goes out without a tap. From the first comic of the writer on (day 8), look at
-the comics on `/admin/social`, tap **올려도 돼요**, and set `SOCIAL_TOONS=auto` when they are good enough without a
-look. Which comics wait is said once a day in the error log (first publish run, 12:05 UTC) and all day long in the
-status box of `/admin/social`. A starter comic whose text somebody changed waits for a tap, too.
+**Who lets a comic out:** the first week goes out without a tap. From the first comic of the writer on (day 8) the AI
+looks at every comic and lets the good ones out (next part). On `/admin/social` **빼기** takes one out, and **올려도 돼요**
+lets one out that waits. Which comics wait is said once a day in the error log (first publish run, 12:05 UTC) and all day
+long in the status box of `/admin/social`. A starter comic whose text somebody changed waits for a tap, too.
+
+### The AI looks at the pictures
+
+`toon/pipeline/look.ts` shows the finished pictures of a new comic to the AI, with the words that should stand in them,
+and asks seven questions: readable, nothing cut off, the right figure, nothing broken, a joke a stranger gets, the same
+words in picture and text, nothing we do not allow. Only the numbers of the answers are kept.
+
+A comic goes out without a tap when it is a starter comic, or when its look found nothing **and** the AI may act
+(`/admin/sales` is not stopped and its state can be read). A **빼기** always wins, also for the same comic or the same
+example card on the other platform. No answer, no money left or a damaged
+answer counts as "not looked at", so the comic waits; after three damaged answers it is not asked again. A refused comic is written once more; refused twice, its place gets
+the example card. The Threads post two days later keeps the look of the Instagram one.
+
+The look was tried on 41 comics, 20 of them with one planted fault, by somebody who did not know which: 20 of 20 faults
+found, 1 of 21 good comics refused (needed: 18, and at most 2). So `LOOK_PROVEN` in `toon/pipeline/config.ts` is `true`.
+It holds for exactly these words and this picture size. Who changes them sets it to `false` until it was tried again; a
+test asks for that. Then, and with `SOCIAL_TOON_LOOK=off`, every new comic waits for the tap. The look has its own money, kind `look`, at most $15 a month.
 
 ### What goes out when
 
-| Platform  | Comics | UTC slots  | Which one                                                                                  |
-| --------- | ------ | ---------- | ------------------------------------------------------------------------------------------ |
-| Instagram | 3      | 15, 19, 23 | Days 1–7: the hand-checked starter comics (`starter/index.ts`), then new ones              |
-| Threads   | 3      | 13, 17, 01 | The Instagram comic of two days before; on days 1 and 2 the starter comics of days 6 and 7 |
+| Platform  | UTC slots  | What                                                                                               |
+| --------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| Instagram | 15, 19, 23 | Three comics. Days 1–7: the hand-checked starter comics (`starter/index.ts`), then new ones        |
+| Threads   | 13         | The example card                                                                                   |
+| Threads   | 15, 17, 01 | Comics: the Instagram comic of two days before; on days 1 and 2 the starter comics of days 6 and 7 |
+| Threads   | 21         | The written post                                                                                   |
+
+- On a day without an example card the comics on Threads stand at 13, 17 and 01. At most five posts a day, and never more
+  than `SOCIAL_THREADS_DAILY_LIMIT`.
+- **Example card** (`src/lib/social/product/`): a result of our own calculation for a made-up person, drawn by code, and
+  the card says that the person is made up. What it shows is a choice of the sales AI (`post_example`). At most one a day
+  per platform; on Instagram only in a place whose comic was refused twice. After a **빼기** the day has no card.
+- **Written post** (`src/lib/social/reach/texts.ts`): the reader's birth-year animal, a tarot card or the Moon of that
+  evening. At most 220 characters, no link, no question, no AI. Nothing on a day of mourning or remembrance. When people
+  look at the texts less than half as often as at the comics after 28 days, they stop by themselves. That stands on
+  `/admin/sales`, and a tap brings them back for good.
+- Card and text go out only while the AI may act, or after a tap. Their switches (`SOCIAL_PRODUCT_POST`,
+  `SOCIAL_REACH_TEXT`) also stop what was made before. A card or text that is missing never stops a comic.
 
 - The same comic is never on both platforms on one day. Where the planned comic is missing, was taken out
   or was already on Threads (days 8 and 9), the writer makes one for Threads only.
 - One comic per platform and run. A slot that was missed is caught up by the next run of the same day.
-- `SOCIAL_IG_DAILY_LIMIT` and `SOCIAL_THREADS_DAILY_LIMIT` can lower the three, never raise them.
+- `SOCIAL_IG_DAILY_LIMIT` and `SOCIAL_THREADS_DAILY_LIMIT` can lower these numbers, never raise them. When the limit in
+  Vercel is below the plan, `/admin/sales` says so.
 - Instagram gets a carousel, or one picture when the comic has only one. Threads gets a carousel, too:
   one container per picture (`is_carousel_item`), one `CAROUSEL` container, then the publish call. The
   retry rules and the exactly-once marker are the ones of the single picture (§9).
-- The first reply under the first Threads comic of the day (§12) links to a free page of the series:
-  `/tarot/daily`, `/2027` (the animals, until Feb 6; then `/calendar`), `/compatibility/free`. Campaign
-  names: `toon_tarot`, `toon_animals`, `toon_sky`.
+- Up to three own link replies a day (§12): under the example card, then under the first comics. Campaign names:
+  `toon_tarot`, `toon_animals`, `toon_sky`, `product_year`, `product_calendar`, `product_couple`, `product_card`.
+- Where the comics lead is one choice for all of them (`post_goal`, [sales-ai.md](../architecture/sales-ai.md)): the
+  2027 page, the calendar, or each series its own page (`/tarot/daily`, `/2027`, `/compatibility/free`). After Feb 6
+  nothing leads to `/2027`.
 
 ### How a comic is made
 
@@ -1019,7 +1078,8 @@ and the cron pays for at most three failed tries per place and day; the button i
 
 A comic that was taken out and replaced is remembered for 60 days, so it does not come back on the other platform.
 The publish cron says once a day what went wrong: a comic a platform refused (with the platform's words), no comics
-on a comics day, comics that wait for a tap. A run that was cut off while posting leaves a mark: the post shows
+on a comics day, comics that wait for a tap, a network without any post for 24 hours, a post Threads took only without
+its subject, and a post Instagram took only in the older version of its API. A run that was cut off while posting leaves a mark: the post shows
 **올라갔는지 확인해 주세요**, is not sent again and counts for the daily limit.
 
 What the writer is held to by code (`writer/validate.ts`, `writer/repeats.ts`), besides the text rules:
@@ -1041,12 +1101,21 @@ random id, only comics, 404 for everything else; `/story` gives the first pictur
 ### On `/admin/social`
 
 The part **만화** shows the comics of a day with all pictures (swipe), their text and their state: 기다리는 중,
-올릴 예정, 올라감. **올려도 돼요** and **빼기** can be changed until the comic is out. What is said about an
+올릴 예정, 올라감. The example card and the written post stand beside them with the same two buttons, and under a comic stands what the
+AI saw in its pictures. What still waits has both buttons, what goes out by itself only **빼기**, and an answer can be changed until the post is out. What is said about an
 Instagram comic counts for Threads two days later, too. **빈자리에 새 만화 만들기** makes new ones for empty
 places and for comics that were taken out (not for a day that is over). Both answers are kept in the action log. On
 comics days the social agent reports the hours and numbers of the comics and refuses to make extra drafts.
 
+### How many people see us
+
+The insights cron keeps one row per US Eastern day and network for a year (`src/lib/social/reach/numbers.ts`): on
+Instagram people who saw us without following us, profile visits and followers; on Threads views, how often the profile
+was opened and followers, because Threads does not say who follows us. Numbers come up to two days late, so the last days
+are asked again. What Meta does not give is empty, never 0. `/admin/sales` shows them with one sentence by rule. They are
+there to look at: no AI gets them, and nothing is decided by them.
+
 ### Stop
 
-`SOCIAL_TOONS=off` (no comic goes out any more, the old posts come back with the next drafts run), or pause
+The button **멈추기** on `/admin/sales`: nothing new goes out without a tap. `SOCIAL_TOONS=off` (no comic goes out any more, the old posts come back with the next drafts run), or pause
 (§3). To stop all posting: `SOCIAL_AUTO_PUBLISH=` (empty).

@@ -27,8 +27,8 @@ export interface PublishInput {
    * (publish/tags.ts). 없으면 Threads 어댑터는 hashtags[0] 을 쓴다(예전 호출부 호환).
    */
   topicTag?: string
-  /** 그림을 읽어 주는 글(만화만) — 첫 장의 alt_text. 거절되면 이것 없이 한 번 더 만든다. */
-  altText?: string
+  /** Words for people who cannot see the picture, one for each picture in order. Refused: posted without them. */
+  altTexts?: string[]
   /**
    * 마지막 게시 요청 직전에 한 번 부른다 — 오케스트레이터가 "게시 중" 표시를 남긴다. false 면 표시를
    * 남기지 못한 것이라 게시 요청을 보내지 않는다(답을 못 듣고 끝나면 두 번 올릴 수 있으므로).

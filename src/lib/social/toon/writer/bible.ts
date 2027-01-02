@@ -4,6 +4,7 @@
 // they want, their running joke and what they would never say. The writer, the judge and the spoken
 // description of a comic read the same table, so nobody changes character between two posts.
 
+import type { PostGoal } from '@/lib/sales/types'
 import { TOON_ANIMALS, TOON_CARDFOLK, TOON_PLANETS } from '../types'
 import type { ToonAnimal, ToonScript, ToonSeries, ToonWho } from '../types'
 
@@ -339,33 +340,77 @@ export interface SeriesFrame {
   name: string
   /** one sentence for the writer */
   idea: string
-  /** the free page, without https */
-  page: (date: string) => string
+  /** first lines of the Instagram caption: what this is about, for somebody who sees it for the first time */
+  subjects: readonly string[]
+  /** the one true sentence that says more comes */
+  more: string
+  /** the free page, without https; `goal` is the page all posts point to this month */
+  page: (date: string, goal?: PostGoal) => string
   /** soft last lines of the Instagram caption; {page} is the address */
-  siteLines: (date: string) => readonly string[]
+  siteLines: (date: string, goal?: PostGoal) => readonly string[]
 }
 
 /** Until this day the Goat page is the page of the animals (the day the Goat takes over). */
 export const GOAT_PAGE_UNTIL = '2027-02-06'
 
+const YEAR_PAGE = 'destinypal.com/2027'
+const MONTH_PAGE = 'destinypal.com/calendar'
+
+/**
+ * Where a comic of this day points. 'goal_own' leaves every series on its own page. After the last day of the
+ * Goat page "the year" is the calendar, whatever was asked for.
+ */
+function pageOf(date: string, goal: PostGoal, own: string): string {
+  if (goal === 'goal_own') return own
+  return goal === 'goal_year' && date <= GOAT_PAGE_UNTIL ? YEAR_PAGE : MONTH_PAGE
+}
+
 export const SERIES_FRAMES: Record<ToonSeries, SeriesFrame> = {
   tarot: {
     name: 'ONE MORE CARD',
-    idea: 'The people on the tarot cards talk back, like tired friends, to a woman who asks them the same thing every night.',
-    page: () => 'destinypal.com/tarot/daily',
-    siteLines: () => [
-      'One card a day: {page}',
-      'Your card is waiting. It has time: {page}',
-      'One card. ONE. {page}',
-      'The card of the day lives here: {page}',
+    idea: 'The people on the tarot cards talk back, like tired friends, to a woman who asks them the same thing every night. What they talk about everybody knows: her phone, her kitchen, her excuses.',
+    subjects: [
+      'Tarot, but the cards talk back.',
+      'A tarot comic.',
+      'Tarot for people who ask twice.',
     ],
+    more: 'A new tarot comic most days.',
+    page: (date, goal = 'goal_own') => pageOf(date, goal, 'destinypal.com/tarot/daily'),
+    siteLines: (date, goal = 'goal_own') =>
+      ({
+        'destinypal.com/tarot/daily': [
+          'One card a day: {page}',
+          'Your card is waiting. It has time: {page}',
+          'One card. ONE. {page}',
+          'The card of the day lives here: {page}',
+        ],
+        [YEAR_PAGE]: [
+          'A card does one day. This page does your 2027: {page}',
+          'Your birthday and the year 2027, free to look at: {page}',
+          'The deck needs a rest. Your 2027 is over here: {page}',
+          'For the bigger question, the whole year: {page}',
+        ],
+        [MONTH_PAGE]: [
+          'A card does one day. This page does your month: {page}',
+          'Which day is good for what, by your birthday: {page}',
+          'The deck needs a rest. Your month is over here: {page}',
+          'A whole month instead of one card: {page}',
+        ],
+      })[pageOf(date, goal, 'destinypal.com/tarot/daily')] ?? [],
   },
   animals: {
     name: 'TWELVE IN ONE HOUSE',
-    idea: 'The twelve animals of the Korean zodiac share one house. Your birth year is one of them. Every year another animal is in charge.',
-    page: (date) => (date <= GOAT_PAGE_UNTIL ? 'destinypal.com/2027' : 'destinypal.com/calendar'),
-    siteLines: (date) =>
-      date <= GOAT_PAGE_UNTIL
+    idea: 'The twelve animals of the Korean zodiac share one house. Your birth year is one of them. Every year another animal is in charge. They fight about what every shared home fights about: the fridge, the chat, the bathroom, a birthday.',
+    subjects: [
+      'The Chinese zodiac as roommates.',
+      'A Chinese zodiac comic.',
+      'Chinese zodiac: twelve animals, one house.',
+    ],
+    more: 'A new comic about the twelve animals most days.',
+    // the animals lead to the Goat page by themselves, so their own page and the year are the same
+    page: (date, goal = 'goal_own') => pageOf(date, goal === 'goal_own' ? 'goal_year' : goal, ''),
+    siteLines: (date, goal = 'goal_own') =>
+      pageOf(date, goal === 'goal_own' ? 'goal_year' : goal, '') === YEAR_PAGE
         ? [
             'Your birth year lives here too: {page}',
             'What the Goat has planned: {page}',
@@ -381,14 +426,35 @@ export const SERIES_FRAMES: Record<ToonSeries, SeriesFrame> = {
   },
   sky: {
     name: 'MERCURY DID NOTHING',
-    idea: 'The planets are colleagues with bad habits. Mercury is blamed for everything by a human called Max.',
-    page: () => 'destinypal.com/compatibility/free',
-    siteLines: () => [
-      'Two people, two charts: {page}',
-      'Bring two birthdays: {page}',
-      'You and that one person: {page}',
-      'Mercury approves this link: {page}',
+    idea: 'The planets are colleagues with bad habits. Mercury is blamed for everything by a human called Max. What goes wrong is always a small thing of this week: a text, a meeting, a printer, a birthday.',
+    subjects: [
+      'Astrology, but the planets share an office.',
+      'An astrology comic.',
+      'Astrology: Mercury did nothing.',
     ],
+    more: 'A new comic about the planets most days.',
+    page: (date, goal = 'goal_own') => pageOf(date, goal, 'destinypal.com/compatibility/free'),
+    siteLines: (date, goal = 'goal_own') =>
+      ({
+        'destinypal.com/compatibility/free': [
+          'Two people, two charts: {page}',
+          'Bring two birthdays: {page}',
+          'You and that one person: {page}',
+          'Mercury approves this link: {page}',
+        ],
+        [YEAR_PAGE]: [
+          'Saturn has put your 2027 in a list: {page}',
+          'What the planets do in your 2027, free to look at: {page}',
+          'Your 2027, with real dates. Nobody asked Mercury: {page}',
+          'Bring your birthday. The year 2027 is ready: {page}',
+        ],
+        [MONTH_PAGE]: [
+          'Saturn keeps a calendar. Yours is here: {page}',
+          'Your own month, day by day: {page}',
+          'Look at your month before you blame Mercury: {page}',
+          'Good days and so-so days, by your birthday: {page}',
+        ],
+      })[pageOf(date, goal, 'destinypal.com/compatibility/free')] ?? [],
   },
 }
 

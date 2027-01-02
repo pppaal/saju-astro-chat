@@ -204,7 +204,7 @@ describe('POST /api/admin/social/comments (unhide)', () => {
     const res = await POST(req('POST', { platform: 'instagram', commentId: 'k_scam' }))
     expect(res.status).toBe(200)
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit]
-    expect(String(url)).toBe('https://graph.instagram.com/v21.0/k_scam')
+    expect(String(url)).toBe('https://graph.instagram.com/v27.0/k_scam')
     expect(new URLSearchParams(String(init.body)).get('hide')).toBe('false')
     expect(R().store.get(hideLockKey('instagram', 'k_scam'))).toBe('unhidden')
   })

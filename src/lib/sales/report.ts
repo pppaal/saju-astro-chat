@@ -3,6 +3,7 @@
 import { CREDIT_PACKS } from '@/lib/config/pricing'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { readFailedAnswers, readMissingAnswers } from './answers'
 import {
   countCame,
   countCards,
@@ -16,34 +17,60 @@ import {
   readCheckouts,
   readOlderSale,
   readPackSales,
+  readSeenSide,
   readSignedIn,
   pieceOf,
   readUses,
+  wholeTime,
+  type Births,
   type EventStep,
+  type Known,
   type Later,
   type PerWindow,
   type SalesDb,
   type Use,
   type Windows,
 } from './count'
+import {
+  UNREAD_WAYS,
+  browserTotals,
+  labelDays,
+  labelTotals,
+  readArrivals,
+  readLabelSide,
+  readOpenedOutside,
+  readPayPresses,
+  readProfileLink,
+  readSaleTraces,
+  readWays,
+} from './labels'
 import { findLeak, noSaleChance } from './leak'
-import { productOfSale, type Checkout } from './products'
+import { readPaySetup, readPayWindows } from './payWindows'
+import { CARD_PRESSED, CARD_SHOWN, productOfSale, type Checkout } from './products'
 import { inTime } from './soon'
 import {
-  CARD_PLACES,
-  CARDS_AT,
+  COUNTED_IDS,
+  SALE_PROTECTS_DAYS,
   SALES_PRODUCTS,
   SALES_WINDOWS,
   type CardCount,
-  type CardId,
   type Count,
+  type CountedId,
+  type MonthCounts,
+  type RecentSale,
   type SalesProduct,
   type SalesReport,
   type SalesStep,
+  type SalesWindow,
+  type Side,
   type SiteStep,
+  type Span,
   type WindowKey,
 } from './types'
-import { isInside, salesWindows, wholeDaysSince } from './windows'
+import { UNREAD_PARTS } from './unread'
+import type { Due, ToCount } from './verdict'
+import { readPaidWithoutCredits } from './watch'
+import { daysSince, isInside, monthSpan, salesWindows, wholeDaysSince } from './windows'
 
 const CENTS = new Map(
   Object.values(CREDIT_PACKS).map((p) => [p.credits, Math.round(p.pricing.usd * 100)])
@@ -54,7 +81,7 @@ const QUESTION_MS = 10_000
 const REPORT_MS = 40_000
 
 /** undefined: not known. The error itself can carry values of the query, so only its code is written down. */
-export async function attempt<T>(
+async function attempt<T>(
   part: string,
   read: () => Promise<T>,
   ms = QUESTION_MS
@@ -80,27 +107,31 @@ function laterSteps(w: Windows, uses: readonly Use[], placed: readonly Checkout[
   ]
 }
 
-/** What one report is made of. Everything may be missing on its own. */
-async function readAll(db: SalesDb, w: Windows) {
+type Ask = <T>(part: string, read: () => Promise<T>) => Promise<T | undefined>
+
+/** One question after the other, all of them within the same time. */
+function asking(): Ask {
   const end = Date.now() + REPORT_MS
-  const ask = <T>(part: string, read: () => Promise<T>) =>
-    attempt(part, read, Math.min(QUESTION_MS, end - Date.now()))
+  return (part, read) => attempt(part, read, Math.min(QUESTION_MS, end - Date.now()))
+}
 
-  const admins = await ask('admins', () => readAdmins(db))
-  // Without this list the numbers would hold our own visits. It also fails when the database is away, and then
-  // nobody waits for the other questions.
-  if (!admins) return {}
+/** Who stands behind the visitor marks. With one half of the answer, who signed in would be counted as two people. */
+async function readKnown(ask: Ask, db: SalesDb, span: Span, admins: readonly string[]) {
+  const onPages = await ask('pages, members', () => readSignedIn(db, 'PageView', span, admins))
+  const onEvents = await ask('events, members', () => readSignedIn(db, 'FunnelEvent', span, admins))
+  return onPages && onEvents && joinKnown(onPages, onEvents)
+}
 
-  const onPages = await ask('pages, members', () => readSignedIn(db, 'PageView', w, admins))
-  const onEvents = await ask('events, members', () => readSignedIn(db, 'FunnelEvent', w, admins))
-  const both = onPages && onEvents ? joinKnown(onPages, onEvents) : (onPages ?? onEvents)
+/** The counts per product, per way in and for the whole site. Everything may be missing on its own. */
+async function readAll(ask: Ask, db: SalesDb, w: Windows, admins: readonly string[]) {
+  const both = await readKnown(ask, db, wholeTime(w), admins)
 
-  const came = onPages && both && (await ask('pages', () => countCame(db, w, both)))
+  const came = both && (await ask('pages', () => countCame(db, w, both)))
   const uses = await ask('uses', () => readUses(db, w, admins))
-  const births = onEvents && (await ask('events, first rows', () => readBirths(db)))
+  const births = both && (await ask('events, first rows', () => readBirths(db)))
   const ready = births && both
   const checkouts = ready && (await ask('payment windows', () => readCheckouts(db, w, both)))
-  const placed = checkouts && onPages && (await ask('products', () => fillProducts(db, checkouts)))
+  const placed = checkouts && (await ask('products', () => fillProducts(db, checkouts)))
   const later = uses && placed && laterSteps(w, uses, placed)
   const events = ready && (await ask('events', () => countEvents(db, w, both, later ?? [])))
   const cards = ready && (await ask('cards', () => countCards(db, w, both)))
@@ -109,8 +140,13 @@ async function readAll(db: SalesDb, w: Windows) {
   const olderSale =
     sales?.length === 0 ? await ask('last sale', () => readOlderSale(db, w, admins)) : null
   const members = await ask('members', () => countMembers(db, w, admins))
+
+  const spans = [w.last28]
+  const ways = both && births && (await ask('ways in', () => readWays(db, spans, both, sales)))
+  const arrivals =
+    both && !ways ? await ask('ways in, pages', () => readArrivals(db, spans, both)) : undefined
   return {
-    onPages,
+    both,
     came,
     uses,
     births,
@@ -123,6 +159,8 @@ async function readAll(db: SalesDb, w: Windows) {
     sales,
     olderSale,
     members,
+    ways,
+    arrivals,
   }
 }
 type Read = Partial<Awaited<ReturnType<typeof readAll>>>
@@ -161,8 +199,8 @@ function productNumbers(
     pressed: read.pressedIsWhole ? since(ownBirth, ofEvents('pressed')) : 'unread',
     signin: since(births?.table, ofEvents('signin')),
     // Who signed in is seen on the pages that follow.
-    stopped: read.onPages ? since(births?.table, ofEvents('stopped')) : 'unread',
-    unclear: read.onPages ? since(births?.table, ofEvents('unclear')) : 'unread',
+    stopped: since(births?.table, ofEvents('stopped')),
+    unclear: since(births?.table, ofEvents('unclear')),
     inapp: since(births?.table, ofEvents('inapp')),
     no_credits: since(births?.table, ofEvents('no_credits')),
     checkout: since(
@@ -201,7 +239,7 @@ function siteNumbers(key: WindowKey, w: Windows, read: Read): Record<SiteStep, C
 }
 
 /** A card has numbers from its first day on: seen and pressed are equally young, so they can be compared. */
-function cardNumbers(id: CardId, { births, cards }: Read): CardCount {
+function cardNumbers(id: CountedId, { births, cards }: Read): CardCount {
   if (!births || !cards) return { shown: 'unread', pressed: 'unread' }
   if (!births.cards) return { shown: 'new', pressed: 'new' }
   return cards.get(id) ?? { shown: 0, pressed: 0 }
@@ -214,17 +252,102 @@ function daysWithoutSale({ sales, olderSale }: Read, now: Date): SalesReport['da
   return last ? wholeDaysSince(last, now) : 'never'
 }
 
+/** The sales that still protect a place (allowed.ts). What could not be read stays null and protects more. */
+async function recentSales(
+  ask: Ask,
+  db: SalesDb,
+  { sales, placed, both }: Read,
+  now: Date
+): Promise<SalesReport['recentSales']> {
+  if (!sales) return 'unread'
+  const recent = sales
+    .filter((sale) => daysSince(sale.at, now) < SALE_PROTECTS_DAYS)
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+  const traces =
+    recent.length > 0 && both
+      ? await ask('sales, ways in', () => readSaleTraces(db, recent, both))
+      : undefined
+  return recent.map(
+    (sale, i): RecentSale => ({
+      at: sale.at.toISOString(),
+      product: placed ? productOfSale(sale, placed) : null,
+      label: traces?.[i].label ?? null,
+      pressed: traces?.[i].pressed ?? [],
+    })
+  )
+}
+
+/** Ways in over one window. */
+function waysOf({ ways, arrivals, births, sales }: Read, span: Span) {
+  const rows = ways ?? arrivals
+  if (!rows) return UNREAD_WAYS
+  const known = { births: ways ? births : undefined, sales: sales !== undefined }
+  return {
+    labels: labelTotals(rows, span, known),
+    labelDays: labelDays(rows, span, known),
+    inApp: browserTotals(rows, span, known),
+  }
+}
+
+/** The single numbers about the browser of an app, the profile link, paying and answers. */
+async function readParts(
+  ask: Ask,
+  db: SalesDb,
+  { last28 }: Windows,
+  admins: readonly string[],
+  { both, births }: Read,
+  now: Date
+) {
+  const spans = [last28]
+  const pressed = both && (await ask('pay buttons', () => readPayPresses(db, spans, both)))
+  return {
+    openedOutside:
+      (both && (await ask('opened outside', () => readOpenedOutside(db, last28, both)))) ??
+      ('unread' as const),
+    profileLink:
+      (both && (await ask('profile link', () => readProfileLink(db, last28, both)))) ??
+      UNREAD_PARTS.profileLink,
+    pressed:
+      births && pressed !== undefined
+        ? sinceBirth(births.table, last28.from, sinceBirth(births.year, last28.from, pressed))
+        : ('unread' as const),
+    paidWithoutCredits:
+      (await ask('paid without credits', () =>
+        readPaidWithoutCredits(new Date(last28.from), now)
+      )) ?? ('unread' as const),
+    answers: {
+      failed:
+        (await ask('failed answers', () => readFailedAnswers(db, last28, admins))) ??
+        ('unread' as const),
+      missing:
+        (await ask('missing answers', () => readMissingAnswers(last28, admins, now))) ??
+        ('unread' as const),
+    },
+  }
+}
+
 export async function loadSalesReport(
   now: Date = new Date(),
   db: SalesDb = prisma
 ): Promise<SalesReport> {
+  const ask = asking()
   const windows = salesWindows(now)
-  const read: Read = await readAll(db, windows)
+  // The payment provider is asked beside the database, so nobody waits for both.
+  const setup = ask('payment setup', () => readPaySetup(now))
+  // Without this list the numbers would hold our own visits. It also fails when the database is away, and then
+  // nobody waits for the other questions.
+  const admins = await ask('admins', () => readAdmins(db))
+  const payWindows = admins && ask('payment provider', () => readPayWindows(windows.last28, admins))
+  const read: Read = admins ? await readAll(ask, db, windows, admins) : {}
+  const sold = await recentSales(ask, db, read, now)
+  const parts = admins && (await readParts(ask, db, windows, admins, read, now))
+
   const products = Object.fromEntries(
     SALES_PRODUCTS.map((p) => [p, eachWindow((key) => productNumbers(p, key, windows, read))])
   ) as SalesReport['products']
   const site = eachWindow((key) => siteNumbers(key, windows, read))
   const visitors = site.last7.visitors
+  const { pay } = UNREAD_PARTS
   return {
     at: now.toISOString(),
     windows,
@@ -244,9 +367,95 @@ export async function loadSalesReport(
       SALES_PRODUCTS.map((p) => [p, findLeak(p, products[p].last28)])
     ) as SalesReport['leaks'],
     cards: Object.fromEntries(
-      CARD_PLACES.flatMap((place) => CARDS_AT[place].map((id) => [id, cardNumbers(id, read)]))
+      COUNTED_IDS.map((id) => [id, cardNumbers(id, read)])
     ) as SalesReport['cards'],
+    ...waysOf(read, windows.last28),
+    openedOutside: parts?.openedOutside ?? 'unread',
+    profileLink: parts?.profileLink ?? UNREAD_PARTS.profileLink,
+    pay: {
+      setup: (await setup) ?? pay.setup,
+      windows: (await payWindows) ?? pay.windows,
+      pressed: parts?.pressed ?? 'unread',
+      paidWithoutCredits: parts?.paidWithoutCredits ?? 'unread',
+    },
+    answers: parts?.answers ?? UNREAD_PARTS.answers,
+    recentSales: sold,
     daysWithoutSale: daysWithoutSale(read, now),
     noSaleChance: typeof visitors === 'number' ? noSaleChance(visitors) : 'unread',
+  }
+}
+
+// ── The two sides of a verdict ────────────────────────────────────────────────
+
+const countSide = ({ of, spans }: ToCount, db: SalesDb, births: Births, known: Known) =>
+  of.kind === 'labels'
+    ? readLabelSide(db, of.labels, spans, known)
+    : of.kind === 'year'
+      ? readSeenSide(
+          db,
+          { seen: 'year.preview_view', pressed: 'year.unlock_click' },
+          births.year,
+          spans,
+          known
+        )
+      : readSeenSide(
+          db,
+          { seen: CARD_SHOWN, pressed: CARD_PRESSED, source: of.id },
+          births.cards,
+          spans,
+          known
+        )
+
+const UNREAD_SIDE: Side = { seen: 'unread', pressed: 'unread' }
+
+/** Both sides of each change that is due, in the same order. A side that cannot be read is 'unread'. */
+export async function loadSides(
+  dues: readonly Due[],
+  db: SalesDb = prisma
+): Promise<{ before: Side; after: Side }[]> {
+  if (dues.length === 0) return []
+  const ask = asking()
+  const unread = dues.map(() => ({ before: UNREAD_SIDE, after: UNREAD_SIDE }))
+  const admins = await ask('admins', () => readAdmins(db))
+  const births = admins && (await ask('events, first rows', () => readBirths(db)))
+  if (!admins || !births) return unread
+  const spans = dues.flatMap((due) => [...due.before.spans, ...due.after.spans])
+  const whole: Span = {
+    from: spans.map((span) => span.from).sort()[0],
+    to: spans.map((span) => span.to).sort()[spans.length - 1],
+  }
+  const both = await readKnown(ask, db, whole, admins)
+  if (!both) return unread
+  const sides: { before: Side; after: Side }[] = []
+  for (const due of dues) {
+    const side = async (of: ToCount) =>
+      (await ask('verdict', () => countSide(of, db, births, both))) ?? UNREAD_SIDE
+    sides.push({ before: await side(due.before), after: await side(due.after) })
+  }
+  return sides
+}
+
+// ── A whole month ─────────────────────────────────────────────────────────────
+
+/** The counts of the month 'YYYY-MM', after it is over. What is not known stays so. */
+export async function loadMonthCounts(month: string, db: SalesDb = prisma): Promise<MonthCounts> {
+  const ask = asking()
+  const span = monthSpan(month)
+  const over: SalesWindow = { from: span.to, to: span.to, deadButtons: false }
+  const windows: Windows = {
+    last28: { ...span, deadButtons: false },
+    prev7: over,
+    last7: over,
+    yesterday: over,
+    today: over,
+  }
+  const admins = await ask('admins', () => readAdmins(db))
+  const read: Read = admins ? await readAll(ask, db, windows, admins) : {}
+  return {
+    products: Object.fromEntries(
+      SALES_PRODUCTS.map((p) => [p, productNumbers(p, 'last28', windows, read)])
+    ) as MonthCounts['products'],
+    site: siteNumbers('last28', windows, read),
+    labels: waysOf(read, span).labels,
   }
 }

@@ -1,7 +1,8 @@
 /**
- * The two social crons on comics days, from the drafts run to the platforms: one switch, three comics per
- * platform instead of the old posts, nothing without the owner's tap in hold, Threads two days later, pause
- * and dropped comics, one post per slot and never twice. Only the network, the writer and the stage are fake.
+ * The two social crons on comics days, from the drafts run to the platforms: one switch, three comics per platform
+ * instead of the old posts, on Threads also the example card and the written post, nothing that neither the owner nor
+ * the AI has seen, Threads two days later, pause and dropped comics, one post per place and never twice. Only the
+ * network, the writer, the look, the maker of the card and the stage are fake.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -19,8 +20,12 @@ vi.mock('@/lib/social/toon/pipeline/seams', async () => {
 })
 vi.mock('@/lib/social/toon/pipeline/writerSeam', async () => {
   const f = await import('../../../lib/social/toon-pipeline/fixture')
-  return { loadWriter: async () => f.writer }
+  return { loadWriter: async () => f.writer, loadProduct: async () => f.product }
 })
+vi.mock('@/lib/social/toon/pipeline/look', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/social/toon/pipeline/look')>()),
+  ...(await import('../../../lib/social/toon-pipeline/fixture')).look,
+}))
 vi.mock('@/lib/social/generateDrafts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/social/generateDrafts')>()),
   fillDailyDrafts: vi.fn(async () => ({
@@ -34,6 +39,19 @@ vi.mock('@/lib/social/visuals', () => ({ renderDailyVisuals: vi.fn(async () => (
 vi.mock('@/lib/social/spend', () => ({
   getSocialBudget: vi.fn(async () => ({ mode: 'full', reason: 'ok' })),
 }))
+vi.mock('@/lib/sales/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sales/store')>()),
+  ...(await import('../../../lib/social/toon-pipeline/fixture')).sales,
+  fixedChange: vi.fn(async () => null),
+}))
+vi.mock('@/lib/social/toon/pipeline/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/social/toon/pipeline/config')>()),
+  lookReleases: vi.fn(() => true),
+}))
+vi.mock('@/lib/social/toon/pipeline/pick', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/social/toon/pipeline/pick')>()
+  return { ...real, pickNextToonDraft: vi.fn(real.pickNextToonDraft) }
+})
 vi.mock('@/lib/social/direction', () => ({ getDirection: vi.fn(async () => null) }))
 vi.mock('@/lib/social/selfLinkReply', () => ({
   runSelfLinkReply: vi.fn(async () => ({ status: 'disabled' })),
@@ -55,6 +73,10 @@ import { isPaused } from '@/lib/social/pause'
 import { fillDailyDrafts } from '@/lib/social/generateDrafts'
 import { runIgStories } from '@/lib/social/stories'
 import { renderDailyVisuals } from '@/lib/social/visuals'
+import { aiMayAct, noteFixedChange } from '@/lib/sales/store'
+import { reachText } from '@/lib/social/reach/texts'
+import { lookReleases } from '@/lib/social/toon/pipeline/config'
+import { pickNextToonDraft } from '@/lib/social/toon/pipeline/pick'
 import { chooseToon } from '@/lib/social/toon/pipeline/day'
 import { logger } from '@/lib/logger'
 import { TOON_SERIES } from '@/lib/social/toon/types'
@@ -106,6 +128,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.clearAllMocks()
   resetFixture()
+  vi.mocked(lookReleases).mockReturnValue(true)
   posted = []
   refuse = false
   hang = false
@@ -209,20 +232,153 @@ describe('the drafts cron', () => {
   })
 })
 
+describe('the written post and the next day', () => {
+  const NEXT = '2027-01-21'
+  const texts = (day: string) => drafts(day).filter((d) => d.extra?.kind === 'text')
+
+  it('stores the written post of today and tomorrow once, and makes the comics of tomorrow', async () => {
+    const r = await make()
+    expect(r.body.toons).toMatchObject({ date: D, total: 6 })
+    expect(r.body.tomorrow).toMatchObject({ date: NEXT, total: 6 })
+    for (const day of [D, NEXT]) {
+      expect(drafts(day).filter((d) => d.toon)).toHaveLength(6)
+      expect(texts(day).map((d) => d.variants[0].caption)).toEqual([reachText(day)?.text])
+    }
+    const written = writer.writeToonPost.mock.calls.length
+    await make(D, '09:35')
+    expect(texts(D)).toHaveLength(1)
+    expect(texts(NEXT)).toHaveLength(1)
+    expect(writer.writeToonPost).toHaveBeenCalledTimes(written)
+  })
+
+  it('a solemn day has no text, and its comics are made', async () => {
+    await make('2027-01-18')
+    expect(texts('2027-01-18')).toEqual([])
+    expect(drafts('2027-01-18').filter((d) => d.toon)).toHaveLength(6)
+  })
+
+  it('tomorrow waits for the next run when today took long', async () => {
+    writer.writeToonPost.mockImplementation(async (i) => {
+      vi.setSystemTime(new Date(`${D}T08:37:15Z`))
+      return comic(i.series)
+    })
+    const r = await make()
+    expect(r.body).not.toHaveProperty('tomorrow')
+    expect(drafts(D).filter((d) => d.toon)).toHaveLength(6)
+    expect(drafts(NEXT).filter((d) => d.toon)).toEqual([])
+  })
+
+  it('a missing comic of tomorrow is no alarm', async () => {
+    const real = writer.writeToonPost.getMockImplementation()!
+    writer.writeToonPost.mockImplementation(async (i, o) => (i.date === NEXT ? null : real(i, o)))
+    expect(await make(D, '10:35')).toMatchObject({ status: 200, body: { success: true } })
+  })
+})
+
+describe('what is written down when it begins', () => {
+  /** The words of a new comic are noted by make.ts while it is made; here only what begins with a post. */
+  const noted = () =>
+    vi
+      .mocked(noteFixedChange)
+      .mock.calls.map(([what]) => what)
+      .filter((what) => what === 'look_release' || what === 'threads_places')
+  /** One comic on Threads, `over` put on top of it, and the run that posts it. */
+  const post = async (over: object) => {
+    await make()
+    const d = drafts(D).find((x) => x.toon?.on === 'threads')!
+    const look = { ok: true, at: D, faults: [] }
+    const draft = { ...d, toon: { ...d.toon!, look, ...over } } as never
+    vi.mocked(pickNextToonDraft).mockResolvedValueOnce({ draft })
+    await publish(`${D}T13:05:00Z`)
+    expect(posted).toHaveLength(1)
+  }
+
+  it('the first comic that the AI let out', async () => {
+    await post({})
+    expect(noted()).toEqual(['look_release'])
+  })
+  it('not for the starter pack, a comic the owner said yes to, or while the look decides nothing', async () => {
+    await post({ choice: 'ok' })
+    posted = []
+    resetFixture()
+    await post({ source: 'starter' })
+    posted = []
+    resetFixture()
+    vi.mocked(lookReleases).mockReturnValue(false)
+    await post({})
+    expect(noted()).toEqual([])
+  })
+  it('the first written post on Threads', async () => {
+    await make()
+    const draft = drafts(D).find((d) => d.extra?.kind === 'text')!
+    vi.mocked(pickNextToonDraft).mockResolvedValueOnce({ draft })
+    await publish(`${D}T13:05:00Z`)
+    expect(posted).toEqual([{ on: 'threads', picture: undefined, pictures: 1 }])
+    expect(noted()).toEqual(['threads_places'])
+  })
+})
+
 describe('the publish cron', () => {
-  it('auto: three and three a day, each comic complete, one per slot', async () => {
+  const comicsOf = (on: 'instagram' | 'threads') =>
+    posted.filter((p) => p.on === on && p.pictures === 3)
+  const choose = async (kind: 'product' | 'text', choice: 'drop') => {
+    for (const d of drafts(D).filter((x) => x.extra?.kind === kind))
+      await chooseToon(D, d.id, choice)
+  }
+
+  it.each(['hold', 'auto'])(
+    '%s: three comics on both, on Threads also the card and the text, one per place',
+    async (mode) => {
+      vi.stubEnv('SOCIAL_TOONS', mode)
+      await make()
+      const at: string[] = []
+      for (const t of ['12', '13', '15', '17', '19', '21', '23']) {
+        const before = posted.length
+        await publish(`${D}T${t}:05:00Z`)
+        for (const p of posted.slice(before)) {
+          const what = p.pictures === 3 ? 'comic' : p.picture ? 'card' : 'text'
+          at.push(`${t} ${p.on} ${what}`)
+        }
+      }
+      await publish('2027-01-21T01:05:00Z')
+      await publish('2027-01-21T03:05:00Z')
+      expect(at.sort()).toEqual([
+        '13 threads card',
+        '15 instagram comic',
+        '15 threads comic',
+        '17 threads comic',
+        '19 instagram comic',
+        '21 threads text',
+        '23 instagram comic',
+      ])
+      expect(comicsOf('instagram')).toHaveLength(3)
+      expect(comicsOf('threads')).toHaveLength(3)
+      expect(posted).toHaveLength(8)
+      expect(new Set(posted.map((p) => p.picture)).size).toBe(8)
+    }
+  )
+
+  it('no card and no text today: the three comics of Threads go out all the same', async () => {
+    await make()
+    await choose('product', 'drop')
+    await choose('text', 'drop')
+    await wholeDay(D)
+    expect(posted.filter((p) => p.on === 'threads')).toHaveLength(3)
+    expect(comicsOf('threads')).toHaveLength(3)
+  })
+
+  it('the look was not proven yet: no new comic without a tap, and the card keeps the day from being silent', async () => {
+    vi.mocked(lookReleases).mockReturnValue(false)
     await make()
     await wholeDay(D)
-    expect(posted.filter((p) => p.on === 'instagram')).toHaveLength(3)
-    expect(posted.filter((p) => p.on === 'threads')).toHaveLength(3)
-    expect(new Set(posted.map((p) => p.picture)).size).toBe(6)
-    expect(posted.every((p) => p.pictures === 3)).toBe(true)
+    expect(posted.filter((p) => p.pictures === 3)).toEqual([])
+    expect(posted.map((p) => p.on).sort()).toEqual(['instagram', 'threads', 'threads'])
   })
 
   it('the Instagram comics of day D are on Threads on day D+2, never on both on one day', async () => {
     await make(D)
     await wholeDay(D)
-    const onDay1 = drafts(D)
+    const onDay1 = drafts(D).filter((d) => d.toon)
     await make(D2)
     await wholeDay(D2)
     const comics = (day: string, on: string) =>
@@ -238,15 +394,19 @@ describe('the publish cron', () => {
     expect(onDay1).toHaveLength(6)
   })
 
-  it('hold: nothing goes out without a tap, all day long', async () => {
-    vi.stubEnv('SOCIAL_TOONS', 'hold')
-    await make()
-    await wholeDay(D)
-    expect(posted).toEqual([])
-    const r = await publish(`${D}T23:05:00Z`)
-    expect(outcome(r, 'instagram')).toMatchObject({ published: 0, reason: 'waiting_for_owner' })
-    expect(r.status).toBe(200)
-  })
+  it.each(['hold', 'auto'])(
+    '%s: the AI is stopped, so nothing goes out without a tap',
+    async (mode) => {
+      vi.stubEnv('SOCIAL_TOONS', mode)
+      vi.mocked(aiMayAct).mockResolvedValue(false)
+      await make()
+      await wholeDay(D)
+      expect(posted).toEqual([])
+      const r = await publish(`${D}T23:05:00Z`)
+      expect(outcome(r, 'instagram')).toMatchObject({ published: 0, reason: 'waiting_for_owner' })
+      expect(r.status).toBe(200)
+    }
+  )
 
   it('hold: the first week he has seen goes out by itself, without one tap', async () => {
     vi.stubEnv('SOCIAL_TOONS', 'hold')
@@ -254,6 +414,7 @@ describe('the publish cron', () => {
     starter.STARTER = [1, 2, 3, 4, 5, 6, 7].flatMap((day) =>
       TOON_SERIES.map((series, i) => ({ day, series, post: comic(series, 200 + day * 3 + i) }))
     )
+    vi.mocked(aiMayAct).mockResolvedValue(false)
     await make()
     await wholeDay(D)
     expect(posted.map((p) => p.on).sort()).toEqual([
@@ -266,6 +427,7 @@ describe('the publish cron', () => {
 
   it('hold: waiting comics are named once a day, not in every run', async () => {
     vi.stubEnv('SOCIAL_TOONS', 'hold')
+    vi.mocked(aiMayAct).mockResolvedValue(false)
     await make()
     await wholeDay(D)
     const [first, ...more] = errors(/waiting for the owner/)
@@ -313,8 +475,8 @@ describe('the publish cron', () => {
       await wholeDay(D)
       const mine = posted.filter((p) => p.on === on)
       expect(new Set(mine.map((p) => p.picture)).size).toBe(mine.length)
-      // the one that may be out counts: never more than three a day
-      expect(mine).toHaveLength(3)
+      // the one that may be out counts: never more than the places of the day
+      expect(mine).toHaveLength(on === 'threads' ? 5 : 3)
       const d = drafts(D).find((x) => mine[0].picture.includes(x.id))
       expect(d?.variants[0]).toMatchObject({ publishUncertain: true })
       expect(errors(/may be out/)).toHaveLength(1)
@@ -323,6 +485,7 @@ describe('the publish cron', () => {
 
   it('hold: exactly the comic he said yes to; a late yes posts one per run', async () => {
     vi.stubEnv('SOCIAL_TOONS', 'hold')
+    vi.mocked(aiMayAct).mockResolvedValue(false)
     await make()
     const ig = drafts(D).filter((d) => d.toon?.on === 'instagram')
     await chooseToon(D, ig[0].id, 'ok')
@@ -339,8 +502,8 @@ describe('the publish cron', () => {
     const out = drafts(D).find((d) => d.toon?.on === 'instagram')!
     await chooseToon(D, out.id, 'drop')
     await wholeDay(D)
-    expect(posted.filter((p) => p.on === 'instagram')).toHaveLength(2)
-    expect(posted.some((p) => p.picture.includes(out.id))).toBe(false)
+    expect(comicsOf('instagram')).toHaveLength(2)
+    expect(posted.some((p) => p.picture?.includes(out.id))).toBe(false)
   })
 
   it('paused: nothing goes out, and the lost slots are not caught up', async () => {

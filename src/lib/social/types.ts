@@ -4,6 +4,8 @@
 // 초안으로 만들어 어드민이 검토·승인한 뒤 발행한다. 저장은 Redis
 // (공유링크와 동일 — 마이그레이션 리스크 0, 휘발해도 되는 마케팅 데이터).
 
+import type { PostLabel } from '@/lib/sales/types'
+import type { ProductCard } from './product/types'
 import type { ToonSeries } from './toon/types'
 import type { ToonPost } from './toon/writer'
 
@@ -183,6 +185,61 @@ export interface SocialToon {
   post: ToonPost
   /** 어드민에서 누른 것 — ok = 올려도 돼요, drop = 빼기. 없으면 아직 안 눌렀다. */
   choice?: 'ok' | 'drop'
+  /** What the AI said about the drawn pictures, one look per comic (toon/pipeline/look.ts). None: not looked at. */
+  look?: ToonLook
+  /** The comic as a film. Type only for now: nobody makes one yet. */
+  film?: ToonFilm
+}
+
+/** What the AI looks for in the drawn pictures, in the order of its questions. Codes only, never a sentence of it. */
+export const TOON_LOOK_FAULTS = [
+  // not readable on a phone
+  'not_readable',
+  // something is cut off or covered
+  'cut_off',
+  // another animal or another card than the words say
+  'wrong_figure',
+  // a face or a hand is broken
+  'broken_drawing',
+  // the joke needs an explanation
+  'joke_unclear',
+  // the words in the picture are not the words of the post
+  'words_differ',
+  // a promise, fear, or advice about health or money
+  'not_allowed',
+] as const
+export type ToonLookFault = (typeof TOON_LOOK_FAULTS)[number]
+
+export interface ToonLook {
+  /** true: may go out without a tap of the owner (toon/pipeline/pick.ts). */
+  ok: boolean
+  faults: ToonLookFault[]
+  /** ISO. */
+  at: string
+}
+
+export interface ToonFilm {
+  /** MP4, public. */
+  url: string
+  /** First picture of the film as JPEG, public. */
+  cover: string
+  seconds: number
+}
+
+/**
+ * A post beside the comics of a day: the one example card ('product') or the one written post ('text').
+ * Made by code from a table and our own calculation, no AI. One per kind, platform and day. The old picker, the Stories
+ * and the evening tarot Story leave it alone; toon/pipeline/pick.ts posts it.
+ */
+export interface DraftExtra {
+  kind: 'product' | 'text'
+  on: 'instagram' | 'threads'
+  /** Counts the way in. Under an example card it is the utm_campaign of the link, too. */
+  label: PostLabel
+  /** The owner's tap in the admin. 'drop' always wins. */
+  choice?: 'ok' | 'drop'
+  /** 'product' only: what is drawn. Kept, so the picture never changes after it was checked. */
+  card?: ProductCard
 }
 
 export interface SocialPostDraft {
@@ -249,6 +306,13 @@ export interface SocialPostDraft {
   tone?: SocialCardTone
   /** 자동 만화 초안 (SOCIAL_TOONS) — 있으면 슬롯 키가 `toon:${on}:${series}`. 예전 발행 선택은 고르지 않는다. */
   toon?: SocialToon
+  /** Example card or written post of a comics day. Slot key `extra:${on}:${kind}`. Never together with `toon`. */
+  extra?: DraftExtra
+}
+
+/** The label of a post of our own accounts, or null for posts from before the comics. */
+export function postLabel(d: Pick<SocialPostDraft, 'toon' | 'extra'>): PostLabel | null {
+  return d.extra?.label ?? (d.toon ? `toon_${d.toon.series}` : null)
 }
 
 /** 구버전 초안(category 없음)을 타로로 간주하는 헬퍼. */
@@ -268,6 +332,7 @@ export function draftAngle(d: SocialPostDraft): SocialAngle {
  */
 export function draftSlotKey(d: SocialPostDraft): string {
   if (d.toon) return toonSlotKey(d.toon.on, d.toon.series)
+  if (d.extra) return extraSlotKey(d.extra.on, d.extra.kind)
   if (d.series === 'y2027' || d.series === 'week12')
     return seriesSlotKey(draftCategory(d), d.series)
   const base = `${draftCategory(d)}:${draftAngle(d)}`
@@ -284,4 +349,9 @@ export function seriesSlotKey(category: SocialCategory, series: SocialSeries): s
 /** 만화 슬롯 키 — 하루에 플랫폼마다 시리즈당 하나. */
 export function toonSlotKey(on: SocialToon['on'], series: ToonSeries): string {
   return `toon:${on}:${series}`
+}
+
+/** Slot key of the example card and of the written post: one a day on each platform. */
+export function extraSlotKey(on: DraftExtra['on'], kind: DraftExtra['kind']): string {
+  return `extra:${on}:${kind}`
 }

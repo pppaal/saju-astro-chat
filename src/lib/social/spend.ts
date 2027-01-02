@@ -20,7 +20,7 @@
  *   off  ← SOCIAL_LLM=off · 예산 0 · API 키 없음 · Redis 장부 불가 · 월 100% 도달 · 오늘 ≥ 3×pace
  *   lean ← 월 ≥ 85% · 오늘 ≥ 2×pace
  *   full ← 그 외
- * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·safety·reply·agent 만 허용
+ * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·safety·look·reply·agent 만 허용
  * (심사·비주얼·학습 없음 — safety 는 심사 없이 뽑힌 초안의 짧은 안전 검사, draftJudge).
  * 남는 예산은 오너 결정(2026-12)으로 Threads·IG 성장에 더 쓴다 — 다만 아래 부스트 조절기가
  * 월 지출을 ~$155 (≤ $160) 근처에 묶어 lean 선 아래에 둔다.
@@ -33,8 +33,10 @@
  * 에이전트 예약 순서: 월 합계 → 일 agent(일 상한 검사) → 월 agent(월 상한 검사) → 일 합계.
  * 상한을 넘으면 더한 것을 전부 되돌리고 거절한다. INCRBY 실패(null) = 장부 불가(fail closed).
  *
- * kind 별 월 상한 (agent 외): draft $115 · judge $45 · safety $15 · visual $12 · reply $30 · learn $5.
- * SOCIAL_KIND_CAP_{DRAFT,JUDGE,SAFETY,VISUAL,REPLY,LEARN}_USD 로 **낮출 수만** 있다. 예약 순서는
+ * kind 별 월 상한 (agent 외): draft $115 · judge $45 · safety $15 · visual $12 · look $15 · reply $30 ·
+ * learn $5. look = AI 가 만화 그림을 보는 일과, 퇴짜 맞은 만화를 한 번 더 쓰는 일 (toon/pipeline/look.ts).
+ * 봐야 만화가 나가므로 lean 에서도 허용한다.
+ * SOCIAL_KIND_CAP_{DRAFT,JUDGE,SAFETY,VISUAL,LOOK,REPLY,LEARN}_USD 로 **낮출 수만** 있다. 예약 순서는
  * 월 합계(예산 검사) → 월 kind(상한 검사) → 일 합계. kind 상한을 넘으면 더한 것을 되돌리고
  * 'kind_cap' 으로 거절한다. 한 종류(예: 댓글 폭주)가 월 예산을 혼자 먹지 못하게 한다.
  *
@@ -73,7 +75,15 @@ import { cacheIncrBy, cacheMGetNumbersStrict, cacheSetNx } from '@/lib/cache/red
 import { isClaudeAvailable } from '@/lib/llm/claude'
 import { logger } from '@/lib/logger'
 
-export type SocialSpendKind = 'draft' | 'judge' | 'safety' | 'reply' | 'learn' | 'visual' | 'agent'
+export type SocialSpendKind =
+  | 'draft'
+  | 'judge'
+  | 'safety'
+  | 'reply'
+  | 'learn'
+  | 'visual'
+  | 'look'
+  | 'agent'
 export type SocialBudgetMode = 'full' | 'lean' | 'off'
 
 export const SOCIAL_SPEND_KINDS: readonly SocialSpendKind[] = [
@@ -83,6 +93,7 @@ export const SOCIAL_SPEND_KINDS: readonly SocialSpendKind[] = [
   'reply',
   'learn',
   'visual',
+  'look',
   'agent',
 ]
 
@@ -185,7 +196,7 @@ export function socialBudgetUsd(): number {
 export function kindAllowedInMode(mode: SocialBudgetMode, kind: SocialSpendKind): boolean {
   if (mode === 'full') return true
   if (mode === 'lean') {
-    return kind === 'draft' || kind === 'safety' || kind === 'reply' || kind === 'agent'
+    return kind !== 'judge' && kind !== 'visual' && kind !== 'learn'
   }
   return false
 }
@@ -226,13 +237,14 @@ export function socialAgentMonthlyCapUsd(): number {
  */
 export const SOCIAL_KIND_CAP_DEFAULTS_USD: Readonly<
   Record<Exclude<SocialSpendKind, 'agent'>, number>
-> = { draft: 115, judge: 45, safety: 15, visual: 12, reply: 30, learn: 5 }
+> = { draft: 115, judge: 45, safety: 15, visual: 12, look: 15, reply: 30, learn: 5 }
 
 const KIND_CAP_ENV: Readonly<Record<Exclude<SocialSpendKind, 'agent'>, string>> = {
   draft: 'SOCIAL_KIND_CAP_DRAFT_USD',
   judge: 'SOCIAL_KIND_CAP_JUDGE_USD',
   safety: 'SOCIAL_KIND_CAP_SAFETY_USD',
   visual: 'SOCIAL_KIND_CAP_VISUAL_USD',
+  look: 'SOCIAL_KIND_CAP_LOOK_USD',
   reply: 'SOCIAL_KIND_CAP_REPLY_USD',
   learn: 'SOCIAL_KIND_CAP_LEARN_USD',
 }
@@ -456,7 +468,7 @@ function reservedMicro(estimateUsd: number): number {
 // ── per-instance state ─────────────────────────────────────────────────────
 
 function emptyByKind(): Record<SocialSpendKind, number> {
-  return { draft: 0, judge: 0, safety: 0, reply: 0, learn: 0, visual: 0, agent: 0 }
+  return { draft: 0, judge: 0, safety: 0, reply: 0, learn: 0, visual: 0, look: 0, agent: 0 }
 }
 
 let redisDownUntilMs = 0

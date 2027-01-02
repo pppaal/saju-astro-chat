@@ -1,0 +1,833 @@
+{
+  "about": "The last 39 releases before 2 January 2027: which files each one changed (A added, M changed, D deleted) and its timetable. A release that may go back alone lists every file that reaches a visitor and two others; the rest list what stands in the way.",
+  "jobs": {
+    "v1": {
+      "add": [
+        "/api/cron/reset-credits 0 15 * * *",
+        "/api/cron/daily-fortune 0 22 * * *",
+        "/api/cron/reconcile-activity 0 17 * * *",
+        "/api/cron/social-drafts 35 8 * * *",
+        "/api/cron/social-drafts 5 9 * * *",
+        "/api/cron/social-drafts 35 9 * * *",
+        "/api/cron/keyday-push 10 22 * * *",
+        "/api/cron/winback-push 0 4 * * *",
+        "/api/cron/anomaly-check 0 6 * * *",
+        "/api/cron/threads-token-refresh 30 20 * * 1",
+        "/api/cron/ig-token-refresh 40 20 * * 1",
+        "/api/cron/social-insights 30 22 * * *",
+        "/api/cron/social-publish 5 12 * * *",
+        "/api/cron/social-publish 5 13 * * *",
+        "/api/cron/social-publish 5 15 * * *",
+        "/api/cron/social-publish 5 17 * * *",
+        "/api/cron/social-publish 5 19 * * *",
+        "/api/cron/social-publish 5 21 * * *",
+        "/api/cron/social-publish 5 23 * * *",
+        "/api/cron/social-publish 5 1 * * *",
+        "/api/cron/social-publish 5 3 * * *",
+        "/api/cron/social-replies 40 14 * * *",
+        "/api/cron/social-replies 40 18 * * *",
+        "/api/cron/social-replies 40 22 * * *",
+        "/api/cron/social-replies 40 2 * * *",
+        "/api/cron/social-learn 20 10 * * 1",
+        "/api/cron/indexnow 30 22 * * *"
+      ],
+      "drop": [],
+      "other": false
+    },
+    "v2": {
+      "add": [
+        "/api/cron/daily-fortune 0 13 * * *",
+        "/api/cron/keyday-push 10 13 * * *",
+        "/api/cron/winback-push 0 17 * * *",
+        "/api/cron/social-replies 40 13 * * *",
+        "/api/cron/social-replies 40 15 * * *",
+        "/api/cron/social-replies 40 17 * * *",
+        "/api/cron/social-replies 40 19 * * *",
+        "/api/cron/social-replies 40 21 * * *",
+        "/api/cron/social-replies 40 23 * * *",
+        "/api/cron/social-replies 40 1 * * *",
+        "/api/cron/social-replies 40 3 * * *"
+      ],
+      "drop": [
+        "/api/cron/daily-fortune 0 22 * * *",
+        "/api/cron/keyday-push 10 22 * * *",
+        "/api/cron/winback-push 0 4 * * *",
+        "/api/cron/social-replies 40 14 * * *",
+        "/api/cron/social-replies 40 18 * * *",
+        "/api/cron/social-replies 40 22 * * *",
+        "/api/cron/social-replies 40 2 * * *"
+      ],
+      "other": false
+    },
+    "v3": {
+      "add": [
+        "/api/cron/year-report-settle 50 0 * * *",
+        "/api/cron/year-report-settle 50 6 * * *",
+        "/api/cron/year-report-settle 50 12 * * *",
+        "/api/cron/year-report-settle 50 18 * * *"
+      ],
+      "drop": [],
+      "other": false
+    },
+    "v4": {
+      "add": [
+        "/api/cron/social-drafts 5 10 * * *",
+        "/api/cron/social-drafts 35 10 * * *",
+        "/api/cron/social-learn 20 10 * * 4"
+      ],
+      "drop": [],
+      "other": false
+    },
+    "v5": {
+      "add": ["/api/cron/indexnow 15 5 * * *"],
+      "drop": ["/api/cron/indexnow 30 22 * * *"],
+      "other": false
+    },
+    "v6": {
+      "add": [
+        "/api/cron/counselor-compare 3 14 * * *",
+        "/api/cron/counselor-compare 9 14 * * *",
+        "/api/cron/counselor-compare 15 14 * * *",
+        "/api/cron/counselor-compare 21 14 * * *",
+        "/api/cron/counselor-compare 27 14 * * *",
+        "/api/cron/counselor-compare 33 14 * * *",
+        "/api/cron/counselor-compare 39 14 * * *",
+        "/api/cron/counselor-compare 45 14 * * *",
+        "/api/cron/counselor-compare 51 14 * * *",
+        "/api/cron/counselor-compare 57 14 * * *",
+        "/api/cron/counselor-compare 3 15 * * *",
+        "/api/cron/counselor-compare 9 15 * * *",
+        "/api/cron/counselor-compare 15 15 * * *",
+        "/api/cron/counselor-compare 21 15 * * *",
+        "/api/cron/counselor-compare 27 15 * * *",
+        "/api/cron/counselor-compare 33 15 * * *",
+        "/api/cron/counselor-compare 39 15 * * *",
+        "/api/cron/counselor-compare 45 15 * * *",
+        "/api/cron/counselor-compare 51 15 * * *",
+        "/api/cron/counselor-compare 57 15 * * *",
+        "/api/cron/counselor-compare 3 16 * * *",
+        "/api/cron/counselor-compare 9 16 * * *",
+        "/api/cron/counselor-compare 15 16 * * *",
+        "/api/cron/counselor-compare 21 16 * * *",
+        "/api/cron/counselor-compare 27 16 * * *",
+        "/api/cron/counselor-compare 33 16 * * *",
+        "/api/cron/counselor-compare 39 16 * * *",
+        "/api/cron/counselor-compare 45 16 * * *",
+        "/api/cron/counselor-compare 51 16 * * *",
+        "/api/cron/counselor-compare 57 16 * * *"
+      ],
+      "drop": [],
+      "other": false
+    }
+  },
+  "sql": {
+    "prisma/migrations/20261210071500_pageview_utm_inapp/migration.sql": "-- 방문 출처 — PageView 에 링크 꼬리표(UTM) 3개 + 소셜 앱 인앱 브라우저 표시.\n-- utm* 는 허용 문자만 남긴 최대 64자 라벨(src/lib/analytics/utm.ts), inApp 은\n-- instagram | threads | facebook | none (UA 토큰). 모두 nullable — 기존 행은 null(기록 전).\n-- 쿠키·개인정보 없음(visitorId 는 기존과 같은 일별 회전 해시).\n-- IF NOT EXISTS — phantom-apply 재실행 안전(레포 마이그레이션 관례). 같은 DDL 이\n-- scripts/prisma-schema-verify.js 와 /api/admin/visitors self-heal 에도 있다.\n\n-- AlterTable\nALTER TABLE \"PageView\" ADD COLUMN IF NOT EXISTS \"utmSource\" TEXT;\nALTER TABLE \"PageView\" ADD COLUMN IF NOT EXISTS \"utmMedium\" TEXT;\nALTER TABLE \"PageView\" ADD COLUMN IF NOT EXISTS \"utmCampaign\" TEXT;\nALTER TABLE \"PageView\" ADD COLUMN IF NOT EXISTS \"inApp\" TEXT;\n",
+    "prisma/migrations/20261210114000_funnel_event/migration.sql": "-- 결제 길목·무료 퍼널 이벤트 로그 — FunnelEvent (추가 전용, 기존 테이블 변경 없음).\n-- type: login_prompt_shown | inapp_google_blocked | credits_depleted_shown | starter_offer_shown\n--       | starter_offer_clicked | checkout_started | checkout_returned_success\n--       + 무료 퍼널 비콘 이벤트('compat_free.counselor_cta' 등, src/lib/metrics/trackFunnel.ts).\n-- 개인정보 없음: 사람은 userId 또는 일별 회전 익명 해시(visitorId), path 는 pathname 만,\n-- source·meta 는 고정 라벨만. FK 없음(경량 로그 — PageView 와 같은 방식).\n-- IF NOT EXISTS — phantom-apply 재실행 안전(레포 마이그레이션 관례). 같은 DDL 이\n-- scripts/prisma-schema-verify.js 와 src/lib/funnel/funnelEventStore.ts self-heal 에도 있다.\n\n-- CreateTable\nCREATE TABLE IF NOT EXISTS \"FunnelEvent\" (\n    \"id\" TEXT NOT NULL,\n    \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"type\" TEXT NOT NULL,\n    \"visitorId\" TEXT,\n    \"userId\" TEXT,\n    \"path\" TEXT,\n    \"source\" TEXT,\n    \"meta\" JSONB,\n\n    CONSTRAINT \"FunnelEvent_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateIndex\nCREATE INDEX IF NOT EXISTS \"FunnelEvent_createdAt_idx\" ON \"FunnelEvent\"(\"createdAt\");\n\n-- CreateIndex\nCREATE INDEX IF NOT EXISTS \"FunnelEvent_type_createdAt_idx\" ON \"FunnelEvent\"(\"type\", \"createdAt\");\n",
+    "prisma/migrations/20261210143000_email_login_code/migration.sql": "-- 이메일 6자리 코드 로그인 — AUTH_EMAIL_CODE=on 일 때만 쓰인다(src/lib/auth/emailCode).\n-- 원문 이메일·코드는 저장하지 않는다. emailHash/codeHash 는 서버 비밀키 HMAC-SHA256.\n-- attempts 는 시도 횟수(비교 전에 원자적으로 +1, 5회면 소각), consumedAt 은 1회 사용 완료 시각.\n-- 새 테이블만 추가(additive). IF NOT EXISTS — phantom-apply 재실행 안전(레포 마이그레이션 관례).\n-- 같은 DDL 이 scripts/prisma-schema-verify.js 와 src/lib/auth/emailCode/store.ts self-heal 에도 있다.\n\n-- CreateTable\nCREATE TABLE IF NOT EXISTS \"EmailLoginCode\" (\n    \"id\" TEXT NOT NULL,\n    \"emailHash\" TEXT NOT NULL,\n    \"codeHash\" TEXT NOT NULL,\n    \"expiresAt\" TIMESTAMP(3) NOT NULL,\n    \"attempts\" INTEGER NOT NULL DEFAULT 0,\n    \"consumedAt\" TIMESTAMP(3),\n    \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,\n\n    CONSTRAINT \"EmailLoginCode_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateIndex\nCREATE INDEX IF NOT EXISTS \"EmailLoginCode_emailHash_idx\" ON \"EmailLoginCode\"(\"emailHash\");\n\n-- CreateIndex\nCREATE INDEX IF NOT EXISTS \"EmailLoginCode_expiresAt_idx\" ON \"EmailLoginCode\"(\"expiresAt\");\n",
+    "prisma/migrations/20261210120000_year_report/migration.sql": "-- 신년 리포트(2027 丁未 · Fire Goat) — 1회 유료 장문 리포트 저장(추가 전용 새 테이블).\n-- 한 행 = 한 번의 구매 시도(pending → generating → completed | failed). 실패 행은 환불 후\n-- idempotencyKey 를 NULL 로 비운다(같은 키의 재시도가 새 행으로 시작). birthSnapshot 은 다시\n-- 보여주기·계산에 필요한 출생 값만 — 이름·도시 이름 없음.\n-- IF NOT EXISTS / DO 블록 — phantom-apply 재실행 안전(레포 마이그레이션 관례). 같은 DDL 이\n-- scripts/prisma-schema-verify.js 와 src/lib/destiny/yearReport/store.ts self-heal 에도 있다.\n\n-- CreateTable\nCREATE TABLE IF NOT EXISTS \"YearReport\" (\n    \"id\" TEXT NOT NULL,\n    \"userId\" TEXT NOT NULL,\n    \"year\" INTEGER NOT NULL,\n    \"inputHash\" TEXT NOT NULL,\n    \"locale\" TEXT NOT NULL DEFAULT 'en',\n    \"birthSnapshot\" JSONB NOT NULL,\n    \"content\" TEXT NOT NULL DEFAULT '',\n    \"status\" TEXT NOT NULL DEFAULT 'pending',\n    \"chargedCredits\" INTEGER NOT NULL DEFAULT 0,\n    \"failReason\" TEXT,\n    \"idempotencyKey\" TEXT,\n    \"createdAt\" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"completedAt\" TIMESTAMP(3),\n    \"refundedAt\" TIMESTAMP(3),\n\n    CONSTRAINT \"YearReport_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateIndex\nCREATE UNIQUE INDEX IF NOT EXISTS \"YearReport_idempotencyKey_key\" ON \"YearReport\"(\"idempotencyKey\");\n\n-- CreateIndex\nCREATE INDEX IF NOT EXISTS \"YearReport_userId_year_inputHash_idx\" ON \"YearReport\"(\"userId\", \"year\", \"inputHash\");\n\n-- CreateIndex\nCREATE INDEX IF NOT EXISTS \"YearReport_createdAt_idx\" ON \"YearReport\"(\"createdAt\");\n\n-- 입력 잠금 — 한 사용자·한 해·한 출생 입력의 살아 있는(pending|generating|completed) 행은 하나.\n-- 다른 탭·다른 멱등 키로 같은 입력을 동시에 사도 두 번째 행 생성이 unique 충돌(P2002)로 막혀\n-- 차감되지 않는다. failed 행은 빠진다(실패 뒤 재구매 가능). Prisma 스키마로 적을 수 없는 부분\n-- 인덱스라 여기와 self-heal(store.ts YEAR_REPORT_ACTIVE_INPUT_INDEX_DDL) · schema-verify 에만 있다.\nCREATE UNIQUE INDEX IF NOT EXISTS \"YearReport_active_input_key\" ON \"YearReport\"(\"userId\", \"year\", \"inputHash\") WHERE \"status\" IN ('pending', 'generating', 'completed');\n\n-- AddForeignKey\nDO $$ BEGIN\n  ALTER TABLE \"YearReport\" ADD CONSTRAINT \"YearReport_userId_fkey\"\n    FOREIGN KEY (\"userId\") REFERENCES \"User\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE;\nEXCEPTION WHEN duplicate_object THEN null; END $$;\n"
+  },
+  "releases": [
+    {
+      "release": "1469d0b79",
+      "may": true,
+      "before": "v6",
+      "after": "v6",
+      "files": [
+        "M docs/social/GROWTH_MONTH.md",
+        "M tests/app/admin/ToonPanel.test.tsx",
+        "M .env.example",
+        "M src/app/admin/social/ToonPanel.tsx",
+        "M src/lib/social/toon/pipeline/config.ts",
+        "M src/lib/social/toon/pipeline/day.ts",
+        "M src/lib/social/toon/starter/index.ts"
+      ]
+    },
+    {
+      "release": "faca8b952",
+      "may": true,
+      "before": "v6",
+      "after": "v6",
+      "files": ["M tests/proxy.test.ts", "M src/proxy.ts"]
+    },
+    {
+      "release": "8878984d9",
+      "may": true,
+      "before": "v5",
+      "after": "v6",
+      "files": [
+        "M docs/reference/api-routes.md",
+        "M docs/reference/health-dashboard.md",
+        "M eslint-rules/api-route-protection.mjs",
+        "M package-lock.json",
+        "M src/app/admin/AdminNav.tsx",
+        "A src/app/admin/counselor-compare/CompareClient.tsx",
+        "A src/app/admin/counselor-compare/Summary.tsx",
+        "A src/app/admin/counselor-compare/TalkCard.tsx",
+        "A src/app/admin/counselor-compare/page.tsx",
+        "A src/app/api/admin/counselor-compare/route.ts",
+        "A src/app/api/counselor-compare/route.ts",
+        "A src/app/api/cron/counselor-compare/route.ts",
+        "A src/lib/admin/counselorCompare/ask.ts",
+        "A src/lib/admin/counselorCompare/book.ts",
+        "A src/lib/admin/counselorCompare/first.json",
+        "A src/lib/admin/counselorCompare/questions.ts",
+        "A src/lib/admin/counselorCompare/view.ts",
+        "M src/lib/cache/redis-cache.ts",
+        "M src/lib/llm/claude.ts",
+        "M vercel.json"
+      ]
+    },
+    {
+      "release": "b39243d3b",
+      "may": true,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "M docs/reference/api-routes.md",
+        "M docs/reference/health-dashboard.md",
+        "M .env.example",
+        "M .prettierignore",
+        "M next.config.ts",
+        "M src/app/admin/social/SocialClient.tsx",
+        "A src/app/admin/social/ToonPanel.tsx",
+        "M src/app/api/admin/social/generate/route.ts",
+        "M src/app/api/admin/social/publish/[id]/route.ts",
+        "A src/app/api/admin/social/toons/route.ts",
+        "M src/app/api/cron/social-drafts/route.ts",
+        "M src/app/api/cron/social-publish/route.ts",
+        "A src/app/api/social/toon/[date]/[id]/[part]/route.ts",
+        "M src/lib/social/agent/audit.ts",
+        "M src/lib/social/agent/cards.ts",
+        "M src/lib/social/agent/handlers.ts",
+        "M src/lib/social/draftStore.ts",
+        "M src/lib/social/publish/index.ts",
+        "M src/lib/social/publish/input.ts",
+        "M src/lib/social/publish/instagram.ts",
+        "M src/lib/social/publish/marker.ts",
+        "M src/lib/social/publish/threads.ts",
+        "M src/lib/social/publish/types.ts",
+        "M src/lib/social/schedule.ts",
+        "M src/lib/social/selfLinkReply.ts",
+        "M src/lib/social/shortVideoKit.ts",
+        "M src/lib/social/status.ts",
+        "M src/lib/social/stories.ts",
+        "A src/lib/social/toon/art/animals/bodies.ts",
+        "A src/lib/social/toon/art/animals/heads.ts",
+        "A src/lib/social/toon/art/animals/index.ts",
+        "A src/lib/social/toon/art/animals/mood.ts",
+        "A src/lib/social/toon/art/arms.ts",
+        "A src/lib/social/toon/art/cardfolk.ts",
+        "A src/lib/social/toon/art/cards/death.ts",
+        "A src/lib/social/toon/art/cards/devil.ts",
+        "A src/lib/social/toon/art/cards/empress.ts",
+        "A src/lib/social/toon/art/cards/fool.ts",
+        "A src/lib/social/toon/art/cards/hanged.ts",
+        "A src/lib/social/toon/art/cards/hermit.ts",
+        "A src/lib/social/toon/art/cards/priestess.ts",
+        "A src/lib/social/toon/art/cards/queen.ts",
+        "A src/lib/social/toon/art/cards/shared.ts",
+        "A src/lib/social/toon/art/cards/tower.ts",
+        "A src/lib/social/toon/art/face.ts",
+        "A src/lib/social/toon/art/index.ts",
+        "A src/lib/social/toon/art/jess.ts",
+        "A src/lib/social/toon/art/kit.ts",
+        "A src/lib/social/toon/art/max.ts",
+        "A src/lib/social/toon/art/places.ts",
+        "A src/lib/social/toon/art/props.ts",
+        "A src/lib/social/toon/art/sky.ts",
+        "A src/lib/social/toon/pipeline/alert.ts",
+        "A src/lib/social/toon/pipeline/config.ts",
+        "A src/lib/social/toon/pipeline/day.ts",
+        "A src/lib/social/toon/pipeline/draft.ts",
+        "A src/lib/social/toon/pipeline/make.ts",
+        "A src/lib/social/toon/pipeline/pick.ts",
+        "A src/lib/social/toon/pipeline/picture.ts",
+        "A src/lib/social/toon/pipeline/repeat.ts",
+        "A src/lib/social/toon/pipeline/seams.ts",
+        "A src/lib/social/toon/pipeline/tarotStory.ts",
+        "A src/lib/social/toon/pipeline/urls.ts",
+        "A src/lib/social/toon/pipeline/writerSeam.ts",
+        "A src/lib/social/toon/stage/actors.ts",
+        "A src/lib/social/toon/stage/bubbles.ts",
+        "A src/lib/social/toon/stage/cards.ts",
+        "A src/lib/social/toon/stage/fonts/Bangers-400.woff2",
+        "A src/lib/social/toon/stage/fonts/ComicNeue-700.woff2",
+        "A src/lib/social/toon/stage/fonts/OFL-bangers.txt",
+        "A src/lib/social/toon/stage/fonts/OFL-comicneue.txt",
+        "A src/lib/social/toon/stage/fonts/glyphs.ts",
+        "A src/lib/social/toon/stage/geometry.ts",
+        "A src/lib/social/toon/stage/index.ts",
+        "A src/lib/social/toon/stage/layout.ts",
+        "A src/lib/social/toon/stage/names.ts",
+        "A src/lib/social/toon/stage/pages.ts",
+        "A src/lib/social/toon/stage/people.ts",
+        "A src/lib/social/toon/stage/poster.ts",
+        "A src/lib/social/toon/stage/raster.ts",
+        "A src/lib/social/toon/stage/scenes.ts",
+        "A src/lib/social/toon/stage/text.ts",
+        "A src/lib/social/toon/starter/animals.ts",
+        "A src/lib/social/toon/starter/index.ts",
+        "A src/lib/social/toon/starter/sky.ts",
+        "A src/lib/social/toon/starter/tarot.ts",
+        "A src/lib/social/toon/starter/types.ts",
+        "A src/lib/social/toon/types.ts",
+        "A src/lib/social/toon/writer/bible.ts",
+        "A src/lib/social/toon/writer/brief.ts",
+        "A src/lib/social/toon/writer/captions.ts",
+        "A src/lib/social/toon/writer/examples.ts",
+        "A src/lib/social/toon/writer/index.ts",
+        "A src/lib/social/toon/writer/judge.ts",
+        "A src/lib/social/toon/writer/prompt.ts",
+        "A src/lib/social/toon/writer/readAloud.ts",
+        "A src/lib/social/toon/writer/repeats.ts",
+        "A src/lib/social/toon/writer/shelf.ts",
+        "A src/lib/social/toon/writer/textRules.ts",
+        "A src/lib/social/toon/writer/validate.ts",
+        "A src/lib/social/toon/writer/worn.ts",
+        "A src/lib/social/toon/writer/writable.ts",
+        "M src/lib/social/types.ts"
+      ]
+    },
+    {
+      "release": "cd1ecdfbf",
+      "may": false,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "M src/lib/compatibility/coupleMustTell.ts",
+        "M src/lib/destiny/askedSpan.ts",
+        "M src/lib/destiny/lifeYearQuery.ts",
+        "A src/lib/destiny/mustTell/asking.ts"
+      ]
+    },
+    {
+      "release": "aa3b0e082",
+      "may": false,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "M src/app/api/compatibility/counselor/result/route.ts",
+        "M src/app/api/compatibility/counselor/route.ts",
+        "M src/app/api/counselor/realtime/result/route.ts",
+        "M src/app/api/counselor/realtime/route.ts"
+      ]
+    },
+    {
+      "release": "c9c7e9e46",
+      "may": false,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "A src/lib/calendar-engine/daySky.ts",
+        "M src/lib/calendar-engine/exactContacts.ts",
+        "M src/lib/calendar-engine/plain/buildPlainMonth.ts",
+        "A src/lib/calendar-engine/plain/dayActBecause.ts"
+      ]
+    },
+    {
+      "release": "f20062da4",
+      "may": false,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "M src/app/api/tarot/followup/route.ts",
+        "M src/app/api/tarot/interpret-stream/result/route.ts",
+        "M src/app/api/tarot/interpret-stream/route.ts",
+        "M src/lib/auth/clearClientCache.ts"
+      ]
+    },
+    {
+      "release": "8aff5be95",
+      "may": false,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "M src/app/api/compatibility/counselor/route.ts",
+        "M src/app/api/counselor/realtime/route.ts",
+        "A src/lib/compatibility/coupleManifest.ts",
+        "A src/lib/compatibility/coupleMustTell.ts"
+      ]
+    },
+    {
+      "release": "7f6a354ba",
+      "may": false,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "M src/app/policy/privacy/layout.tsx",
+        "M src/app/policy/refund/layout.tsx",
+        "M src/app/policy/terms/layout.tsx",
+        "M src/app/pricing/layout.tsx"
+      ]
+    },
+    {
+      "release": "d0980ca90",
+      "may": true,
+      "before": "v5",
+      "after": "v5",
+      "files": [
+        "M tests/app/compatibility/freeOptionalDetails.test.tsx",
+        "M tests/app/compatibility/freePickedCityLine.test.tsx",
+        "M src/app/2027/paperWindow.module.css",
+        "A src/app/compatibility/free/MatchResult.tsx",
+        "A src/app/compatibility/free/free.module.css",
+        "D src/app/compatibility/free/freeCompat.module.css",
+        "M src/app/compatibility/free/page.tsx",
+        "A src/app/compatibility/free/words.ts",
+        "A src/app/tarot/daily/daily.module.css",
+        "M src/app/tarot/daily/page.tsx",
+        "A src/app/tarot/daily/words.ts",
+        "M src/components/birth/paper/BirthFields.tsx",
+        "M src/components/calendar/ShareLifeButton.tsx",
+        "M src/components/calendar/tiers/LifetimeTier.tsx",
+        "M src/components/compatibility/CompatShareCard.tsx",
+        "M src/components/compatibility/ShareCompatibilityButton.tsx",
+        "M src/components/counselor/chat/savedPeople.tsx",
+        "M src/components/referral/ReferralInviteButton.tsx",
+        "A src/components/share/ShareWindow.tsx",
+        "M src/components/share/StoryShareButton.tsx",
+        "M src/components/share/StoryShareFrame.tsx",
+        "A src/components/share/pictureFonts.ts",
+        "A src/components/share/share.module.css",
+        "A src/components/share/words.ts",
+        "M src/components/site/convertedPaths.ts",
+        "M src/components/tarot/ShareTarotButton.tsx",
+        "M src/components/tarot/TarotShareCard.tsx",
+        "M src/lib/share/qr.ts"
+      ]
+    },
+    {
+      "release": "f6cd23a8a",
+      "may": false,
+      "before": "v4",
+      "after": "v5",
+      "files": [
+        "A src/app/(main)/birthAccountSync.ts",
+        "M src/app/auth/error/layout.tsx",
+        "M src/app/auth/error/page.tsx",
+        "M src/app/auth/signin/page.tsx"
+      ]
+    },
+    {
+      "release": "843baee0d",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/app/api/compatibility/counselor/route.ts",
+        "M src/app/api/counselor/realtime/route.ts",
+        "M src/app/api/tarot/followup/route.ts",
+        "M src/app/api/tarot/interpret-stream/route.ts"
+      ]
+    },
+    {
+      "release": "2bc71fc47",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/app/api/compatibility/counselor/route.ts",
+        "M src/app/api/counselor/realtime/route.ts",
+        "A src/app/api/counselor/realtime/storedMonth.ts",
+        "M src/app/policy/privacy/page.tsx"
+      ]
+    },
+    {
+      "release": "17e31e9ad",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": ["M src/lib/compatibility/compatCounselorContext.ts"]
+    },
+    {
+      "release": "3185dc87e",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M prisma/schema.prisma",
+        "M src/app/api/cron/reset-credits/route.ts",
+        "A src/lib/calendar-engine/blobCodec.ts",
+        "M src/lib/calendar-engine/persistence.ts",
+        "M src/lib/db/dataRetention.ts"
+      ]
+    },
+    {
+      "release": "d037a263c",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": ["M src/lib/safety/crisis.ts", "A src/lib/safety/crisisPhrases.ts"]
+    },
+    {
+      "release": "d757b9b97",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/lib/calendar-engine/plain/buildPlainMonth.ts",
+        "M src/lib/calendar-engine/plain/dayCrossWords.ts",
+        "M src/lib/calendar-engine/plain/dayEvidence.ts",
+        "M src/lib/calendar-engine/plain/dayEvidenceWords.ts"
+      ]
+    },
+    {
+      "release": "a8798579d",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/lib/calendar-engine/plain/plainWords.ts",
+        "A src/lib/calendar-engine/plain/shareCalendar.ts",
+        "M src/lib/destiny/yearReport/calendarModel.ts",
+        "M src/lib/destiny/yearReport/calendarTemplates.ts"
+      ]
+    },
+    {
+      "release": "1b4d6dcd3",
+      "may": true,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M docs/social/GROWTH_MONTH.md",
+        "M tests/app/api/social/card.route.test.ts",
+        "M src/app/admin/social/SocialClient.tsx",
+        "M src/app/api/social/card/route.tsx",
+        "M src/lib/social/cardDesign/ink/request.tsx",
+        "M src/lib/social/cardImageUrl.ts",
+        "M src/lib/social/generateDrafts.ts",
+        "M src/lib/social/learn.ts",
+        "M src/lib/social/schedule.ts",
+        "M src/lib/social/series.ts",
+        "M src/lib/social/stories.ts",
+        "M src/lib/social/topicPlan.ts",
+        "M src/lib/social/visuals.ts"
+      ]
+    },
+    {
+      "release": "cf4b8b48a",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/app/pricing/PricingPageClient.tsx",
+        "M src/components/auth/SessionSync.tsx",
+        "M src/components/consent/ConsentBanner.tsx",
+        "M src/components/consent/consentBanner.module.css"
+      ]
+    },
+    {
+      "release": "c7ea105ad",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/lib/calendar-engine/plain/buildPlainMonth.ts",
+        "M src/lib/calendar-engine/plain/dayCross.ts",
+        "M src/lib/calendar-engine/plain/dayCrossWords.ts",
+        "M src/lib/calendar-engine/plain/dayEvidence.ts"
+      ]
+    },
+    {
+      "release": "a36c33b44",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/components/consent/ConsentBanner.tsx",
+        "M src/lib/auth/loginPrompt.ts",
+        "M src/lib/calendar-engine/plain/ics.ts",
+        "M src/lib/calendar-engine/plain/plainWords.ts"
+      ]
+    },
+    {
+      "release": "7d81fc0f7",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": ["M src/components/consent/ConsentBanner.tsx"]
+    },
+    {
+      "release": "ee95c388e",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/lib/calendar-engine/plain/dayCrossWords.ts",
+        "M src/lib/calendar-engine/plain/dayEvidenceWords.ts",
+        "M src/lib/destiny/monthJudgment.ts",
+        "M src/lib/destiny/yearReport/areas.ts"
+      ]
+    },
+    {
+      "release": "442be1674",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/components/consent/ConsentBanner.tsx",
+        "M src/lib/calendar-engine/plain/dayCrossWords.ts",
+        "M src/lib/fortune/viewerZone.ts"
+      ]
+    },
+    {
+      "release": "aa706d053",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": ["M src/app/success/page.tsx"]
+    },
+    {
+      "release": "656998e5a",
+      "may": true,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M docs/reference/health-dashboard.md",
+        "M docs/social/AGENT.md",
+        "M .env.example",
+        "M .prettierignore",
+        "M next.config.ts",
+        "M src/app/admin/social/SocialClient.tsx",
+        "M src/app/api/admin/automation-status/route.ts",
+        "M src/app/api/cron/social-drafts/route.ts",
+        "M src/app/api/cron/social-publish/route.ts",
+        "M src/app/api/social/card/route.tsx",
+        "M src/lib/social/agent/editDraft.ts",
+        "M src/lib/social/agent/loop.ts",
+        "M src/lib/social/agent/view.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/dog.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/dragon.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/goat.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/horse.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/monkey.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/ox.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/pig.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/rabbit.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/rat.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/rooster.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/snake.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/tiger.ts",
+        "A src/lib/social/cardDesign/ink/art/animals/types.ts",
+        "A src/lib/social/cardDesign/ink/art/draw.ts",
+        "A src/lib/social/cardDesign/ink/art/elements.ts",
+        "A src/lib/social/cardDesign/ink/art/grainTile.ts",
+        "A src/lib/social/cardDesign/ink/art/jitter.ts",
+        "A src/lib/social/cardDesign/ink/art/paper.ts",
+        "A src/lib/social/cardDesign/ink/art/ring.ts",
+        "A src/lib/social/cardDesign/ink/art/sky.ts",
+        "A src/lib/social/cardDesign/ink/art/svg.ts",
+        "A src/lib/social/cardDesign/ink/art/tarot.ts",
+        "A src/lib/social/cardDesign/ink/art/tarotGlyphs.ts",
+        "A src/lib/social/cardDesign/ink/art/zodiac.ts",
+        "A src/lib/social/cardDesign/ink/drawnCopy.ts",
+        "A src/lib/social/cardDesign/ink/fit.ts",
+        "A src/lib/social/cardDesign/ink/fonts.ts",
+        "A src/lib/social/cardDesign/ink/fonts/InkHanja-900.ttf",
+        "A src/lib/social/cardDesign/ink/fonts/InkSans-400.ttf",
+        "A src/lib/social/cardDesign/ink/fonts/InkSans-600.ttf",
+        "A src/lib/social/cardDesign/ink/fonts/InkSerif-500.ttf",
+        "A src/lib/social/cardDesign/ink/fonts/InkSerif-Italic.ttf",
+        "A src/lib/social/cardDesign/ink/fonts/OFL-instrumentsans.txt",
+        "A src/lib/social/cardDesign/ink/fonts/OFL-newsreader.txt",
+        "A src/lib/social/cardDesign/ink/fonts/OFL-notoserifkr.txt",
+        "A src/lib/social/cardDesign/ink/fonts/fontData.ts",
+        "A src/lib/social/cardDesign/ink/hanjaSet.ts",
+        "A src/lib/social/cardDesign/ink/layouts.tsx",
+        "A src/lib/social/cardDesign/ink/params.ts",
+        "A src/lib/social/cardDesign/ink/request.tsx",
+        "A src/lib/social/cardDesign/ink/tokens.ts",
+        "A src/lib/social/cardDesign/ink/widths.ts",
+        "M src/lib/social/cardImageUrl.ts",
+        "M src/lib/social/dayKey.ts",
+        "M src/lib/social/draftJudge.ts",
+        "M src/lib/social/draftStore.ts",
+        "M src/lib/social/draftTemplates.ts",
+        "A src/lib/social/drawnText.ts",
+        "A src/lib/social/elementTiming.ts",
+        "M src/lib/social/generateDrafts.ts",
+        "A src/lib/social/inkArt.ts",
+        "M src/lib/social/publicTextRules.ts",
+        "M src/lib/social/publish/input.ts",
+        "M src/lib/social/publish/instagram.ts",
+        "M src/lib/social/publish/types.ts",
+        "M src/lib/social/schedule.ts",
+        "M src/lib/social/spend.ts",
+        "M src/lib/social/status.ts",
+        "A src/lib/social/stories.ts",
+        "M src/lib/social/types.ts",
+        "A src/lib/social/visualText.ts",
+        "M src/lib/social/visuals.ts"
+      ]
+    },
+    {
+      "release": "5e3d5f670",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/app/api/compatibility/counselor/route.ts",
+        "M src/app/api/counselor/realtime/route.ts",
+        "M src/app/api/tarot/followup/route.ts",
+        "M src/app/api/tarot/interpret-stream/route.ts"
+      ]
+    },
+    {
+      "release": "3e873506d",
+      "may": false,
+      "before": "v4",
+      "after": "v4",
+      "files": [
+        "M src/lib/astrology/foundation/ephe.ts",
+        "M src/lib/calendar-engine/context/build.ts",
+        "M src/lib/destiny/astroFacts.ts"
+      ]
+    },
+    {
+      "release": "a55531356",
+      "may": false,
+      "before": "v3",
+      "after": "v4",
+      "files": ["M src/lib/fortune/zodiacDaily.ts"]
+    },
+    {
+      "release": "43a063f1d",
+      "may": false,
+      "before": "v3",
+      "after": "v3",
+      "files": [
+        "M src/app/api/counselor/realtime/route.ts",
+        "M src/lib/destiny/counselorContextCache.ts",
+        "M src/lib/destiny/counselorRequest.ts"
+      ]
+    },
+    {
+      "release": "0c01ec060",
+      "may": false,
+      "before": "v2",
+      "after": "v3",
+      "files": [
+        "A prisma/migrations/20261210120000_year_report/migration.sql",
+        "M prisma/schema.prisma",
+        "A src/app/api/cron/year-report-settle/route.ts",
+        "A src/app/api/year-report/[id]/ics/route.ts",
+        "A src/app/api/year-report/[id]/share/route.ts",
+        "A src/app/api/year-report/route.ts"
+      ]
+    },
+    {
+      "release": "3f2688fe0",
+      "may": false,
+      "before": "v2",
+      "after": "v2",
+      "files": [
+        "A src/lib/calendar-engine/cellLocation.ts",
+        "M src/lib/calendar-engine/data/saju-astro-mapping.ts",
+        "A src/lib/calendar-engine/dayFacts.ts",
+        "M src/lib/calendar-engine/derivers/convergence.ts"
+      ]
+    },
+    {
+      "release": "160a9c2c7",
+      "may": false,
+      "before": "v2",
+      "after": "v2",
+      "files": [
+        "A prisma/migrations/20261210143000_email_login_code/migration.sql",
+        "M prisma/schema.prisma",
+        "M src/app/api/auth/[...nextauth]/route.ts",
+        "A src/app/api/auth/email-code/request/route.ts",
+        "M src/app/api/me/email/route.ts",
+        "M src/app/policy/privacy/page.tsx"
+      ]
+    },
+    {
+      "release": "31a6daded",
+      "may": false,
+      "before": "v2",
+      "after": "v2",
+      "files": [
+        "A prisma/migrations/20261210114000_funnel_event/migration.sql",
+        "M prisma/schema.prisma",
+        "M src/app/pricing/PricingPageClient.tsx",
+        "M src/app/pricing/pricing.module.css",
+        "M src/app/success/page.tsx",
+        "M src/components/auth/GoogleLoginPanel.tsx"
+      ]
+    },
+    {
+      "release": "bb706fe5e",
+      "may": true,
+      "before": "v2",
+      "after": "v2",
+      "files": [
+        "M docs/reference/api-routes.md",
+        "M docs/reference/health-dashboard.md",
+        "M src/app/admin/free-funnel/FreeFunnelClient.tsx",
+        "A src/app/admin/social/ShortVideoKitPanel.tsx",
+        "M src/app/admin/social/SocialClient.tsx",
+        "M src/app/admin/visitors/VisitorsClient.tsx",
+        "M src/app/api/admin/free-funnel/route.ts",
+        "A src/app/api/admin/social/shortkit/render/route.ts",
+        "A src/app/api/admin/social/shortkit/route.ts",
+        "M src/app/api/admin/visitors/route.ts",
+        "M src/app/api/social/card/route.tsx",
+        "M src/lib/admin/referrerSource.ts",
+        "M src/lib/admin/visitSource.ts",
+        "M src/lib/admin/visitSourceBreakdown.ts",
+        "M src/lib/cache/redis-cache.ts",
+        "M src/lib/share/ogFont.ts",
+        "A src/lib/social/shortVideoCopy.ts",
+        "A src/lib/social/shortVideoKit.ts",
+        "M src/lib/social/video.ts",
+        "M src/lib/social/visuals.ts"
+      ]
+    },
+    {
+      "release": "1e2136d38",
+      "may": false,
+      "before": "v1",
+      "after": "v2",
+      "files": [
+        "A prisma/migrations/20261210071500_pageview_utm_inapp/migration.sql",
+        "M prisma/schema.prisma",
+        "A src/app/admin/social/CrisisReplyTemplate.tsx",
+        "M src/components/auth/GoogleLoginPanel.tsx",
+        "M src/lib/auth/admin.ts",
+        "M src/lib/auth/detectInAppBrowser.ts"
+      ]
+    },
+    {
+      "release": "177e10ca5",
+      "may": true,
+      "before": "v1",
+      "after": "v1",
+      "files": [
+        "M docs/social/AGENT.md",
+        "M docs/social/GROWTH_MONTH.md",
+        "M .env.example",
+        "M src/app/admin/social/SocialClient.tsx",
+        "M src/app/api/cron/social-insights/route.ts",
+        "M src/app/api/cron/social-publish/route.ts",
+        "M src/app/api/social/card/route.tsx",
+        "M src/lib/social/agent/cards.ts",
+        "M src/lib/social/agent/editDraft.ts",
+        "M src/lib/social/agent/systemPrompt.ts",
+        "M src/lib/social/agent/tools.ts",
+        "M src/lib/social/cardImageUrl.ts",
+        "M src/lib/social/draftJudge.ts",
+        "M src/lib/social/draftTemplates.ts",
+        "M src/lib/social/generateDrafts.ts",
+        "M src/lib/social/publicTextRules.ts",
+        "M src/lib/social/publish/index.ts",
+        "A src/lib/social/publish/input.ts",
+        "A src/lib/social/publish/tags.ts",
+        "M src/lib/social/publish/threads.ts",
+        "M src/lib/social/publish/types.ts",
+        "M src/lib/social/schedule.ts",
+        "M src/lib/social/types.ts",
+        "M src/lib/social/visuals.ts"
+      ]
+    }
+  ]
+}
