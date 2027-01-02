@@ -13,6 +13,7 @@
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { encryptToken, decryptToken } from '@/lib/security/tokenCrypto'
 import { logger } from '@/lib/logger'
+import { thrownText, withoutToken } from './metaText'
 
 const GRAPH = 'https://graph.threads.net/v1.0'
 const STORE_KEY = 'social:threads:token'
@@ -77,7 +78,7 @@ export async function refreshThreadsToken(): Promise<
     } | null
 
     if (!res.ok || !body?.access_token) {
-      const msg = body?.error?.message || `HTTP ${res.status}`
+      const msg = withoutToken(body?.error?.message || `HTTP ${res.status}`, current)
       logger.error('[social/threadsToken] refresh failed', { error: msg })
       return { ok: false, error: msg }
     }
@@ -100,6 +101,6 @@ export async function refreshThreadsToken(): Promise<
     return { ok: true, expiresAt }
   } catch (error) {
     logger.error('[social/threadsToken] refresh error', { error })
-    return { ok: false, error: error instanceof Error ? error.message : 'network_error' }
+    return { ok: false, error: thrownText(error, current, 'network_error') }
   }
 }

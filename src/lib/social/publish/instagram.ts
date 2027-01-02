@@ -22,6 +22,7 @@
 import { logger } from '@/lib/logger'
 import { getIgAccessToken } from '../igToken'
 import { igGraph, igGraphVersion, noteOlderIgVersion, olderIgVersion } from '../igVersion'
+import { thrownText, withoutToken } from '../metaText'
 import type { PublishAdapter, PublishInput, PublishResult } from './types'
 import { META_TIMEOUT_MS, NO_MARK, composeText } from './types'
 
@@ -141,7 +142,7 @@ async function askContainer(
       if (!id) return { ok: false, error: `${label}: no creation id` }
       return { ok: true, id }
     }
-    const bodyText = (await res.text().catch(() => '')).slice(0, 300)
+    const bodyText = withoutToken(await res.text().catch(() => ''), c.token).slice(0, 300)
     lastErr = `${label}: ${res.status} ${bodyText.slice(0, 200)}`
     if (isPermanent4xx(res.status, bodyText)) return { ok: false, error: lastErr, refused: true }
     if (!isMediaNotReady(bodyText)) break
@@ -205,7 +206,7 @@ async function publishContainer(
       const { id } = (await pubRes.json()) as { id?: string }
       return { ok: true, id, attempt }
     }
-    const bodyText = (await pubRes.text().catch(() => '')).slice(0, 300)
+    const bodyText = withoutToken(await pubRes.text().catch(() => ''), c.token).slice(0, 300)
     lastErr = `${pubRes.status} ${bodyText.slice(0, 200)}`
     if (pubRes.status >= 500) saw5xx = true
     if (isPermanent4xx(pubRes.status, bodyText)) break
@@ -489,7 +490,7 @@ export const instagramAdapter: PublishAdapter = {
       // 네트워크 예외 — 게시 단계였다면 실제로 나갔을 수 있다(결과 불명 → 자동 재시도 금지). 그 전이면
       // 그냥 실패다(다음 실행이 다시 시도한다).
       logger.error('[publish/instagram] failed', { error })
-      return fail(error instanceof Error ? error.message : 'unknown', step.asked)
+      return fail(thrownText(error, c.token, 'unknown'), step.asked)
     }
   },
 }

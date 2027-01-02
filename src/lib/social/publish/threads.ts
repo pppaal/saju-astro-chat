@@ -6,6 +6,7 @@
 
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
+import { thrownText, withoutToken } from '../metaText'
 import { getThreadsAccessToken } from '../threadsToken'
 import type { PublishAdapter, PublishInput, PublishResult, PublishedMediaKind } from './types'
 import { META_TIMEOUT_MS, NO_MARK, composeTextForThreads } from './types'
@@ -78,7 +79,7 @@ type Created = { ok: true; id: string } | { ok: false; status: number; error: st
 async function makeContainer(c: Creds, params: Record<string, string>): Promise<Created> {
   const res = await postForm(`${GRAPH}/${c.userId}/threads`, { ...params, access_token: c.token })
   if (!res.ok) {
-    const t = await res.text().catch(() => '')
+    const t = withoutToken(await res.text().catch(() => ''), c.token)
     return { ok: false, status: res.status, error: `container: ${res.status} ${t.slice(0, 200)}` }
   }
   const { id } = (await res.json()) as { id?: string }
@@ -152,7 +153,7 @@ async function waitUntilReady(
       })
     )
     const bad = states.find((s) => s.status === 'ERROR' || s.status === 'EXPIRED')
-    if (bad) return `container ${bad.status}: ${bad.why.slice(0, 200)}`
+    if (bad) return `container ${bad.status}: ${withoutToken(bad.why, c.token).slice(0, 200)}`
     open = states.filter((s) => s.status !== 'FINISHED').map((s) => s.id)
     if (open.length === 0) return null
   }
@@ -180,7 +181,7 @@ async function publishContainer(
         access_token: c.token,
       })
     } catch (error) {
-      return failed(`publish: ${error instanceof Error ? error.message : 'network'}`, true)
+      return failed(`publish: ${thrownText(error, c.token, 'network')}`, true)
     }
     if (res.ok) {
       const { id } = (await res.json().catch(() => ({}))) as { id?: string }
@@ -193,7 +194,8 @@ async function publishContainer(
         mediaKind,
       }
     }
-    lastErr = `${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`
+    const why = withoutToken(await res.text().catch(() => ''), c.token)
+    lastErr = `${res.status} ${why.slice(0, 200)}`
     if (res.status >= 500) return failed(`publish: ${lastErr}`, true)
     // 429 말고 다른 거절(잘못된 요청·중복 등)은 재시도해도 소용없으니 즉시 중단.
     if (res.status !== 429) break
@@ -284,7 +286,7 @@ export const threadsAdapter: PublishAdapter = {
     } catch (error) {
       // 게시 요청의 예외는 publishContainer 가 잡는다 — 여기 오면 아직 아무것도 올라가지 않았다.
       logger.error('[publish/threads] failed', { error })
-      return failed(error instanceof Error ? error.message : 'unknown')
+      return failed(thrownText(error, c.token, 'unknown'))
     }
   },
 }

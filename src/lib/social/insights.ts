@@ -26,6 +26,7 @@ import { logger } from '@/lib/logger'
 import { getThreadsAccessToken } from './threadsToken'
 import { getIgAccessToken } from './igToken'
 import { igGraph } from './igVersion'
+import { thrownText, withoutToken } from './metaText'
 import { getDrafts, mutateDrafts } from './draftStore'
 import { classifyMetaError } from './replies/classify'
 import {
@@ -154,7 +155,7 @@ export async function fetchThreadsInsights(
     } | null
     if (!res.ok || !body?.data) {
       const msg = body?.error?.message || `HTTP ${res.status}`
-      return { error: msg }
+      return { error: withoutToken(msg, t) }
     }
     // No views in the answer: not known. Never a 0 that was not read.
     if (!body.data.some((e) => e.name === 'views')) return { error: 'no_views' }
@@ -176,7 +177,7 @@ export async function fetchThreadsInsights(
     }
   } catch (error) {
     logger.warn('[social/insights] fetch failed', { mediaId, error })
-    return { error: error instanceof Error ? error.message : 'network_error' }
+    return { error: thrownText(error, t, 'network_error') }
   }
 }
 
@@ -206,13 +207,13 @@ async function igInsightsCall(
     const kind = res.ok ? 'transient' : classifyMetaError(res.status, body).kind
     return {
       ok: false,
-      error: body?.error?.message || `HTTP ${res.status}`,
+      error: withoutToken(body?.error?.message || `HTTP ${res.status}`, token),
       rejected: kind === 'permanent' || kind === 'permission' || kind === 'token',
     }
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : 'network_error',
+      error: thrownText(error, token, 'network_error'),
       rejected: false,
     }
   }
@@ -341,10 +342,10 @@ export async function fetchIgInsights(
         },
       }
     }
-    return { error: firstError || fb?.error?.message || `HTTP ${fbRes.status}` }
+    return { error: firstError || withoutToken(fb?.error?.message || `HTTP ${fbRes.status}`, t) }
   } catch (error) {
     logger.warn('[social/insights] ig fetch failed', { mediaId, error })
-    return { error: error instanceof Error ? error.message : 'network_error' }
+    return { error: thrownText(error, t, 'network_error') }
   }
 }
 
