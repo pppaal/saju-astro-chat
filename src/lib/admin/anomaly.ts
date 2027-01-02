@@ -1,7 +1,7 @@
 /**
  * 이상징후 공용 — /api/cron/anomaly-check(자동 경보)와 /admin/anomalies(수동
  * 화면)가 같은 임계값·같은 "무료 수령" 정의를 보도록 한 곳에 둔다. env(ANOMALY_*)
- * 로 조정, 미설정 시 기본값. 경보 이슈 본문도 여기서 만든다(고객 이메일·이름 없이).
+ * 로 조정, 미설정 시 기본값.
  */
 
 import { prisma } from '@/lib/db/prisma'
@@ -133,45 +133,4 @@ export function maxSlidingWindowSum(
     }
   }
   return { max: best, windowStart: bestStart, windowEnd: bestEnd }
-}
-
-/** 이슈 라벨 — 자동수정 기본 라벨과 섞지 않는다. */
-export function anomalyLabels(): string[] {
-  const raw = (process.env.ANOMALY_GITHUB_LABELS || 'anomaly').trim()
-  const labels = raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  return labels.length ? labels : ['anomaly']
-}
-
-/** 어드민 유저 화면 딥링크(이메일 대신 이것으로 대상 확인). */
-function adminUserLink(userId: string): string {
-  const base = (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_BASE_URL || '')
-    .trim()
-    .replace(/\/+$/, '')
-  const path = `/admin/users?q=${encodeURIComponent(userId)}`
-  return base ? `${base}${path}` : path
-}
-
-/** 이슈 제목·본문 — 고객 이메일·이름 없이 userId·수치·링크만. */
-export function buildAnomalyIssue(
-  breach: Breach,
-  windowHours: number
-): { title: string; body: string } {
-  const label = breach.kind === 'consume' ? '과다 소비' : '무료 크레딧 과다 수령'
-  return {
-    title: `[Anomaly] ${label} — user …${breach.userId.slice(-6)}`,
-    body: [
-      `**Automated anomaly alert** (any ${windowHours}h window)`,
-      '',
-      `- **Type:** ${label} (${breach.kind})`,
-      `- **User ID:** \`${breach.userId}\``,
-      `- **Value:** ${breach.value} (threshold ${breach.threshold})`,
-      `- **Admin:** ${adminUserLink(breach.userId)}`,
-      '',
-      'Review for abuse in the admin user page (credit ledger and recent activity).',
-      'If legitimate, raise the threshold via the ANOMALY_* env vars.',
-    ].join('\n'),
-  }
 }

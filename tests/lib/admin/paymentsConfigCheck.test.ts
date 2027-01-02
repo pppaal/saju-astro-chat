@@ -11,6 +11,7 @@ import {
   expectedUnitAmount,
   markDuplicatePrices,
   maskPriceId,
+  BAD_KEY,
   runPaymentsConfigCheck,
   stripeModeFromKey,
   summarizeWallets,
@@ -222,6 +223,25 @@ describe('runPaymentsConfigCheck (read-only)', () => {
     const json = JSON.stringify(r)
     expect(json).not.toContain(SECRET)
     expect(json).not.toContain('price_MINI00000000000001')
+  })
+
+  it('says that the key itself is refused, and passes on no text of the error', async () => {
+    const codesFor = async (err: object) => {
+      const { stripe, retrieve, list } = fakeStripe()
+      retrieve.mockRejectedValue(err)
+      list.mockRejectedValue(err)
+      const onLookupError = vi.fn()
+      await runPaymentsConfigCheck({ env, stripe, onLookupError })
+      return new Set(onLookupError.mock.calls.map(([, code]) => code))
+    }
+    const expired = { statusCode: 401, code: 'api_key_expired', message: `Expired: ${SECRET}` }
+    expect(await codesFor(expired)).toEqual(new Set([BAD_KEY]))
+    expect(await codesFor({ statusCode: 401 })).toEqual(new Set([BAD_KEY]))
+    // 권한이 모자란 키와 잠깐의 장애로는 아무도 결제할 수 없다고 말하지 않는다.
+    expect(await codesFor({ statusCode: 403, code: 'more_permissions_required' })).toEqual(
+      new Set(['more_permissions_required'])
+    )
+    expect(await codesFor({ statusCode: 503 })).toEqual(new Set(['error']))
   })
 
   it('without a Stripe key it still reports env presence and skips lookups', async () => {

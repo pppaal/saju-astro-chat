@@ -9,6 +9,7 @@
 import { fetchWithRetry } from '@/lib/http'
 import { logger } from '@/lib/logger'
 import { recordCounter, recordExternalCall } from '@/lib/metrics/index'
+import { bookCost } from '@/lib/llm/costBook'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import {
   MIN_MAX_TOKENS_ALWAYS_THINKING,
@@ -98,6 +99,13 @@ export function calculateCallUsd(
 export function calculateUsdCost(model: string, usage: AnthropicUsage | undefined): number {
   if (!usage) return 0
   return usageUsd(usage, pricingFor(model))
+}
+
+/** 호출 1건의 비용을 지표(메모리)와 비용 장부(서버가 다시 떠도 남는다)에 적는다. 기다리지 않는다. */
+function recordCost(usd: number, model: string, label: string): void {
+  const usdMicro = Math.round(usd * 1_000_000)
+  recordCounter('claude.cost.usd_micro', usdMicro, { model, label })
+  bookCost(label, usdMicro)
 }
 
 export type ClaudeModel =
@@ -724,10 +732,7 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
       model: model,
       label,
     })
-    recordCounter('claude.cost.usd_micro', Math.round(usd * 1_000_000), {
-      model: model,
-      label,
-    })
+    recordCost(usd, model, label)
     recordExternalCall('anthropic', model, 'success', 0, {
       input: usage.input_tokens,
       output: usage.output_tokens,
@@ -1064,7 +1069,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             servedModel,
             model
           )
-          recordCounter('claude.cost.usd_micro', Math.round(usd * 1_000_000), { model, label })
+          recordCost(usd, model, label)
           recordExternalCall('anthropic', model, 'success', 0, {
             input: inputTokens,
             output: outputTokens,
@@ -1364,7 +1369,7 @@ export async function callClaudeMessages(
     cacheCreationTokens,
     fallbackRan,
   })
-  recordCounter('claude.cost.usd_micro', Math.round(usd * 1_000_000), { model, label })
+  recordCost(usd, model, label)
 
   return {
     content,

@@ -224,6 +224,15 @@ function isNotFound(err: unknown): boolean {
   )
 }
 
+/** 만료·폐기되었거나 틀린 시크릿 키(401). 권한이 모자란 키(403)나 일시 장애와 다르다: 아무도 결제할 수 없다. */
+export const BAD_KEY = 'bad_key'
+
+/** 조회 오류를 한 낱말로. 오류 원문에는 키 일부가 들어 있을 수 있어 넘기지 않는다. */
+function lookupErrorCode(err: unknown): string {
+  const e = err as { code?: string; statusCode?: number } | null
+  return e?.statusCode === 401 ? BAD_KEY : String(e?.code ?? 'error')
+}
+
 export async function runPaymentsConfigCheck(deps: {
   env: Record<string, string | undefined>
   stripe: StripeReadOnly | null
@@ -255,10 +264,7 @@ export async function runPaymentsConfigCheck(deps: {
         })
       } catch (err) {
         const notFound = isNotFound(err)
-        deps.onLookupError?.(
-          pack,
-          notFound ? 'resource_missing' : String((err as { code?: string })?.code ?? 'error')
-        )
+        deps.onLookupError?.(pack, notFound ? 'resource_missing' : lookupErrorCode(err))
         return comparePackPrice(pack, id, { kind: notFound ? 'not_found' : 'failed' })
       }
     })
@@ -270,7 +276,7 @@ export async function runPaymentsConfigCheck(deps: {
       const list = await stripe.paymentMethodConfigurations.list({ limit: 20 })
       wallets = summarizeWallets(list.data)
     } catch (err) {
-      deps.onLookupError?.('wallets', String((err as { code?: string })?.code ?? 'error'))
+      deps.onLookupError?.('wallets', lookupErrorCode(err))
     }
   }
 

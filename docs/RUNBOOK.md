@@ -77,3 +77,35 @@ npm run test:e2e:smoke:public
 - Usual cause: the deploy's file traces left out
   `node_modules/swisseph/build/Release/swisseph.node` — see `ENGINE_TRACE_ROUTES`
   in `next.config.ts`; `scripts/verify-engine-traces.mjs` blocks such a build.
+
+## Money Alerts on the Admin's Phone
+
+Once a day `/api/cron/anomaly-check` takes a look at the money (`src/lib/money/look.ts`), and after
+that it checks the credits. The look only reads, and nothing stops by itself. It rings when
+
+- people may not be able to pay (test key, a key Stripe no longer accepts, or a pack whose price is
+  missing or wrong in Stripe),
+- somebody paid and the credits are still missing after an hour,
+- a dispute is open in Stripe and waits for an answer,
+- the AI account reports that it is empty or refused,
+- more than one answer broke and its credits went back,
+- many new members joined within any 24 hours,
+- the AI for customers cost more in a day than came in,
+- the payments could not be read for three looks in a row,
+- the first sale came in (once).
+
+How it behaves:
+
+- The message is one fixed sentence (`src/lib/money/kinds.ts`): no amount, name, address or
+  error text. It rings at once, also at night. Most kinds ring once per case. Missing credits ring
+  every day until they are there; a broken payment setup or AI account rings again after a week.
+- What was told stands in the audit log (`/admin/audit`, "폰 알림") with a link to each payment.
+  That log is also the memory: if it cannot be read, the alert rings again rather than stay silent.
+  Without a device that has alerts turned on, the line is written there with the reason.
+- Redis and Stripe get a few seconds each. If one of them does not answer, the other parts go on.
+- Turn alerts on and send one test message: `/admin/push`, "이 브라우저에서 알림 켜기", then
+  "나에게 테스트 발송". `/admin/automation`, row "돈·크레딧 점검", says how many devices are reached,
+  what the last look found and what it could not read. Not read is never shown as "nothing found".
+- Silence the money alerts: `MONEY_ALERTS=off` in the environment, then redeploy. The look goes on
+  and keeps its last result under `money:look` in Redis.
+- What the AI costs per day and kind of work is kept in the cost book (`src/lib/llm/costBook.ts`).
