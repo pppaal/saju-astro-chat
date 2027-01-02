@@ -331,6 +331,7 @@ function checkPush(args, cwd) {
           cwd,
           encoding: 'utf8',
           maxBuffer: 1 << 28,
+          timeout: 60_000,
           stdio: ['ignore', 'pipe', 'ignore'],
         }
       )

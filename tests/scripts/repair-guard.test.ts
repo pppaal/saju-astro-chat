@@ -248,6 +248,45 @@ describe('the guard of the repair session', () => {
   })
 })
 
+describe('with the real lists', () => {
+  const lists = path.join('scripts', 'release-watch', 'lists.json')
+  let small: string
+  beforeAll(() => {
+    small = readFileSync(path.join(repo, lists), 'utf8')
+    cpSync(path.join(ROOT, lists), path.join(repo, lists))
+  })
+  afterAll(() => put(lists, small))
+
+  it.each([
+    'src/lib/payments/charge.ts',
+    'src/lib/auth/session.ts',
+    'src/app/api/webhook/stripe/route.ts',
+    'src/app/(main)/new/route.ts',
+    'src/app/pricing/PricingPageClient.tsx',
+    'src/components/site/ConsentBanner.tsx',
+    'src/lib/saju/saju.ts',
+    'src/lib/prompts/new.ts',
+    'src/proxy.ts',
+    'prisma/schema.prisma',
+    'vercel.json',
+    '.env.example',
+  ])('%s stays closed', (file) => {
+    expect(ask('Edit', { file_path: path.join(repo, file) }).status).toBe(2)
+  })
+
+  it('a page, its style, its test and a note stay open', () => {
+    for (const file of [
+      'src/components/home/Home.tsx',
+      'src/app/calendar/CalendarClient.module.css',
+      'tests/components/home/Home.test.tsx',
+      'docs/reference/health-dashboard.md',
+    ]) {
+      expect(ask('Edit', { file_path: path.join(repo, file) })).toEqual({ status: 0, said: '' })
+    }
+    expect(run('git push -u origin claude/repair-0102-home')).toEqual({ status: 0, said: '' })
+  })
+})
+
 describe('when something is missing', () => {
   const broken = (what: string) => {
     const from = path.join(repo, what)
