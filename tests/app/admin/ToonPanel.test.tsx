@@ -90,6 +90,22 @@ describe('ToonPanel', () => {
     expect(JSON.parse(init.body)).toEqual({ date: TODAY, id: 'ig-sky', choice })
   })
 
+  it.each([
+    ['waiting', ['올려도 돼요', '빼기']],
+    // What goes out by itself needs no yes, so nothing asks for one.
+    ['planned', ['빼기']],
+    ['dropped', ['올려도 돼요']],
+  ] as const)('%s: only the answers that change something', async (state, answers) => {
+    mockFetch.mockResolvedValue(reply(day({ comics: [comic({ state })] })))
+    show()
+    const box = (await screen.findAllByRole('article'))[0]
+    expect(
+      within(box)
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual(answers)
+  })
+
   it('a failed save is said, and the state stays', async () => {
     mockFetch.mockResolvedValueOnce(reply(day()))
     show()

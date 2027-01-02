@@ -218,8 +218,8 @@ type CategoryFilter = SocialCategory | 'all'
 export default function SocialClient() {
   const [date, setDate] = useState(() => socialDayKey())
   const [allDrafts, setDrafts] = useState<SocialPostDraft[]>([])
-  // 만화는 만화 칸에서만 — 아래 목록·탭 숫자에는 넣지 않는다.
-  const drafts = useMemo(() => allDrafts.filter((d) => !d.toon), [allDrafts])
+  // Comics, example card and written post have their own place above, not in the old list and its counts.
+  const drafts = useMemo(() => allDrafts.filter((d) => !d.toon && !d.extra), [allDrafts])
   const [toonRefresh, setToonRefresh] = useState(0)
   const [dates, setDates] = useState<string[]>([])
   const [publishConfigured, setPublishConfigured] = useState<SocialPlatform[]>([])
@@ -245,7 +245,7 @@ export default function SocialClient() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const toonDay =
-    allDrafts.some((d) => d.toon) || (Boolean(status?.toons) && date === status?.dayKey)
+    allDrafts.some((d) => d.toon || d.extra) || (Boolean(status?.toons) && date === status?.dayKey)
 
   const load = useCallback(async (d: string) => {
     setLoading(true)

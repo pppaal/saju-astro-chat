@@ -291,8 +291,9 @@ function Choices({
   busy,
   unsaved,
   onChoose,
-}: { post: Pick<ToonView, 'id' | 'state' | 'choice'> } & Answer) {
-  const open = post.state === 'waiting' || post.state === 'planned' || post.state === 'dropped'
+}: { post: Pick<ToonView, 'id' | 'state'> } & Answer) {
+  const mayGo = post.state === 'waiting' || post.state === 'dropped'
+  const mayStay = post.state === 'waiting' || post.state === 'planned'
   return (
     <>
       {unsaved ? (
@@ -300,24 +301,28 @@ function Choices({
           저장하지 못했어요. 다시 눌러 주세요.
         </p>
       ) : null}
-      {open ? (
+      {mayGo || mayStay ? (
         <div className="mt-auto flex gap-2 pt-1">
-          <button
-            type="button"
-            disabled={busy || post.choice === 'ok'}
-            onClick={() => void onChoose(post.id, 'ok')}
-            className="min-h-11 flex-1 rounded-full bg-stone-900 px-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-40"
-          >
-            올려도 돼요
-          </button>
-          <button
-            type="button"
-            disabled={busy || post.state === 'dropped'}
-            onClick={() => void onChoose(post.id, 'drop')}
-            className="min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
-          >
-            빼기
-          </button>
+          {mayGo ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onChoose(post.id, 'ok')}
+              className="min-h-11 flex-1 rounded-full bg-stone-900 px-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-40"
+            >
+              올려도 돼요
+            </button>
+          ) : null}
+          {mayStay ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onChoose(post.id, 'drop')}
+              className="min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+            >
+              빼기
+            </button>
+          ) : null}
         </div>
       ) : null}
     </>
