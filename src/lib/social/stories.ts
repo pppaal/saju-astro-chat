@@ -37,6 +37,8 @@
 import { randomUUID } from 'crypto'
 import { cacheDelIfValue, cacheGetManyResult, cacheSet, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
+import { postGoal } from '@/lib/sales/store'
+import type { PostGoal } from '@/lib/sales/types'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import type { Animal } from './cardDesign/ink/art/zodiac'
 import { BRANCH_TABLE, STEM_TABLE, artKeyString } from './cardDesign/ink/params'
@@ -258,6 +260,8 @@ function igVariant(d: SocialPostDraft) {
 
 /** 스토리 문구 출처로 쓸 수 있는 초안 — 그날 EN 초안, 반려 아님, IG 캡션 있음(IG 보류 아님), 금지 문구 없음. */
 function usableSource(d: SocialPostDraft, date: string): boolean {
+  // 만화 날의 예시 카드·글은 스토리에 쓰지 않는다 — 새 글 스토리는 만화를, 저녁은 타로를 알린다.
+  if (d.extra) return false
   if (d.date !== date || d.locale !== 'en' || d.status === 'rejected') return false
   if (d.vetoed?.instagram) return false
   if (!igVariant(d)?.caption) return false
@@ -287,6 +291,8 @@ export interface StoryBuildInput {
   markers: PublishMarkerMap
   /** 이 프레임의 마지막 따라잡기 실행인가 — 새 글 프레임은 캐러셀을 더 기다리지 않는다. */
   last: boolean
+  /** 그날 게시물이 이끄는 곳(판매 AI 의 post_goal) — 마지막 줄이 프로필 링크와 같은 것을 말하게. */
+  goal?: PostGoal
 }
 
 export type StoryBuild =
@@ -304,7 +310,7 @@ export type StoryBuild =
   | { kind: 'none'; code: string }
 
 /** 아침 · 타로 스토리의 마지막 줄은 그날 프로필 링크가 실제로 여는 것만 말한다(ink/request.tsx). */
-const dayStoryKind = (date: string) => bioTarget(date).story
+const dayStoryKind = ({ date, goal }: StoryBuildInput) => bioTarget(date, process.env, goal).story
 
 function morningFrame(input: StoryBuildInput): StoryBuild {
   const { date, drafts } = input
@@ -340,7 +346,7 @@ function morningFrame(input: StoryBuildInput): StoryBuild {
   const dl = dateLabelOf(date)
   const url = socialStoryImageUrl({
     category: 'saju',
-    kind: dayStoryKind(date),
+    kind: dayStoryKind(input),
     title: kicker,
     hook: headline,
     ...(lists ? { lists } : {}),
@@ -478,8 +484,9 @@ function tarotCardOf(d: SocialPostDraft): string | null {
 
 function tarotFrame(input: StoryBuildInput): StoryBuild {
   const { date, markers } = input
-  // 만화는 타로 카드 한 장의 글이 아니다 — 저녁 스토리의 카드로도, "오늘 나간 카드"로도 세지 않는다.
-  const drafts = input.drafts.filter((d) => !d.toon)
+  // 만화와 그 곁의 글(extra)은 타로 카드 한 장의 글이 아니다 — 저녁 스토리의 카드로도, "오늘 나간 카드"로도
+  // 세지 않는다.
+  const drafts = input.drafts.filter((d) => !d.toon && !d.extra)
   const holiday = artFactsFor(date).holiday
   // 그날 IG 피드(릴스·캐러셀·단일)에 나간 카드는 저녁 스토리에 다시 쓰지 않는다 — 피드와 "새 글" 스토리에서
   // 이미 본 그림이다. 저녁 슬롯(01–03 UTC)엔 그날 피드 슬롯(15·19·23 UTC)이 다 지나 있어 같은 날이면 같은
@@ -512,7 +519,7 @@ function tarotFrame(input: StoryBuildInput): StoryBuild {
     const dl = dateLabelOf(date)
     const url = socialStoryImageUrl({
       category: 'tarot',
-      kind: dayStoryKind(date),
+      kind: dayStoryKind(input),
       title,
       hook: headline,
       // 공휴일엔 밤 종이를 쓰지 않는다(inkArt.toneFor 와 같은 규칙).
@@ -611,10 +618,7 @@ async function releaseClaim(date: string, frame: IgStoryFrame, token: string): P
   }
 }
 
-async function runFrame(
-  frame: IgStoryFrame,
-  ctx: { date: string; drafts: SocialPostDraft[]; markers: PublishMarkerMap; last: boolean }
-): Promise<StoryFrameOutcome> {
+async function runFrame(frame: IgStoryFrame, ctx: StoryBuildInput): Promise<StoryFrameOutcome> {
   const { date } = ctx
   const prev = await readState(date, frame)
   if (!prev.ok) return { frame, result: 'state_unreadable' }
@@ -713,7 +717,10 @@ async function runInner(opts: {
   if (paused.paused) return empty('paused')
 
   const stored = await getDrafts(date)
-  const markers = await readPublishMarkers(stored, ['instagram'])
+  const [markers, goal] = await Promise.all([
+    readPublishMarkers(stored, ['instagram']),
+    postGoal(date),
+  ])
   // 만화 날엔 타로 초안이 없다 — 저녁 타로 스토리는 그날의 카드로 만든 고정 문구를 쓴다(AI 없음).
   const drafts = due.some((x) => x.frame === 'tarot')
     ? await withTarotStoryDraft(date, stored)
@@ -727,7 +734,7 @@ async function runInner(opts: {
       continue
     }
     try {
-      const r = await runFrame(frame, { date, drafts, markers, last: phase === 'last' })
+      const r = await runFrame(frame, { date, drafts, markers, last: phase === 'last', goal })
       if (r.result === 'published' || r.result === 'failed' || r.result === 'uncertain') tried += 1
       if (r.result === 'published') posted += 1
       out.push(r)

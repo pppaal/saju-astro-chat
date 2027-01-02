@@ -82,12 +82,7 @@ import { getSocialBudget, type SocialBudget } from '@/lib/social/spend'
 import { buildSocialStatus } from '@/lib/social/status'
 import { toonDay } from '@/lib/social/toon/pipeline/config'
 import { waitingToons } from '@/lib/social/toon/pipeline/day'
-import {
-  TOON_SLOT_HOURS_UTC,
-  pickNextToonDraft,
-  toonDailyLimit,
-  toonDueCount,
-} from '@/lib/social/toon/pipeline/pick'
+import { pickNextToonDraft, toonPlaces } from '@/lib/social/toon/pipeline/pick'
 import {
   draftAngle,
   draftCategory,
@@ -549,14 +544,15 @@ const getSchedule: Handler<'get_schedule'> = async (_input, ctx) => {
     }
   }
   for (const p of ['threads', 'instagram'] as const) {
-    const limit = toons ? toonDailyLimit(p) : platformDailyLimit(p)
-    const slots = slotTimesEt((toons ? TOON_SLOT_HOURS_UTC : PLATFORM_SLOT_HOURS_UTC)[p], now)
+    const places = toons ? await toonPlaces(date, p, now) : null
+    const limit = places?.limit ?? platformDailyLimit(p)
+    const slots = slotTimesEt(places?.hours ?? PLATFORM_SLOT_HOURS_UTC[p], now)
     const next = slots.find((s) => s.ordinal > nowOrdinal)
     const eff = effectivePause(pause, p)
     let nextDraft: Record<string, unknown> | null = null
     try {
       const d = toons
-        ? (await pickNextToonDraft(date, p, toons)).draft
+        ? (await pickNextToonDraft(date, p, toons, now)).draft
         : await pickNextPlatformDraft(date, locales.length > 0 ? locales : ['en'], p, now, focus)
       if (d) nextDraft = { id: d.id, category: draftCategory(d), hook: d.hook }
     } catch {
@@ -566,7 +562,7 @@ const getSchedule: Handler<'get_schedule'> = async (_input, ctx) => {
     out[p] = {
       limit,
       slots_et: slots.map((s) => s.hm),
-      due_now: toons ? toonDueCount(p, now) : duePublishCount(p, now, limit),
+      due_now: places?.due ?? duePublishCount(p, now, limit),
       published,
       forfeited: await readForfeit(p, date),
       next_slot_et: next ? next.hm : null,

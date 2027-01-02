@@ -127,12 +127,12 @@ describe('/api/cron/social-publish', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers({ toFake: ['Date'] })
-    // 페이싱(몫·따라잡기·회당 3·정지 포기) 시나리오는 상한 8·3 에서 핀한다 — env 오버라이드
-    // 경로다. 코드 기본값(4·2) 자체는 schedule.test / slots.test 가 본다.
+    // 페이싱(몫·따라잡기·회당 3·정지 포기) 시나리오는 상한 6·3 에서 핀한다. 9슬롯의 몫은
+    // 12·13·15·17·19·21·23·01·03 UTC 에 1·2·2·3·4·4·5·6·6.
     process.env = {
       ...originalEnv,
       CRON_SECRET: SECRET,
-      SOCIAL_THREADS_DAILY_LIMIT: '8',
+      SOCIAL_THREADS_DAILY_LIMIT: '6',
       SOCIAL_IG_DAILY_LIMIT: '3',
     }
     h.drafts = Array.from({ length: 12 }, (_, i) => mk(`d${i + 1}`))
@@ -183,7 +183,7 @@ describe('/api/cron/social-publish', () => {
     expect(cacheDel).not.toHaveBeenCalled()
   })
 
-  it('19:05 UTC: publishes only the slot share (IG 2 − 1, Threads 5 − 2), IG first, releases lock', async () => {
+  it('19:05 UTC: publishes only the slot share (IG 2 − 1, Threads 4 − 2), IG first, releases lock', async () => {
     vi.setSystemTime(new Date('2026-12-09T19:05:00Z'))
     h.drafts[0] = mk('p1', ['threads', 'instagram'])
     h.drafts[1] = mk('p2', ['threads'])
@@ -191,14 +191,14 @@ describe('/api/cron/social-publish', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.date).toBe('2026-12-09')
-    expect(body.published).toBe(4)
+    expect(body.published).toBe(3)
     expect(body.outcomes).toEqual([
       expect.objectContaining({ platform: 'instagram', published: 1, due: 2 }),
-      expect.objectContaining({ platform: 'threads', published: 3, due: 5 }),
+      expect.objectContaining({ platform: 'threads', published: 2, due: 4 }),
     ])
     // IG 가 먼저 돈다(Threads 의 60분 교차 제외가 방금 나간 IG 를 보도록).
     expect(h.order[0].startsWith('instagram:')).toBe(true)
-    expect(h.order.filter((o) => o.startsWith('threads:'))).toHaveLength(3)
+    expect(h.order.filter((o) => o.startsWith('threads:'))).toHaveLength(2)
     expect(cacheSetNx).toHaveBeenCalledWith(RUN_LOCK, expect.any(String), 280)
     expect(cacheDel).toHaveBeenCalledWith(RUN_LOCK)
     // 선택은 ET 하루 키 + 같은 now 로.
@@ -215,7 +215,7 @@ describe('/api/cron/social-publish', () => {
     expect(body.date).toBe('2026-12-09')
     expect(body.outcomes).toEqual([
       expect.objectContaining({ platform: 'instagram', published: 3, due: 3 }),
-      expect.objectContaining({ platform: 'threads', published: 3, due: 8 }),
+      expect.objectContaining({ platform: 'threads', published: 3, due: 6 }),
     ])
   })
 
@@ -266,7 +266,7 @@ describe('/api/cron/social-publish', () => {
       published: 0,
       error: 'container: 400 x',
     })
-    expect(body.outcomes[1]).toMatchObject({ platform: 'threads', published: 3, due: 4 })
+    expect(body.outcomes[1]).toMatchObject({ platform: 'threads', published: 3, due: 3 })
     expect(h.order.filter((o) => o.startsWith('instagram:'))).toHaveLength(1)
   })
 
@@ -345,7 +345,7 @@ describe('/api/cron/social-publish', () => {
     const body = await res.json()
     expect(body.outcomes).toEqual([
       expect.objectContaining({ platform: 'instagram', error: 'publish_failed', due: 1 }),
-      expect.objectContaining({ platform: 'threads', error: 'publish_failed', due: 4 }),
+      expect.objectContaining({ platform: 'threads', error: 'publish_failed', due: 3 }),
     ])
     expect(cacheDel).toHaveBeenCalledWith(RUN_LOCK)
   })
@@ -364,28 +364,28 @@ describe('/api/cron/social-publish', () => {
         expect.objectContaining({
           platform: 'threads',
           published: 0,
-          due: 4,
+          due: 3,
           reason: 'paused',
           by: 'threads',
           until: '2026-12-10T13:00:00.000Z',
-          forfeited: 4,
+          forfeited: 3,
         }),
       ])
       expect(h.order.some((o) => o.startsWith('threads:'))).toBe(false)
-      // 정지 시작 시각을 모르면(since 없음) 오늘 0 부터: 몫 1..4
-      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2, 3, 4])
+      // 정지 시작 시각을 모르면(since 없음) 오늘 0 부터: 몫 1..3
+      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2, 3])
     })
 
     it('forfeits only the slots that came due after the pause started (since)', async () => {
-      // 12:05·13:05 에는 초안이 없어 밀림(none_pending). 14:50Z 에 threads 정지 → 15:05 실행.
-      // due(14:50)=2, due(15:05)=3 → 정지 중에 지나간 몫은 3번 하나뿐. 밀린 1·2는 포기하지 않는다.
-      vi.setSystemTime(new Date('2026-12-09T15:05:00Z'))
+      // 12:05·13:05 에는 초안이 없어 밀림(none_pending). 16:50Z 에 threads 정지 → 17:05 실행.
+      // due(16:50)=2, due(17:05)=3 → 정지 중에 지나간 몫은 3번 하나뿐. 밀린 1·2는 포기하지 않는다.
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
       vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
       vi.mocked(isPaused).mockResolvedValue({
         paused: true,
         by: 'threads',
-        until: '2026-12-09T15:50:00.000Z',
-        since: '2026-12-09T14:50:00.000Z',
+        until: '2026-12-09T17:50:00.000Z',
+        since: '2026-12-09T16:50:00.000Z',
       })
       const body = await (await GET(req(`Bearer ${SECRET}`))).json()
       expect(body.outcomes).toEqual([
@@ -409,7 +409,7 @@ describe('/api/cron/social-publish', () => {
         since: '2026-12-08T20:00:00.000Z',
       })
       await GET(req(`Bearer ${SECRET}`))
-      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2, 3])
+      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2])
     })
 
     it('"all" pauses both platforms', async () => {
@@ -468,7 +468,7 @@ describe('/api/cron/social-publish', () => {
       expect(recordForfeitUnits).not.toHaveBeenCalled()
       const second = await (await GET(req(`Bearer ${SECRET}`))).json()
       expect(second.outcomes).toEqual([
-        expect.objectContaining({ platform: 'threads', published: 3, due: 3 }),
+        expect.objectContaining({ platform: 'threads', published: 2, due: 2 }),
       ])
     })
 
@@ -485,11 +485,11 @@ describe('/api/cron/social-publish', () => {
     it('forfeited slots are not caught up after resume (effectiveDue = due − forfeit)', async () => {
       vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
       vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
-      // 정지 중 3개를 포기 → 17:05 의 due 4 중 1개만 나간다.
-      vi.mocked(readForfeit).mockResolvedValue(3)
+      // 정지 중 2개를 포기 → 17:05 의 due 3 중 1개만 나간다.
+      vi.mocked(readForfeit).mockResolvedValue(2)
       const body = await (await GET(req(`Bearer ${SECRET}`))).json()
       expect(body.outcomes).toEqual([
-        expect.objectContaining({ platform: 'threads', published: 1, due: 4, forfeited: 3 }),
+        expect.objectContaining({ platform: 'threads', published: 1, due: 3, forfeited: 2 }),
       ])
       expect(readForfeit).toHaveBeenCalledWith('threads', '2026-12-09')
       expect(h.order).toEqual(['threads:d1'])
@@ -498,10 +498,10 @@ describe('/api/cron/social-publish', () => {
     it('all of the due share forfeited ⇒ reason forfeited, no pick', async () => {
       vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
       vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
-      vi.mocked(readForfeit).mockResolvedValue(4)
+      vi.mocked(readForfeit).mockResolvedValue(3)
       const body = await (await GET(req(`Bearer ${SECRET}`))).json()
       expect(body.outcomes).toEqual([
-        expect.objectContaining({ platform: 'threads', published: 0, due: 4, reason: 'forfeited' }),
+        expect.objectContaining({ platform: 'threads', published: 0, due: 3, reason: 'forfeited' }),
       ])
       expect(pickNextPlatformDraft).not.toHaveBeenCalled()
     })
@@ -522,8 +522,8 @@ describe('/api/cron/social-publish', () => {
         expect.objectContaining({ platform: 'threads', published: 1, reason: 'paused', by: 'all' }),
       ])
       expect(h.order).toEqual(['threads:d1'])
-      // 이미 1개 나갔으니 남은 몫(4 − 1 = 3)만 포기한다.
-      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2, 3])
+      // 이미 1개 나갔으니 남은 몫(3 − 1 = 2)만 포기한다.
+      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2])
     })
 
     it('a forfeit write failure still reports paused and posts nothing', async () => {

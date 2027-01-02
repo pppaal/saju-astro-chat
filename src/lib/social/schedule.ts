@@ -44,9 +44,9 @@ export type AutoPublishPlatform = 'threads' | 'instagram'
 const AUTO_PLATFORMS: readonly AutoPublishPlatform[] = ['threads', 'instagram']
 
 // 플랫폼별 하루 상한 env·기본값 — Threads 6(13 초안 중 반복 가드를 통과한 상위 6), IG 3
-// (릴스 1 + 캐러셀 2). Threads 는 env 로 1~10, IG 는 오너 규칙으로 **최대 3** (더 큰 값은 경고 후 3).
+// (릴스 1 + 캐러셀 2). Threads 는 env 로 1~6, IG 는 오너 규칙으로 **최대 3** (더 큰 값은 경고 후 3).
 const LIMIT_CONFIG: Record<AutoPublishPlatform, { env: string; fallback: number; cap: number }> = {
-  threads: { env: 'SOCIAL_THREADS_DAILY_LIMIT', fallback: 6, cap: 10 },
+  threads: { env: 'SOCIAL_THREADS_DAILY_LIMIT', fallback: 6, cap: 6 },
   instagram: { env: 'SOCIAL_IG_DAILY_LIMIT', fallback: 3, cap: 3 },
 }
 /** IG 하루 게시 상한 — 오너 규칙 (피드 도배는 언팔로 직결). */
@@ -54,7 +54,7 @@ export const IG_DAILY_HARD_CAP = 3
 
 let igClampWarned = false
 
-/** 플랫폼별 하루 자동 발행 상한 (기본 Threads 6 · IG 3; env 로 Threads 1~10, IG 1~3). */
+/** 플랫폼별 하루 자동 발행 상한 (기본 Threads 6 · IG 3; env 로 Threads 1~6, IG 1~3). */
 export function platformDailyLimit(platform: AutoPublishPlatform): number {
   const { env, fallback, cap } = LIMIT_CONFIG[platform]
   const raw = parseInt((process.env[env] || '').trim(), 10)
@@ -303,14 +303,15 @@ export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform)
  * 그 플랫폼 미발행(기록·마커) + 금지 문구 없음. status='published' 는 배제하지 않는다:
  * 한 초안이 Threads 로 먼저 나가도 IG variant 는 아직 미발행일 수 있다(플랫폼별 독립 판단).
  * 금지 문구는 *건너뛴다*(실패로 만들지 않는다) — 크론은 첫 실패에서 그 플랫폼을 멈추므로.
- * 만화(toon)는 자기 고르기(toon/pipeline/pick.ts)로만 나간다 — 여기선 절대 고르지 않는다.
+ * 만화(toon)와 만화 날의 예시 카드·글(extra)은 자기 고르기(toon/pipeline/pick.ts)로만 나간다 — 여기선
+ * 절대 고르지 않는다.
  */
 function isEligibleFor(
   draft: SocialPostDraft,
   platform: SocialPlatform,
   markers: PublishMarkerMap
 ): boolean {
-  if (draft.toon) return false
+  if (draft.toon || draft.extra) return false
   if (draft.status === 'rejected') return false
   const variant = draft.variants.find((v) => v.platform === platform)
   if (!variant || !variant.caption) return false

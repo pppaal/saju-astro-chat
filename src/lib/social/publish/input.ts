@@ -14,6 +14,7 @@ import {
 } from '../cardImageUrl'
 import {
   draftCategory,
+  type DraftExtra,
   type SocialPlatform,
   type SocialPostDraft,
   type SocialToon,
@@ -125,6 +126,30 @@ function toonPublishInput(
   }
 }
 
+/** The example card (one drawn picture) or the written post (words only). Both go out exactly as they are stored. */
+function extraPublishInput(
+  draft: SocialPostDraft & { extra: DraftExtra },
+  variant: SocialVariant,
+  platform: SocialPlatform
+): PublishInput {
+  const category = draftCategory(draft)
+  const { card } = draft.extra
+  return {
+    caption: variant.caption,
+    verbatim: true,
+    hashtags: platform === 'instagram' ? instagramPublishHashtags(variant.hashtags, category) : [],
+    ...(card
+      ? {
+          imageUrl: absoluteImageUrl(
+            toonPictureUrls({ date: draft.date, id: draft.id, pictures: 1 })[0]
+          ),
+          altTexts: [card.alt.slice(0, ALT_TEXT_MAX)],
+        }
+      : {}),
+    ...(platform === 'threads' ? { topicTag: threadsTopicTag(category) } : {}),
+  }
+}
+
 /**
  * 어댑터 입력 조립 — 저장된 초안(예전 프롬프트로 만든 것 포함)도 여기서 발행 규칙을 탄다:
  * IG 해시태그 ≤ 5(타로는 #koreanastrology 제외), Threads 는 모델 태그 대신 카테고리 고정
@@ -136,6 +161,7 @@ export function buildPublishInput(
   platform: SocialPlatform
 ): PublishInput {
   if (draft.toon) return toonPublishInput({ ...draft, toon: draft.toon }, variant, platform)
+  if (draft.extra) return extraPublishInput({ ...draft, extra: draft.extra }, variant, platform)
   const category = draftCategory(draft)
   const hashtags =
     platform === 'instagram'

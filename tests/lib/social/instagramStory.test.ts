@@ -138,7 +138,11 @@ describe('publishInstagramStory — container + publish', () => {
       )
     const res = await publishInstagramStory(STORY)
     expect(res).toEqual({ ok: false, code: 'container_400_m10_2207050', uncertain: false })
-    expect(calls).toHaveLength(1)
+    // 거절된 컨테이너는 이전 버전으로 한 번 더 — 둘 다 컨테이너 요청뿐이다.
+    expect(calls.map((c) => c.url.split('/').slice(3).join('/'))).toEqual([
+      expect.stringMatching(/^v2[2-9]\.0\/[^/]+\/media$/),
+      expect.stringMatching(/^v21\.0\/[^/]+\/media$/),
+    ])
     // 코드에는 토큰·본문 원문이 없다.
     expect(JSON.stringify(res)).not.toContain('tok-secret')
     expect(JSON.stringify(res)).not.toContain('permission')

@@ -1,7 +1,7 @@
 // src/lib/social/toon/pipeline/picture.ts
 //
-// One picture of a stored comic as JPEG, for the public route src/app/api/social/toon. Only comics: every other
-// draft, date, id or number gives null.
+// One picture of a stored comic as JPEG, or the one picture of an example card, for the public route
+// src/app/api/social/toon. Every other draft, date, id or number gives null.
 
 import { getDrafts } from '../../draftStore'
 import { WHITE as PAPER } from '../art/kit'
@@ -20,7 +20,11 @@ export async function toonPictureJpeg(
   if (!DATE_RE.test(date) || !ID_RE.test(id)) return null
   const story = part === TOON_STORY_PART
   if (!story && !/^\d$/.test(part)) return null
-  const toon = (await getDrafts(date)).find((d) => d.id === id)?.toon
+  const { toon, extra } = (await getDrafts(date)).find((d) => d.id === id) ?? {}
+  if (extra?.card) {
+    if (part !== '0') return null
+    return (await import('../../product/picture')).productPictureJpeg(extra.card)
+  }
   const index = story ? 0 : Number(part)
   if (!toon || index >= toon.pictures) return null
   const { renderToonPicture } = await loadStage()

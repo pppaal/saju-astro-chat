@@ -13,7 +13,8 @@ export async function withTarotStoryDraft(
   drafts: SocialPostDraft[]
 ): Promise<SocialPostDraft[]> {
   if (!drafts.some((d) => d.toon)) return drafts
-  if (drafts.some((d) => !d.toon && (d.category ?? 'tarot') === 'tarot')) return drafts
+  // The example card and the written post may be about a tarot card, too, and are no tarot post of the old kind.
+  if (drafts.some((d) => !d.toon && !d.extra && (d.category ?? 'tarot') === 'tarot')) return drafts
   const [{ subjectFor, ctaUrlFor }, { buildTemplateDraft }] = await Promise.all([
     import('../../generateDrafts'),
     import('../../draftTemplates'),

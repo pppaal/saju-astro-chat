@@ -34,6 +34,20 @@ vi.mock('@/lib/social/visuals', () => ({ renderDailyVisuals: vi.fn(async () => (
 vi.mock('@/lib/social/spend', () => ({
   getSocialBudget: vi.fn(async () => ({ mode: 'full', reason: 'ok' })),
 }))
+vi.mock('@/lib/sales/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sales/store')>()),
+  aiMayAct: vi.fn(async () => false),
+  fixedChange: vi.fn(async () => null),
+  noteFixedChange: vi.fn(async () => true),
+}))
+vi.mock('@/lib/social/toon/pipeline/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/social/toon/pipeline/config')>()),
+  lookReleases: vi.fn(() => true),
+}))
+vi.mock('@/lib/social/toon/pipeline/pick', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/social/toon/pipeline/pick')>()
+  return { ...real, pickNextToonDraft: vi.fn(real.pickNextToonDraft) }
+})
 vi.mock('@/lib/social/direction', () => ({ getDirection: vi.fn(async () => null) }))
 vi.mock('@/lib/social/selfLinkReply', () => ({
   runSelfLinkReply: vi.fn(async () => ({ status: 'disabled' })),
@@ -55,6 +69,10 @@ import { isPaused } from '@/lib/social/pause'
 import { fillDailyDrafts } from '@/lib/social/generateDrafts'
 import { runIgStories } from '@/lib/social/stories'
 import { renderDailyVisuals } from '@/lib/social/visuals'
+import { noteFixedChange } from '@/lib/sales/store'
+import { reachText } from '@/lib/social/reach/texts'
+import { lookReleases } from '@/lib/social/toon/pipeline/config'
+import { pickNextToonDraft } from '@/lib/social/toon/pipeline/pick'
 import { chooseToon } from '@/lib/social/toon/pipeline/day'
 import { logger } from '@/lib/logger'
 import { TOON_SERIES } from '@/lib/social/toon/types'
@@ -209,6 +227,87 @@ describe('the drafts cron', () => {
   })
 })
 
+describe('the written post and the next day', () => {
+  const NEXT = '2027-01-21'
+  const texts = (day: string) => drafts(day).filter((d) => d.extra?.kind === 'text')
+
+  it('stores the written post of today and tomorrow once, and makes the comics of tomorrow', async () => {
+    const r = await make()
+    expect(r.body.toons).toMatchObject({ date: D, total: 6 })
+    expect(r.body.tomorrow).toMatchObject({ date: NEXT, total: 6 })
+    for (const day of [D, NEXT]) {
+      expect(drafts(day).filter((d) => d.toon)).toHaveLength(6)
+      expect(texts(day).map((d) => d.variants[0].caption)).toEqual([reachText(day)?.text])
+    }
+    const written = writer.writeToonPost.mock.calls.length
+    await make(D, '09:35')
+    expect(texts(D)).toHaveLength(1)
+    expect(texts(NEXT)).toHaveLength(1)
+    expect(writer.writeToonPost).toHaveBeenCalledTimes(written)
+  })
+
+  it('a solemn day has no text, and its comics are made', async () => {
+    await make('2027-01-18')
+    expect(texts('2027-01-18')).toEqual([])
+    expect(drafts('2027-01-18').filter((d) => d.toon)).toHaveLength(6)
+  })
+
+  it('tomorrow waits for the next run when today took long', async () => {
+    writer.writeToonPost.mockImplementation(async (i) => {
+      vi.setSystemTime(new Date(`${D}T08:37:15Z`))
+      return comic(i.series)
+    })
+    const r = await make()
+    expect(r.body).not.toHaveProperty('tomorrow')
+    expect(drafts(D).filter((d) => d.toon)).toHaveLength(6)
+    expect(drafts(NEXT).filter((d) => d.toon)).toEqual([])
+  })
+
+  it('a missing comic of tomorrow is no alarm', async () => {
+    const real = writer.writeToonPost.getMockImplementation()!
+    writer.writeToonPost.mockImplementation(async (i, o) => (i.date === NEXT ? null : real(i, o)))
+    expect(await make(D, '10:35')).toMatchObject({ status: 200, body: { success: true } })
+  })
+})
+
+describe('what is written down when it begins', () => {
+  const noted = () => vi.mocked(noteFixedChange).mock.calls.map(([what]) => what)
+  /** One comic on Threads, `over` put on top of it, and the run that posts it. */
+  const post = async (over: object) => {
+    await make()
+    const d = drafts(D).find((x) => x.toon?.on === 'threads')!
+    const look = { ok: true, at: D, faults: [] }
+    const draft = { ...d, toon: { ...d.toon!, look, ...over } } as never
+    vi.mocked(pickNextToonDraft).mockResolvedValueOnce({ draft })
+    await publish(`${D}T13:05:00Z`)
+    expect(posted).toHaveLength(1)
+  }
+
+  it('the first comic that the AI let out', async () => {
+    await post({})
+    expect(noted()).toEqual(['look_release'])
+  })
+  it('not for the starter pack, a comic the owner said yes to, or while the look decides nothing', async () => {
+    await post({ choice: 'ok' })
+    posted = []
+    resetFixture()
+    await post({ source: 'starter' })
+    posted = []
+    resetFixture()
+    vi.mocked(lookReleases).mockReturnValueOnce(false)
+    await post({})
+    expect(noted()).toEqual([])
+  })
+  it('the first written post on Threads', async () => {
+    await make()
+    const draft = drafts(D).find((d) => d.extra?.kind === 'text')!
+    vi.mocked(pickNextToonDraft).mockResolvedValueOnce({ draft })
+    await publish(`${D}T13:05:00Z`)
+    expect(posted).toEqual([{ on: 'threads', picture: undefined, pictures: 1 }])
+    expect(noted()).toEqual(['threads_places'])
+  })
+})
+
 describe('the publish cron', () => {
   it('auto: three and three a day, each comic complete, one per slot', async () => {
     await make()
@@ -222,7 +321,7 @@ describe('the publish cron', () => {
   it('the Instagram comics of day D are on Threads on day D+2, never on both on one day', async () => {
     await make(D)
     await wholeDay(D)
-    const onDay1 = drafts(D)
+    const onDay1 = drafts(D).filter((d) => d.toon)
     await make(D2)
     await wholeDay(D2)
     const comics = (day: string, on: string) =>

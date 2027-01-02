@@ -1,12 +1,12 @@
 // src/lib/social/toon/pipeline/day.ts
 //
-// What the owner sees of one day of comics, and the two buttons. Texts of the screen live in
-// src/app/admin/social/ToonPanel.tsx; here are only states.
+// What the owner sees of one day of comics, with the example card and the written post beside them, and the two
+// buttons. Texts of the screen live in src/app/admin/social/ToonPanel.tsx; here are only states.
 
 import { socialDayKey } from '../../dayKey'
 import { getDrafts, hasPublishRecord, mutateWithRetry } from '../../draftStore'
 import { autoPublishLocales } from '../../publish'
-import { markerMapKey, readPublishMarkers } from '../../publish/marker'
+import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from '../../publish/marker'
 import { draftRunsDoneFor } from '../../schedule'
 import type { DraftExtra, SocialPostDraft, SocialToon } from '../../types'
 import { TOON_SERIES, type ToonSeries } from '../types'
@@ -18,7 +18,7 @@ import {
   toonStart,
   type ToonMode,
 } from './config'
-import { toonAllowed } from './pick'
+import { extraAllowed, releases, toonAllowed } from './pick'
 import { TOON_STORY_PART, toonPictureUrl, toonPictureUrls } from './urls'
 
 /**
@@ -44,6 +44,8 @@ export interface ToonView {
   /** the last try failed (it is tried again while the state is 'planned') */
   failed?: boolean
   choice?: SocialToon['choice']
+  /** What the AI said about the drawn pictures. */
+  look?: SocialToon['look']
 }
 
 /** The example card and the written post of the day, beside the comics. */
@@ -79,48 +81,92 @@ export interface ToonDayView {
   extras: ExtraView[]
 }
 
+/** Where a post stands. `may`: nothing but the time keeps it from going out. */
+function stateOf(
+  d: SocialPostDraft,
+  on: SocialToon['on'],
+  choice: 'ok' | 'drop' | undefined,
+  markers: PublishMarkerMap,
+  may: boolean | null
+): { state: ToonState; url?: string; failed?: boolean } {
+  const v = d.variants.find((x) => x.platform === on)
+  const marker = markers.get(markerMapKey(d.id, on))
+  const url = v?.publishedUrl ?? marker?.url
+  const out = v?.publishedAt || v?.externalId || v?.publishedUrl || (marker && !marker.pending)
+  let state: ToonState
+  if (out) state = 'posted'
+  else if (choice === 'drop' || d.status === 'rejected') state = 'dropped'
+  else if (v?.publishUncertain || marker) state = 'check'
+  else if (may === null) state = 'no'
+  else state = may ? 'planned' : 'waiting'
+  return { state, ...(url ? { url } : {}), ...(v?.publishError ? { failed: true } : {}) }
+}
+
+const variantOf = (d: SocialPostDraft, on: SocialToon['on']) =>
+  d.variants.find((v) => v.platform === on)
+
 export async function readToonDay(date: string, now: Date = new Date()): Promise<ToonDayView> {
-  const drafts = (await getDrafts(date)).filter(
-    (d): d is SocialPostDraft & { toon: SocialToon } => d.toon !== undefined
-  )
-  const markers = await readPublishMarkers(drafts, ['instagram', 'threads'])
+  const drafts = (await getDrafts(date)).filter((d) => d.toon || d.extra)
+  const [markers, may] = await Promise.all([
+    readPublishMarkers(drafts, ['instagram', 'threads']),
+    releases(now),
+  ])
   const plan = toonDay(date)
   const over = date < socialDayKey(now)
-  const comics = drafts.map((d): ToonView => {
-    const v = d.variants.find((x) => x.platform === d.toon.on)
-    const marker = markers.get(markerMapKey(d.id, d.toon.on))
-    const url = v?.publishedUrl ?? marker?.url
-    const state: ToonState =
-      v?.publishedAt || v?.externalId || v?.publishedUrl || (marker && !marker.pending)
-        ? 'posted'
-        : d.toon.choice === 'drop' || d.status === 'rejected'
-          ? 'dropped'
-          : v?.publishUncertain || marker
-            ? 'check'
-            : !plan || over
-              ? 'no'
-              : toonAllowed(d, plan.mode)
-                ? 'planned'
-                : 'waiting'
-    return {
-      id: d.id,
-      on: d.toon.on,
-      series: d.toon.series,
-      title: d.toon.post.script.title,
-      caption: v?.caption ?? '',
-      tags: v?.hashtags ?? [],
-      pictures: toonPictureUrls({ date: d.date, id: d.id, pictures: d.toon.pictures }),
-      ...(d.toon.on === 'instagram'
-        ? { story: toonPictureUrl(d.date, d.id, TOON_STORY_PART) }
-        : {}),
-      state,
-      ...(url ? { url } : {}),
-      ...(v?.publishError ? { failed: true } : {}),
-      ...(d.toon.choice ? { choice: d.toon.choice } : {}),
-    }
+  const comics = drafts.flatMap((d): ToonView[] => {
+    const { toon } = d
+    if (!toon) return []
+    const v = variantOf(d, toon.on)
+    return [
+      {
+        id: d.id,
+        on: toon.on,
+        series: toon.series,
+        title: toon.post.script.title,
+        caption: v?.caption ?? '',
+        tags: v?.hashtags ?? [],
+        pictures: toonPictureUrls({ date: d.date, id: d.id, pictures: toon.pictures }),
+        ...(toon.on === 'instagram'
+          ? { story: toonPictureUrl(d.date, d.id, TOON_STORY_PART) }
+          : {}),
+        ...stateOf(
+          d,
+          toon.on,
+          toon.choice,
+          markers,
+          !plan || over ? null : toonAllowed(d, plan.mode, may.comics)
+        ),
+        ...(toon.choice ? { choice: toon.choice } : {}),
+        ...(toon.look ? { look: toon.look } : {}),
+      },
+    ]
+  })
+  const extras = drafts.flatMap((d): ExtraView[] => {
+    const { extra } = d
+    if (!extra) return []
+    return [
+      {
+        id: d.id,
+        on: extra.on,
+        kind: extra.kind,
+        label: extra.label,
+        caption: variantOf(d, extra.on)?.caption ?? '',
+        ...(extra.card ? { picture: toonPictureUrl(d.date, d.id, 0) } : {}),
+        ...stateOf(
+          d,
+          extra.on,
+          extra.choice,
+          markers,
+          !plan || over ? null : extraAllowed(d, may.extras)
+        ),
+        ...(extra.choice ? { choice: extra.choice } : {}),
+      },
+    ]
   })
   const rank = (c: ToonView) =>
     (c.on === 'instagram' ? 0 : TOON_SERIES.length) + TOON_SERIES.indexOf(c.series)
+  const rankExtra = (e: ExtraView) =>
+    (e.on === 'instagram' ? 0 : 2) + (e.kind === 'product' ? 0 : 1)
   return {
     date,
     mode: toonMode(),
@@ -129,7 +175,7 @@ export async function readToonDay(date: string, now: Date = new Date()): Promise
     autoPublish: autoPublishLocales().length > 0,
     runsOver: draftRunsDoneFor(date, now),
     comics: comics.sort((a, b) => rank(a) - rank(b)),
-    extras: [],
+    extras: extras.sort((a, b) => rankExtra(a) - rankExtra(b)),
   }
 }
 
@@ -138,17 +184,17 @@ export async function waitingToons(
   date: string,
   now: Date = new Date()
 ): Promise<Array<Pick<ToonView, 'on' | 'title'>>> {
-  if (toonDay(date)?.mode !== 'hold') return []
+  if (!toonDay(date)) return []
   const { comics } = await readToonDay(date, now)
   return comics.filter((c) => c.state === 'waiting').map(({ on, title }) => ({ on, title }))
 }
 
 /** The owner's answer on one draft. A post that is out stays as it is; only the answer is kept. */
 function withChoice(d: SocialPostDraft, choice: 'ok' | 'drop'): SocialPostDraft {
-  if (!d.toon) return d
   return {
     ...d,
-    toon: { ...d.toon, choice },
+    ...(d.toon ? { toon: { ...d.toon, choice } } : {}),
+    ...(d.extra ? { extra: { ...d.extra, choice } } : {}),
     ...(hasPublishRecord(d)
       ? {}
       : { status: choice === 'ok' ? ('approved' as const) : ('rejected' as const) }),
@@ -163,11 +209,11 @@ async function stored(
   choice: 'ok' | 'drop'
 ): Promise<boolean> {
   const hits = (await getDrafts(date)).filter(is)
-  return hits.length > 0 && hits.every((d) => d.toon?.choice === choice)
+  return hits.length > 0 && hits.every((d) => (d.toon ?? d.extra)?.choice === choice)
 }
 
 /**
- * The two buttons. The answer on an Instagram comic counts for its Threads post two days later as well: a
+ * The two buttons, for a comic, an example card and a written post alike. The answer on an Instagram comic counts for its Threads post two days later as well: a
  * Threads draft that exists already is changed here, a later one takes the answer over when it is made.
  */
 export async function chooseToon(
@@ -175,16 +221,16 @@ export async function chooseToon(
   id: string,
   choice: 'ok' | 'drop'
 ): Promise<'saved' | 'not_found' | 'not_saved'> {
-  const found: { toon?: SocialToon; ran: boolean } = { ran: false }
+  const found: { draft?: SocialPostDraft; ran: boolean } = { ran: false }
   const { saved } = await mutateWithRetry(date, (drafts) => {
     found.ran = true
-    const hit = drafts.find((d) => d.id === id && d.toon)
-    found.toon = hit?.toon
+    const hit = drafts.find((d) => d.id === id && (d.toon || d.extra))
+    found.draft = hit
     return hit ? drafts.map((d) => (d === hit ? withChoice(d, choice) : d)) : null
   })
-  if (!saved) return found.ran && !found.toon ? 'not_found' : 'not_saved'
+  if (!saved) return found.ran && !found.draft ? 'not_found' : 'not_saved'
   if (!(await stored(date, (d) => d.id === id, choice))) return 'not_saved'
-  const comic = found.toon
+  const comic = found.draft?.toon
   if (comic?.on === 'instagram') {
     const isTwin = (d: SocialPostDraft) => d.toon?.comic === comic.comic && !hasPublishRecord(d)
     const later = shiftDate(date, THREADS_DELAY_DAYS)
