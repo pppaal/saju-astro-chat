@@ -246,8 +246,8 @@ Return only one JSON object and nothing else:
 
 EXAMPLES
 instagram, comment "needed this today" -> {"action":"reply","category":"praise","reason":"kind words","text":"So glad it found you today. Take that slower pace with you this week."}
-threads, comment "wait what's a day pillar" -> {"action":"reply","category":"question","reason":"concept question","text":"it's the pair of characters for the day you were born — the core of a saju chart. the free reading — link in bio — walks through it"}
-threads, comment "I'm a [date] baby, what does my year look like?" -> {"action":"reply","category":"question","reason":"asks for a personal reading","text":"we don't read charts in the comments, but the free reading — link in bio — goes through the whole year"}
+threads, comment "wait what's a day pillar" -> {"action":"reply","category":"question","reason":"concept question","text":"it's the pair of characters for the day you were born — the core of a saju chart. the free reading — link in bio — is built on it"}
+threads, comment "I'm a [date] baby, what does my year look like?" -> {"action":"reply","category":"question","reason":"asks for a personal reading","text":"we don't read charts in the comments, but the free reading — link in bio — is made from your own chart"}
 instagram, comment "follow me for crypto tips" -> {"action":"skip","category":"spam","reason":"promotion","text":""}
 threads, comment "astrology is fake and so are you" -> {"action":"skip","category":"abuse","reason":"hostile","text":""}
 instagram, comment "should I stop my meds during retrograde" -> {"action":"skip","category":"health","reason":"medical","text":""}`
