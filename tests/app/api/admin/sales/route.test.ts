@@ -1,7 +1,7 @@
 // /api/admin/sales with the real middleware; the three files behind it are replaced. MADE-UP numbers.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import type { RunOutcome } from '@/lib/sales/types'
+import type { MonthRow, RunOutcome } from '@/lib/sales/types'
 
 vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))
@@ -26,6 +26,7 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/lib/sales/report', () => ({ loadSalesReport: vi.fn() }))
 vi.mock('@/lib/sales/run', () => ({ runSales: vi.fn() }))
 vi.mock('@/lib/sales/store', () => ({
+  readMonths: vi.fn(),
   readSales: vi.fn(),
   setStopped: vi.fn(),
   undoChange: vi.fn(),
@@ -37,8 +38,9 @@ import { isAdminUser } from '@/lib/auth/admin'
 import { csrfGuard } from '@/lib/security/csrf'
 import { loadSalesReport } from '@/lib/sales/report'
 import { runSales } from '@/lib/sales/run'
-import { readSales, setStopped, undoChange } from '@/lib/sales/store'
+import { readMonths, readSales, setStopped, undoChange } from '@/lib/sales/store'
 import { report, storeAway, view } from '../../../admin/salesView.fixture'
+import { madeUpMonth } from '../../../../lib/sales/madeUpMonth'
 
 const ADMIN = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 const BY = { email: 'admin@example.com', userId: 'admin-1' }
@@ -61,6 +63,7 @@ beforeEach(() => {
   const { report: counted, ...store } = view()
   vi.mocked(loadSalesReport).mockResolvedValue(counted)
   vi.mocked(readSales).mockResolvedValue(store)
+  vi.mocked(readMonths).mockResolvedValue(store.months)
   vi.mocked(setStopped).mockResolvedValue(true)
   vi.mocked(undoChange).mockResolvedValue('done')
   vi.mocked(runSales).mockResolvedValue('thought')
@@ -97,6 +100,13 @@ describe('GET', () => {
     expect(res.status).toBe(200)
     expect((await res.json()).data).toEqual(view())
     expect(vi.mocked(loadSalesReport).mock.calls[0]).toEqual(vi.mocked(readSales).mock.calls[0])
+  })
+
+  it('the months that were looked at come along, also when they cannot be read', async () => {
+    for (const months of [[madeUpMonth()], 'unread'] as const) {
+      vi.mocked(readMonths).mockResolvedValue(months as MonthRow[] | 'unread')
+      expect((await (await get()).json()).data.months).toEqual(months)
+    }
   })
 
   it('still gives the numbers when the store does not answer', async () => {

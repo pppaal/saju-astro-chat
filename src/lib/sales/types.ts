@@ -7,6 +7,7 @@
 //   allowed.ts     what the AI may change today
 //   verdict.ts     did a change bring more or fewer: decided by rule, not by the AI
 //   workOrders.ts  the bigger work it may ask for, one by its number
+//   month.ts       once a month: the direction, and what the last month has shown
 //   run.ts         the daily run: count, decide whether to think, apply one pick
 //   cards.ts       the written cards, English and Korean
 //
@@ -270,7 +271,7 @@ export const NEXT_CARD_API = '/api/next-card'
 // ── What may stand where: all six places ──────────────────────────────────────
 
 /**
- * Where the posts of our own accounts lead. 'goal_own': every series to its own page.
+ * Where the posts of our own accounts lead: the direction of a month, so only the month review may pick it. 'goal_own': every series to its own page.
  * Read by the social code through store.ts postGoal(day).
  */
 export const POST_GOALS = ['goal_own', 'goal_year', 'goal_calendar'] as const
@@ -350,6 +351,8 @@ export const YEAR_POSTS_UNTIL = '2027-02-06'
 export const SALES_KEYS = {
   /** One JSON: SalesState. Card values and the list of changes stand in one value, so they always agree. */
   state: 'sales:state',
+  /** One JSON: MonthRow[], newest first. */
+  months: 'sales:months',
   /** Present while the owner has stopped it. */
   stop: 'sales:stop',
   /** Held while the state is rewritten. */
@@ -472,6 +475,67 @@ export interface PlannedOrder {
 /** After so many days without a look at the orders, the page says that nobody has picked them up. */
 export const ORDERS_READ_DAYS = 8
 
+// ── The month (month.ts) ──────────────────────────────────────────────────────
+
+/** The bigger work of a month, in the order of urgency. */
+export const MONTH_ORDER_IDS = [
+  'month_offer',
+  'month_signin',
+  'month_credits',
+  'month_report',
+  'month_couple',
+  'month_pages',
+  'month_none',
+] as const
+export type MonthOrderId = (typeof MONTH_ORDER_IDS)[number]
+export interface PlannedMonthOrder {
+  id: MonthOrderId
+  /** Korean, from code. */
+  counts: string
+}
+
+/** One full calendar month, US Eastern. */
+export interface MonthCounts {
+  products: Record<SalesProduct, Record<SalesStep, Count>>
+  site: Record<SiteStep, Count>
+  labels: Record<Label, LabelCounts>
+}
+
+/**
+ * What is kept of a month for good, because the single rows behind it are cleaned up after a while. Written once by
+ * store.ts saveMonth and never again.
+ */
+export interface MonthRow {
+  /** 'YYYY-MM'. */
+  month: string
+  /** ISO. When it was looked at. */
+  at: string
+  /** Every count ran from the first day on. If not, the month is named as such and never compared. */
+  whole: boolean
+  /** DEAD_BUTTONS lies inside. */
+  deadButtons: boolean
+  counts: MonthCounts
+  /** The changes of that month, with what was known about them by then. */
+  changes: Omit<CardChange, 'id' | 'why'>[]
+  fixed: Omit<FixedChange, 'id'>[]
+  /** The direction from here on: where the posts lead (place post_goal). */
+  goal: PostGoal
+  /** Korean, checked like the plan of a week: why this direction, what helped, what did not, what nobody can tell. */
+  why: string
+  helped: string
+  failed: string
+  unclear: string
+  order: PlannedMonthOrder | null
+  /** A change of a product or a price, for the owner to decide. '' unless EMPTY_MONTHS say so. */
+  proposal: string
+  /** The words above come from code, because the ones of the AI did not pass the check. */
+  fromCode: boolean
+}
+/** After so many months without a sale, with so many people in them, the review must propose a change of the offer. */
+export const EMPTY_MONTHS = { months: 2, people: 500 } as const
+/** The first day of a review. Later ones are on the first Monday of each month. */
+export const FIRST_REVIEW_DAY = '2027-02-01'
+
 /** 'weekly' Monday, 'dry' every seventh day without a sale, 'asked' the button. */
 export type PlanReason = 'weekly' | 'dry' | 'asked'
 
@@ -500,6 +564,8 @@ export type RunOutcome =
   | 'looked'
   /** Counted and thought. */
   | 'thought'
+  /** Counted and looked at the last month. */
+  | 'reviewed'
   /** The numbers it needs could not be read, so nothing was asked and nothing changed. */
   | 'unread'
   /** No reservation in the money guard, so no call. */
@@ -564,12 +630,15 @@ export interface SalesView extends SalesStore {
    * limits and the verdicts read the report. null: not read.
    */
   reach: ReachView | null
+  /** Newest first. */
+  months: MonthRow[] | 'unread'
 }
 
 /** The answer to a POST. Only 'analyze' counts again; the other buttons change no number and answer at once. */
 export interface SalesAnswer extends SalesStore {
   report?: SalesReport
   reach?: ReachView | null
+  months?: MonthRow[] | 'unread'
 }
 
 export type SalesAction =

@@ -98,7 +98,9 @@ export default function SalesClient() {
       // 분석만 다시 센다. 다른 단추는 숫자를 안 바꾸니 지금 숫자를 그대로 둔다.
       setView((now) => {
         const report = next.report ?? now?.report
-        return report ? { ...next, report, reach: next.reach ?? now?.reach ?? null } : now
+        if (!report) return now
+        const { reach = now?.reach ?? null, months = now?.months ?? 'unread' } = next
+        return { ...next, report, reach, months }
       })
       if (next.report) setFailed(false)
       const notDone = analyzing

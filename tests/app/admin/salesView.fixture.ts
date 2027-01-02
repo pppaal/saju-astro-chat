@@ -161,6 +161,7 @@ export function view(over: Partial<SalesView> = {}): SalesView {
     spentUsd: { day: 0, month: 1.18 },
     report: report(),
     reach: null,
+    months: [],
     ...over,
   }
 }

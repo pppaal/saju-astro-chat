@@ -39,6 +39,8 @@ const CHANCE = 0.05
  *   'card'    people of next_card_shown and next_card_pressed with this id
  *   'year'    people with the free 2027 result, and those of them who pressed the paid button there
  *   'labels'  people who came by one of these labels. `pressed` of the side is 'none'
+ * A side is 'new' when this kind of event or post did not exist yet at its first moment: that is no zero, and judge()
+ * then says that there is nothing to compare with.
  */
 export type SideOf =
   | { kind: 'card'; id: CardId }

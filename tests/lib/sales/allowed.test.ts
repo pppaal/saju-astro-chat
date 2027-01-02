@@ -7,7 +7,7 @@ vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
 
 import { madeUpReport } from './madeUpReport'
 import { madeUpState } from './madeUpState'
-import { allowedCards, protectedPlaces } from '@/lib/sales/allowed'
+import { allowedCards, protectedPlaces, type Review } from '@/lib/sales/allowed'
 import {
   FIRST_VALUES,
   PLACES,
@@ -44,11 +44,12 @@ const plenty = {
   products: { year: { last28: { got: 100 } } },
 } as const
 const seen = madeUpReport(NOW, plenty)
-const ids = (s: SalesState, now = NOW, yearOnSale = true) =>
-  allowedCards(s, now, yearOnSale, seen).map((a) => a.card)
+const ids = (s: SalesState, now = NOW, yearOnSale = true, review?: Review) =>
+  allowedCards(s, now, yearOnSale, seen, review).map((a) => a.card)
+const reviewOf = (place: Place): Review => (place === 'post_goal' ? 'month' : 'week')
 
 describe('allowedCards', () => {
-  it('offers every other value of every place, numbered from 1', () => {
+  it('offers every other value of every place but the direction of the month, numbered from 1', () => {
     const list = allowedCards(state(), NOW, true, seen)
     expect(list.map((a) => a.n)).toEqual(list.map((_, i) => i + 1))
     expect(list.map((a) => a.card)).toEqual([
@@ -60,8 +61,6 @@ describe('allowedCards', () => {
       'daily_ask',
       'daily_three',
       'daily_year',
-      'goal_year',
-      'goal_calendar',
       'ex_year',
       'ex_calendar',
       'ex_couple',
@@ -84,7 +83,6 @@ describe('allowedCards', () => {
       'couple_start',
       'daily_ask',
       'daily_three',
-      'goal_calendar',
       'ex_calendar',
       'ex_couple',
       'ex_card',
@@ -178,9 +176,13 @@ describe('the three new places', () => {
       at: new Date(now.getTime() - daysAgo * 86_400_000).toISOString(),
       ...over,
     })
-    return allowedCards(state([made], { [place]: to }), now, true, madeUpReport(now, plenty)).some(
-      (one) => one.place === place
-    )
+    return allowedCards(
+      state([made], { [place]: to }),
+      now,
+      true,
+      madeUpReport(now, plenty),
+      reviewOf(place)
+    ).some((one) => one.place === place)
   }
 
   it.each(PLACES)('%s rests as long as the table says', (place) => {
@@ -213,8 +215,10 @@ describe('the three new places', () => {
   it('from 7 February nothing leads to 2027, and the value served instead is no choice', () => {
     const now = new Date('2027-02-15T11:10:00Z')
     const s = state([], { post_goal: 'goal_year', post_example: 'ex_year' })
-    const list = allowedCards(s, now, true, madeUpReport(now, plenty))
-    const of = (place: Place) => list.filter((a) => a.place === place).map((a) => a.card)
+    const of = (place: Place) =>
+      allowedCards(s, now, true, madeUpReport(now, plenty), reviewOf(place))
+        .filter((a) => a.place === place)
+        .map((a) => a.card)
     expect(of('post_goal')).toEqual(['goal_own'])
     expect(of('post_example')).toEqual(['ex_none', 'ex_couple', 'ex_card'])
   })
@@ -229,10 +233,11 @@ describe('the three new places', () => {
     ['unread', false],
   ] as [Count, boolean][])('%s people came by our posts: other values %s', (came, offered) => {
     const report = madeUpReport(NOW, { ...plenty, labels: { toon_sky: { came } } })
-    const places = allowedCards(state(), NOW, true, report).map((a) => a.place)
-    expect(places.includes('post_goal')).toBe(offered)
-    expect(places.includes('post_example')).toBe(offered)
-    expect(places).toContain('couple')
+    const places = (review: Review) =>
+      allowedCards(state(), NOW, true, report, review).map((a) => a.place)
+    expect(places('month').includes('post_goal')).toBe(offered)
+    expect(places('week').includes('post_example')).toBe(offered)
+    expect(places('week')).toContain('couple')
   })
 
   it('without a line on the 2027 page, everybody with the free result counts', () => {
@@ -323,5 +328,56 @@ describe('two weeks without a sale', () => {
     expect(list('2027-01-04T07:17:00Z', 'unread')).toBeGreaterThan(0)
     expect(list('2027-01-01T07:17:00Z', 'never')).toBeGreaterThan(0)
     expect(list(null, 'never')).toBeGreaterThan(0)
+  })
+})
+
+describe('the direction of a month', () => {
+  const month = (s: SalesState, report = seen, yearOnSale = true) =>
+    allowedCards(s, NOW, yearOnSale, report, 'month')
+
+  it('only the look at a month picks where the posts lead, and nothing else', () => {
+    expect(month(state())).toEqual([
+      { n: 1, place: 'post_goal', card: 'goal_year' },
+      { n: 2, place: 'post_goal', card: 'goal_calendar' },
+    ])
+    expect(ids(state())).not.toContain('goal_year')
+    expect(month(state(), seen, false).map((a) => a.card)).toEqual(['goal_calendar'])
+  })
+
+  it('the limits of a day, a week and a sale are the same', () => {
+    const today = change({ at: NOW.toISOString() })
+    expect(month(state([today], { calendar: 'calendar_ask' }))).toEqual([])
+    const week = [change({ at: '2027-01-08T12:00:00Z' }), change({ at: '2027-01-09T12:00:00Z' })]
+    expect(month(state(week, { calendar: 'calendar_ask' }))).toEqual([])
+    const sale: RecentSale = {
+      at: '2027-01-05T12:00:00Z',
+      product: 'year',
+      label: 'toon_sky',
+      pressed: [],
+    }
+    expect(month(state(), madeUpReport(NOW, { ...plenty, recentSales: [sale] }))).toEqual([])
+  })
+
+  it('two weeks without a sale do not stop it: the month has its own order', () => {
+    const dry = madeUpReport(NOW, { ...plenty, daysWithoutSale: 'never' })
+    const read = state([], {}, { ordersReadAt: '2027-01-10T07:17:00Z' })
+    expect(allowedCards(read, NOW, true, dry)).toEqual([])
+    expect(month(read, dry)).toHaveLength(2)
+  })
+
+  it('from the first Monday of a month to the next one it has rested', () => {
+    const made = change({
+      place: 'post_goal',
+      from: 'goal_own',
+      to: 'goal_calendar',
+      at: '2027-02-01T11:10:00Z',
+    })
+    const s = state([made], { post_goal: 'goal_calendar' })
+    const on = (day: string) => {
+      const now = new Date(`${day}T11:10:00Z`)
+      return allowedCards(s, now, true, madeUpReport(now, plenty), 'month').map((a) => a.card)
+    }
+    expect(on('2027-02-28')).toEqual([])
+    expect(on('2027-03-01')).toEqual(['goal_own'])
   })
 })

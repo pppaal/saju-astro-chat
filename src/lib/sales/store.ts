@@ -9,6 +9,8 @@
 //   postExample(day)    what the example card of a day shows
 //   aiMayAct(now)       may something go out without a tap of the owner
 //   noteFixedChange()   a change of the machine that is no lever
+//
+// The months are a second value. A row is written once and never again.
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { logAdminAction } from '@/lib/auth/adminAudit'
@@ -21,7 +23,7 @@ import {
 } from '@/lib/cache/redis-cache'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { logger } from '@/lib/logger'
-import { allowedCards, type LimitsReport } from './allowed'
+import { allowedCards, type LimitsReport, type Review } from './allowed'
 import { exampleServed, goalServed, servedOnPages, standsAt } from './levers'
 import { REDIS_MS, soon } from './soon'
 import { MICRO, spendKeys } from './spend'
@@ -29,19 +31,29 @@ import {
   AI_ACTOR,
   FIRST_VALUES,
   FIXED_CHANGES,
+  LABELS,
+  LABEL_STEPS,
   MAX_CHANGES,
   MAX_ORDERS,
   MAX_PAUSES,
+  MONTH_ORDER_IDS,
   ORDER_IDS,
   PLACES,
+  POST_GOALS,
   SALES_AUDIT,
   SALES_KEYS,
+  SALES_PRODUCTS,
+  SALES_STEPS,
+  SITE_STEPS,
   START_VALUES,
   UNDOABLE_FIXED,
   type CardChange,
   type ChangeVerdict,
+  type Count,
   type FixedChange,
   type FixedWhat,
+  type MonthCounts,
+  type MonthRow,
   type Place,
   type PostExample,
   type PostGoal,
@@ -75,19 +87,21 @@ const verdictSchema = z.object({
   before: side,
   after: side,
 })
-const changeSchema = z
-  .object({
-    id: z.string().min(1),
-    at: isoTime,
-    place,
-    from: z.string(),
-    to: z.string(),
-    why: z.string().catch(''),
-    start: z.literal(true).optional().catch(undefined),
-    undoneAt: isoTime.optional(),
-    verdict: verdictSchema.optional().catch(undefined),
-  })
-  .refine((change) => standsAt(change.place, change.from) && standsAt(change.place, change.to))
+const changeShape = z.object({
+  id: z.string().min(1),
+  at: isoTime,
+  place,
+  from: z.string(),
+  to: z.string(),
+  why: z.string().catch(''),
+  start: z.literal(true).optional().catch(undefined),
+  undoneAt: isoTime.optional(),
+  verdict: verdictSchema.optional().catch(undefined),
+})
+const fits = (change: { place: Place; from: string; to: string }) =>
+  standsAt(change.place, change.from) && standsAt(change.place, change.to)
+const changeSchema = changeShape.refine(fits)
+const monthChangeSchema = changeShape.omit({ id: true, why: true }).refine(fits)
 const fixedSchema = z.object({
   id: z.string().min(1),
   at: isoTime,
@@ -116,6 +130,7 @@ const lastRunSchema = z.object({
   outcome: z.enum([
     'looked',
     'thought',
+    'reviewed',
     'unread',
     'no_money',
     'ai_failed',
@@ -158,6 +173,51 @@ export function readState(raw: unknown): SalesState {
     lastRun: lastRunSchema.safeParse(kept.lastRun).data ?? null,
   }
 }
+
+/** Every known name with a count; what is missing or damaged was not read. */
+const readCounts = <K extends string>(names: readonly K[], raw: unknown): Record<K, Count> => {
+  const kept = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<K, unknown>>
+  return Object.fromEntries(
+    names.map((name) => [name, count.safeParse(kept[name]).data ?? 'unread'])
+  ) as Record<K, Count>
+}
+const readMonthCounts = (raw: unknown): MonthCounts => {
+  const kept = (raw && typeof raw === 'object' ? raw : {}) as Record<string, never>
+  const each = <K extends string, S extends string>(
+    names: readonly K[],
+    steps: readonly S[],
+    of: Partial<Record<K, unknown>> | undefined
+  ) =>
+    Object.fromEntries(names.map((name) => [name, readCounts(steps, of?.[name])])) as Record<
+      K,
+      Record<S, Count>
+    >
+  return {
+    products: each(SALES_PRODUCTS, SALES_STEPS, kept.products),
+    site: readCounts(SITE_STEPS, kept.site),
+    labels: each(LABELS, LABEL_STEPS, kept.labels),
+  }
+}
+const monthSchema = z.object({
+  month: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/),
+  at: isoTime,
+  whole: z.boolean().catch(false),
+  deadButtons: z.boolean().catch(false),
+  counts: z.unknown().transform(readMonthCounts),
+  changes: z.unknown().transform((raw) => readList(raw, monthChangeSchema)),
+  fixed: z.unknown().transform((raw) => readList(raw, fixedSchema.omit({ id: true }))),
+  goal: z.enum(POST_GOALS).catch(FIRST_VALUES.post_goal),
+  why: z.string().catch(''),
+  helped: z.string().catch(''),
+  failed: z.string().catch(''),
+  unclear: z.string().catch(''),
+  order: z
+    .object({ id: z.enum(MONTH_ORDER_IDS), counts: z.string() })
+    .nullable()
+    .catch(null),
+  proposal: z.string().catch(''),
+  fromCode: z.boolean().catch(false),
+})
 
 /** A visitor waits for this one. */
 const SERVE_MS = 1_500
@@ -240,6 +300,24 @@ export async function fixedChange(
   } catch {
     return 'unread'
   }
+}
+
+/** The rows as they are kept. Anything there that is no list counts as unread, so that it is never written over. */
+async function keptMonths(): Promise<unknown[] | 'unread'> {
+  try {
+    const found = await soon(cacheGetManyResult<unknown>([SALES_KEYS.months]), REDIS_MS)
+    if (!found?.hit || !found.data) return 'unread'
+    const rows = found.data[0] ?? []
+    return Array.isArray(rows) ? rows : 'unread'
+  } catch {
+    return 'unread'
+  }
+}
+
+/** The months that were looked at, newest first. Never throws. */
+export async function readMonths(): Promise<MonthRow[] | 'unread'> {
+  const rows = await keptMonths()
+  return rows === 'unread' ? 'unread' : readList<MonthRow>(rows, monthSchema)
 }
 
 // ── Writing, one after the other ─────────────────────────────────────────────────────────────────────────────────
@@ -510,6 +588,50 @@ export interface NewPlan {
   pick: { place: Place; card: ValueId; why: string } | null
 }
 
+/** The change for a pick, or null when the limits, the stop button or the switch say no by now. */
+function changeFor(
+  pick: NewPlan['pick'],
+  review: Review,
+  { state, stopped }: Pick<Held, 'state' | 'stopped'>,
+  now: Date,
+  yearOnSale: boolean,
+  report: LimitsReport
+): CardChange | null {
+  if (pick === null || stopped || isSalesAiOff()) return null
+  const still = allowedCards(state, now, yearOnSale, report, review).some(
+    (one) => one.place === pick.place && one.card === pick.card
+  )
+  return still
+    ? {
+        id: randomUUID(),
+        at: now.toISOString(),
+        place: pick.place,
+        from: state.cards[pick.place],
+        to: pick.card,
+        why: pick.why,
+      }
+    : null
+}
+
+const taken = (state: SalesState, change: CardChange | null): SalesState =>
+  change
+    ? {
+        ...state,
+        cards: { ...state.cards, [change.place]: change.to },
+        changes: [change, ...state.changes].slice(0, MAX_CHANGES),
+      }
+    : state
+
+async function saidChange(pick: NewPlan['pick'], change: CardChange | null): Promise<void> {
+  if (pick && !change) logger.info('[sales] pick not taken: the limits or the switch changed')
+  if (change)
+    await audit(AI_ACTOR, SALES_AUDIT.change, change.place, {
+      changeId: change.id,
+      from: change.from,
+      to: change.to,
+    })
+}
+
 /**
  * Keeps the plan and, if the limits still allow it, takes the picked value. Both are checked against the state of this
  * moment: while the AI was thinking, somebody may have stopped it, taken a change back or pressed the button again.
@@ -520,28 +642,11 @@ export async function savePlan(
   yearOnSale: boolean,
   report: LimitsReport
 ): Promise<boolean> {
-  const done = await alone(now, async ({ state, stopped, save }) => {
-    const still =
-      pick !== null &&
-      !stopped &&
-      !isSalesAiOff() &&
-      allowedCards(state, now, yearOnSale, report).some(
-        (one) => one.place === pick.place && one.card === pick.card
-      )
-    const change: CardChange | null = still
-      ? {
-          id: randomUUID(),
-          at: now.toISOString(),
-          place: pick.place,
-          from: state.cards[pick.place],
-          to: pick.card,
-          why: pick.why,
-        }
-      : null
+  const done = await alone(now, async (held) => {
+    const { state, save } = held
+    const change = changeFor(pick, 'week', held, now, yearOnSale, report)
     const saved = await save({
-      ...state,
-      cards: change ? { ...state.cards, [change.place]: change.to } : state.cards,
-      changes: change ? [change, ...state.changes].slice(0, MAX_CHANGES) : state.changes,
+      ...taken(state, change),
       plan: { ...plan, pick: change?.to ?? null },
       orders: plan.order
         ? [{ at: now.toISOString(), id: plan.order.id }, ...state.orders].slice(0, MAX_ORDERS)
@@ -549,14 +654,44 @@ export async function savePlan(
       lastRun: { at: now.toISOString(), outcome: 'thought' },
     })
     if (!saved) return false
-    if (pick && !change) logger.info('[sales] pick not taken: the limits or the switch changed')
-    if (change)
-      await audit(AI_ACTOR, SALES_AUDIT.change, change.place, {
-        changeId: change.id,
-        from: change.from,
-        to: change.to,
-      })
+    await saidChange(pick, change)
     return true
   })
   return done === true
+}
+
+export interface NewMonth {
+  /** `goal` is written here: what stands there after the pick. */
+  row: Omit<MonthRow, 'goal'>
+  pick: { card: PostGoal; why: string } | null
+}
+
+/**
+ * Keeps the look at a month for good and, if the limits still allow it, takes the new direction.
+ * 'already': there is a row of this month, so nothing is written.
+ */
+export async function saveMonth(
+  { row, pick }: NewMonth,
+  now: Date,
+  yearOnSale: boolean,
+  report: LimitsReport
+): Promise<'saved' | 'already' | 'no_store'> {
+  const done = await alone(now, async (held) => {
+    const { state, save, lock } = held
+    const rows = await keptMonths()
+    if (rows === 'unread') return 'no_store' as const
+    if (rows.some((one) => (one as Partial<MonthRow> | null)?.month === row.month))
+      return 'already' as const
+    const goal = pick && { place: 'post_goal' as const, ...pick }
+    const change = changeFor(goal, 'month', held, now, yearOnSale, report)
+    const next = taken(state, change)
+    // The direction first: a row without its change would be wrong for good, a missing row is written tomorrow.
+    const saved = await save({ ...next, lastRun: { at: now.toISOString(), outcome: 'reviewed' } })
+    if (!saved) return 'no_store' as const
+    await saidChange(goal, change)
+    // The older rows go back as they were found, also one that this version cannot read.
+    const kept = [{ ...row, goal: next.cards.post_goal } satisfies MonthRow, ...rows]
+    return (await write(SALES_KEYS.months, kept, lock)) ? ('saved' as const) : ('no_store' as const)
+  })
+  return done ?? 'no_store'
 }

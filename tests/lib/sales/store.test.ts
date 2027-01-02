@@ -11,6 +11,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { emptyRedis, expiry, kept, redis } from './fakeRedis'
+import { madeUpCounts, madeUpMonth } from './madeUpMonth'
 import { madeUpReport } from './madeUpReport'
 import { madeUpState } from './madeUpState'
 import {
@@ -19,15 +20,18 @@ import {
   noteFixedChange,
   postExample,
   postGoal,
+  readMonths,
   readSales,
   readState,
   saveLastRun,
+  saveMonth,
   savePlan,
   saveVerdict,
   servedCards,
   setStopped,
   undoChange,
   writeStartValues,
+  type NewMonth,
   type NewPlan,
 } from '@/lib/sales/store'
 import {
@@ -596,4 +600,102 @@ it('the days it was stopped are kept for the verdicts', async () => {
   const later = new Date('2027-02-17T11:10:00Z')
   await setStopped(false, BY, later)
   expect(now().pauses).toEqual([{ from: NOW.toISOString(), to: later.toISOString() }])
+})
+
+describe('the months', () => {
+  /** A hundred people came by our posts. */
+  const came = madeUpReport(NOW, { labels: { toon_sky: { came: 100 } } })
+  const { goal: _goal, ...row } = madeUpMonth()
+  const review = (over: Partial<NewMonth> = {}): NewMonth => ({
+    row,
+    pick: { card: 'goal_calendar', why: '시험해 봐요.' },
+    ...over,
+  })
+  const save = (one: NewMonth) => saveMonth(one, NOW, true, came)
+
+  it('nothing kept yet: no months; a damaged row is left out, a damaged part is unread', async () => {
+    expect(await readMonths()).toEqual([])
+    const broken = { ...madeUpMonth({ month: '2026-12' }), counts: { site: { visitors: 'many' } } }
+    kept.set('sales:months', JSON.stringify([madeUpMonth(), broken, { month: 'May' }, null]))
+    const months = await readMonths()
+    expect(months).toHaveLength(2)
+    expect(months[0]).toEqual(madeUpMonth())
+    expect((months[1] as ReturnType<typeof madeUpMonth>).counts).toMatchObject({
+      site: { visitors: 'unread', sales: 'unread' },
+      products: { year: { came: 'unread' } },
+      labels: { toon_sky: { came: 'unread' } },
+    })
+  })
+
+  it('keeps the row without expiry and takes the direction, with a line by the AI', async () => {
+    put({ cards: FIRST_CARDS })
+    expect(await save(review())).toBe('saved')
+    expect(await readMonths()).toEqual([madeUpMonth({ goal: 'goal_calendar' })])
+    expect(expiry.get('sales:months')).toBeNull()
+    expect(now().cards.post_goal).toBe('goal_calendar')
+    expect(now().changes[0]).toMatchObject({
+      place: 'post_goal',
+      from: 'goal_own',
+      to: 'goal_calendar',
+      why: '시험해 봐요.',
+    })
+    expect(now().lastRun).toEqual({ at: NOW.toISOString(), outcome: 'reviewed' })
+    expect(logAdminAction.mock.calls[0][0]).toMatchObject({
+      action: 'sales_card_change',
+      targetId: 'post_goal',
+    })
+  })
+
+  it('a month is written once and never again, also by two runs at the same moment', async () => {
+    const other = review({ row: { ...row, why: '다른 글' }, pick: null })
+    expect((await Promise.all([save(review()), save(other)])).sort()).toEqual(['already', 'saved'])
+    const before = kept.get('sales:months')
+    expect(await save(other)).toBe('already')
+    expect(kept.get('sales:months')).toBe(before)
+  })
+
+  it('a new month goes on top, and the older rows stay as they were found', async () => {
+    const old = { month: '2026-12', from: 'another version' }
+    kept.set('sales:months', JSON.stringify([old]))
+    expect(await save(review({ pick: null }))).toBe('saved')
+    const rows = JSON.parse(kept.get('sales:months') as string)
+    expect(rows.map((one: { month: string }) => one.month)).toEqual(['2027-01', '2026-12'])
+    expect(rows[1]).toEqual(old)
+    expect(await save(review({ row: { ...row, month: '2026-12' } }))).toBe('already')
+  })
+
+  it('the limits say no, or it was stopped meanwhile: the month is kept, the direction stays', async () => {
+    const few = madeUpReport(NOW, { labels: { toon_sky: { came: 29 } } })
+    expect(await saveMonth(review(), NOW, true, few)).toBe('saved')
+    expect(now().cards.post_goal).toBe('goal_own')
+    await setStopped(true, BY, NOW)
+    expect(await save(review({ row: { ...row, month: '2027-02' } }))).toBe('saved')
+    expect(now().changes).toEqual([])
+    expect((await readMonths()) as { goal: string }[]).toMatchObject([
+      { goal: 'goal_own' },
+      { goal: 'goal_own' },
+    ])
+  })
+
+  it('the week cannot take a direction', async () => {
+    const pick: NewPlan['pick'] = { place: 'post_goal', card: 'goal_calendar', why: '' }
+    expect(await savePlan({ ...plan, pick }, NOW, true, came)).toBe(true)
+    expect(now().cards.post_goal).toBe('goal_own')
+  })
+
+  it('the store is away, hangs or holds something else: unread, and nothing is written', async () => {
+    kept.set('sales:months', JSON.stringify({ not: 'a list' }))
+    expect(await readMonths()).toBe('unread')
+    expect(await save(review())).toBe('no_store')
+    expect(JSON.parse(kept.get('sales:months') as string)).toEqual({ not: 'a list' })
+    expect(kept.has('sales:state')).toBe(false)
+    redis.down = true
+    expect(await readMonths()).toBe('unread')
+    expect(await save(review())).toBe('no_store')
+  })
+
+  it('a row with every count is smaller than 6 kB', () => {
+    const counts = madeUpCounts({ site: { visitors: 99_999, cents: 9_999_999 } })
+    expect(JSON.stringify(madeUpMonth({ counts })).length).toBeLessThan(6_000)
+  })
 })

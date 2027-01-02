@@ -1,4 +1,5 @@
-// What the sales AI may change today, over all six places. Pure: asked once to write the numbered list, and once more
+// What the sales AI may change today, over all six places. The week may pick at five of them; where the posts lead is the
+// direction of a month and only the month review may pick it. Pure: asked once to write the numbered list, and once more
 // under the lock before the change is written. Days are US Eastern calendar days, so "seven days later" is the same
 // weekday, whatever second the daily job starts.
 //
@@ -113,23 +114,30 @@ function orderComesFirst(
   return read && (dry === 'never' || (typeof dry === 'number' && dry >= SALE_PROTECTS_DAYS))
 }
 
+/** Who picks: the thinking of a week, or the look at a month. All other limits are the same for both. */
+export type Review = 'week' | 'month'
+const placesOf = (review: Review): Place[] =>
+  PLACES.filter((place) => (place === 'post_goal') === (review === 'month'))
+
 /** Empty when the day or the week is used up, or when nothing may move. */
 export function allowedCards(
   state: SalesState,
   now: Date,
   yearOnSale: boolean,
-  report: LimitsReport
+  report: LimitsReport,
+  review: Review = 'week'
 ): Allowed[] {
   const ages = state.changes
     .filter((change) => !change.start)
     .map((change) => daysSince(change.at, now))
   if (ages.filter((age) => age < 1).length >= CHANGES_PER_DAY) return []
   if (ages.filter((age) => age < 7).length >= CHANGES_PER_WEEK) return []
-  if (orderComesFirst(state, report.daysWithoutSale, now)) return []
+  if (review === 'week' && orderComesFirst(state, report.daysWithoutSale, now)) return []
 
   const day = socialDayKey(now)
   const stays = protectedPlaces(report.recentSales, now)
-  return PLACES.filter((place) => !stays.has(place))
+  return placesOf(review)
+    .filter((place) => !stays.has(place))
     .flatMap((place) => {
       const own = state.changes.filter((change) => change.place === place)
       if (own.some((change) => rests(change, now))) return []
