@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fetchDaily = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/api', () => ({ apiFetch: fetchDaily }))
+const count = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: count }))
 vi.mock('@/i18n/I18nProvider', () => ({ useI18n: () => ({ locale: 'en' }) }))
 vi.mock('next/font/local', () => ({
   default: () => ({ variable: 'italic', style: { fontFamily: 'serif' } }),
@@ -126,6 +128,52 @@ describe('the free card of the day', () => {
     await act(async () => fireEvent.click(again))
     fireEvent.click(await screen.findByRole('button', { name: TURN }))
     expect(await screen.findByRole('heading', { name: READING.hook })).toBeTruthy()
+  })
+})
+
+// The step after the card of the day (src/components/site/NextCard.tsx).
+describe('the button after the card of the day', () => {
+  const turned = async (card: string) => {
+    count.mockClear()
+    await import('@/lib/sales/cards') // the words come later in the page; here they are ready
+    const ask = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ data: { cards: { daily: card } } }),
+    }))
+    vi.stubGlobal('fetch', ask)
+    server(answer(200, { ready: true, reading: READING }))
+    show()
+    const turn = await screen.findByRole('button', { name: TURN })
+    // Asked before the card is turned, so nothing changes under the words later.
+    await act(async () => void (await new Promise((done) => setTimeout(done, 30))))
+    expect(ask).toHaveBeenCalledWith('/api/next-card', { credentials: 'omit' })
+    fireEvent.click(turn)
+    await screen.findByRole('heading', { name: READING.hook })
+  }
+  const pressed = () => count.mock.calls.filter(([type]) => type === 'next_card_pressed')
+
+  it('is the one it always was unless another card was chosen', async () => {
+    await turned('daily_today')
+    const link = screen.getByRole('link', { name: 'Ask a question' })
+    expect(link.getAttribute('href')).toBe('/tarot')
+    expect(document.querySelector('[data-next-card]')).toBeNull()
+    fireEvent.click(link)
+    expect(pressed()).toEqual([['next_card_pressed', { source: 'daily_today' }]])
+  })
+
+  it.each([
+    ['daily_three', 'One card is a short answer', 'Ask the cards', '/tarot'],
+    ['daily_year', 'That was today. What about your 2027?', 'See your free preview', '/2027'],
+  ])('%s puts its words after the card and its way on the button', async (id, title, name, to) => {
+    await turned(id)
+    expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+    expect(page()).toContain('There’s a new one tomorrow.')
+    const link = screen.getByRole('link', { name })
+    expect(link.getAttribute('href')).toBe(to)
+    expect(screen.queryByRole('link', { name: 'Ask a question' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Share it' })).toBeTruthy()
+    fireEvent.click(link)
+    expect(pressed()).toEqual([['next_card_pressed', { source: id }]])
   })
 })
 

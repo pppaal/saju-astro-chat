@@ -73,6 +73,7 @@ import {
 import { MAKE_MINE_HREF, makeMineLabel } from '@/app/calendar/preview/makeMine'
 import { Button, IconButton } from '@/components/site/Button'
 import { CloseMark } from '@/components/site/icons'
+import { NextCard, useNextCard } from '@/components/site/NextCard'
 import { Icon, IconSprite } from './icons'
 import { markInk } from './markInk'
 import { Fold } from './Fold'
@@ -837,6 +838,16 @@ export default function FortuneCalendar({
     if (!model.sample) trackFunnel('calendar.year_click')
   }, [model.sample])
 
+  // ── 무료 달력 다음의 한 걸음 — 예시 달(과 생일을 모르는 화면)은 늘 처음 그대로이고 세지도 않는다.
+  const {
+    card: nextCard,
+    watch: watchNext,
+    press: pressNext,
+  } = useNextCard(!model.sample && counselorBirth ? 'calendar' : null, L, {
+    year: yearHref,
+    ask: counselorCtaHref(info, '', L, 'prefill'),
+  })
+
   // ── 캘린더에 넣기 · 묻기 ──────────────────────────────────────────
   const onAddGoogle = useCallback(() => trackFunnel('calendar.add_to_calendar'), [])
   const onAddIcs = useCallback(
@@ -1203,14 +1214,34 @@ export default function FortuneCalendar({
               )}
             </p>
           </Fold>
-          {yearHref && (
-            <p className={styles.yearLine}>
-              <a href={yearHref} data-cross="year" referrerPolicy="origin" onClick={onYearClick}>
+          {/* The first card of this place. Below it may stand one about a question: then it is only a link again. */}
+          {yearHref && nextCard?.goal !== 'year' && (
+            <p ref={nextCard ? undefined : watchNext} className={styles.yearLine}>
+              <a
+                href={yearHref}
+                data-cross="year"
+                referrerPolicy="origin"
+                onClick={() => {
+                  onYearClick()
+                  if (!nextCard) pressNext()
+                }}
+              >
                 {ui('yearLink', L)}
               </a>
             </p>
           )}
         </div>
+        {nextCard && (
+          <NextCard
+            card={nextCard}
+            watch={watchNext}
+            press={pressNext}
+            onPress={(goal) =>
+              goal === 'year' ? onYearClick() : trackFunnel('calendar.counselor_cta')
+            }
+            wide
+          />
+        )}
       </div>
 
       <div

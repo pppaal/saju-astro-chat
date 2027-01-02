@@ -10,6 +10,7 @@ import { Accordion } from '@/components/site/Accordion'
 import { Button, buttonLook } from '@/components/site/Button'
 import { InkArt, type InkArtName } from '@/components/site/InkArt'
 import type { SiteLocale } from '@/components/site/links'
+import { NextCard, useNextCard } from '@/components/site/NextCard'
 import { Section } from '@/components/site/Section'
 import site from '@/components/site/site.module.css'
 import { SmartLink } from '@/components/site/SmartLink'
@@ -73,6 +74,12 @@ export function MatchResult({
   const pair = useRef<HTMLHeadingElement>(null)
   const view = buildFreeCompatNarrative(report, { labelA, labelB, lang: locale })
   const { overallScore, scoreDrivers, verdict } = view
+  // While the year report is closed, the server never answers with the card that leads there.
+  const { card, watch, press } = useNextCard('couple', locale, {
+    couple: counselorHref,
+    year: '/2027',
+  })
+  const toCounselor = () => trackFunnel('compat_free.counselor_cta')
 
   // 퍼널 — 결과 화면 노출(폼이 아니라 풀이가 실제로 렌더된 시점). 한 번만 전송.
   useEffect(() => {
@@ -220,25 +227,50 @@ export function MatchResult({
       </Section>
 
       {/* 깊은 해석(처방·시기·1:1)은 유료 궁합 상담사. */}
-      <section aria-labelledby="compat-ask" className={site.card}>
-        <h2 id="compat-ask" className={site.h3}>
-          {words.ask.title}
-        </h2>
-        <div className={site.cardBody}>
-          <p>{view.closing}</p>
-          <SmartLink
-            href={counselorHref}
-            // 생년 정보가 실린 링크 — 화면에 보인다고 미리 요청(prefetch)하지 않는다.
-            prefetch={false}
-            className={buttonLook({})}
-            onClick={() => trackFunnel('compat_free.counselor_cta')}
-          >
-            {words.ask.button}
-          </SmartLink>
-        </div>
-      </section>
+      {card ? (
+        <NextCard
+          card={card}
+          watch={watch}
+          press={press}
+          onPress={(goal) => goal === 'couple' && toCounselor()}
+        />
+      ) : (
+        <section ref={watch} aria-labelledby="compat-ask" className={site.card}>
+          <h2 id="compat-ask" className={site.h3}>
+            {words.ask.title}
+          </h2>
+          <div className={site.cardBody}>
+            <p>{view.closing}</p>
+            <SmartLink
+              href={counselorHref}
+              // 생년 정보가 실린 링크 — 화면에 보인다고 미리 요청(prefetch)하지 않는다.
+              prefetch={false}
+              className={buttonLook({})}
+              onClick={() => {
+                toCounselor()
+                press()
+              }}
+            >
+              {words.ask.button}
+            </SmartLink>
+          </div>
+        </section>
+      )}
 
       <div className={styles.again}>
+        {/* The card leads to the year: the way to the counselor stays on the page, small. */}
+        {card?.goal === 'year' && (
+          <p>
+            <SmartLink
+              href={counselorHref}
+              prefetch={false}
+              className={buttonLook({ kind: 'quiet' })}
+              onClick={toCounselor}
+            >
+              {words.ask.button}
+            </SmartLink>
+          </p>
+        )}
         <Button kind="quiet" onClick={onReset}>
           {words.again}
         </Button>
