@@ -1097,7 +1097,7 @@ random id, only comics, 404 for everything else; `/story` gives the first pictur
 
 The part **만화** shows the comics of a day with all pictures (swipe), their text and their state: 기다리는 중,
 올릴 예정, 올라감. The example card and the written post stand beside them with the same two buttons, and under a comic stands what the
-AI saw in its pictures. **올려도 돼요** and **빼기** can be changed until the post is out. What is said about an
+AI saw in its pictures. What still waits has both buttons, what goes out by itself only **빼기**, and an answer can be changed until the post is out. What is said about an
 Instagram comic counts for Threads two days later, too. **빈자리에 새 만화 만들기** makes new ones for empty
 places and for comics that were taken out (not for a day that is over). Both answers are kept in the action log. On
 comics days the social agent reports the hours and numbers of the comics and refuses to make extra drafts.
