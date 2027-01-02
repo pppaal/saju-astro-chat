@@ -393,7 +393,16 @@ export function eyes() {
     return node ? measure(node, name) : null
   }
 
+  /** Changes whenever something comes, goes or moves the page. */
+  const shape = () =>
+    [
+      document.querySelectorAll('*').length,
+      document.documentElement.scrollHeight,
+      document.body?.innerText.length ?? 0,
+    ].join(' ')
+
   window.__eyes = {
+    shape,
     faults,
     links,
     texts,

@@ -37,6 +37,8 @@ const nextVisitor = () => `10.1.${(visitors >> 8) & 255}.${visitors++ & 255}`
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 const RELOADED = 'the page was destroyed because of a navigation'
+/** A file of ours that broke off on its way: the page is not what a visitor gets. */
+const BROKE_OFF = /ERR_(CONNECTION|EMPTY_RESPONSE|INCOMPLETE|SOCKET|NETWORK|TIMED_OUT|HTTP2)/
 
 /**
  * Does one piece of work in a new tab. A page that reloads itself under our hands is tried once more in
@@ -135,8 +137,24 @@ async function look({ browser, base, page: address, screen, patience, picture, l
       }
       return reads ? route.continue() : route.abort()
     })
+    /** What is still on its way to a tab, and whether something broke off. */
+    const traffic = new WeakMap()
     const newTab = async () => {
       const page = await context.newPage()
+      const coming = new Set()
+      traffic.set(page, { coming, broke: false })
+      page.on('request', (one) => coming.add(one))
+      page.on('requestfinished', (one) => coming.delete(one))
+      // A call whose answer nobody reads to the end never finishes: the answer is enough.
+      page.on('response', (answer) => {
+        if (/^(fetch|xhr|eventsource)$/.test(answer.request().resourceType()))
+          coming.delete(answer.request())
+      })
+      page.on('requestfailed', (one) => {
+        coming.delete(one)
+        if (new URL(one.url()).host === own.host && BROKE_OFF.test(one.failure()?.errorText ?? ''))
+          traffic.get(page).broke = true
+      })
       // On our own test server every tab is another visitor, or the limits per visitor would answer.
       if (!live) await page.setExtraHTTPHeaders({ 'x-forwarded-for': nextVisitor() })
       page.on('pageerror', (error) => {
@@ -171,6 +189,19 @@ async function look({ browser, base, page: address, screen, patience, picture, l
       return page
     }
 
+    /** Waits until nothing is on its way any more and nothing on the page changes. */
+    const quiet = async (page, longest) => {
+      let before = ''
+      let since = Date.now()
+      for (const end = Date.now() + longest; Date.now() < end; await pause(100)) {
+        const shape = await page.evaluate('window.__eyes.shape()')
+        if (shape !== before || traffic.get(page).coming.size > 0) {
+          before = shape
+          since = Date.now()
+        } else if (Date.now() - since >= 500) return
+      }
+    }
+
     const start = new URL(address, own).href
     const open = async (page) => {
       const go = () => page.goto(start, { waitUntil: 'domcontentloaded', timeout: 90_000 })
@@ -184,10 +215,10 @@ async function look({ browser, base, page: address, screen, patience, picture, l
         headers['cf-mitigated']
       )
         throw new CouldNotLook(address)
-      await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => undefined)
-      await page.evaluate(() => document.fonts.ready.then(() => undefined))
       const end = Date.now() + 15_000
       while (!(await page.evaluate('window.__eyes.alive()')) && Date.now() < end) await pause(200)
+      await quiet(page, 8_000)
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
       return answer.status()
     }
     const say = (faults, kind, where) =>
@@ -207,8 +238,7 @@ async function look({ browser, base, page: address, screen, patience, picture, l
         }
         window.scrollTo({ top: 0, behavior: 'instant' })
       })
-      await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
-      await pause(300)
+      await quiet(page, 8_000)
       let shot = null
       if (picture) {
         await page.addStyleTag({
@@ -236,7 +266,8 @@ async function look({ browser, base, page: address, screen, patience, picture, l
       for (const text of errors) say(faults, 'script', text)
       const buttons = await page.evaluate('window.__eyes.buttons()')
       // All of it must come from one and the same load of the page.
-      if (!(await page.evaluate('window.__sameLoad === true'))) throw new Error(RELOADED)
+      if (traffic.get(page).broke || !(await page.evaluate('window.__sameLoad === true')))
+        throw new Error(RELOADED)
       return { faults, links, texts, ways, buttons, shot }
     }
     const { faults, links, texts, ways, buttons, shot } = await steady(newTab, read, address)
