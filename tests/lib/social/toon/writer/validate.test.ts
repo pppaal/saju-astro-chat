@@ -36,7 +36,9 @@ describe('the examples of the instruction', () => {
         date: '2027-01-05',
       })
       expect(problems(r)).toEqual([])
-      expect(r.ok && r.candidate).toEqual({ script, fact, threads })
+      // a new list of twelve opens with all twelve heads, whatever the model answers
+      const asDrawn = script.format === 'twelve' ? { ...script, allTwelve: true } : script
+      expect(r.ok && r.candidate).toEqual({ script: asDrawn, fact, threads })
       expect([...textHits(fact), ...textHits(threads), ...zodiacMistakes(threads)]).toEqual([])
     }
   )

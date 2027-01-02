@@ -479,7 +479,9 @@ export function parseCandidate(
   const hook = isRaw(raw) && typeof raw.hook === 'string' ? tidy(raw.hook).slice(0, 60) : undefined
   try {
     const r = record(raw, 'script')
-    const s = fewerHearts(script(r, series, format))
+    const read = fewerHearts(script(r, series, format))
+    // every new list of twelve opens with all twelve heads; only the writer may set this
+    const s: ToonScript = read.format === 'twelve' ? { ...read, allTwelve: true } : read
     const candidate: ToonCandidate = {
       script: s,
       fact: text(r.fact, FACT_MAX, 'fact'),

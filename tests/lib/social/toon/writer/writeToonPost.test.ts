@@ -115,6 +115,29 @@ describe('writeToonPost', () => {
     expect(judge.systemPrompt).toContain('0 if you would send none')
   })
 
+  it('takes the page of the month into the caption, the instruction and the reading', async () => {
+    const post = await writeToonPost(input({ goal: 'goal_calendar' }), fast)
+    expect(post!.igCaption).toContain('destinypal.com/calendar')
+    expect(post!.igCaption).not.toContain('destinypal.com/2027')
+    expect(toonProblems(post!)).toEqual([])
+    const [ask] = calls.filter((c) => c.kind === 'draft')
+    expect(ask.userPrompt).toContain('destinypal.com/calendar')
+    expect(ask.userPrompt).toMatch(/Do not repeat these lines/)
+    const judge = calls.find((c) => c.kind === 'judge')!
+    expect(judge.userPrompt).toContain('their free page /calendar')
+    expect(judge.userPrompt).toMatch(/no reason for "wrong"/)
+  })
+
+  it('books a second writing after a refused look under its own name', async () => {
+    await writeToonPost(input({ bookAs: 'look' }), fast)
+    expect(calls.map((c) => (c as unknown as { bookAs?: string }).bookAs)).toEqual(
+      calls.map(() => 'look')
+    )
+    calls.length = 0
+    await writeToonPost(input(), fast)
+    expect(calls.some((c) => 'bookAs' in c)).toBe(false)
+  })
+
   it('tries once more with another kind when everything is broken, then gives nothing', async () => {
     say = () => 'Sorry, here is a comic: {'
     const r = await writeToonPostReport(input(), fast)

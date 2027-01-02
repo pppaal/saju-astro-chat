@@ -7,12 +7,22 @@
 // Money: only through callSocialClaudeJson (reservation, ledger, caps, modes).
 
 import { logger } from '@/lib/logger'
+import type { PostGoal } from '@/lib/sales/types'
 import { holidayNameEn } from '../../holidays'
 import { callSocialClaudeJson } from '../../llm'
 import { getSocialBudget } from '../../spend'
 import type { ToonFormat, ToonScript, ToonSeries } from '../types'
 import { SHOWN_AGAIN_DAYS, addDays, toonBrief, toonFormatOf } from './brief'
-import { ALT_MAX, OWN_PAGES, altTextOf, factOf, igCaptionOf, toonTags } from './captions'
+import {
+  ALT_MAX,
+  OWN_PAGES,
+  altTextOf,
+  captionFrame,
+  factOf,
+  igCaptionOf,
+  oursOf,
+  toonTags,
+} from './captions'
 import {
   TOON_JUDGE_SYSTEM,
   parseToonReading,
@@ -61,8 +71,7 @@ export function toonProblems(post: ToonPost): string[] {
   const out = new Set(scriptProblems(post.script))
   const fact = factOf(post.igCaption)
   for (const p of captionProblems(fact, post.threadsText)) out.add(p)
-  const last = post.igCaption.slice(fact.length)
-  const addresses = last.match(/\b[a-z0-9-]+\.com[^\s]*/gi) ?? []
+  const addresses = oursOf(post.igCaption).match(/\b[a-z0-9-]+\.com[^\s]*/gi) ?? []
   if (addresses.some((a) => !OWN_PAGES.includes(a))) out.add('foreign_address')
   if (post.tags.length < 3 || post.tags.length > 5) out.add('tags')
   if (post.tags.some((t) => !/^[a-z0-9]{3,30}$/.test(t))) out.add('tags')
@@ -85,10 +94,10 @@ function dayProblems(c: ToonCandidate, date: string): string[] {
   ]
 }
 
-function finish(c: ToonCandidate, date: string): ToonPost {
+function finish(c: ToonCandidate, date: string, goal: PostGoal | undefined): ToonPost {
   return {
     script: c.script,
-    igCaption: igCaptionOf(c.fact, date, c.script.series),
+    igCaption: igCaptionOf(c.fact, date, c.script.series, goal),
     threadsText: c.threads,
     tags: toonTags(c.script, date),
     altText: altTextOf(c.script),
@@ -103,6 +112,10 @@ export interface WriteToonInput {
   recent: ToonPost[]
   /** no model call runs after this moment (epoch ms) */
   deadlineMs: number
+  /** the page all posts point to on this day; left out = every series to its own page */
+  goal?: PostGoal
+  /** 'look' when the comic is written a second time because the look at its pictures refused it */
+  bookAs?: 'look'
 }
 
 export interface WriteToonOptions {
@@ -189,8 +202,10 @@ async function writeRound(
             call,
             round: round.round,
             notes: round.notes,
+            goal: input.goal,
           }),
           deadlineMs: round.untilMs,
+          ...(input.bookAs ? { bookAs: input.bookAs } : {}),
         },
         scriptsIn
       )
@@ -237,8 +252,10 @@ async function readRound(
       brief: toonBrief(input.date, input.series),
       candidates,
       order,
+      ours: captionFrame(input.date, input.series, input.goal),
     }),
     deadlineMs: input.deadlineMs,
+    ...(input.bookAs ? { bookAs: input.bookAs } : {}),
   }
   const parse = (raw: unknown) => parseToonReading(raw, order)
   const first = await callSocialClaudeJson({ ...req, kind: 'judge' }, parse)
@@ -332,7 +349,7 @@ export async function writeToonPostReport(
     const winner = winnerOf(reading)
     const best = [...reading.verdicts].sort((a, b) => totalOf(b) - totalOf(a))[0]
     if (winner !== null) {
-      const post = finish(written.good[winner], date)
+      const post = finish(written.good[winner], date, input.goal)
       report.best = reading.verdicts[winner]
       if (toonProblems(post).length === 0) {
         report.post = post

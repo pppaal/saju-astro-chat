@@ -3,24 +3,28 @@
 // The words around the picture. The writer gives one line for Instagram and one text for Threads; the line
 // with our address, the tags and the description for people who cannot see the picture come from here.
 
+import type { PostGoal } from '@/lib/sales/types'
 import type { ToonScript, ToonSeries } from '../types'
 import { SERIES_FRAMES, castOf } from './bible'
 import { readAloud } from './readAloud'
 import { dayNumber } from './shelf'
 
-/** Tags of a series. The first two always, the others take turns. */
+/**
+ * Tags of a series: what the comic is about, for people who look for tarot, the zodiac or astrology. The
+ * first two always, the others take turns. No tag for "comics": it brings people who want comics.
+ */
 const TAGS: Record<ToonSeries, { always: readonly string[]; turns: readonly string[] }> = {
   tarot: {
-    always: ['tarot', 'webcomic'],
-    turns: ['tarotcards', 'tarotreading', 'relatablecomics', 'dailytarot', 'comicstrip'],
+    always: ['tarot', 'tarotcards'],
+    turns: ['tarotreading', 'dailytarot', 'majorarcana', 'tarotreader', 'tarotcommunity'],
   },
   animals: {
-    always: ['chinesezodiac', 'webcomic'],
-    turns: ['koreanastrology', 'zodiacanimals', 'relatablecomics', 'zodiacmemes', 'comicstrip'],
+    always: ['chinesezodiac', 'zodiacanimals'],
+    turns: ['koreanastrology', 'chineseastrology', 'birthyear', 'zodiacmemes', 'koreanzodiac'],
   },
   sky: {
-    always: ['astrology', 'webcomic'],
-    turns: ['astrologymemes', 'zodiacsigns', 'relatablecomics', 'astrologyhumor', 'comicstrip'],
+    always: ['astrology', 'zodiacsigns'],
+    turns: ['astrologymemes', 'birthchart', 'starsigns', 'astrologyhumor', 'horoscope'],
   },
 }
 
@@ -37,10 +41,23 @@ export function toonTags(script: ToonScript, date: string): string[] {
 }
 
 /** The soft line with our address. Another one every day. */
-export function siteLine(date: string, series: ToonSeries): string {
+export function siteLine(date: string, series: ToonSeries, goal: PostGoal = 'goal_own'): string {
   const frame = SERIES_FRAMES[series]
-  const lines = frame.siteLines(date)
-  return lines[dayNumber(date) % lines.length].replace('{page}', frame.page(date))
+  const lines = frame.siteLines(date, goal)
+  return lines[dayNumber(date) % lines.length].replace('{page}', frame.page(date, goal))
+}
+
+/** What stands above and below the writer's line: our own words, the same way every day. */
+export function captionFrame(
+  date: string,
+  series: ToonSeries,
+  goal: PostGoal = 'goal_own'
+): { above: string; below: string } {
+  const { subjects, more } = SERIES_FRAMES[series]
+  return {
+    above: subjects[dayNumber(date) % subjects.length],
+    below: `${more}\n${siteLine(date, series, goal)}`,
+  }
 }
 
 /** Every address that our own line may carry. */
@@ -51,15 +68,31 @@ export const OWN_PAGES: readonly string[] = [
   'destinypal.com/compatibility/free',
 ]
 
-/** The writer's line, a blank line, our line. */
-export const igCaptionOf = (fact: string, date: string, series: ToonSeries): string =>
-  `${fact}\n\n${siteLine(date, series)}`
-
-/** The part of a caption that the writer wrote (everything above our line). */
-export const factOf = (igCaption: string): string => {
-  const at = igCaption.lastIndexOf('\n\n')
-  return at < 0 ? igCaption : igCaption.slice(0, at)
+/** What it is about, the writer's line, a blank line, that more comes, our page. */
+export function igCaptionOf(
+  fact: string,
+  date: string,
+  series: ToonSeries,
+  goal: PostGoal = 'goal_own'
+): string {
+  const { above, below } = captionFrame(date, series, goal)
+  return `${above}\n${fact}\n\n${below}`
 }
+
+const ABOVE: ReadonlySet<string> = new Set(
+  Object.values(SERIES_FRAMES).flatMap((frame) => frame.subjects)
+)
+
+/** The part of a caption that the writer wrote. The captions of the first week have no line above it. */
+export function factOf(igCaption: string): string {
+  const at = igCaption.lastIndexOf('\n\n')
+  const top = at < 0 ? igCaption : igCaption.slice(0, at)
+  const [first, ...rest] = top.split('\n')
+  return rest.length > 0 && ABOVE.has(first) ? rest.join('\n') : top
+}
+
+/** Everything in a caption that is ours, for the check of its addresses. */
+export const oursOf = (igCaption: string): string => igCaption.replace(factOf(igCaption), '\n')
 
 /** Longest description of a picture for people who cannot see it. */
 export const ALT_MAX = 900

@@ -153,7 +153,7 @@ export function readAloud(script: ToonScript): string {
       return `${head}\nOne picture: ${panelWords(script.panel)}`
     case 'twelve':
       return [
-        `${head}\nTwo pictures, six animals each. ${KIND_WORDS[script.kind ?? 'say']}:`,
+        `${head}${script.allTwelve ? ', and all twelve heads with their birth years' : ''}\nTwo pictures, six animals each. ${KIND_WORDS[script.kind ?? 'say']}:`,
         ...TOON_ANIMALS.map((a) => `${nameOf(a)}: "${script.lines[a].text}"`),
         ...(script.star && script.starLine
           ? [

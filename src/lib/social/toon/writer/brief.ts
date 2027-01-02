@@ -636,17 +636,34 @@ export function toonBrief(date: string, series: ToonSeries): string {
 
 /* ------------------------------------------------------------------ plan */
 
-/** About half strips. The offsets keep the three series from showing the same kind on the same day. */
+/**
+ * Every day has a story (strip) and a comic in which the reader looks for herself (her animal among twelve, her
+ * card among three). The offsets keep the three series from showing the same kind on the same day.
+ */
 const FORMAT_CYCLE: Record<ToonSeries, readonly ToonFormat[]> = {
-  tarot: ['strip', 'spot', 'strip', 'pick', 'strip', 'pick', 'strip', 'spot'],
-  animals: ['spot', 'strip', 'twelve', 'strip', 'spot', 'strip', 'twelve', 'strip'],
+  tarot: ['strip', 'pick', 'spot', 'pick', 'strip', 'pick', 'strip', 'pick'],
+  animals: ['twelve', 'strip', 'twelve', 'strip', 'twelve', 'spot', 'twelve', 'strip'],
   sky: ['strip', 'strip', 'strip', 'spot'],
+}
+
+/** The week before Lunar New Year, the day itself included: people look for their own animal. */
+const NEW_YEAR_WEEK_DAYS = 7
+/** The first year with comics. */
+const FIRST_YEAR = 2027
+
+function newYearWeek(date: string): boolean {
+  const start = newYearOf(Number(date.slice(0, 4)))
+  return start !== null && date <= start && date >= addDays(start, -NEW_YEAR_WEEK_DAYS)
+}
+
+const cycleFormat = (date: string, series: ToonSeries): ToonFormat => {
+  const cycle = FORMAT_CYCLE[series]
+  return cycle[dayNumber(date) % cycle.length]
 }
 
 /** The kind of comic of a day. */
 export function toonFormatOf(date: string, series: ToonSeries): ToonFormat {
-  const cycle = FORMAT_CYCLE[series]
-  return cycle[dayNumber(date) % cycle.length]
+  return series === 'animals' && newYearWeek(date) ? 'twelve' : cycleFormat(date, series)
 }
 
 /** How many comics of this kind the series had before this day (a counter for the shelf). */
@@ -655,5 +672,20 @@ export function occurrenceOf(date: string, series: ToonSeries, format: ToonForma
   const n = dayNumber(date)
   const perRound = cycle.filter((f) => f === format).length
   const before = cycle.slice(0, n % cycle.length).filter((f) => f === format).length
-  return Math.floor(n / cycle.length) * perRound + before
+  let count = Math.floor(n / cycle.length) * perRound + before
+  if (series !== 'animals') return count
+  // the lists of the weeks before Lunar New Year stand where the cycle had another kind
+  for (let year = FIRST_YEAR; year <= Number(date.slice(0, 4)); year++) {
+    const start = newYearOf(year)
+    if (!start) continue
+    for (let i = NEW_YEAR_WEEK_DAYS; i >= 0; i--) {
+      const day = addDays(start, -i)
+      if (day >= date) break
+      const was = cycleFormat(day, series)
+      if (was === 'twelve') continue
+      if (format === 'twelve') count++
+      else if (format === was) count--
+    }
+  }
+  return count
 }
