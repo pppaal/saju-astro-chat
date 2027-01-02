@@ -1,7 +1,7 @@
 // src/lib/social/reach/numbers.ts
 //
 // How many people our posts reach: read from Meta once a day (cron social-insights, after the numbers of the posts),
-// kept as one entry per social day for 400 days, shown on /admin/sales. Nothing here is ever used by the sales AI
+// kept as one entry per social day for a year, shown on /admin/sales. Nothing here is ever used by the sales AI
 // (tests/lib/sales/guard.test.ts).
 //
 //   * One question per number: a name that Meta does not take loses only that number.
@@ -31,7 +31,8 @@ import type { ReachDay, ReachNetworkDay, ReachView } from './types'
 
 const REACH_KEY = (day: string) => `social:reach:${day}`
 const THREADS = 'https://graph.threads.net/v1.0'
-const TTL_SECONDS = 400 * 86_400
+/** One year, the longest the store takes. */
+const TTL_SECONDS = 365 * 86_400
 /** Days whose posts are added up: as long as insights.ts reads their numbers again. */
 const POST_DAYS = 7
 /** Of those, the days Meta is asked about: today and the three before. */
@@ -322,7 +323,7 @@ const hasNumber = ({ planned: _planned, posts, ...rest }: ReachNetworkDay): bool
 
 /** The last `days` days for the admin page. null: nothing could be read. */
 export async function readReach(days: number, now: Date = new Date()): Promise<ReachView | null> {
-  const keys = recentSocialDayKeys(Math.max(LABEL_DAYS, Math.min(400, Math.floor(days))), now)
+  const keys = recentSocialDayKeys(Math.max(LABEL_DAYS, Math.min(365, Math.floor(days))), now)
   const [found, today, topicRefused] = await Promise.all([
     cacheGetManyResult<unknown>(keys.map(REACH_KEY)),
     toonPlaces(socialDayKey(now), 'threads', now),

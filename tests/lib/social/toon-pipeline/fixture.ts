@@ -18,7 +18,9 @@ const read = (k: string) => (store.has(k) ? structuredClone(store.get(k)) : null
 export const cacheMock = {
   cacheGet: vi.fn(async (k: string) => read(k)),
   cacheGetResult: vi.fn(async (k: string) => ({ hit: store.has(k), data: read(k) })),
-  cacheSet: vi.fn(async (k: string, v: unknown) => {
+  cacheSet: vi.fn(async (k: string, v: unknown, ttl = 3600) => {
+    // like the real one: longer than a year is not stored
+    if (ttl <= 0 || ttl > 31_536_000) return false
     store.set(k, structuredClone(v))
     return true
   }),

@@ -162,7 +162,7 @@ describe('a day when everything is answered', () => {
     }
   })
 
-  it('is kept for 400 days', async () => {
+  it('is kept for a year, the longest the store takes', async () => {
     await snapshotReach(NOW)
     const [, , ttl] = vi
       .mocked(cacheMock.cacheSet)
@@ -171,7 +171,7 @@ describe('a day when everything is answered', () => {
       unknown,
       number,
     ]
-    expect(ttl).toBe(400 * 86_400)
+    expect(ttl).toBe(365 * 86_400)
   })
 })
 
