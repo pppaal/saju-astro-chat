@@ -5,7 +5,8 @@
 // (tests/lib/sales/guard.test.ts).
 //
 //   * One question per number: a name that Meta does not take loses only that number.
-//   * What was not read is null, never 0, and never writes over a number of an earlier run.
+//   * What was not read is null, never 0, and never writes over a number of an earlier run. What only grows never
+//     gets smaller either: a run in which Meta gives the numbers of some posts only would lose the others.
 //   * Numbers come up to 48 hours late, so today and the three days before are asked again each time.
 //
 // Instagram  followers · people who saw us that day, and those who do not follow us · per post: profile opened, follows
@@ -247,11 +248,27 @@ async function readDay(day: string, ago: number, keys: Keys, ask: Ask, now: Date
   return { day, instagram, threads, labels, follows }
 }
 
+/** Counts of one day. They go up until the day is settled, and never down. */
+const GROWING: readonly (keyof ReachNetworkDay)[] = [
+  'views',
+  'reached',
+  'strangers',
+  'profile',
+  'sends',
+]
+const larger = (a: number | null, b: number | null | undefined): number | null =>
+  typeof a === 'number' && typeof b === 'number' ? Math.max(a, b) : (a ?? b ?? null)
+
 /** A number of this run, or the one we had. */
-const keep = <T extends object>(fresh: T, old: Partial<T> | undefined): T =>
-  Object.fromEntries(
-    Object.entries(fresh).map(([k, v]) => [k, v ?? old?.[k as keyof T] ?? null])
-  ) as T
+function keep(fresh: ReachNetworkDay, old: ReachNetworkDay | undefined): ReachNetworkDay {
+  const kept = { ...fresh }
+  for (const name of Object.keys(fresh) as (keyof ReachNetworkDay)[]) {
+    kept[name] = GROWING.includes(name)
+      ? larger(fresh[name], old?.[name])
+      : (fresh[name] ?? old?.[name] ?? null)
+  }
+  return kept
+}
 
 function readKept(raw: unknown, day: string): Kept | null {
   const row = raw as Partial<Kept> | null
@@ -304,7 +321,7 @@ export async function snapshotReach(
         instagram: keep(fresh.instagram, old?.instagram),
         threads: keep(fresh.threads, old?.threads),
         labels: { ...old?.labels, ...fresh.labels },
-        follows: fresh.follows ?? old?.follows ?? null,
+        follows: larger(fresh.follows, old?.follows),
       }
       if (await cacheSet(REACH_KEY(day), row, TTL_SECONDS)) kept += 1
     }

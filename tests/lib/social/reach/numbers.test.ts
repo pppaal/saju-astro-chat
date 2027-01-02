@@ -271,6 +271,22 @@ describe('numbers that come late', () => {
     expect((await day(YESTERDAY))?.instagram).toMatchObject({ reached: 140, strangers: 131 })
   })
 
+  it('a run that is refused for some posts does not make the sum of a day smaller', async () => {
+    await snapshotReach(NOW)
+    const before = (await day(YESTERDAY))?.instagram
+    expect(before?.profile).toBe(8)
+    let asked = 0
+    answer = (u) =>
+      u.searchParams.get('metric') === 'profile_visits' && ++asked === 1 ? json({}, 500) : undefined
+    await snapshotReach(NOW)
+    expect((await day(YESTERDAY))?.instagram.profile).toBe(8)
+    // followers do go down
+    answer = (u) =>
+      u.searchParams.get('fields') === 'followers_count' ? json({ followers_count: 11 }) : undefined
+    await snapshotReach(NOW)
+    expect((await day(TODAY))?.instagram.followers).toBe(11)
+  })
+
   it('does not write while the old rows cannot be read', async () => {
     await snapshotReach(NOW)
     const was = structuredClone(store.get(`social:reach:${YESTERDAY}`))
