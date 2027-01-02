@@ -7,7 +7,7 @@
 // (insights.ts) — 발행 크론과 겹쳐도 발행 기록을 덮지 않는다. IG 지표 요청이 종류별로
 // 거절되면 한 실행 동안 기억해(igMemo) 같은 실패를 게시물마다 되풀이하지 않는다.
 // 끝으로 Threads 계정 스냅샷(팔로워 수 + 최근 24시간 링크 클릭, threadsAccount.ts)을
-// 그날 하나 저장한다 — 읽기만, Claude 호출 없음.
+// 그날 하나 저장한다 — 읽기만, Claude 호출 없음. Last: how many people our posts reached (reach/numbers.ts).
 //
 // Vercel cron: vercel.json — 매일 22:30 UTC (≈ 미국 동부 오후 5:30/6:30).
 
@@ -20,6 +20,7 @@ import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { listDraftDates } from '@/lib/social/draftStore'
 import { insightsConfigured, newIgFetchMemo, refreshMetricsForDate } from '@/lib/social/insights'
+import { snapshotReach } from '@/lib/social/reach/numbers'
 import { snapshotThreadsAccount, threadsAccountConfigured } from '@/lib/social/threadsAccount'
 
 export const dynamic = 'force-dynamic'
@@ -86,11 +87,18 @@ async function handle(request: Request): Promise<NextResponse> {
     }
   }
 
+  // How many people our posts reached: after the posts and the followers, because it adds them up.
+  const reachDays =
+    Date.now() - start <= RUN_DEADLINE_MS
+      ? await snapshotReach(new Date(), { deadlineMs: start + RUN_DEADLINE_MS })
+      : 0
+
   logger.info('[Cron social-insights] done', {
     dates: refreshedDates,
     totalUpdated,
     firstError,
     threadsAccount,
+    reachDays,
     igCoreOnly: [...igMemo.coreOnly],
     igTapsUnsupported: igMemo.tapsUnsupported,
   })
@@ -102,6 +110,7 @@ async function handle(request: Request): Promise<NextResponse> {
     updated: totalUpdated,
     firstError,
     threadsAccount,
+    reachDays,
   })
 }
 

@@ -23,10 +23,13 @@ vi.mock('@/lib/social/threadsAccount', () => ({
   snapshotThreadsAccount: vi.fn(),
 }))
 
+vi.mock('@/lib/social/reach/numbers', () => ({ snapshotReach: vi.fn(async () => 7) }))
+
 import { GET, POST } from '@/app/api/cron/social-insights/route'
 import { rateLimit } from '@/lib/rateLimit'
 import { listDraftDates } from '@/lib/social/draftStore'
 import { insightsConfigured, refreshMetricsForDate } from '@/lib/social/insights'
+import { snapshotReach } from '@/lib/social/reach/numbers'
 import { snapshotThreadsAccount, threadsAccountConfigured } from '@/lib/social/threadsAccount'
 
 const SECRET = 'cron-secret-for-test'
@@ -102,7 +105,12 @@ describe('/api/cron/social-insights', () => {
       updated: 13,
       firstError: 'permission denied',
       threadsAccount: 'stored',
+      reachDays: 7,
     })
+    // the reach comes last: it adds up what was just read
+    expect(vi.mocked(snapshotReach).mock.invocationCallOrder[0]).toBeGreaterThan(
+      vi.mocked(snapshotThreadsAccount).mock.invocationCallOrder[0]
+    )
     expect(refreshMetricsForDate).toHaveBeenCalledTimes(7)
     const memos = vi.mocked(refreshMetricsForDate).mock.calls.map((c) => c[1]?.igMemo)
     expect(memos[0]).toBeDefined()

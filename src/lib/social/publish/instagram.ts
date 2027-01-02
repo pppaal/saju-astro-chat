@@ -16,14 +16,14 @@
 // 호스트는 graph.instagram.com — Instagram Login 으로 발급한 토큰은
 // graph.facebook.com 에서 동작하지 않는다. 실제 토큰은 발행 시점에
 // Redis(주간 자동 갱신본) 우선으로 읽는다 (igToken.ts).
+// The version of the API is in igVersion.ts; the older one is the net behind it (createContainer).
 // 문서: https://developers.facebook.com/docs/instagram-platform/content-publishing
 
 import { logger } from '@/lib/logger'
 import { getIgAccessToken } from '../igToken'
+import { igGraph, igGraphVersion, noteOlderIgVersion, olderIgVersion } from '../igVersion'
 import type { PublishAdapter, PublishInput, PublishResult } from './types'
 import { META_TIMEOUT_MS, NO_MARK, composeText } from './types'
-
-const GRAPH = 'https://graph.instagram.com/v21.0'
 
 // 컨테이너 생성 → 게시 사이 이미지 처리 대기 — 준비 전이면 Meta 가 실패를
 // 주므로 짧은 backoff 후 재시도(threads 어댑터와 동일 패턴).
@@ -63,12 +63,14 @@ function isEnvConfigured(): boolean {
 interface Creds {
   userId: string
   token: string
+  /** Changes for the rest of this post when only the older version takes its picture (createContainer). */
+  version: string
 }
 
 async function creds(): Promise<Creds | null> {
   const userId = envUserId()
   const token = await getIgAccessToken()
-  return userId && token ? { userId, token } : null
+  return userId && token ? { userId, token, version: igGraphVersion() } : null
 }
 
 async function postForm(url: string, params: Record<string, string>): Promise<Response> {
@@ -90,19 +92,50 @@ function isPermanent4xx(status: number, bodyText: string): boolean {
   return status >= 400 && status < 500 && status !== 429 && !isMediaNotReady(bodyText)
 }
 
-type ContainerResult = { ok: true; id: string } | { ok: false; error: string }
+/** refused: Meta clearly said no (4xx), so nothing of it exists and it may be asked again in another way. */
+type ContainerResult = { ok: true; id: string } | { ok: false; error: string; refused?: true }
 
-/** 컨테이너 생성 1회(+미준비 재시도). 네트워크 예외는 호출부로 던진다. */
+/**
+ * Makes a container. Clearly refused with our version of the API: the same once more with the older one, and the rest
+ * of this post stays with what worked. A container is not public, so this can never post twice; an unclear answer
+ * (5xx, no answer) gets no second try.
+ */
 async function createContainer(
   c: Creds,
   params: Record<string, string>,
   label: string,
   retryDelays: readonly number[] = []
 ): Promise<ContainerResult> {
+  const first = await askContainer(c, params, label, retryDelays)
+  const now = new Date()
+  const older = olderIgVersion(now)
+  if (first.ok || !first.refused || !older || c.version === older) return first
+  const second = await askContainer({ ...c, version: older }, params, label, retryDelays)
+  if (!second.ok) return first
+  logger.warn('[publish/instagram] only the older version took the picture', {
+    refused: c.version,
+    used: older,
+    error: first.error,
+  })
+  c.version = older
+  await noteOlderIgVersion(older, now).catch(() => undefined)
+  return second
+}
+
+/** 컨테이너 생성 1회(+미준비 재시도). 네트워크 예외는 호출부로 던진다. */
+async function askContainer(
+  c: Creds,
+  params: Record<string, string>,
+  label: string,
+  retryDelays: readonly number[]
+): Promise<ContainerResult> {
   let lastErr = ''
   for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
     if (attempt > 0) await sleep(retryDelays[attempt - 1])
-    const res = await postForm(`${GRAPH}/${c.userId}/media`, { ...params, access_token: c.token })
+    const res = await postForm(`${igGraph(c.version)}/${c.userId}/media`, {
+      ...params,
+      access_token: c.token,
+    })
     if (res.ok) {
       const { id } = (await res.json()) as { id?: string }
       if (!id) return { ok: false, error: `${label}: no creation id` }
@@ -110,13 +143,14 @@ async function createContainer(
     }
     const bodyText = (await res.text().catch(() => '')).slice(0, 300)
     lastErr = `${label}: ${res.status} ${bodyText.slice(0, 200)}`
+    if (isPermanent4xx(res.status, bodyText)) return { ok: false, error: lastErr, refused: true }
     if (!isMediaNotReady(bodyText)) break
   }
   return { ok: false, error: lastErr }
 }
 
 /**
- * alt_text(만화만)를 단 이미지 컨테이너. 거절되면 alt_text 없이 한 번 더 — 읽어 주는 글 때문에 게시물이
+ * alt_text 를 단 이미지 컨테이너. 거절되면 alt_text 없이 한 번 더 — 읽어 주는 글 때문에 게시물이
  * 통째로 실패하지 않게(컨테이너는 게시 전이라 중복이 아니다). altText 가 없으면 createContainer 그대로.
  */
 async function createImageContainer(
@@ -126,7 +160,8 @@ async function createImageContainer(
   altText: string | undefined
 ): Promise<ContainerResult> {
   if (!altText) return createContainer(c, params, label)
-  const withAlt = await createContainer(c, { ...params, alt_text: altText }, label)
+  // Without the words first, then the older version: words that are refused say nothing about the version.
+  const withAlt = await askContainer(c, { ...params, alt_text: altText }, label, [])
   if (withAlt.ok) return withAlt
   logger.warn('[publish/instagram] container rejected with alt_text, retrying without it', {
     error: withAlt.error,
@@ -162,7 +197,7 @@ async function publishContainer(
   let saw5xx = false
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     if (attempt > 0) await sleep(delays[attempt - 1])
-    const pubRes = await postForm(`${GRAPH}/${c.userId}/media_publish`, {
+    const pubRes = await postForm(`${igGraph(c.version)}/${c.userId}/media_publish`, {
       creation_id: creationId,
       access_token: c.token,
     })
@@ -217,7 +252,7 @@ async function waitForReelContainer(c: Creds, creationId: string): Promise<ReelC
     let code = ''
     try {
       const res = await fetch(
-        `${GRAPH}/${creationId}?fields=status_code&access_token=${encodeURIComponent(c.token)}`,
+        `${igGraph(c.version)}/${creationId}?fields=status_code&access_token=${encodeURIComponent(c.token)}`,
         { signal: AbortSignal.timeout(META_TIMEOUT_MS) }
       )
       if (res.ok) {
@@ -297,7 +332,7 @@ async function publishCarousel(
   step: PublishStep,
   imageUrls: string[],
   caption: string,
-  altText?: string
+  altTexts: readonly string[] = []
 ): Promise<CarouselOutcome> {
   // 1) 자식 컨테이너 — 순서 보장을 위해 순차 생성.
   const children: string[] = []
@@ -306,7 +341,7 @@ async function publishCarousel(
       c,
       { image_url: imageUrls[i], is_carousel_item: 'true' },
       `carousel item ${i + 1}`,
-      i === 0 ? altText : undefined
+      altTexts[i]
     )
     if (!child.ok) return { ok: false, error: child.error, fallbackSafe: true }
     children.push(child.id)
@@ -439,7 +474,7 @@ export const instagramAdapter: PublishAdapter = {
       }
 
       if (carousel) {
-        const out = await publishCarousel(c, step, carousel, caption, input.altText)
+        const out = await publishCarousel(c, step, carousel, caption, input.altTexts)
         if (out.ok) return out.result
         if (!out.fallbackSafe) return fail(out.error, true)
         if (!input.imageUrl) return fail(out.error)
@@ -449,7 +484,7 @@ export const instagramAdapter: PublishAdapter = {
         return await publishSingleImage(c, step, input.imageUrl, caption)
       }
 
-      return await publishSingleImage(c, step, input.imageUrl!, caption, input.altText)
+      return await publishSingleImage(c, step, input.imageUrl!, caption, input.altTexts?.[0])
     } catch (error) {
       // 네트워크 예외 — 게시 단계였다면 실제로 나갔을 수 있다(결과 불명 → 자동 재시도 금지). 그 전이면
       // 그냥 실패다(다음 실행이 다시 시도한다).

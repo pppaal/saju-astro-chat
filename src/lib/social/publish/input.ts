@@ -81,6 +81,27 @@ export function publishCardImage(draft: SocialPostDraft): string | undefined {
 const ALT_TEXT_MAX = 1000
 
 /**
+ * The description of a comic, cut up so that every picture has its own part. The writer's text names the pictures
+ * in order ("Picture 1:" is the one behind the cover). Where no part fits, the picture says only which one it is.
+ */
+export function comicAltTexts(post: SocialToon['post'], pictures: number): string[] {
+  const text = post.altText.trim()
+  if (!text) return []
+  const parts = text.split(/\s+(?=(?:Picture \d+|Card \d+|Next picture): )/)
+  if (post.script.format === 'twelve') {
+    // six animals on a picture: the second half starts with the seventh
+    const half = parts[0].indexOf(' The Horse: "')
+    if (half > 0) parts.splice(0, 1, parts[0].slice(0, half), parts[0].slice(half + 1))
+    if (post.script.allTwelve) parts.unshift('All twelve animals with their birth years.')
+  }
+  return Array.from({ length: pictures }, (_, i) => {
+    const part = (parts[i] ?? '').replace(/^(?:Picture \d+|Next picture): /, '')
+    const at = pictures > 1 ? `Picture ${i + 1} of ${pictures}. ` : ''
+    return `${at}${part}`.trim().slice(0, ALT_TEXT_MAX)
+  })
+}
+
+/**
  * 만화(toon) 초안의 입력 — 그림 전부를 한 게시물로(두 장부터 캐러셀, 한 장이면 단일 이미지). 캐러셀일 때는
  * imageUrl 을 주지 않는다: 어댑터가 첫 장만 올리는 폴백을 하지 않게(반쪽 만화는 올리지 않는다).
  */
@@ -93,13 +114,13 @@ function toonPublishInput(
   const urls = toonPictureUrls({ date: draft.date, id: draft.id, pictures: draft.toon.pictures })
     .map(absoluteImageUrl)
     .filter((u): u is string => Boolean(u))
-  const altText = draft.toon.post.altText.trim().slice(0, ALT_TEXT_MAX)
+  const altTexts = comicAltTexts(draft.toon.post, draft.toon.pictures)
   return {
     caption: variant.caption,
     verbatim: true,
     hashtags: platform === 'instagram' ? instagramPublishHashtags(variant.hashtags, category) : [],
     ...(urls.length >= 2 ? { carouselImageUrls: urls } : { imageUrl: urls[0] }),
-    ...(altText ? { altText } : {}),
+    ...(altTexts.length > 0 ? { altTexts } : {}),
     ...(platform === 'threads' ? { topicTag: threadsTopicTag(category) } : {}),
   }
 }

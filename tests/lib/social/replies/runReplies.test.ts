@@ -139,12 +139,12 @@ async function fakeFetch(input: string | URL, init?: RequestInit) {
     }
   }
   if (u.host === 'graph.instagram.com') {
-    if (u.pathname === '/v21.0/me') return res(meta.igMe)
-    const c = u.pathname.match(/^\/v21\.0\/([^/]+)\/comments$/)
+    if (u.pathname === '/v27.0/me') return res(meta.igMe)
+    const c = u.pathname.match(/^\/v27\.0\/([^/]+)\/comments$/)
     if (c && method === 'GET') return res({ data: meta.igComments[c[1]] ?? [] })
-    const r = u.pathname.match(/^\/v21\.0\/([^/]+)\/replies$/)
+    const r = u.pathname.match(/^\/v27\.0\/([^/]+)\/replies$/)
     if (r && method === 'POST') return res({ id: `IR${++meta.seq}` })
-    if (method === 'POST' && /^\/v21\.0\/[^/]+$/.test(u.pathname)) return res({ success: true })
+    if (method === 'POST' && /^\/v27\.0\/[^/]+$/.test(u.pathname)) return res({ success: true })
   }
   return res({ error: { code: 100 } }, 404)
 }
@@ -636,7 +636,7 @@ describe('reply flow', () => {
     expect(r.replied).toBe(1)
     const posts = postCalls()
     expect(posts).toHaveLength(1)
-    expect(new URL(String(posts[0][0])).pathname).toBe('/v21.0/k1/replies')
+    expect(new URL(String(posts[0][0])).pathname).toBe('/v27.0/k1/replies')
     expect(
       Object.fromEntries(new URLSearchParams(String((posts[0][1] as RequestInit).body)))
     ).toEqual({
@@ -1029,7 +1029,7 @@ describe('platform failures', () => {
     meta.igComments.I1 = [ic('k1', 'love this')]
     meta.failures.push({
       method: 'POST',
-      path: /\/v21\.0\/k1\/replies$/,
+      path: /\/v27\.0\/k1\/replies$/,
       status: 400,
       body: { error: { code: 100 } },
     })
@@ -1077,7 +1077,7 @@ describe('platform failures', () => {
   it('identity failure (token) stops the platform before any comment fetch', async () => {
     meta.failures.push({
       method: 'GET',
-      path: /^\/v21\.0\/me$/,
+      path: /^\/v27\.0\/me$/,
       status: 400,
       body: { error: { code: 190 } },
     })
@@ -1362,7 +1362,7 @@ function hidePosts() {
     .filter(
       (x) =>
         x.init?.method === 'POST' &&
-        (/\/manage_reply$/.test(x.url.pathname) || /^\/v21\.0\/[^/]+$/.test(x.url.pathname))
+        (/\/manage_reply$/.test(x.url.pathname) || /^\/v27\.0\/[^/]+$/.test(x.url.pathname))
     )
 }
 
@@ -1386,7 +1386,7 @@ describe('auto-hide (scam / impersonation)', () => {
 
     const calls = hidePosts()
     expect(calls.map((c) => `${c.url.host}${c.url.pathname}`).sort()).toEqual([
-      'graph.instagram.com/v21.0/k_scam',
+      'graph.instagram.com/v27.0/k_scam',
       'graph.threads.net/v1.0/c_scam/manage_reply',
     ])
     for (const c of calls) {
@@ -1545,7 +1545,7 @@ describe('auto-hide (scam / impersonation)', () => {
   it('a permanent hide failure is not retried and the comment is not answered', async () => {
     meta.failures.push({
       method: 'POST',
-      path: /^\/v21\.0\/k_scam$/,
+      path: /^\/v27\.0\/k_scam$/,
       status: 400,
       body: { error: { code: 100, message: 'bad' } },
     })

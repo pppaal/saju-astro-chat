@@ -4,6 +4,7 @@
 // env: THREADS_USER_ID, THREADS_ACCESS_TOKEN. 글 또는 그림 1장, 만화(toon)는 캐러셀(2~10장).
 // 문서: https://developers.facebook.com/docs/threads
 
+import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { getThreadsAccessToken } from '../threadsToken'
 import type { PublishAdapter, PublishInput, PublishResult, PublishedMediaKind } from './types'
@@ -84,20 +85,42 @@ async function makeContainer(c: Creds, params: Record<string, string>): Promise<
   return id ? { ok: true, id } : { ok: false, status: 200, error: 'no creation id' }
 }
 
-/** 꼭 필요하지 않은 값(토픽·읽어 주는 글) 때문에 400 이면 그 값 없이 한 번만 다시. */
+const TOPIC_REFUSED_KEY = 'social:threads:topic-refused'
+const TOPIC_REFUSED_TTL_SECONDS = 90 * 86_400
+
+/** ISO. When Threads last took a post only without its subject. null: not in the last 90 days, or not known. */
+export async function readTopicRefused(): Promise<string | null> {
+  const at = await cacheGet<unknown>(TOPIC_REFUSED_KEY)
+  return typeof at === 'string' ? at : null
+}
+
+/**
+ * The subject and the words for people who cannot see the picture are nice to have. Refused with 400: once more with
+ * fewer of them, until it is taken. Nothing is public yet, so this never posts twice.
+ */
 async function makeContainerWith(
   c: Creds,
   params: Record<string, string>,
-  optional: 'topic_tag' | 'alt_text',
-  value: string | undefined
+  extras: { topic_tag?: string; alt_text?: string }
 ): Promise<Created> {
-  if (!value) return makeContainer(c, params)
-  const first = await makeContainer(c, { ...params, [optional]: value })
-  if (first.ok || first.status !== 400) return first
-  logger.warn(`[publish/threads] container rejected with ${optional}, retrying without it`, {
-    error: first.error,
-  })
-  return makeContainer(c, params)
+  const topic: Record<string, string> = extras.topic_tag ? { topic_tag: extras.topic_tag } : {}
+  const alt: Record<string, string> = extras.alt_text ? { alt_text: extras.alt_text } : {}
+  const tries = [{ ...topic, ...alt }]
+  if (extras.topic_tag && extras.alt_text) tries.push(topic, alt)
+  if (extras.topic_tag || extras.alt_text) tries.push({})
+  let last: Created = { ok: false, status: 0, error: 'container' }
+  for (const some of tries) {
+    last = await makeContainer(c, { ...params, ...some })
+    if (last.ok && extras.topic_tag && !some.topic_tag) {
+      await cacheSet(TOPIC_REFUSED_KEY, new Date().toISOString(), TOPIC_REFUSED_TTL_SECONDS)
+    }
+    if (last.ok || last.status !== 400) return last
+    logger.warn('[publish/threads] container refused', {
+      with: Object.keys(some),
+      error: last.error,
+    })
+  }
+  return last
 }
 
 /**
@@ -194,8 +217,7 @@ async function publishCarousel(
     const child = await makeContainerWith(
       c,
       { media_type: 'IMAGE', image_url: url, is_carousel_item: 'true' },
-      'alt_text',
-      i === 0 ? input.altText : undefined
+      { alt_text: input.altTexts?.[i] }
     )
     if (!child.ok) return failed(`carousel item ${i + 1} ${child.error}`)
     children.push(child.id)
@@ -206,8 +228,7 @@ async function publishCarousel(
   const parent = await makeContainerWith(
     c,
     { media_type: 'CAROUSEL', children: children.join(','), text },
-    'topic_tag',
-    topicTag || undefined
+    { topic_tag: topicTag }
   )
   if (!parent.ok) return failed(`carousel ${parent.error}`)
   const parentProblem = await waitUntilReady(c, [parent.id])
@@ -247,8 +268,7 @@ export const threadsAdapter: PublishAdapter = {
         input.imageUrl
           ? { media_type: 'IMAGE', image_url: input.imageUrl, text }
           : { media_type: 'TEXT', text },
-        'topic_tag',
-        topicTag || undefined
+        { topic_tag: topicTag, ...(input.imageUrl ? { alt_text: input.altTexts?.[0] } : {}) }
       )
       if (!made.ok) return failed(made.error)
       // 2) 그림은 Meta 가 받아 갈 때까지 기다린다 — 준비 전에 게시하면 400 으로 끝난다.

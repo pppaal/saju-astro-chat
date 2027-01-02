@@ -30,6 +30,7 @@ export const cacheMock = {
   }),
   cacheDel: vi.fn(async (k: string) => store.delete(k)),
   cacheGetManyResult: vi.fn(async (keys: string[]) => ({ hit: true, data: keys.map(read) })),
+  cacheGetMany: vi.fn(async (keys: string[]) => keys.map(read)),
   cacheIncr: vi.fn(async (k: string) => {
     const n = Number(store.get(k) ?? 0) + 1
     store.set(k, n)

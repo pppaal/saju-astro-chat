@@ -7,12 +7,20 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
-import { buildPublishInput } from '@/lib/social/publish/input'
+const kept = new Map<string, unknown>()
+vi.mock('@/lib/cache/redis-cache', async (real) => ({
+  ...(await real<object>()),
+  cacheGet: vi.fn(async (k: string) => kept.get(k) ?? null),
+  cacheSet: vi.fn(async (k: string, v: unknown) => Boolean(kept.set(k, v))),
+}))
+
+import { buildPublishInput, comicAltTexts } from '@/lib/social/publish/input'
 import { instagramAdapter } from '@/lib/social/publish/instagram'
-import { threadsAdapter } from '@/lib/social/publish/threads'
+import { readTopicRefused, threadsAdapter } from '@/lib/social/publish/threads'
 import type { PublishInput } from '@/lib/social/publish/types'
 import { buildToonDraft } from '@/lib/social/toon/pipeline/draft'
 import type { SocialToon } from '@/lib/social/types'
+import { STARTER } from '@/lib/social/toon/starter'
 import { comic } from './fixture'
 
 interface Call {
@@ -43,6 +51,7 @@ const input = (on: SocialToon['on'], pictures = 3): PublishInput => {
 beforeEach(() => {
   vi.useFakeTimers()
   calls.length = 0
+  kept.clear()
   answer = () => undefined
   vi.stubEnv('THREADS_USER_ID', '77')
   vi.stubEnv('THREADS_ACCESS_TOKEN', 'env')
@@ -90,7 +99,36 @@ describe('what the platforms get', () => {
     )
     expect(i.imageUrl).toBeUndefined()
     expect(i.hashtags).toEqual(['#comic', '#funny'])
-    expect(i.altText).toBe(comic('sky', 9).altText)
+    expect(i.altTexts).toHaveLength(3)
+    expect(i.altTexts?.[0]).toBe(`Picture 1 of 3. ${comic('sky', 9).altText}`)
+  })
+  it('every picture gets its own part of the spoken text', () => {
+    const post = comic('sky', 9)
+    post.altText =
+      'Comic: Two stops. Title: "I MET MY HUSBAND" with Venus, happy Picture 1: Venus. Venus: "ME." Picture 2: Close-up: Venus. Picture 3: Saturn. Saturn: "Ma\'am."'
+    expect(comicAltTexts(post, 4)).toEqual([
+      'Picture 1 of 4. Comic: Two stops. Title: "I MET MY HUSBAND" with Venus, happy',
+      'Picture 2 of 4. Venus. Venus: "ME."',
+      'Picture 3 of 4. Close-up: Venus.',
+      'Picture 4 of 4. Saturn. Saturn: "Ma\'am."',
+    ])
+    // one picture more than parts: it still says which one it is
+    expect(comicAltTexts(post, 5)[4]).toBe('Picture 5 of 5.')
+    expect(comicAltTexts({ ...post, altText: 'x'.repeat(5000) }, 1)[0]).toHaveLength(1000)
+    expect(comicAltTexts({ ...post, altText: ' ' }, 3)).toEqual([])
+  })
+  it('a list of twelve: six animals for each grid, all of them on the new first picture', () => {
+    const list = STARTER.find((c) => c.post.script.format === 'twelve')!
+    const two = comicAltTexts(list.post, 3)
+    expect(two[0]).toContain('The Rat: "')
+    expect(two[0]).not.toContain('The Horse: "')
+    expect(two[1]).toMatch(/^Picture 2 of 3\. The Horse: "/)
+    expect(two[1]).toContain('The Pig: "')
+    const script = { ...list.post.script, allTwelve: true } as typeof list.post.script
+    const three = comicAltTexts({ ...list.post, script }, 4)
+    expect(three[0]).toMatch(/twelve animals with their birth years/i)
+    expect(three[1]).toContain('The Rat: "')
+    expect(three[2]).toContain('The Horse: "')
   })
   it('one picture is a single picture', () => {
     const i = input('instagram', 1)
@@ -123,8 +161,7 @@ describe('Threads carousel', () => {
         is_carousel_item: 'true',
       })
     )
-    expect(p[0].params.alt_text).toBe(i.altText)
-    expect(p[1].params.alt_text).toBeUndefined()
+    i.altTexts!.forEach((words, n) => expect(p[n].params.alt_text).toBe(words))
     expect(p[3].params).toMatchObject({
       media_type: 'CAROUSEL',
       children: 'C1,C2,C3',
@@ -171,6 +208,18 @@ describe('Threads carousel', () => {
     answer = (c) => (c.params.alt_text || c.params.topic_tag ? json({}, 400) : undefined)
     expect(await run(threadsAdapter, input('threads'))).toMatchObject({ ok: true })
     expect(posts().filter((c) => c.params.media_type === 'CAROUSEL')).toHaveLength(2)
+    // the page shows that the subject was refused
+    expect(await readTopicRefused()).toMatch(/^\d{4}-\d\d-\d\dT/)
+  })
+  it('refused words alone say nothing about the subject', async () => {
+    answer = (c) => (c.params.alt_text ? json({}, 400) : undefined)
+    expect(await run(threadsAdapter, input('threads'))).toMatchObject({ ok: true })
+    expect(await run(threadsAdapter, input('threads', 1))).toMatchObject({ ok: true })
+    const last = posts().filter((c) => c.params.image_url && c.params.text)
+    expect(last).toHaveLength(2)
+    expect(last[1].params).toMatchObject({ topic_tag: expect.any(String) })
+    expect(last[1].params.alt_text).toBeUndefined()
+    expect(await readTopicRefused()).toBeNull()
   })
 
   it('publish: not ready yet is tried again like today', async () => {
