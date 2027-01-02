@@ -22,6 +22,7 @@ import {
 import { cheek, drawBody, drawHead, faceOval, figure, headBox } from './actors'
 import { drawBubbles } from './bubbles'
 import { BACK, cardAt } from './cards'
+import { LINES_BEHIND, twelveHeads } from './heads'
 import { BORN, YEARS } from './names'
 import { FIELD, bottom, boxInOval, dice, right, touches } from './geometry'
 import { poster } from './poster'
@@ -53,7 +54,7 @@ export const pictureCount = (s: ToonScript): number => {
     case 'spot':
       return 1
     case 'twelve':
-      return s.star ? 3 : 2
+      return (s.allTwelve ? 1 : 0) + (s.star ? 3 : 2)
     case 'pick':
       return 1 + s.cards.length
   }
@@ -460,10 +461,12 @@ function cellWords(fit: CellFit, kind: ToonTwelveKind): { ink: string; letters: 
 function twelveGrid(s: ToonTwelve, full: Box, part: 0 | 1): Layers {
   const problems: string[] = []
   const kind = s.kind ?? 'say'
+  // the title is large once: on the first picture
+  const again = part === 1 || s.allTwelve === true
   const title = poster(
     s.hook,
-    { x: full.x + 14, y: full.y + 12, w: full.w - 28, h: part ? 92 : 150 },
-    { ground: 'sand', turn: part ? -0.6 : -1.2, max: part ? 74 : 132, min: part ? 34 : 60 }
+    { x: full.x + 14, y: full.y + 12, w: full.w - 28, h: again ? 92 : 150 },
+    { ground: 'sand', turn: again ? -0.6 : -1.2, max: again ? 74 : 132, min: again ? 34 : 60 }
   )
   problems.push(...title.problems.map((p) => `hook: ${p}`))
   const strip = block('talk', ['Korean zodiac: find your birth year'], 33)
@@ -652,11 +655,25 @@ const fresh = (now: readonly ToonActor[], before: readonly ToonActor[]): Readonl
 const seenIn = (p: ToonPanel): ToonActor[] =>
   p.scene === 'chat' ? [{ who: p.me, face: 'calm' }] : actorsOf(p)
 
+/** What a picture of a list of twelve shows: all heads (new lists only), six animals, the other six, the star. */
+const twelvePart = (s: ToonTwelve, i: number): 'heads' | 0 | 1 | 'star' => {
+  const at = s.allTwelve ? i - 1 : i
+  return at < 0 ? 'heads' : at < 2 ? (at as 0 | 1) : 'star'
+}
+
+/** The line under a picture: our name under the last, and on a list what comes next. */
+function footOf(s: ToonScript, i: number, last: boolean): string | null {
+  if (last) return SITE
+  if (s.format !== 'twelve') return null
+  const part = twelvePart(s, i)
+  return part === 'heads' ? LINES_BEHIND : part === 0 ? NEXT_SIX : null
+}
+
 export function layoutPage(s: ToonScript, index: number): Page {
   const count = pictureCount(s)
   const i = Math.max(0, Math.min(count - 1, Math.floor(index)))
   const last = i === count - 1
-  const below = last ? SITE : s.format === 'twelve' && i === 0 ? NEXT_SIX : null
+  const below = footOf(s, i, last)
   const full = inner(below !== null)
   const roll = dice(`${s.title}|${s.hook}|${i}`)
   const layers = ((): Layers => {
@@ -715,10 +732,12 @@ export function layoutPage(s: ToonScript, index: number): Page {
           problems: [...top.problems.map((x) => `hook: ${x}`), ...layers.problems],
         }
       }
-      case 'twelve':
-        return i < 2
-          ? twelveGrid(s, full, i as 0 | 1)
-          : twelveStar(s, s.star as ToonAnimal, full, roll)
+      case 'twelve': {
+        const part = twelvePart(s, i)
+        if (part === 'heads') return twelveHeads(s, full)
+        if (part === 'star') return twelveStar(s, s.star as ToonAnimal, full, roll)
+        return twelveGrid(s, full, part)
+      }
       case 'pick': {
         if (i === 0) return pickCover(s, full, roll)
         const c = s.cards[i - 1]
