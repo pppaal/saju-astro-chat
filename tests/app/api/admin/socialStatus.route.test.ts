@@ -42,7 +42,7 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => ({
   ),
 }))
 vi.mock('@/lib/social/spend', () => ({
-  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'safety', 'reply', 'learn', 'visual', 'agent'],
+  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'safety', 'reply', 'learn', 'visual', 'look', 'agent'],
   getSocialBudget: vi.fn(),
   getSocialBoost: vi.fn(),
   socialBudgetUsd: vi.fn(() => 200),

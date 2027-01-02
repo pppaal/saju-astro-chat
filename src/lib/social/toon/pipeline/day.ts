@@ -8,7 +8,7 @@ import { getDrafts, hasPublishRecord, mutateWithRetry } from '../../draftStore'
 import { autoPublishLocales } from '../../publish'
 import { markerMapKey, readPublishMarkers } from '../../publish/marker'
 import { draftRunsDoneFor } from '../../schedule'
-import type { SocialPostDraft, SocialToon } from '../../types'
+import type { DraftExtra, SocialPostDraft, SocialToon } from '../../types'
 import { TOON_SERIES, type ToonSeries } from '../types'
 import {
   THREADS_DELAY_DAYS,
@@ -46,6 +46,23 @@ export interface ToonView {
   choice?: SocialToon['choice']
 }
 
+/** The example card and the written post of the day, beside the comics. */
+export interface ExtraView {
+  id: string
+  on: DraftExtra['on']
+  kind: DraftExtra['kind']
+  label: DraftExtra['label']
+  /** The whole text of the post. */
+  caption: string
+  /** Address of the drawn card. Only for 'product'. */
+  picture?: string
+  /** 'waiting' while the sales AI is off or stopped and the owner has not tapped. */
+  state: ToonState
+  url?: string
+  failed?: boolean
+  choice?: DraftExtra['choice']
+}
+
 export interface ToonDayView {
   date: string
   /** the switch today: null = off */
@@ -58,6 +75,8 @@ export interface ToonDayView {
   /** the runs that make the comics of this day are over: what is missing now stays missing */
   runsOver: boolean
   comics: ToonView[]
+  /** Instagram before Threads, the card before the text. Their buttons are the ones of the comics (chooseToon). */
+  extras: ExtraView[]
 }
 
 export async function readToonDay(date: string, now: Date = new Date()): Promise<ToonDayView> {
@@ -110,6 +129,7 @@ export async function readToonDay(date: string, now: Date = new Date()): Promise
     autoPublish: autoPublishLocales().length > 0,
     runsOver: draftRunsDoneFor(date, now),
     comics: comics.sort((a, b) => rank(a) - rank(b)),
+    extras: [],
   }
 }
 

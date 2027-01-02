@@ -281,6 +281,8 @@ export interface ToonTwelve extends ScriptBase {
   /** what the star says there: the joke behind its line. Without it the line of the grid is repeated. */
   starLine?: string
   starFace?: ToonFace
+  /** The first picture shows the title and all twelve heads with their birth years. Set by the writer only, never in the starter pack. */
+  allTwelve?: true
 }
 
 /** Three cards face down, then one picture per card. */

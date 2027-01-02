@@ -111,7 +111,7 @@ describe('env parsing', () => {
 })
 
 describe('kindAllowedInMode', () => {
-  it('full → all; lean → draft + safety + reply + agent only; off → none', () => {
+  it('full → all; lean → draft + safety + reply + look + agent only; off → none', () => {
     const kinds: SocialSpendKind[] = [
       'draft',
       'judge',
@@ -119,6 +119,7 @@ describe('kindAllowedInMode', () => {
       'reply',
       'learn',
       'visual',
+      'look',
       'agent',
     ]
     expect(kinds.filter((k) => kindAllowedInMode('full', k))).toEqual(kinds)
@@ -127,6 +128,8 @@ describe('kindAllowedInMode', () => {
       'draft',
       'safety',
       'reply',
+      // 만화는 봐야 나간다 → lean 에서도 본다.
+      'look',
       'agent',
     ])
     expect(kinds.filter((k) => kindAllowedInMode('off', k))).toEqual([])
@@ -151,6 +154,7 @@ describe('getSocialBudget — mode table (in order)', () => {
       'draft',
       'judge',
       'learn',
+      'look',
       'reply',
       'safety',
       'visual',

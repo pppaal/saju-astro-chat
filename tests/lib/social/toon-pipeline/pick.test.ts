@@ -7,12 +7,29 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
+const aiMayAct = vi.hoisted(() => vi.fn(async (_now?: Date) => true))
+vi.mock('@/lib/sales/store', () => ({ aiMayAct }))
+
 import { publishMarkerKey } from '@/lib/social/draftStore'
 import { pickNextPlatformDraft } from '@/lib/social/schedule'
+import { lookReleases } from '@/lib/social/toon/pipeline/config'
 import { buildToonDraft } from '@/lib/social/toon/pipeline/draft'
-import { pickNextToonDraft, toonDueCount } from '@/lib/social/toon/pipeline/pick'
+import {
+  extraAllowed,
+  pickNextToonDraft,
+  releases,
+  toonAllowed,
+  toonDueCount,
+  toonPlaces,
+} from '@/lib/social/toon/pipeline/pick'
 import { TOON_SERIES, type ToonSeries } from '@/lib/social/toon/types'
-import type { SocialPostDraft, SocialToon } from '@/lib/social/types'
+import {
+  draftSlotKey,
+  postLabel,
+  type DraftExtra,
+  type SocialPostDraft,
+  type SocialToon,
+} from '@/lib/social/types'
 import { comic, putDrafts, resetFixture, store } from './fixture'
 
 const DATE = '2027-01-20'
@@ -20,7 +37,7 @@ const DATE = '2027-01-20'
 function mk(
   on: SocialToon['on'],
   series: ToonSeries,
-  over: { choice?: 'ok' | 'drop'; comic?: string; source?: SocialToon['source'] } = {}
+  over: Partial<Pick<SocialToon, 'choice' | 'comic' | 'source' | 'look'>> = {}
 ): SocialPostDraft {
   return buildToonDraft({
     date: DATE,
@@ -67,6 +84,16 @@ describe('the slots', () => {
     vi.stubEnv('SOCIAL_IG_DAILY_LIMIT', '9')
     expect(toonDueCount('threads', at(3))).toBe(3)
     expect(toonDueCount('instagram', at(3))).toBe(3)
+  })
+})
+
+it('the places of a day without a card and a text are those of the comics', async () => {
+  const at = new Date('2027-01-20T17:05:00Z')
+  expect(await toonPlaces(DATE, 'threads', at)).toEqual({ hours: [13, 17, 1], limit: 3, due: 2 })
+  expect(await toonPlaces(DATE, 'instagram', at)).toEqual({
+    hours: [15, 19, 23],
+    limit: 3,
+    due: 1,
   })
 })
 
@@ -192,5 +219,56 @@ describe('never twice', () => {
         null
       )
     }
+  })
+})
+
+describe('without a tap of the owner', () => {
+  const looked = (ok: boolean, choice?: 'ok' | 'drop') =>
+    mk('instagram', 'sky', {
+      ...(choice ? { choice } : {}),
+      look: { ok, faults: ok ? [] : ['cut_off'], at: '2027-01-19T08:40:00Z' },
+    })
+  it('hold: what the AI found good goes out, but only while it may act', () => {
+    expect(toonAllowed(looked(true), 'hold', true)).toBe(true)
+    expect(toonAllowed(looked(true), 'hold', false)).toBe(false)
+    expect(toonAllowed(looked(true), 'hold')).toBe(false)
+    expect(toonAllowed(looked(false), 'hold', true)).toBe(false)
+    expect(toonAllowed(mk('instagram', 'sky'), 'hold', true)).toBe(false)
+  })
+  it('the word of the owner always wins', () => {
+    expect(toonAllowed(looked(true, 'drop'), 'hold', true)).toBe(false)
+    expect(toonAllowed(looked(false, 'ok'), 'hold', false)).toBe(true)
+  })
+
+  it('comics wait until the look is proven; stopped or not known, everything waits', async () => {
+    const now = new Date('2027-01-20T13:05:00Z')
+    expect(await releases(now)).toEqual({ comics: lookReleases(), extras: true })
+    vi.stubEnv('SOCIAL_TOON_LOOK', 'off')
+    expect(await releases(now)).toEqual({ comics: false, extras: true })
+    aiMayAct.mockResolvedValueOnce(false)
+    expect(await releases(now)).toEqual({ comics: false, extras: false })
+    expect(aiMayAct).toHaveBeenLastCalledWith(now)
+  })
+
+  const extra = (over: Partial<DraftExtra> = {}): SocialPostDraft => {
+    const { toon: _toon, ...draft } = mk('threads', 'sky')
+    return { ...draft, extra: { kind: 'product', on: 'threads', label: 'product_year', ...over } }
+  }
+  it('the example card and the written post follow the same two rules', () => {
+    expect(extraAllowed(extra(), true)).toBe(true)
+    expect(extraAllowed(extra(), false)).toBe(false)
+    expect(extraAllowed(extra({ choice: 'ok' }), false)).toBe(true)
+    expect(extraAllowed(extra({ choice: 'drop' }), true)).toBe(false)
+    expect(extraAllowed({ ...extra(), status: 'rejected' }, true)).toBe(false)
+    expect(extraAllowed(mk('threads', 'sky'), true)).toBe(false)
+  })
+
+  it('each has its own place in the store and its own label', () => {
+    expect(draftSlotKey(extra())).toBe('extra:threads:product')
+    expect(draftSlotKey(extra({ kind: 'text', label: 'text_moon' }))).toBe('extra:threads:text')
+    expect(draftSlotKey(mk('threads', 'sky'))).toBe('toon:threads:sky')
+    expect(postLabel(extra())).toBe('product_year')
+    expect(postLabel(mk('threads', 'animals'))).toBe('toon_animals')
+    expect(postLabel({})).toBeNull()
   })
 })

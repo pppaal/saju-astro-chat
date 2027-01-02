@@ -61,6 +61,7 @@ export const SOCIAL_FEATURE: Record<SocialSpendKind, LlmFeature> = {
   reply: 'social.reply',
   learn: 'social.learn',
   visual: 'social.visual',
+  look: 'social.look',
   agent: 'social.agent',
 }
 
@@ -82,6 +83,7 @@ export const SOCIAL_FEATURE_BY_TIER: Record<
   reply: { standard: 'social.reply', boost: 'social.reply.boost' },
   learn: { standard: 'social.learn', boost: 'social.learn' },
   visual: { standard: 'social.visual', boost: 'social.visual' },
+  look: { standard: 'social.look', boost: 'social.look' },
   agent: { standard: 'social.agent', boost: 'social.agent' },
 }
 
@@ -96,6 +98,8 @@ export function socialFeatureFor(
 
 export interface SocialClaudeRequest {
   kind: SocialSpendKind
+  /** 장부만 이 kind 로 (상한·모드도) — 퇴짜 맞은 만화를 다시 쓰는 호출은 'draft' 정책에 'look' 장부. 기본 kind. */
+  bookAs?: SocialSpendKind
   /** 기본 'standard'. 'boost' = 같은 kind 의 깊은 생각 정책 (full 모드에서만). */
   tier?: SocialClaudeTier
   /** 하루 동안 고정 ⇒ 캐시됨 */
@@ -264,7 +268,8 @@ export async function callSocialClaude(req: SocialClaudeRequest): Promise<Social
 
   const budget = await getSocialBudget()
   const mode = budget.mode
-  if (!kindAllowedInMode(mode, kind)) {
+  const bookAs = req.bookAs ?? kind
+  if (!kindAllowedInMode(mode, kind) || !kindAllowedInMode(mode, bookAs)) {
     logResult('info', { kind, mode, usd: 0, reason: 'disabled', label, detail: budget.reason })
     return { ok: false, reason: 'disabled', usd: 0, mode, detail: budget.reason }
   }
@@ -284,7 +289,7 @@ export async function callSocialClaude(req: SocialClaudeRequest): Promise<Social
   const policy = resolveLlmPolicy(feature)
   const estimateUsd = estimateSocialClaudeUsd(kind, req.systemPrompt, req.userPrompt, tier)
   // 거절 사유(월 예산 / kind 월 상한)는 spend.ts 가 로그로 남긴다.
-  const reservation = await reserveSocialSpend(estimateUsd, kind)
+  const reservation = await reserveSocialSpend(estimateUsd, bookAs)
   if (!reservation) {
     logResult('info', { kind, mode, usd: 0, reason: 'budget', label, tier })
     return { ok: false, reason: 'budget', usd: 0, mode }

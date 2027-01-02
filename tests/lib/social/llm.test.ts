@@ -128,6 +128,7 @@ describe('SOCIAL_FEATURE / estimate', () => {
       reply: 'social.reply',
       learn: 'social.learn',
       visual: 'social.visual',
+      look: 'social.look',
       agent: 'social.agent',
     })
   })
@@ -259,11 +260,28 @@ describe('callSocialClaude — gates (no Claude call, no fetch)', () => {
     expect(mocks.callClaude).not.toHaveBeenCalled()
   })
 
-  it.each(['draft', 'reply'] as const)('lean still allows %s', async (kind) => {
+  it.each(['draft', 'reply', 'look'] as const)('lean still allows %s', async (kind) => {
     mocks.getSocialBudget.mockResolvedValue(budget('lean', 'month_85pct'))
     mocks.callClaude.mockResolvedValueOnce(okResult('ok'))
     const r = await callSocialClaude({ kind, systemPrompt: 'S', userPrompt: 'U' })
     expect(r).toMatchObject({ ok: true, mode: 'lean' })
+  })
+
+  it('bookAs: the rules of one kind, the money of another', async () => {
+    mocks.callClaude.mockResolvedValueOnce(okResult('ok'))
+    const ask = { kind: 'draft', bookAs: 'look', systemPrompt: 'S', userPrompt: 'U' } as const
+    expect(await callSocialClaude(ask)).toMatchObject({ ok: true })
+    expect(mocks.reserveSocialSpend).toHaveBeenCalledWith(
+      estimateSocialClaudeUsd('draft', 'S', 'U'),
+      'look'
+    )
+    expect(mocks.callClaude.mock.calls[0][0]).toMatchObject({ feature: 'social.draft' })
+    mocks.callClaude.mockClear()
+    mocks.getSocialBudget.mockResolvedValue(budget('lean', 'month_85pct'))
+    expect(await callSocialClaude({ ...ask, bookAs: 'judge' })).toMatchObject({
+      reason: 'disabled',
+    })
+    expect(mocks.callClaude).not.toHaveBeenCalled()
   })
 
   it('off (budget mode) blocks every kind with zero fetch calls', async () => {

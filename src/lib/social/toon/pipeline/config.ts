@@ -5,6 +5,7 @@
 //   SOCIAL_TOONS=hold (default)  comics are made every day; the starter pack goes out, new ones wait for a tap
 //   SOCIAL_TOONS=auto            comics are made and posted
 //   SOCIAL_TOONS=off             the old posts, nothing of the comics runs
+//   SOCIAL_TOON_LOOK=off         the AI's look at the pictures releases nothing (lookReleases)
 //   SOCIAL_TOONS_FIRST_DAY       YYYY-MM-DD in US Eastern time, instead of FIRST_DAY below. Until day 1 the old
 //                                posts go on.
 
@@ -14,6 +15,18 @@ export interface ToonDay {
   mode: ToonMode
   /** 1 on the first day */
   day: number
+}
+
+/**
+ * Was the AI's look at the pictures tried on comics with planted faults, and was it good enough? Until then it writes
+ * what it sees and every new comic waits for the tap.
+ */
+const LOOK_PROVEN = false
+
+/** Does the AI's yes release a comic? SOCIAL_TOON_LOOK=off: no, every new comic waits for the tap. */
+export function lookReleases(): boolean {
+  const v = (process.env.SOCIAL_TOON_LOOK || '').trim().toLowerCase()
+  return LOOK_PROVEN && !['off', 'false', '0'].includes(v)
 }
 
 /** A comic goes to Instagram on day D and to Threads this many days later. */

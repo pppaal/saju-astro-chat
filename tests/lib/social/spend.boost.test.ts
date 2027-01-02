@@ -103,21 +103,22 @@ function seed(opts: {
 }
 
 describe('per-kind monthly sub-caps', () => {
-  it('every kind has a cap; defaults draft 115 · judge 45 · safety 15 · visual 12 · reply 30 · learn 5 · agent 50', () => {
+  it('every kind has a cap; defaults draft 115 · judge 45 · safety 15 · visual 12 · look 15 · reply 30 · learn 5 · agent 50', () => {
     expect(SOCIAL_KIND_CAP_DEFAULTS_USD).toEqual({
       draft: 115,
       judge: 45,
       safety: 15,
       visual: 12,
+      look: 15,
       reply: 30,
       learn: 5,
     })
     for (const k of SOCIAL_SPEND_KINDS) expect(socialKindCapUsd(k)).toBeGreaterThan(0)
     expect(socialKindCapUsd('agent')).toBe(50)
     // 합이 월 예산 $200 을 크게 넘지 않는다 — 한 종류가 예산을 혼자 먹지 못한다.
-    // (안전 검사 $15 를 더해 222. 월 $200 상한은 합계 장부가 따로 지킨다 — 아래 테스트.)
+    // (안전 검사 $15 와 만화 그림 보기 $15 를 더해 237. 월 $200 상한은 합계 장부가 따로 지킨다 — 아래 테스트.)
     const nonAgent = Object.values(SOCIAL_KIND_CAP_DEFAULTS_USD).reduce((a, b) => a + b, 0)
-    expect(nonAgent).toBe(222)
+    expect(nonAgent).toBe(237)
     // 안전 검사 상한을 올려도 월 예산은 그대로 $200.
     expect(SOCIAL_BUDGET_CAP_USD).toBe(200)
   })
@@ -143,7 +144,7 @@ describe('per-kind monthly sub-caps', () => {
     expect(socialKindCapUsd('learn')).toBe(0)
   })
 
-  it.each(['draft', 'judge', 'safety', 'visual', 'reply', 'learn'] as const)(
+  it.each(['draft', 'judge', 'safety', 'visual', 'look', 'reply', 'learn'] as const)(
     '%s: a reservation over the kind cap is denied (kind_cap) and total + kind roll back',
     async (kind) => {
       const day = '2026-12-20'
@@ -208,6 +209,7 @@ describe('per-kind monthly sub-caps', () => {
       judge: 45,
       safety: 15,
       visual: 12,
+      look: 15,
       reply: 30,
       learn: 5,
       agent: 50,

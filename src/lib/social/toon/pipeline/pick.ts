@@ -7,6 +7,7 @@
 //   The daily limits of the old posts stay (SOCIAL_IG_DAILY_LIMIT, SOCIAL_THREADS_DAILY_LIMIT), never above 3.
 
 import { logger } from '@/lib/logger'
+import { aiMayAct } from '@/lib/sales/store'
 import { socialDayHourOrdinal } from '../../dayKey'
 import { getDrafts } from '../../draftStore'
 import { readPublishMarkers } from '../../publish/marker'
@@ -18,7 +19,7 @@ import {
 } from '../../schedule'
 import type { SocialPostDraft } from '../../types'
 import { TOON_SERIES } from '../types'
-import type { ToonDay, ToonMode } from './config'
+import { lookReleases, type ToonDay, type ToonMode } from './config'
 
 export const TOON_SLOT_HOURS_UTC: Record<AutoPublishPlatform, readonly number[]> = {
   instagram: [15, 19, 23],
@@ -30,6 +31,31 @@ export const MAX_TOONS_PER_RUN = 1
 
 export function toonDailyLimit(platform: AutoPublishPlatform): number {
   return Math.min(TOON_SERIES.length, platformDailyLimit(platform))
+}
+
+export interface ToonPlaces {
+  /** UTC hours of today's places on this platform, in the order of the social day. */
+  hours: readonly number[]
+  /** How many posts may go out today. */
+  limit: number
+  /** How many of them should be out by `now`. */
+  due: number
+}
+
+/**
+ * The places of a comics day: comics, the example card and the written post. They depend on what is stored for the day,
+ * so the publish job, the status page and the agent all ask here. `now` may be an earlier moment of the same day.
+ */
+export async function toonPlaces(
+  _date: string,
+  platform: AutoPublishPlatform,
+  now: Date
+): Promise<ToonPlaces> {
+  return {
+    hours: TOON_SLOT_HOURS_UTC[platform],
+    limit: toonDailyLimit(platform),
+    due: toonDueCount(platform, now),
+  }
 }
 
 /** How many comics should be out on this platform by now. */
@@ -50,14 +76,31 @@ function seenByOwner(draft: SocialPostDraft): boolean {
   return draft.variants.find((v) => v.platform === toon.on)?.caption === text
 }
 
+/** What may go out today without a tap of the owner. Read once per run or page. */
+export async function releases(now: Date): Promise<{ comics: boolean; extras: boolean }> {
+  const mayAct = await aiMayAct(now)
+  return { comics: mayAct && lookReleases(), extras: mayAct }
+}
+
 /**
- * May this comic go out? In 'hold' only what the owner has seen: the starter pack, and what got a tap.
+ * May this comic go out? In 'hold' only what the owner has seen: the starter pack, and what got a tap. What the AI
+ * looked at and found good goes out, too, while it may act (`mayAct`: releases(now).comics).
  * In 'auto' everything that was not taken out.
  */
-export function toonAllowed(draft: SocialPostDraft, mode: ToonMode): boolean {
+export function toonAllowed(draft: SocialPostDraft, mode: ToonMode, mayAct = false): boolean {
   if (!draft.toon || draft.toon.choice === 'drop' || draft.status === 'rejected') return false
   if (mode === 'auto' || seenByOwner(draft)) return true
+  if (draft.toon.look?.ok === true && mayAct) return true
   return draft.toon.choice === 'ok' || draft.status === 'approved'
+}
+
+/**
+ * May the example card or the written post go out? Without a tap only while the AI may act (`mayAct`:
+ * releases(now).extras). A no always wins.
+ */
+export function extraAllowed(draft: SocialPostDraft, mayAct: boolean): boolean {
+  if (!draft.extra || draft.extra.choice === 'drop' || draft.status === 'rejected') return false
+  return mayAct || draft.extra.choice === 'ok' || draft.status === 'approved'
 }
 
 export type ToonPick =
@@ -65,11 +108,13 @@ export type ToonPick =
   /** why there is nothing: no comics today · all wait for the owner · nothing left that may go out */
   | { draft: null; reason: 'no_drafts_today' | 'waiting_for_owner' | 'none_pending' }
 
-/** The next comic for this platform. Which series comes first moves on by one every day. */
+/** The next post for this platform. Which series comes first moves on by one every day. */
 export async function pickNextToonDraft(
   date: string,
   platform: AutoPublishPlatform,
-  plan: ToonDay
+  plan: ToonDay,
+  /** Which place it is. Until then the next comic. */
+  _now: Date = new Date()
 ): Promise<ToonPick> {
   const all = (await getDrafts(date)).filter((d) => d.toon)
   if (all.length === 0) return { draft: null, reason: 'no_drafts_today' }
