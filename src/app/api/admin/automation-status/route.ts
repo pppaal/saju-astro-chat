@@ -13,7 +13,9 @@ import {
   apiSuccess,
   type ApiContext,
 } from '@/lib/api/middleware'
+import { moneyAlertsOff } from '@/lib/admin/adminAlert'
 import { prisma } from '@/lib/db/prisma'
+import { countAdminDevices } from '@/lib/push/adminTargets'
 import { getWebPush } from '@/lib/push/webPush'
 import { isClaudeAvailable } from '@/lib/llm/claude'
 import { autoPublishLocales, configuredPlatforms } from '@/lib/social/publish'
@@ -285,6 +287,8 @@ export const GET = withApiMiddleware(
     const activeSubs = await prisma.pushSubscription.count({ where: { failCount: { lt: 5 } } })
 
     const { mode: salesMode } = await readSales()
+    // null: 읽지 못했다 — 기기가 없다고 말하지 않는다.
+    const adminDevices = await countAdminDevices().catch(() => null)
 
     const pushHealth = (): [Health, string] => {
       if (!cronSecret) return ['off', 'CRON_SECRET 미설정 — 크론 거부']
@@ -293,6 +297,22 @@ export const GET = withApiMiddleware(
       return ['on', `발송 가능 · 활성 구독 ${activeSubs}개`]
     }
 
+    // 점검은 기기가 없어도 하고, 찾은 일은 감사로그에 남는다.
+    const watchHealth = (): [Health, string] => {
+      if (!cronSecret) return ['off', 'CRON_SECRET 미설정 — 크론 거부']
+      if (!vapid) return ['partial', '폰 알림이 아직 설정되지 않아 감사로그에만 남아요.']
+      if (adminDevices === null) return ['partial', '알림을 켠 기기 수를 읽지 못했어요.']
+      if (adminDevices === 0) {
+        return [
+          'partial',
+          '알림을 켠 관리자 기기가 없어 감사로그에만 남아요. 푸시 진단 화면에서 켜 주세요.',
+        ]
+      }
+      if (moneyAlertsOff()) return ['partial', '돈 알림은 꺼 두었어요(MONEY_ALERTS).']
+      return ['on', `문제를 찾으면 관리자 기기 ${adminDevices}대로 알려요.`]
+    }
+
+    const [watchH, watchD] = watchHealth()
     const [pushH, pushD] = pushHealth()
     const [keydayH, keydayD] = pushHealth()
     const [winbackH, winbackD] = pushHealth()
@@ -325,15 +345,11 @@ export const GET = withApiMiddleware(
       ...socialRows(social, { cronSecret, claude, platforms, autoPublish }),
       {
         id: 'anomaly-check',
-        label: '이상징후 자동 경보',
+        label: '돈·크레딧 점검',
         kind: 'cron',
         schedule: '매일 15:00 KST',
-        health: !cronSecret ? 'off' : githubAutofix ? 'on' : 'partial',
-        detail: !cronSecret
-          ? 'CRON_SECRET 미설정 — 크론 거부'
-          : githubAutofix
-            ? '감지 + GitHub 이슈 생성'
-            : '감지·로그만 (GitHub 키 없어 이슈 미생성)',
+        health: watchH,
+        detail: watchD,
       },
       {
         id: 'sales-ai',

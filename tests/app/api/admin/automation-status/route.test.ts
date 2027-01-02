@@ -31,6 +31,7 @@ vi.mock('@/lib/db/prisma', () => ({
   prisma: { pushSubscription: { count: vi.fn(async () => 0) } },
 }))
 vi.mock('@/lib/push/webPush', () => ({ getWebPush: vi.fn(() => null) }))
+vi.mock('@/lib/push/adminTargets', () => ({ countAdminDevices: vi.fn(async () => 1) }))
 vi.mock('@/lib/llm/claude', () => ({ isClaudeAvailable: vi.fn(() => false) }))
 vi.mock('@/lib/social/publish', () => ({
   configuredPlatforms: vi.fn(() => []),
@@ -47,6 +48,8 @@ vi.mock('@/lib/logger', () => ({
 
 import { GET } from '@/app/api/admin/automation-status/route'
 import { getServerSession } from '@/lib/auth/session'
+import { countAdminDevices } from '@/lib/push/adminTargets'
+import { getWebPush } from '@/lib/push/webPush'
 
 // 자동화 행 id 가 크론 경로 이름과 다른 경우만 적는다.
 const CRON_PATH_BY_ID: Record<string, string> = { reconcile: '/api/cron/reconcile-activity' }
@@ -132,4 +135,27 @@ describe('GET /api/admin/automation-status schedule labels', () => {
     const rows = (await res.json()).data.automations as { id: string; schedule?: string }[]
     expect(rows.find((r) => r.id === 'anomaly-check')?.schedule).toBe('매일 15:00 KST')
   })
+
+  it.each([
+    ['one device', 1, '', 'on', '문제를 찾으면 관리자 기기 1대로 알려요.'],
+    ['no device', 0, '', 'partial', '알림을 켠 관리자 기기가 없어 감사로그에만 남아요. 푸시 진단'],
+    ['devices not read', null, '', 'partial', '알림을 켠 기기 수를 읽지 못했어요.'],
+    ['switched off', 1, 'off', 'partial', '돈 알림은 꺼 두었어요'],
+  ])(
+    'says whether the money watch can reach a phone: %s',
+    async (_n, devices, off, health, text) => {
+      vi.stubEnv('CRON_SECRET', 'made-up')
+      vi.stubEnv('MONEY_ALERTS', off)
+      vi.mocked(getWebPush).mockReturnValue({} as any)
+      if (devices === null) vi.mocked(countAdminDevices).mockRejectedValueOnce(new Error('db'))
+      else vi.mocked(countAdminDevices).mockResolvedValueOnce(devices)
+      const res = await GET(new NextRequest('http://localhost/api/admin/automation-status'))
+      vi.unstubAllEnvs()
+      vi.mocked(getWebPush).mockReturnValue(null)
+      const rows = (await res.json()).data.automations as { id: string; detail: string }[]
+      const row = rows.find((r) => r.id === 'anomaly-check')
+      expect(row).toMatchObject({ health })
+      expect(row?.detail).toContain(text)
+    }
+  )
 })

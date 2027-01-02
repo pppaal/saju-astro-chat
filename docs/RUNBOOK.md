@@ -77,3 +77,31 @@ npm run test:e2e:smoke:public
 - Usual cause: the deploy's file traces left out
   `node_modules/swisseph/build/Release/swisseph.node` — see `ENGINE_TRACE_ROUTES`
   in `next.config.ts`; `scripts/verify-engine-traces.mjs` blocks such a build.
+
+## Money Alerts on the Admin's Phone
+
+Once a day, after the credit check, `/api/cron/anomaly-check` takes a look at the money
+(`src/lib/money/look.ts`). It only reads, and nothing stops by itself. It rings when
+
+- people may not be able to pay (test key, or a price that is missing or wrong in Stripe),
+- somebody paid and the credits are still missing after an hour,
+- a dispute is open in Stripe and waits for an answer,
+- the first sale came in (once),
+- many new members joined in a day, or the AI for customers cost more than came in,
+- more than one answer broke and its credits went back,
+- the AI account reports that it is empty or refused.
+
+How it behaves:
+
+- The message is one fixed sentence (`src/lib/money/kinds.ts`): no amount, name, address or
+  error text. It rings at once, also at night, and once per case. A broken payment setup or AI
+  account that stays broken rings again after a week.
+- What was told stands in the audit log (`/admin/audit`, "폰 알림"). That log is also the memory:
+  if it cannot be read, the alert rings again rather than stay silent. Without a device that
+  has alerts turned on, the line is written there with the reason, so that is the place to look.
+- Turn alerts on and send one test message: `/admin/push`, "이 브라우저에서 알림 켜기", then
+  "나에게 테스트 발송". `/admin/automation` says how many devices are reached.
+- Silence them: `MONEY_ALERTS=off` in the environment, then redeploy. The look goes on and keeps
+  its last result under `money:look` in Redis, including the parts it could not read. A part that
+  was not read is never reported as "nothing found".
+- What the AI costs per day and kind of work is kept in the cost book (`src/lib/llm/costBook.ts`).
