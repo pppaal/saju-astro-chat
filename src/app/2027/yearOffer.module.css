@@ -12,8 +12,10 @@
   color: var(--site-ink-2);
 }
 
+/* On a row of its own: big enough for a thumb, and the lines above keep their distance. */
 .jump {
-  display: inline-block;
+  display: block;
+  width: fit-content;
   padding-block: 10px;
   font-weight: 600;
 }
