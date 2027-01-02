@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
 import { formatStripeAmount } from '../stripeAmount'
+import { ALERT_AUDIT, alertOf } from '@/lib/admin/alertTexts'
 import { formatKstDateTime } from '@/lib/admin/formatKst'
 import { CARD_NAME } from '@/lib/sales/cards'
 import { SALES_AUDIT } from '@/lib/sales/types'
@@ -38,6 +39,7 @@ const ACTION_LABEL: Record<string, string> = {
   grant_credits: '크레딧 지급',
   refund_credit_pack: '팩 환불',
   reconcile_purchase: '결제 복구',
+  [ALERT_AUDIT.action]: '폰 알림',
   [SALES_AUDIT.change]: '매출 AI가 카드 바꿈',
   [SALES_AUDIT.undo]: '매출 AI 카드 되돌림',
   [SALES_AUDIT.stop]: '매출 AI 멈춤',
@@ -87,6 +89,13 @@ function targetUserId(l: AuditLog): string | null {
   return l.target?.userId ?? null
 }
 
+// 폰 알림 행은 폰에 간 문장 그대로 보여 준다 — 알림을 켠 기기가 없으면 여기가 유일한 자리다.
+function alertOfRow(l: AuditLog) {
+  if (l.action !== ALERT_AUDIT.action) return null
+  const cases = (l.metadata as { cases?: unknown } | null)?.cases
+  return alertOf(l.targetId, Array.isArray(cases) ? cases[0] : undefined)
+}
+
 export default function AuditClient() {
   const [data, setData] = useState<AuditData | null>(null)
   const [days, setDays] = useState(30)
@@ -126,7 +135,7 @@ export default function AuditClient() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">감사로그</h1>
           <p className="mt-1 text-sm text-stone-500">
-            어드민 액션 기록 (크레딧 지급·환불 등) · 최근 {days}일
+            어드민 액션과 폰 알림 기록 (크레딧 지급·환불 등) · 최근 {days}일
             {data ? ` · 총 ${fmt(data.totalLogs)}건` : ''}
           </p>
         </div>
@@ -211,6 +220,7 @@ export default function AuditClient() {
                   <tbody>
                     {data.recentLogs.map((l) => {
                       const uid = targetUserId(l)
+                      const alert = alertOfRow(l)
                       return (
                         <tr
                           key={l.id}
@@ -233,7 +243,19 @@ export default function AuditClient() {
                             )}
                           </td>
                           <td className="px-4 py-2 text-[13px] text-stone-500">
-                            {summarizeMeta(l.metadata, l.target)}
+                            {alert ? (
+                              <>
+                                {alert.body}{' '}
+                                <Link
+                                  href={alert.url}
+                                  className="text-stone-500 underline hover:text-stone-800"
+                                >
+                                  화면 열기
+                                </Link>
+                              </>
+                            ) : (
+                              summarizeMeta(l.metadata, l.target)
+                            )}
                             {(l.targetType === 'bonus_credit_purchase' || uid) && (
                               <span className="mt-0.5 block break-all text-[12px] text-stone-400">
                                 {l.targetType === 'bonus_credit_purchase' && l.targetId && (
