@@ -184,14 +184,14 @@ describe('chance on a page', () => {
 describe('a page that reloads itself while it is looked at', () => {
   const torn = new Error('page.evaluate: Execution context was destroyed, most likely because of')
   const room = () => {
-    const tabs: { closed: boolean }[] = []
+    const tabs: { closed: boolean; emit: (name: string) => boolean }[] = []
     const newTab = async () => {
-      const tab = {
+      const tab = Object.assign(new EventEmitter(), {
         closed: false,
         close: async () => {
           tab.closed = true
         },
-      }
+      })
       tabs.push(tab)
       return tab
     }
@@ -220,6 +220,25 @@ describe('a page that reloads itself while it is looked at', () => {
     await expect(never).rejects.toBeInstanceOf(CouldNotLook)
     expect(tabs).toHaveLength(2)
     expect(tabs.every((tab) => tab.closed)).toBe(true)
+  })
+
+  it('the same when it dies or never comes to an end', async () => {
+    const dies = room()
+    const dead = steady(
+      dies.newTab,
+      () => {
+        setTimeout(() => dies.tabs.at(-1)?.emit('crash'))
+        return new Promise(() => undefined)
+      },
+      '/about'
+    )
+    await expect(dead).rejects.toBeInstanceOf(CouldNotLook)
+    expect(dies.tabs).toHaveLength(2)
+
+    const sticks = room()
+    const stuck = steady(sticks.newTab, () => new Promise(() => undefined), '/about', 20)
+    await expect(stuck).rejects.toBeInstanceOf(CouldNotLook)
+    expect(sticks.tabs.every((tab) => tab.closed)).toBe(true)
   })
 
   it('any other error is not tried again', async () => {

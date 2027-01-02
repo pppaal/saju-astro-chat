@@ -40,29 +40,43 @@ const nextVisitor = () => `10.1.${(visitors >> 8) & 255}.${visitors++ & 255}`
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 const RELOADED = 'the page was destroyed because of a navigation'
+const LOST =
+  /context was destroyed|because of a navigation|frame was detached|(page|target) crashed|page stuck/i
 /** A file of ours that broke off on its way: the page is not what a visitor gets. */
 const BROKE_OFF = /ERR_(CONNECTION|EMPTY_RESPONSE|INCOMPLETE|SOCKET|NETWORK|TIMED_OUT|HTTP2)/
 
+/** Longer than any page needs for everything we do in one tab. */
+const LONGEST = 300_000
+/** Closes something. A tab whose program is gone may never answer, and nobody waits for it. */
+const shut = (one) => Promise.race([one.close().catch(() => undefined), pause(5_000)])
+
 /**
- * Does one piece of work in a new tab. A page that reloads itself under our hands is tried once more in
- * another tab; one that never stays still could not be looked at, and that is never a yes.
+ * Does one piece of work in a new tab. A page that reloads itself under our hands, dies or never comes
+ * to an end is tried once more in another tab; if that is no better it could not be looked at, and that
+ * is never a yes.
  * @template T
  * @param {() => Promise<any>} newTab
  * @param {(tab: any) => Promise<T>} work
  * @param {string} address
+ * @param {number} [longest]   milliseconds for one try
  * @returns {Promise<T>}
  */
-export async function steady(newTab, work, address) {
+export async function steady(newTab, work, address, longest = LONGEST) {
   for (let again = false; ; again = true) {
     const tab = await newTab()
+    let clock
+    const lost = new Promise((_, fail) => {
+      tab.on('crash', () => fail(new Error('page crashed')))
+      clock = setTimeout(() => fail(new Error('page stuck')), longest)
+    })
     try {
-      return await work(tab)
+      return await Promise.race([work(tab), lost])
     } catch (error) {
-      if (!/context was destroyed|because of a navigation|frame was detached/i.test(error.message))
-        throw error
+      if (!LOST.test(error.message)) throw error
       if (again) throw new CouldNotLook(address)
     } finally {
-      await tab.close().catch(() => undefined)
+      clearTimeout(clock)
+      await shut(tab)
     }
   }
 }
@@ -347,7 +361,7 @@ async function look({ browser, base, page: address, screen, patience, picture, l
     }
     return { faults, links, texts, ways, buttons, shot }
   } finally {
-    await context.close().catch(() => undefined)
+    await shut(context)
   }
 }
 
