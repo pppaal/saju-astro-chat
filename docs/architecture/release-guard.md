@@ -147,3 +147,87 @@ Running it twice for the same commit is safe: it reads what is live first, and a
   page in the same step.
 - `tests/release-watch/runs.test.ts` runs the real workflow file and the real scripts against a made-up host and a
   made-up GitHub, whole days at a time. Add the case there first.
+
+## Lane
+
+A small repair of something visible can go live without being asked for: a button that does not react, text that is
+cut off or covered, something outside the screen, a broken link between our own pages, a script error of our own.
+Everything else waits for a person. Every doubt is a no, and a no changes nothing: the pull request stays open.
+
+Files: [`lane.yml`](../../.github/workflows/lane.yml), [`scripts/lane/`](../../scripts/lane/),
+[`tests/lane/`](../../tests/lane/). It starts by itself after the checks of a pull request whose branch is called
+`claude/repair-...`, or by hand with the number of the pull request.
+
+### The switch
+
+One repository variable, `LANE`.
+
+| Value                        | What happens                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| missing, `off`, or a mistype | Nothing starts                                                                |
+| `dry`                        | Judges, proves, waits for the hour, and says `would-release`. Changes nothing |
+| `on`                         | The same, and then it releases. At most one release in 24 hours               |
+
+To stop a run that is already waiting: close the door (the stop button on the sales page of the admin area), or
+cancel the run. `LANE` is read when a room starts.
+
+### Three rooms
+
+| Room | Job             | May                                         | Does                                                           |
+| ---- | --------------- | ------------------------------------------- | -------------------------------------------------------------- |
+| 1    | `judge`         | read                                        | Who, which files, which words, how much, how often, checks     |
+| 2    | `prove`         | nothing, and has no key                     | Builds `main` and the repair and compares them                 |
+| 3    | `release`       | write, but never touches code of the branch | Waits for the hour, asks everything again, releases one commit |
+| 3    | `would-release` | read                                        | The same in `dry`, and stops before the release                |
+
+`again` gives a check that failed once a second run and starts the lane again.
+
+**Room 1** (`judge.mjs`, `check.mjs`) reads the files through GitHub and never checks the branch out. The places that
+are open, and how big a repair may be, are in [`open.json`](../../scripts/lane/open.json). What is in `neverAlone` of
+[`lists.json`](../../scripts/release-watch/lists.json) is closed in any case; a test fails when the two lists touch.
+The branch must stand on the newest `main`, and the newest release must carry the mark `healthy`. A branch that brings
+back exactly the files of the last healthy version needs neither the size nor the hour rules.
+
+**Room 2** (`prove.mjs`) runs each side as a user of its own with an empty environment, so neither can change the
+other one or the program that compares them. It ends at the first step that is not clear:
+
+1. All tests of `main` are green with the repaired code.
+2. The new test fails on `main` with a failed expectation, twice, and passes on the repair, twice. A repair of styles
+   only needs no new test.
+3. Both sides are made anew, so nothing a test wrote is left, and built. Each is walked twice on a small phone, a
+   phone and a computer (`walk.mjs`): every page of `open.json`, every button pressed once in a fresh tab. The fault
+   is there on `main` and gone on the repair, no other fault came, nothing is missing, and no other page looks
+   different by a single point.
+4. Every way to asking, signing in or paying (`ways.mjs`) has the same words, target, place, size, contrast and next
+   step as before.
+
+**Room 3** (`merge.mjs`) waits for 06:00 to 08:20 or 10:45 to 12:00 UTC, asks the door (`/api/release-door`), the
+marks and the counters again, and merges exactly the commit that was judged, or nothing. Then it starts
+`after-release` for it, because a merge by a job starts no other workflow.
+
+**Counters**, all read from the history of `main` and its marks: one release of the lane in 24 hours, no file twice
+in 14 days, one visible change per page in 28 days. After two releases of the lane that were held or taken back
+within 30 days it says `owner-first`, until the date `since` in `open.json` is moved.
+
+### The words
+
+Each room prints one word from the list `WORDS` in `rules.mjs`, where each is explained. The reasons are not in the
+public log. On your own computer the same programs say them in full:
+
+```bash
+node scripts/lane/check.mjs origin/main HEAD           # is this change small enough, and why not
+node scripts/lane/walk.mjs http://localhost:3000       # what is broken on a build of yours
+node scripts/lane/walk.mjs --live --only=/calendar     # the same on the live site; reads and presses only
+node scripts/lane/ways.mjs before.json after.json      # two walks saved with --out=
+```
+
+The walk never signs in, pays, asks the AI or writes. `--only=` takes pages from `open.json`, `--shots=` a folder for
+pictures. It ends with 0 (nothing broken), 1 (something broken) or 2 (could not look).
+
+### Changing it
+
+- A new page goes to the end of `pages` in `open.json`, because the rooms hand pages on as numbers. Pages with
+  `onlyLook` are compared but never repaired here.
+- A new kind of change is first a case in `tests/lane/check.test.ts` that says no. The made-up day in
+  `tests/lane/rooms.test.ts` must still end with one release.
+- The lane cannot change itself: its own files are closed to it.
