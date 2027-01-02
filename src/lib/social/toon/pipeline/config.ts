@@ -2,8 +2,9 @@
 //
 // The one switch of the automatic comics, read from the environment (nothing else, no clock).
 //
-//   SOCIAL_TOONS=hold (default)  comics are made every day; the starter pack goes out, new ones wait for a tap
-//   SOCIAL_TOONS=auto            comics are made and posted
+//   SOCIAL_TOONS=hold (default)  comics are made every day; the starter pack goes out, new ones wait for the owner's
+//                                tap or, once the look is proven (LOOK_PROVEN), for a yes of the AI
+//   SOCIAL_TOONS=auto            the same: nothing goes out that nobody has looked at
 //   SOCIAL_TOONS=off             the old posts, nothing of the comics runs
 //   SOCIAL_TOON_LOOK=off         the AI's look at the pictures releases nothing (lookReleases)
 //   SOCIAL_TOONS_FIRST_DAY       YYYY-MM-DD in US Eastern time, instead of FIRST_DAY below. Until day 1 the old

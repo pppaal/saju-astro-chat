@@ -5,12 +5,31 @@ vi.mock('@/lib/cache/redis-cache', async () => (await import('./fixture')).cache
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
+vi.mock('@/lib/sales/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sales/store')>()),
+  ...(await import('./fixture')).sales,
+}))
+vi.mock('@/lib/social/toon/pipeline/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/social/toon/pipeline/config')>()),
+  lookReleases: vi.fn(() => true),
+}))
 
+import { lookReleases } from '@/lib/social/toon/pipeline/config'
 import { chooseToon, readToonDay } from '@/lib/social/toon/pipeline/day'
 import { buildToonDraft } from '@/lib/social/toon/pipeline/draft'
 import type { SocialPostDraft, SocialToon } from '@/lib/social/types'
 import { publishMarkerKey } from '@/lib/social/draftStore'
-import { cacheMock, comic, drafts, putDrafts, resetFixture, store } from './fixture'
+import {
+  bad,
+  cacheMock,
+  comic,
+  drafts,
+  good,
+  putDrafts,
+  resetFixture,
+  sales,
+  store,
+} from './fixture'
 
 const DATE = '2027-01-20'
 const NOW = new Date('2027-01-20T14:00:00Z')
@@ -36,6 +55,7 @@ const stateOf = async (d: SocialPostDraft, now = NOW) => {
 
 beforeEach(() => {
   resetFixture()
+  vi.mocked(lookReleases).mockReturnValue(true)
   vi.stubEnv('SOCIAL_TOONS', 'hold')
   vi.stubEnv('SOCIAL_TOONS_FIRST_DAY', '2027-01-04')
   vi.stubEnv('SOCIAL_AUTO_PUBLISH', 'en')
@@ -62,10 +82,20 @@ describe('states', () => {
     expect(await stateOf(mk('instagram', { source: 'starter', choice: 'drop' }))).toBe('dropped')
     expect(await stateOf(mk('threads', { source: 'starter' }))).toBe('planned')
   })
-  it('auto: planned without a tap', async () => {
-    vi.stubEnv('SOCIAL_TOONS', 'auto')
-    expect(await stateOf(mk('instagram'))).toBe('planned')
-  })
+  it.each(['hold', 'auto'])(
+    '%s: a new comic waits until somebody has looked at it: the owner, or the AI while it may act',
+    async (mode) => {
+      vi.stubEnv('SOCIAL_TOONS', mode)
+      expect(await stateOf(mk('instagram'))).toBe('waiting')
+      expect(await stateOf(mk('instagram', { look: bad }))).toBe('waiting')
+      expect(await stateOf(mk('instagram', { look: good }))).toBe('planned')
+      sales.aiMayAct.mockResolvedValue(false)
+      expect(await stateOf(mk('instagram', { look: good }))).toBe('waiting')
+      sales.aiMayAct.mockResolvedValue(true)
+      vi.mocked(lookReleases).mockReturnValue(false)
+      expect(await stateOf(mk('instagram', { look: good }))).toBe('waiting')
+    }
+  )
   it('nothing is promised when the day is over or the switch is off', async () => {
     expect(await stateOf(mk('instagram'), new Date('2027-01-21T14:00:00Z'))).toBe('no')
     vi.stubEnv('SOCIAL_TOONS', 'off')
