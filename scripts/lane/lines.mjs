@@ -62,3 +62,13 @@ function wayBack(steps, from, to, last) {
   }
   return { added, removed }
 }
+
+/** Text in UTF-8 or null. */
+export function asText(bytes) {
+  if (bytes.includes(0)) return null
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}

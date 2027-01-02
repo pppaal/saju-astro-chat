@@ -17,7 +17,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import postcss from 'postcss'
 import ts from 'typescript'
-import { lineDiff } from './lines.mjs'
+import { asText, lineDiff } from './lines.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const LISTS = path.join(HERE, '../release-watch/lists.json')
@@ -45,16 +45,18 @@ const CLOSED_TEST =
   /(guard|golden|snapshot|safety|crisis|money|credit|payment|stripe|auth|consent|legal|polic|config|workflow|prompt|llm|lane|release|sales|watch|admin|proxy|middleware|cron|webhook)/i
 const GENERATED = /^docs\/reference\/[\w.-]+\.md$/
 
-/** The list of builder "release watch": a place on it never goes through the lane, whatever open.json says. */
+/**
+ * The places that never go live without a person, whatever open.json says: both lists of the watch
+ * after a release. Half a list is no list.
+ */
 export function readNeverAlone(file = LISTS) {
-  const list = JSON.parse(readFileSync(file, 'utf8')).neverAlone
-  if (
-    !Array.isArray(list) ||
-    list.length === 0 ||
-    list.some((one) => typeof one !== 'string' || !one)
-  )
-    throw new Error('neverAlone is not a list of patterns')
-  return list.map((one) => new RegExp(one, 'i'))
+  const lists = JSON.parse(readFileSync(file, 'utf8'))
+  return ['neverBack', 'neverAlone'].flatMap((name) => {
+    const list = lists[name]
+    if (!Array.isArray(list) || !list.length || list.some((one) => typeof one !== 'string' || !one))
+      throw new Error(`${name} is not a list of patterns`)
+    return list.map((one) => new RegExp(one, 'i'))
+  })
 }
 
 /** In an open folder and without a closed name. */
@@ -690,16 +692,6 @@ export function gitReader(repo) {
   const read = async (sha) => asText(git('cat-file', 'blob', sha))
   const mergeBase = (a, b) => git('merge-base', a, b).toString().trim()
   return { tree, read, mergeBase }
-}
-
-/** Text in UTF-8 or null. */
-export function asText(bytes) {
-  if (bytes.includes(0)) return null
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return null
-  }
 }
 
 async function main([base = 'origin/main', head = 'HEAD']) {

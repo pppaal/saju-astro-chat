@@ -52,7 +52,7 @@
     { "path": "/blog", "name": "the blog" },
     { "path": "/about", "name": "the about page" },
     { "path": "/faq", "name": "the questions page" },
-    { "path": "/pricing", "name": "the price page" },
-    { "path": "/auth/signin", "name": "the sign-in page" }
+    { "path": "/pricing", "name": "the price page", "onlyLook": true },
+    { "path": "/auth/signin", "name": "the sign-in page", "onlyLook": true }
   ]
 }
