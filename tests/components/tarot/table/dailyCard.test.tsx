@@ -146,7 +146,10 @@ describe('the button after the card of the day', () => {
     const turn = await screen.findByRole('button', { name: TURN })
     // Asked before the card is turned, so nothing changes under the words later.
     await act(async () => void (await new Promise((done) => setTimeout(done, 30))))
-    expect(ask).toHaveBeenCalledWith('/api/next-card', { credentials: 'omit' })
+    expect(ask).toHaveBeenCalledWith('/api/next-card', {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    })
     fireEvent.click(turn)
     await screen.findByRole('heading', { name: READING.hook })
   }

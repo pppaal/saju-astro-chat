@@ -92,5 +92,4 @@ The worst case of a call is reserved before it, within `SALES_DAY_CAP_USD` and `
 means no call. The button has smaller limits on the same counters (`ASKED_DAY_CAP_USD`, `ASKED_MONTH_CAP_USD`), so it
 never takes the money of the Mondays. When the numbers cannot be read, nothing is asked and nothing is paid.
 
-Each change,
-undo, stop and start has a line in `AdminAuditLog` (`SALES_AUDIT`); changes by the run carry `AI_ACTOR`.
+Each change, undo, stop and start has a line in `AdminAuditLog` (`SALES_AUDIT`); changes by the run carry `AI_ACTOR`.
