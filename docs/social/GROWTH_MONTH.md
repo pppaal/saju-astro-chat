@@ -21,7 +21,7 @@ them, so check the project's env first (the publish limits in particular may be 
 | Variable                        | Default when unset               | Recommended for production | What it does / kill switch                                                                          |
 | ------------------------------- | -------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
 | `SOCIAL_AUTO_PUBLISH`           | empty (manual only)              | `en`                       | Empty stops all automatic posting. `en` posts the English drafts.                                   |
-| `SOCIAL_THREADS_DAILY_LIMIT`    | 6                                | unset                      | Threads posts per ET day, 1–10. `4` = the old pace.                                                 |
+| `SOCIAL_THREADS_DAILY_LIMIT`    | 6                                | unset                      | Threads posts per ET day, 1–6. `4` = the old pace.                                                  |
 | `SOCIAL_IG_DAILY_LIMIT`         | 3                                | unset                      | Instagram posts per ET day, 1–3 (owner rule; a larger value is clamped to 3 with a warning).        |
 | `SOCIAL_REPEAT_GUARD`           | on                               | unset                      | No-repeat guard on Threads and Instagram, each vs its own posts (§15). `off` ⇒ none.                |
 | `SOCIAL_LLM`                    | on                               | unset                      | **Master kill switch**: `off` ⇒ no social Claude call at all.                                       |
@@ -1074,7 +1074,8 @@ and the cron pays for at most three failed tries per place and day; the button i
 
 A comic that was taken out and replaced is remembered for 60 days, so it does not come back on the other platform.
 The publish cron says once a day what went wrong: a comic a platform refused (with the platform's words), no comics
-on a comics day, comics that wait for a tap. A run that was cut off while posting leaves a mark: the post shows
+on a comics day, comics that wait for a tap, a network without any post for 24 hours, a post Threads took only without
+its subject, and a post Instagram took only in the older version of its API. A run that was cut off while posting leaves a mark: the post shows
 **올라갔는지 확인해 주세요**, is not sent again and counts for the daily limit.
 
 What the writer is held to by code (`writer/validate.ts`, `writer/repeats.ts`), besides the text rules:
