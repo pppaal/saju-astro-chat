@@ -80,28 +80,32 @@ npm run test:e2e:smoke:public
 
 ## Money Alerts on the Admin's Phone
 
-Once a day, after the credit check, `/api/cron/anomaly-check` takes a look at the money
-(`src/lib/money/look.ts`). It only reads, and nothing stops by itself. It rings when
+Once a day `/api/cron/anomaly-check` takes a look at the money (`src/lib/money/look.ts`), and after
+that it checks the credits. The look only reads, and nothing stops by itself. It rings when
 
-- people may not be able to pay (test key, or a price that is missing or wrong in Stripe),
+- people may not be able to pay (test key, a key Stripe no longer accepts, or a pack whose price is
+  missing or wrong in Stripe),
 - somebody paid and the credits are still missing after an hour,
 - a dispute is open in Stripe and waits for an answer,
-- the first sale came in (once),
-- many new members joined in a day, or the AI for customers cost more than came in,
+- the AI account reports that it is empty or refused,
 - more than one answer broke and its credits went back,
-- the AI account reports that it is empty or refused.
+- many new members joined within any 24 hours,
+- the AI for customers cost more in a day than came in,
+- the payments could not be read for three looks in a row,
+- the first sale came in (once).
 
 How it behaves:
 
 - The message is one fixed sentence (`src/lib/money/kinds.ts`): no amount, name, address or
-  error text. It rings at once, also at night, and once per case. A broken payment setup or AI
-  account that stays broken rings again after a week.
-- What was told stands in the audit log (`/admin/audit`, "폰 알림"). That log is also the memory:
-  if it cannot be read, the alert rings again rather than stay silent. Without a device that
-  has alerts turned on, the line is written there with the reason, so that is the place to look.
+  error text. It rings at once, also at night. Most kinds ring once per case. Missing credits ring
+  every day until they are there; a broken payment setup or AI account rings again after a week.
+- What was told stands in the audit log (`/admin/audit`, "폰 알림") with a link to each payment.
+  That log is also the memory: if it cannot be read, the alert rings again rather than stay silent.
+  Without a device that has alerts turned on, the line is written there with the reason.
+- Redis and Stripe get a few seconds each. If one of them does not answer, the other parts go on.
 - Turn alerts on and send one test message: `/admin/push`, "이 브라우저에서 알림 켜기", then
-  "나에게 테스트 발송". `/admin/automation` says how many devices are reached.
-- Silence them: `MONEY_ALERTS=off` in the environment, then redeploy. The look goes on and keeps
-  its last result under `money:look` in Redis, including the parts it could not read. A part that
-  was not read is never reported as "nothing found".
+  "나에게 테스트 발송". `/admin/automation`, row "돈·크레딧 점검", says how many devices are reached,
+  what the last look found and what it could not read. Not read is never shown as "nothing found".
+- Silence the money alerts: `MONEY_ALERTS=off` in the environment, then redeploy. The look goes on
+  and keeps its last result under `money:look` in Redis.
 - What the AI costs per day and kind of work is kept in the cost book (`src/lib/llm/costBook.ts`).
