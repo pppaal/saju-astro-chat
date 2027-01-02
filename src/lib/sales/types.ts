@@ -394,7 +394,7 @@ export interface CardChange {
 // ── Did a change help? (verdict.ts) ───────────────────────────────────────────
 
 /**
- *   'more' / 'fewer'  clear in the numbers. 'fewer' puts the first value back by itself
+ *   'more' / 'fewer'  clear in the numbers. 'fewer' puts the old value back by itself
  *   'cannot_tell'     the difference may be chance, or something else changed in those days
  *   'too_few'         fewer than LEAK_MIN_PEOPLE people on one side
  */

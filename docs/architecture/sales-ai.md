@@ -98,7 +98,8 @@ list.**
 
 When the rest of a changed place is over, `verdict.ts` compares as many days before as after, once. Hours in which no
 button worked are left out. Cards and the 2027 line are judged by presses among the people who saw them, posts only by
-how many people came. `fewer` puts the old value back by itself. Most answers are `too_few` or `cannot_tell`, and the page
+how many people came. `fewer` puts the old value back by itself: what stood there before the change. Where that cannot
+be served any more (the 2027 page is over or not on sale), the first value, unless that one did worse or was taken back. Most answers are `too_few` or `cannot_tell`, and the page
 says so: **with few visitors there are reasons, not proof.** When something else changed in the same days
 (`FIXED_CHANGES`, for example more places on Threads), nobody can say which of the two it was.
 

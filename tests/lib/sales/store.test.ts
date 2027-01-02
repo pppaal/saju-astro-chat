@@ -578,6 +578,38 @@ describe('verdicts', () => {
     expect(now().cards.calendar).toBe('calendar_ask')
   })
 
+  it('fewer: what stood there before returns, never a first value that was taken back or did worse', async () => {
+    const before = (over: Partial<CardChange>) => [
+      change({ id: 'c2', place: 'couple', from: 'couple_ask', to: 'couple_start' }),
+      change({ id: 'c1', place: 'couple', from: 'couple_ask', to: 'couple_today', ...over }),
+    ]
+    for (const over of [{ undoneAt: '2027-02-09T06:10:00Z' }, { verdict: verdict('fewer') }]) {
+      put({ cards: { ...FIRST_CARDS, couple: 'couple_start' }, changes: before(over) })
+      expect(await saveVerdict('c2', verdict('fewer'), NOW)).toBe('put_back')
+      expect(now().cards.couple).toBe('couple_ask')
+    }
+    // also where the first value is fine: the value from before had won against it
+    put({ cards: { ...FIRST_CARDS, couple: 'couple_start' }, changes: before({}).slice(0, 1) })
+    await saveVerdict('c2', verdict('fewer'), NOW)
+    expect(now().cards.couple).toBe('couple_ask')
+  })
+
+  it('fewer, and the value from before is over: the first value, or what stands in for the old one', async () => {
+    const late = new Date('2027-02-20T06:10:00Z')
+    const last = change({ id: 'c2', place: 'post_goal', from: 'goal_year', to: 'goal_calendar' })
+    const cards = { ...FIRST_CARDS, post_goal: 'goal_calendar' } as const
+    put({ cards, changes: [last] })
+    expect(await saveVerdict('c2', verdict('fewer'), late)).toBe('put_back')
+    expect(now().cards.post_goal).toBe('goal_own')
+
+    const example = change({ id: 'c3', place: 'post_example', from: 'ex_year', to: 'ex_couple' })
+    const none = change({ id: 'c1', place: 'post_example', from: 'ex_year', to: 'ex_none' })
+    const taken = { ...none, undoneAt: '2027-02-09T06:10:00Z' }
+    put({ cards: { ...FIRST_CARDS, post_example: 'ex_couple' }, changes: [example, taken] })
+    await saveVerdict('c3', verdict('fewer'), late)
+    expect(now().cards.post_example).toBe('ex_calendar')
+  })
+
   it.each(['more', 'cannot_tell', 'too_few'] as const)('%s: everything stays', async (is) => {
     put({ cards: asked, changes: [change()] })
     expect(await saveVerdict('c1', verdict(is), NOW)).toBe('kept')

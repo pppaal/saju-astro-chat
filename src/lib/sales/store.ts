@@ -22,9 +22,10 @@ import {
   cacheSetNx,
 } from '@/lib/cache/redis-cache'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
+import { socialDayKey } from '@/lib/social/dayKey'
 import { logger } from '@/lib/logger'
 import { allowedCards, type LimitsReport, type Review } from './allowed'
-import { exampleServed, goalServed, servedOnPages, standsAt } from './levers'
+import { exampleServed, goalServed, servedOnPages, servedValue, standsAt } from './levers'
 import { REDIS_MS, soon } from './soon'
 import { MICRO, spendKeys } from './spend'
 import {
@@ -535,7 +536,7 @@ export async function writeStartValues(
 }
 
 /**
- * Keeps the verdict about a change. 'fewer' puts the first value back by itself, and that value is never offered again.
+ * Keeps the verdict about a change. 'fewer' puts the old value back by itself, and the worse one is never offered again.
  * 'moved_on': somebody judged it, took it back or stopped the AI in the meantime, so nothing is written.
  */
 export async function saveVerdict(
@@ -548,7 +549,9 @@ export async function saveVerdict(
     if (stopped || isSalesAiOff() || !change || change.verdict || change.undoneAt)
       return 'moved_on' as const
     const back =
-      verdict.is === 'fewer' && state.cards[change.place] === change.to ? backTo(change) : null
+      verdict.is === 'fewer' && state.cards[change.place] === change.to
+        ? backTo(change, state.changes, now)
+        : null
     const saved = await save({
       ...state,
       cards: back === null ? state.cards : { ...state.cards, [change.place]: back },
@@ -571,9 +574,24 @@ export async function saveVerdict(
   return done ?? 'no_store'
 }
 
-/** The first value, and where that is the one that did worse, the value from before. */
-const backTo = (change: CardChange): ValueId =>
-  change.to === FIRST_VALUES[change.place] ? change.from : FIRST_VALUES[change.place]
+/**
+ * What stood there before the change. Where that cannot be served any more (the 2027 page is over or not on sale), the
+ * first value; and where that one did worse or was taken back itself, what is served instead of the old one.
+ */
+function backTo(
+  { place, from, to }: CardChange,
+  changes: readonly CardChange[],
+  now: Date
+): ValueId {
+  const served = servedValue(place, from, socialDayKey(now), isYearReportEnabled())
+  if (served === from) return from
+  const first = FIRST_VALUES[place]
+  const bad = changes.some(
+    (one) =>
+      one.place === place && one.to === first && (one.undoneAt || one.verdict?.is === 'fewer')
+  )
+  return (bad || first === to) && served !== to ? served : first
+}
 
 /** The line "last looked at", when there is no plan to keep. */
 export async function saveLastRun(outcome: RunOutcome, now: Date): Promise<boolean> {
