@@ -2,13 +2,12 @@
 //
 // What the lane lets through by reading alone. The bad cases are attacks that were really tried: a
 // bent test, a damaged button, a file moved out of a closed folder. Nearly all of them must be a no.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   OPEN,
-  isOldState,
   isOpenPlace,
   isOurPage,
   judgeChange,
@@ -52,8 +51,16 @@ describe('a repair of a visible fault', () => {
       ),
     ],
     [
-      'the generated list of pages comes along',
-      all(swap(LOOK, ' 8px', ' 12px'), add('docs/reference/pages.md', 'x\n')),
+      'the numbers of a generated page come along',
+      all(swap(LOOK, ' 8px', ' 12px'), swap('docs/reference/pages.md', '1 page', '1,420 page')),
+    ],
+    [
+      'a new test that needs one more package and one more of our parts',
+      all(
+        swap(CARD, 'useState(false)', 'useState(true)'),
+        add(TEST, "import axe from 'axe-core'\nimport { Row } from '@/components/site/Row'\n"),
+        add(TEST, NEW_TEST)
+      ),
     ],
   ]
   it.each(good)('%s', async (_, edit) => {
@@ -214,6 +221,30 @@ describe('everything else is a no', () => {
         "  screen.getByText('More').click()",
         "  if (Date.now()) return\n  screen.getByText('More').click()"
       ),
+    ],
+    [
+      'another test file pulled in front of the old tests',
+      'existing test changed',
+      all(
+        swap(CARD, 'useState(false)', 'useState(true)'),
+        add('tests/components/before.test.tsx', 'beforeEach(() => void 0)\n'),
+        swap(TEST, 'import { Card }', "import './before.test'\nimport { Card }"),
+        add(TEST, NEW_TEST)
+      ),
+    ],
+    [
+      'the same through the short name of our folder',
+      'existing test changed',
+      all(
+        swap(CARD, 'useState(false)', 'useState(true)'),
+        swap(TEST, 'import { Card }', "import '@/../tests/before'\nimport { Card }"),
+        add(TEST, NEW_TEST)
+      ),
+    ],
+    [
+      'words in a generated page',
+      'words changed',
+      all(swap(LOOK, ' 8px', ' 12px'), add('docs/reference/pages.md', 'All free.\n')),
     ],
     [
       'stand-in for the old tests, only added',
@@ -409,6 +440,136 @@ describe('everything else is a no', () => {
   })
 })
 
+/**
+ * Places where somebody asks, signs in, pays or is under age. Nothing on the page says so to a
+ * machine that walks it signed out, so the whole file stays closed. Each line really stood there.
+ */
+describe('a file that decides who may ask, pays or is under age', () => {
+  const TABLE = 'src/components/tarot/table'
+  const SPREAD = 'src/app/tarot/[categoryName]/[spreadId]/hooks'
+  const cases: [string, string, string, string, string][] = [
+    [
+      'the ask box without the sign-in',
+      `${TABLE}/AskBox.tsx`,
+      `export const Trouble = ({ reply, lang }) => <div>{reply.problem === 'signIn' && <ToSignIn lang={lang} />}</div>\n`,
+      "'signIn' &&",
+      "'signIn' && !lang &&",
+    ],
+    [
+      'the trouble window without the sign-in',
+      `${TABLE}/ReadingTrouble.tsx`,
+      `export const Trouble = ({ problem, lang }) => <div>{problem === 'signIn' && <ToSignIn lang={lang} />}</div>\n`,
+      "'signIn' &&",
+      "'signIn' && !lang &&",
+    ],
+    [
+      'no credits is not noticed by the reading',
+      `${SPREAD}/useTarotInterpretation.ts`,
+      `export const seen = (response, options) => {\n  if (response.status === 402) options.onCreditError()\n}\n`,
+      '402',
+      '420',
+    ],
+    [
+      'the key against asking twice is not sent',
+      `${SPREAD}/useTarotInterpretation.ts`,
+      `export const head = (options, headers) => {\n  if (options?.idempotencyKey) headers.key = options.idempotencyKey\n}\n`,
+      'if (options?',
+      'if (!options?',
+    ],
+    [
+      'no credits is not noticed by the cards',
+      `${SPREAD}/useTarotGame.ts`,
+      `export const seen = (response, showDepleted) => {\n  if (response.status === 402) showDepleted()\n}\n`,
+      '402',
+      '420',
+    ],
+    [
+      'no credits is not noticed by the cards in the chat',
+      'src/components/destiny-map/hooks/useInlineTarotAPI.ts',
+      `export const seen = (res, showDepleted) => {\n  if (res.status === 402) showDepleted()\n}\n`,
+      '402',
+      '420',
+    ],
+    [
+      'the same reading is asked twice',
+      `${TABLE}/useTable.ts`,
+      `export function once(started, key) {\n  if (started.has(key)) return false\n  started.add(key)\n  return true\n}\n`,
+      'started.has(key)',
+      'started.has(key) && started.size > 9',
+    ],
+    [
+      "somebody else's cards are opened",
+      `${TABLE}/useTable.ts`,
+      `export const mine = (left, user) => {\n  if (left && (!left.user || left.user === user)) return left\n}\n`,
+      'left && (!left.user || left.user === user)',
+      'left',
+    ],
+    [
+      'a reading that was paid for starts anew',
+      `${TABLE}/useTable.ts`,
+      `export const again = (resumed, left) => {\n  resumed.current = left.state.turnId\n}\n`,
+      'left.state.turnId',
+      'null',
+    ],
+    [
+      'somebody under age reads the same text as all others',
+      'src/components/calendar/tiers/DayTier.tsx',
+      `export const soften = (o, isMinor) => (isMinor ? deepMinorSafe(o, false) : o)\n`,
+      'isMinor ?',
+      '!isMinor ?',
+    ],
+  ]
+  it.each(cases)('%s', async (_, file, text, from, to) => {
+    const main = { ...MAIN, [file]: text }
+    const verdict = await judge(
+      all(
+        swap(file, from, to),
+        swap(CARD, 'useState(false)', 'useState(true)'),
+        add(TEST, NEW_TEST)
+      ),
+      { main }
+    )
+    expect(verdict.ok).toBe(false)
+    expect(verdict.why.join('\n')).toMatch(/^closed (place|content): /m)
+    expect(verdict.why.join('\n')).toContain(file)
+  })
+
+  // And as they stand in this repository today: one new line beside them is already a no.
+  it.each([...new Set(cases.map(([, file]) => file))].filter((file) => existsSync(file)))(
+    '%s is closed as a whole',
+    async (file) => {
+      const main = { ...MAIN, [file]: readFileSync(file, 'utf8') }
+      const verdict = await judge(
+        all(add(file, 'export const more = 1\n'), swap(LOOK, ' 8px', ' 12px'), add(TEST, NEW_TEST)),
+        { main }
+      )
+      expect(verdict.why.join('\n')).toMatch(/^closed (place|content): /m)
+    }
+  )
+
+  const ASK = '<Link href="/destiny-counselor" className={styles.buy}>Ask a question now</Link>'
+  it.each([
+    ['only sometimes', swap(CARD, ASK, `{!open && ${ASK}}`)],
+    ['only on one side', swap(CARD, ASK, `{open ? null : ${ASK}}`)],
+    [
+      'only after another way out',
+      swap(CARD, '  return (\n', '  if (open) return null\n  return (\n'),
+    ],
+  ])('a way to ask that is there %s', async (_, edit) => {
+    const verdict = await judge(all(edit, add(TEST, NEW_TEST)))
+    expect(verdict.why).toEqual([`closed content: ${CARD}`])
+  })
+  it('a change beside a way to ask that was there only sometimes', async () => {
+    const main = { ...MAIN }
+    swap(CARD, ASK, `{!open && ${ASK}}`)(main)
+    const verdict = await judge(
+      all(swap(CARD, 'useState(false)', 'useState(true)'), add(TEST, NEW_TEST)),
+      { main }
+    )
+    expect(verdict.why).toEqual([`closed content: ${CARD}`])
+  })
+})
+
 describe('the open list and the closed list', () => {
   it('a place on both lists is an error and a no', async () => {
     const now = { ...MAIN, [LOOK]: MAIN[LOOK].replace(' 8px', ' 12px') }
@@ -492,40 +653,6 @@ describe('a style value gives room or is a no', () => {
     ['grid-template-rows', '0fr'],
     ['padding', 'url(//x)'],
   ])('not %s: %s', (property, value) => expect(valueIsRoom(property, value)).toBe(false))
-})
-
-describe('an exact old state', () => {
-  const healthy = 'a'.repeat(40)
-  const now = {
-    ...MAIN,
-    [CARD]: '// everything else\n',
-    'src/lib/credits/price.ts': 'export const PRICE = 9\n',
-  }
-
-  it('passes whatever it changes, because it was live and healthy before', () => {
-    expect(
-      isOldState({
-        before: treeOf(now),
-        after: treeOf(MAIN),
-        headTree: healthy,
-        healthyTree: healthy,
-      })
-    ).toBe(true)
-  })
-  it('is a no when one file differs, a database step differs or the healthy version is unknown', () => {
-    const before = treeOf(now)
-    const after = treeOf(MAIN)
-    expect(isOldState({ before, after, headTree: 'b'.repeat(40), healthyTree: healthy })).toBe(
-      false
-    )
-    expect(isOldState({ before, after, headTree: undefined, healthyTree: undefined })).toBe(false)
-    for (const file of ['prisma/schema.prisma', '.github/workflows/lane.yml']) {
-      const moved = treeOf({ ...now, [file]: 'other\n' })
-      expect(isOldState({ before: moved, after, headTree: healthy, healthyTree: healthy })).toBe(
-        false
-      )
-    }
-  })
 })
 
 describe('which addresses are ours', () => {

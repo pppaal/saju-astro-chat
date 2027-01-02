@@ -30,7 +30,6 @@ function started({
   run = afterChecks(),
   judge = 'yes',
   prove = 'yes',
-  cancelled = false,
 }: {
   lane?: string
   event?: string
@@ -38,7 +37,6 @@ function started({
   run?: object
   judge?: string
   prove?: string
-  cancelled?: boolean
 }) {
   const github = { ref, event_name: event, repository: 'us/site', event: { workflow_run: run } }
   const needs: Record<string, { outputs: object }> = {}
@@ -47,9 +45,9 @@ function started({
   for (const [name, job] of jobs) {
     const before = [job.needs ?? []].flat()
     const rule = condition(job.if!)
-    const fine = rule.includes('cancelled()') || before.every((one) => went.includes(one))
+    const fine = before.every((one) => went.includes(one))
     const context = { github, inputs: { pull: '7' }, vars: { LANE: lane }, needs }
-    if (fine && evaluate(rule, context, { cancelled: () => cancelled })) {
+    if (fine && evaluate(rule, context)) {
       went.push(name)
       needs[name] = { outputs: { word: words[name] ?? '' } }
     }
@@ -104,8 +102,6 @@ describe('who can start the lane', () => {
     expect(started({ lane: 'on', judge: 'again' })).toEqual(['judge', 'again'])
     for (const prove of ['not-proven', 'unreadable', ''])
       expect(started({ lane: 'on', prove })).toEqual(['judge', 'prove'])
-    expect(started({ lane: 'on', judge: 'old-state' })).toEqual(['judge', 'release'])
-    expect(started({ lane: 'on', cancelled: true })).toEqual(['judge', 'prove'])
   })
 })
 
@@ -176,9 +172,7 @@ describe('what a step is told', () => {
         '${{ github.token }}',
         '${{ inputs.pull }}',
         '${{ vars.LANE }}',
-        ...['base', 'pull', 'runs', 'sha', 'word'].map(
-          (one) => `\${{ needs.judge.outputs.${one} }}`
-        ),
+        ...['base', 'pull', 'runs', 'sha'].map((one) => `\${{ needs.judge.outputs.${one} }}`),
         ...['kinds', 'pages'].map((one) => `\${{ needs.prove.outputs.${one} }}`),
       ].sort()
     )

@@ -3,8 +3,8 @@
  * Room 3 of the lane: waits for a good hour, asks everything again and releases exactly the commit
  * that was judged and proven. No line of the branch runs here, and no package is installed.
  *
- * From the environment: LANE, GITHUB_REPOSITORY, GITHUB_TOKEN, PULL, SHA, BASE, JUDGED (`yes` or
- * `old-state`), and from the proof PAGES and KINDS as numbers.
+ * From the environment: LANE, GITHUB_REPOSITORY, GITHUB_TOKEN, PULL, SHA, BASE, and from the proof
+ * PAGES and KINDS as numbers.
  */
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -32,7 +32,7 @@ const AFTER_RELEASE = '/actions/workflows/after-release.yml/dispatches'
 /**
  * @param {object} input
  * @param {boolean} input.dry   asks and waits like the real one, and stops before the release
- * @param {number[]} input.pages   where the repaired fault was, [] for an old state
+ * @param {number[]} input.pages   where the repaired fault was
  * @returns {Promise<{ word: string, commit?: string }>}
  */
 export async function release({
@@ -44,7 +44,6 @@ export async function release({
   base,
   pages,
   kinds,
-  oldState = false,
   since,
   clock = Date.now,
   wait = pause,
@@ -53,7 +52,7 @@ export async function release({
   const started = clock()
   const left = () => longest - (clock() - started)
   const tree = await hub.treeOf(sha)
-  const files = oldState ? [] : await hub.changedFiles(base, sha)
+  const files = await hub.changedFiles(base, sha)
 
   /** Everything that can have changed since the judgement. `wait` is set when only time is missing. */
   const ask = async () => {
@@ -66,21 +65,15 @@ export async function release({
     if (checksSay(runs, sha, (id) => jobs.get(id)).word !== 'yes') return { word: 'checks-red' }
 
     const mark = await hub.mark(base)
-    if (oldState) {
-      if (mark !== 'held' && mark !== 'went-back') return { word: 'moved' }
-    } else {
-      // Somebody is still looking at the newest version: a few minutes more.
-      if (mark === null) return { word: 'not-healthy', wait: 5 * MINUTE }
-      if (mark !== 'healthy') return { word: 'not-healthy' }
-      const now = clock()
-      const releases = await hub.releases({ main: base, since, now })
-      const counters = countersSay({ now, since, releases, files, pages })
-      if (counters.word !== 'yes') return counters
-      if (!isOpenHour(new Date(now)))
-        return { word: 'too-late', wait: untilOpenHour(new Date(now)) }
-    }
-    if (!(await door(oldState ? ['/'] : pages.map((page) => PAGES[page].path))))
-      return { word: 'door-closed' }
+    // Somebody is still looking at the newest version: a few minutes more.
+    if (mark === null) return { word: 'not-healthy', wait: 5 * MINUTE }
+    if (mark !== 'healthy') return { word: 'not-healthy' }
+    const now = clock()
+    const releases = await hub.releases({ main: base, since, now })
+    const counters = countersSay({ now, since, releases, files, pages })
+    if (counters.word !== 'yes') return counters
+    if (!isOpenHour(new Date(now))) return { word: 'too-late', wait: untilOpenHour(new Date(now)) }
+    if (!(await door(pages.map((page) => PAGES[page].path)))) return { word: 'door-closed' }
     return { word: 'yes' }
   }
 
@@ -90,13 +83,13 @@ export async function release({
     if (!(answer.wait > 0)) return { word: answer.word }
     // Not only the wait itself: the hour after it has to be a good one too.
     const then = new Date(clock() + answer.wait)
-    const whole = answer.wait + (oldState ? 0 : untilOpenHour(then))
+    const whole = answer.wait + untilOpenHour(then)
     if (whole > left()) return { word: answer.word === 'not-healthy' ? 'not-healthy' : 'too-late' }
     await wait(whole)
   }
   if (dry) return { word: 'would-release' }
 
-  const { title, text } = commitWords({ number, sha, pages, kinds, oldState })
+  const { title, text } = commitWords({ number, sha, pages, kinds })
   const merged = await hub.ask('PUT', `/pulls/${number}/merge`, {
     sha,
     merge_method: 'squash',
@@ -112,7 +105,7 @@ export async function release({
   }
   if (!isCommit(commit)) return { word: 'unwatched' }
 
-  const inputs = { commit, ...(oldState ? {} : { repair: repairWords({ pages, kinds }) }) }
+  const inputs = { commit, repair: repairWords({ pages, kinds }) }
   let watched = false
   for (let at = 1; at <= 3 && !watched; at++) {
     watched = !(await hub.ask('POST', AFTER_RELEASE, { ref: 'main', inputs })).failed
@@ -125,12 +118,11 @@ export async function release({
 }
 
 async function main() {
-  const { LANE, PULL = '', SHA, BASE, JUDGED } = process.env
-  const pages = JUDGED === 'old-state' ? [] : readPages(process.env.PAGES)
-  const kinds = JUDGED === 'old-state' ? [] : readKinds(process.env.KINDS)
+  const { LANE, PULL = '', SHA, BASE } = process.env
+  const pages = readPages(process.env.PAGES)
+  const kinds = readKinds(process.env.KINDS)
   if (
     !['dry', 'on'].includes(LANE) ||
-    !['yes', 'old-state'].includes(JUDGED) ||
     !/^[1-9]\d{0,6}$/.test(PULL) ||
     !isCommit(SHA) ||
     !isCommit(BASE) ||
@@ -147,7 +139,6 @@ async function main() {
     base: BASE,
     pages,
     kinds,
-    oldState: JUDGED === 'old-state',
     since: JSON.parse(readFileSync(new URL('./open.json', import.meta.url), 'utf8')).since,
   })
   // Released and something about it is not as it should be: the run is red, so that somebody looks.

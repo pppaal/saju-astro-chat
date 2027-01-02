@@ -57,7 +57,7 @@ it('shows the details after the press', () => {
   'scripts/lane/open.json': '{}\n',
   'package.json': '{ "name": "x" }\n',
   'prisma/schema.prisma': 'model B {}\n',
-  'docs/reference/pages.md': 'One page.\n',
+  'docs/reference/pages.md': '1 page.\n',
 }
 
 export type Files = Record<string, string>

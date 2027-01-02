@@ -11,7 +11,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 /** The only things the lane ever prints or hands on. Logs are public: no page, no file, no reason. */
 export const WORDS = new Set([
   'yes',
-  'old-state',
   'again',
   'released',
   'would-release',
@@ -173,7 +172,7 @@ export function markOf(statuses) {
 
 /**
  * @typedef {{ sha: string, at: number, files: string[], pages: number[], mark: string|null,
- *   lane: boolean, oldState: boolean }} Release   `lane` is false for a repair somebody else released
+ *   lane: boolean }} Release   `lane` is false for a repair somebody else released
  *
  * One lane release in 24 hours, the same file at most twice in 14 days, one change per page in 28
  * days, and after two that went wrong within 30 days nothing more until the owner raises `since`.
@@ -204,8 +203,7 @@ export function countersSay({ now, since, releases, files, pages }) {
   if (
     pages &&
     within(own, 28).some(
-      (one) =>
-        !one.oldState && (one.pages.length === 0 || one.pages.some((page) => pages.includes(page)))
+      (one) => one.pages.length === 0 || one.pages.some((page) => pages.includes(page))
     )
   )
     return { word: 'too-often', wait: 0 }
@@ -258,15 +256,13 @@ export function readKinds(text) {
 export const kindNumber = (kind) => KIND_NAMES.indexOf(kind)
 
 /** Title and text of the commit, put together from our own words only. */
-export function commitWords({ number, sha, pages, kinds, oldState }) {
-  const title = oldState
-    ? `revert(lane): the last healthy version again (#${number})`
-    : `fix(lane): ${kinds.map((kind) => KINDS[kind]).join(' and ')} on ${pages
-        .map((page) => PAGES[page].name)
-        .join(' and ')} (#${number})`
+export function commitWords({ number, sha, pages, kinds }) {
+  const title = `fix(lane): ${kinds.map((kind) => KINDS[kind]).join(' and ')} on ${pages
+    .map((page) => PAGES[page].name)
+    .join(' and ')} (#${number})`
   const text = [
     `Lane-Release: ${sha}`,
-    ...(oldState ? [] : pages.map((page) => `Lane-Page: ${PAGES[page].path}`)),
+    ...pages.map((page) => `Lane-Page: ${PAGES[page].path}`),
   ].join('\n')
   return { title, text }
 }
@@ -276,5 +272,5 @@ export function readLaneCommit(message) {
   if (typeof message !== 'string' || !/^Lane-Release: /m.test(message)) return null
   const paths = [...message.matchAll(/^Lane-Page: (\S+)$/gm)].map((found) => found[1])
   const pages = paths.map((one) => PAGES.findIndex((page) => page.path === one))
-  return { pages: pages.includes(-1) ? [] : pages, oldState: message.startsWith('revert(lane):') }
+  return { pages: pages.includes(-1) ? [] : pages }
 }

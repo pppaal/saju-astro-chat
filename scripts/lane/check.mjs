@@ -33,9 +33,9 @@ const OPEN_PLACE = [
   new RegExp(`^src/app/(${words(OPEN.app)})/${ENDING}`),
 ]
 
-/** Names that stay closed inside an open folder. */
+/** Names that stay closed inside an open folder. A hook decides, it does not show. */
 const CLOSED_NAME =
-  /(birthInfo|birthAccount|DeleteAccount|visitor|useBirthSync|Storage|recentPairs|Handoff|assemble|Server\.tsx?|\/load|consent|crisis|care|legal|polic|safety|unlock|pric|pack|pay|checkout|refund|credit|paywall|signin|login|auth|account|session|NextCard|prompt|layout\.tsx|route\.tsx?|template\.tsx|opengraph|twitter-image|manifest|sitemap|robots|metadata|seo|track|metric|admin)/i
+  /(\/hooks\/|\/use[A-Z][^/]*$|birthInfo|birthAccount|DeleteAccount|visitor|Storage|recentPairs|Handoff|assemble|Server\.tsx?|\/load|consent|crisis|care|legal|polic|safety|unlock|pric|pack|pay|checkout|refund|credit|paywall|signin|login|auth|account|session|NextCard|prompt|layout\.tsx|route\.tsx?|template\.tsx|opengraph|twitter-image|manifest|sitemap|robots|metadata|seo|track|metric|admin)/i
 
 const NEVER_MOVED = /\.(test|spec|stories|d)\.tsx?$/
 
@@ -79,6 +79,10 @@ const WAY_NAME =
 const CLOSED_FILE =
   /\/api\/(checkout|webhook|auth|me|admin|share|counselor|credits|consent|user)|signIn\(|signOut\(|['"]@\/lib\/(credits|payments|stripe|auth|safety|legal|llm|prompts|security|user|push|db|consent|counselor|social|sales)|@prisma|server-only|['"]use server|next\/(headers|cookies|cache|server)|crisis|hotline|dangerouslySetInnerHTML|generateMetadata|export const metadata|force-dynamic|revalidate/
 
+/** Who is signed in, who has credits, who is under age, what is asked of the server: closed as well. */
+const DECIDES =
+  /sign_?in|getCredits|showDepleted|creditModal|creditError|\bcredits?\b|apiFetch\(|\bfetch\(|useSession|isAuthed|signedIn|\b40[123]\b|idempotency|turnId|isMinor|\bowned\b|unlock/i
+
 /** Code that may neither come nor go. */
 const STOP_CODE =
   /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\beval\b|\bFunction\b|<script|<iframe|<object|<embed|next\/script|process\.|document\.|window\.|globalThis|\bself\b|navigator\.|\blocation\b|localStorage|sessionStorage|indexedDB|innerHTML|insertAdjacent|postMessage|importScripts|Worker\b|\batob\b|\bbtoa\b|fromCharCode|__proto__|\bconstructor\b|\brequire\(|\bimport\(|https?:|javascript:|data:|blob:|\/\/[\w-]+\.\w|eslint-disable|@ts-(ignore|expect-error|nocheck)|\bas any\b|\bas unknown\b|useSession|track\w*\(|lib\/metrics|18\+|\p{Bidi_Control}|[\u200B-\u200D\u2060\uFEFF\u00AD]/u
@@ -103,6 +107,18 @@ const COMMON_CODE =
 const TOUCH =
   /^(a|button|input|select|textarea|form|label|summary|details|Link|\w*(Link|Button|Field))$/
 const HIDES = /^(hidden|inert|aria-hidden|disabled|aria-disabled|tabIndex|readOnly)$/
+
+/** Is this part of the page there only sometimes: behind a question, or after another way out? */
+function onlySometimes(node) {
+  for (let at = node, up = node.parent; up; at = up, up = up.parent) {
+    if (ts.isConditionalExpression(up) || ts.isIfStatement(up) || ts.isCaseOrDefaultClause(up))
+      return true
+    if (ts.isBinaryExpression(up) && up.right === at) return true
+    if (ts.isBlock(up) && up.statements.some((one) => one.pos < at.pos && ts.isIfStatement(one)))
+      return true
+  }
+  return false
+}
 
 const isText = (node) =>
   ts.isStringLiteral(node) ||
@@ -150,6 +166,7 @@ export function readCode(text, name = 'file.tsx') {
     codeWords: [],
     targets: [],
     ways: [],
+    unsureWay: false,
     styles: [],
     classes: [],
     hides: [],
@@ -180,7 +197,11 @@ export function readCode(text, name = 'file.tsx') {
       }
       look(node.attributes)
       // A way is closed with everything in it: its tag, its words, its class.
-      if (way) says.ways.push(flat(ts.isJsxOpeningElement(node) ? node.parent : node))
+      if (way) {
+        const whole = ts.isJsxOpeningElement(node) ? node.parent : node
+        says.ways.push(flat(whole))
+        says.unsureWay ||= onlySometimes(whole)
+      }
     }
     if (ts.isJsxAttribute(node)) {
       const attribute = node.name.getText(source)
@@ -290,6 +311,7 @@ function judgeCode(file, before, after, files) {
   const { came: newWords } = comeAndGo(old.codeWords, now.codeWords)
   if (newWords.some((word) => !COMMON_CODE.test(word) && !old.codeWords.includes(word)))
     why.push('words changed')
+  if (old.unsureWay || now.unsureWay) why.push('closed content')
   if (!same(old.ways, now.ways)) why.push('way to ask, sign in or pay changed')
   if (!same(old.styles, now.styles)) why.push('style written into the page')
   if (comeAndGo(old.hides, now.hides).came.length) why.push('something hidden or switched off')
@@ -539,8 +561,11 @@ function judgeTest(file, before, after) {
         const whole = isCall(statement, ['describe']) ? bodyOf(statement) : null
         if (isCall(statement, ['it', 'test']) || whole?.every((one) => isCall(one, ['it', 'test'])))
           checks += countChecks(statement)
-        else if (top && ts.isImportDeclaration(statement)) continue
-        else why.push('existing test changed')
+        // Packages and our own parts. Another file of the tests would run before the old ones.
+        else if (top && ts.isImportDeclaration(statement)) {
+          if (!/^(@\/|@?[a-z])(?!.*\.\.)/.test(statement.moduleSpecifier.text))
+            why.push('existing test changed')
+        } else why.push('existing test changed')
       }
       if (at < oldList.length) why.push('existing test changed')
     }
@@ -611,7 +636,10 @@ export async function judgeChange({ before, after, read, neverAlone }) {
       continue
     }
     if (GENERATED.test(file)) {
+      // Written by our own program: a small repair moves a number in it and nothing else.
+      const words = (page) => page.replace(/\d[\d,.]*/g, '0')
       if (!old || !now) say('file came or went', file)
+      else if (words(oldText) !== words(text)) say('words changed', file)
       continue
     }
     const { added, removed } = lineDiff(oldText ?? '', text ?? '')
@@ -645,7 +673,8 @@ export async function judgeChange({ before, after, read, neverAlone }) {
       if (STOP_CODE.test(line)) say('code that reaches outside', file)
       if (STOP_WORD.test(line)) say('stop word', file)
     }
-    if (CLOSED_FILE.test(oldText) || CLOSED_FILE.test(text)) say('closed content', file)
+    if ([oldText, text].some((one) => CLOSED_FILE.test(one) || DECIDES.test(one)))
+      say('closed content', file)
     for (const reason of style ? judgeStyle(oldText, text) : judgeCode(file, oldText, text, files))
       say(reason, file)
   }
@@ -659,14 +688,6 @@ export async function judgeChange({ before, after, read, neverAlone }) {
   result.why = [...new Set(why)]
   result.ok = result.why.length === 0
   return result
-}
-
-/** Same tree: the old state is back file by file. Its database steps and workflows must not differ from main. */
-export function isOldState({ before, after, healthyTree, headTree }) {
-  if (!/^[0-9a-f]{40}$/.test(healthyTree ?? '') || healthyTree !== headTree) return false
-  return [...new Set([...before.keys(), ...after.keys()])].every(
-    (file) => !/^(prisma|\.github)\//.test(file) || before.get(file)?.sha === after.get(file)?.sha
-  )
 }
 
 // ── On this computer ────────────────────────────────────────────────────────

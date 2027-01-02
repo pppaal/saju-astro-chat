@@ -471,39 +471,24 @@ describe('room 3: the release', () => {
   })
 })
 
-describe('an exact old state', () => {
-  const broken = (files: Files) => void (files[CARD] = '// dead\n')
-
-  it('goes back after a held version, at any hour and whatever its size', async () => {
-    const { box, door, judge, release } = room('2027-01-05T20:00:00Z')
-    box.mark(box.push(broken), 'held')
-    const pull = box.open((files) => void Object.assign(files, MAIN))
-    const verdict = await judge({ sha: pull.sha })
-    expect(verdict.word).toBe('old-state')
-    const answer = await release(pull, { oldState: true, pages: [], kinds: [] })
-    expect(answer.word).toBe('released')
-    expect(door).toHaveBeenCalledWith(['/'])
-    expect(box.released[0].body!.commit_title).toBe(
-      `revert(lane): the last healthy version again (#${pull.number})`
-    )
-  })
-
-  it('is a no when one letter differs, when nothing was held, and behind a closed door', async () => {
-    const { box, door, judge, release } = room()
-    const held = box.push(broken)
-    box.mark(held, 'held')
-    const near = box.open((files) => void Object.assign(files, MAIN, { [CARD]: `${MAIN[CARD]}\n` }))
-    expect((await judge({ sha: near.sha })).word).toBe('not-healthy')
-
-    const pull = box.open((files) => void Object.assign(files, MAIN))
-    door.mockResolvedValue(false)
-    const old = { oldState: true, pages: [], kinds: [] }
-    expect((await release(pull, old)).word).toBe('door-closed')
-    door.mockResolvedValue(true)
-    box.mark(held, 'healthy')
-    expect((await release(pull, old)).word).toBe('moved')
-    expect(box.changes).toEqual([])
-  })
+// The watch after a release puts the old files back itself. The lane never does, whatever the branch holds.
+describe('after a version that was held or taken back', () => {
+  it.each(['healthy', 'not-checked', 'false-alarm', null])(
+    'the older files are no small repair (the version visitors have is marked %s)',
+    async (mark) => {
+      const { box, judge } = room()
+      const older = { ...box.commits.get(box.main)!.files }
+      const live = box.push((files) => void (files['src/lib/credits/price.ts'] = '// repaired\n'))
+      if (mark) box.mark(live, mark)
+      box.mark(
+        box.push((files) => void (files[CARD] = '// dead\n')),
+        'held'
+      )
+      const pull = box.open((files) => void Object.assign(files, older))
+      expect(await judge({ sha: pull.sha })).toEqual({ word: 'not-healthy' })
+      expect(box.changes).toEqual([])
+    }
+  )
 })
 
 describe('the counters', () => {
@@ -515,7 +500,6 @@ describe('the counters', () => {
     pages: [5],
     mark: 'healthy',
     lane: true,
-    oldState: false,
     ...over,
   })
   const ask = (releases: object[], over = {}) =>
@@ -541,7 +525,6 @@ describe('the counters', () => {
     expect(ask([one(27, { pages: [CALENDAR] })]).word).toBe('too-often')
     expect(ask([one(28, { pages: [CALENDAR] })]).word).toBe('yes')
     expect(ask([one(20, { pages: [] })]).word).toBe('too-often')
-    expect(ask([one(20, { pages: [], oldState: true })]).word).toBe('yes')
     expect(ask([one(20, { pages: [], lane: false })]).word).toBe('yes')
   })
   it('two that went wrong within 30 days stop it until the owner says yes again', () => {
@@ -608,13 +591,11 @@ describe('words, hours and numbers', () => {
       sha: 'a'.repeat(40),
       pages: [0, 1],
       kinds: ['button'],
-      oldState: false,
     })
-    expect(readLaneCommit(`${title}\n\n${text}`)).toEqual({ pages: [0, 1], oldState: false })
+    expect(readLaneCommit(`${title}\n\n${text}`)).toEqual({ pages: [0, 1] })
     expect(readLaneCommit('fix: something')).toBe(null)
     expect(readLaneCommit('fix\n\nLane-Release: x\nLane-Page: /gone')).toEqual({
       pages: [],
-      oldState: false,
     })
   })
   it('the newest mark counts', () => {
@@ -702,7 +683,7 @@ describe('a whole day', () => {
 
     // 05:50: the owner releases by hand; it is held at 06:05.
     at('05:50')
-    const byHand = box.push((files) => void (files['docs/reference/pages.md'] = 'Two pages.\n'))
+    const byHand = box.push((files) => void (files['docs/reference/pages.md'] = '2 pages.\n'))
     await through('made before that', stale, [HOME])
     at('06:05')
     box.mark(byHand, 'held')

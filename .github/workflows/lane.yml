@@ -124,9 +124,7 @@ jobs:
   # Waits for the hour, asks the door and everything else once more, and stops before the release.
   would-release:
     needs: [judge, prove]
-    if: >-
-      ${{ !cancelled() && vars.LANE == 'dry' && (needs.judge.outputs.word == 'old-state' ||
-      (needs.judge.outputs.word == 'yes' && needs.prove.outputs.word == 'yes')) }}
+    if: vars.LANE == 'dry' && needs.prove.outputs.word == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     permissions:
@@ -146,7 +144,6 @@ jobs:
         env:
           LANE: dry
           GITHUB_TOKEN: ${{ github.token }}
-          JUDGED: ${{ needs.judge.outputs.word }}
           PULL: ${{ needs.judge.outputs.pull }}
           SHA: ${{ needs.judge.outputs.sha }}
           BASE: ${{ needs.judge.outputs.base }}
@@ -155,9 +152,7 @@ jobs:
 
   release:
     needs: [judge, prove]
-    if: >-
-      ${{ !cancelled() && vars.LANE == 'on' && (needs.judge.outputs.word == 'old-state' ||
-      (needs.judge.outputs.word == 'yes' && needs.prove.outputs.word == 'yes')) }}
+    if: vars.LANE == 'on' && needs.prove.outputs.word == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     permissions:
@@ -181,7 +176,6 @@ jobs:
         env:
           LANE: 'on'
           GITHUB_TOKEN: ${{ github.token }}
-          JUDGED: ${{ needs.judge.outputs.word }}
           PULL: ${{ needs.judge.outputs.pull }}
           SHA: ${{ needs.judge.outputs.sha }}
           BASE: ${{ needs.judge.outputs.base }}

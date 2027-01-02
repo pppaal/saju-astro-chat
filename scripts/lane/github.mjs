@@ -148,16 +148,6 @@ export function github({ repo, token, fetch: call = globalThis.fetch, wait = pau
       return markOf(await all(`/commits/${commitArgument(sha)}/statuses`))
     },
 
-    /** The newest commit under `sha` that is marked healthy, among the last ten. */
-    async lastHealthy(sha) {
-      const commits = await get(`/commits?sha=${commitArgument(sha)}&per_page=11`)
-      if (!Array.isArray(commits)) throw new Unreadable('history')
-      for (const one of commits.slice(1))
-        if (markOf(await all(`/commits/${commitArgument(one.sha)}/statuses`)) === 'healthy')
-          return one.sha
-      return null
-    },
-
     /**
      * What the lane has released, from main's own history: commits with the lane's line, and merged
      * repair branches however they got there.
@@ -205,7 +195,6 @@ export function github({ repo, token, fetch: call = globalThis.fetch, wait = pau
           ),
           pages: lane?.pages ?? [],
           lane: Boolean(lane),
-          oldState: lane?.oldState ?? false,
           mark: lane ? await this.mark(one.sha) : null,
         })
       }
