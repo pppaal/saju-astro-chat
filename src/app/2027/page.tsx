@@ -30,6 +30,7 @@ import { loadYearTeaser } from './loadYearTeaser'
 import { yearInsideList } from './yearLandingCopy'
 import ViewerTzBridge from './ViewerTzBridge'
 import UnlockYearReport from './UnlockYearReport'
+import { YearOffer } from './YearOffer'
 import YearLanding from './YearLanding'
 
 export const dynamic = 'force-dynamic'
@@ -176,6 +177,11 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
         view={preview}
         tz={data.tz}
         serverToday={data.serverToday}
+        offer={
+          data.owned.reportId ? null : (
+            <YearOffer lang={lang} year={year} price={YEAR_REPORT_PRICE_CREDITS} />
+          )
+        }
         pay={pay}
         ownedNote={ownedNote}
       />

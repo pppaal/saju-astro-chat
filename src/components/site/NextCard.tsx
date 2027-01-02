@@ -10,39 +10,21 @@
 // Counted with the card's id as the label: seen (half of it on the screen, once in a visit) and pressed.
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { firstInTab } from '@/lib/metrics/funnelOnce'
-import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import type { CardGoal, CardWords, WrittenCard } from '@/lib/sales/cards'
-import {
-  CARDS_AT,
-  FIRST_CARDS,
-  NEXT_CARD_API,
-  type CardId,
-  type CardPlace,
-  type WrittenCardId,
-} from '@/lib/sales/types'
+import { CARDS_AT, FIRST_CARDS, type CardPlace, type WrittenCardId } from '@/lib/sales/types'
 import { buttonLook } from './Button'
 import type { SiteLocale } from './links'
+import { belowTheScreen, countPress, standsAt, useSeen } from './nextCardCount'
 import { SmartLink } from './SmartLink'
 import styles from './nextCard.module.css'
 import site from './site.module.css'
-
-/** Once in a visit, like the other "seen" events. */
-function countSeen(id: CardId): void {
-  if (firstInTab('next_card_shown', id)) trackFunnelEvent('next_card_shown', { source: id })
-}
 
 type Chosen = WrittenCard & { id: WrittenCardId }
 
 /** The card that stands at this place now, with its words. null: the first card. */
 async function chosenAt(place: CardPlace): Promise<Chosen | null> {
   try {
-    // Nothing about the visitor is needed, so nothing is sent along: no cookie, and not the address of the page, which
-    // may hold a birthday.
-    const res = await fetch(NEXT_CARD_API, { credentials: 'omit', referrerPolicy: 'no-referrer' })
-    if (!res.ok) return null
-    const json = (await res.json()) as { data?: { cards?: Partial<Record<CardPlace, unknown>> } }
-    const said = json.data?.cards?.[place]
+    const said = await standsAt(place)
     const id = CARDS_AT[place].find((each) => each === said)
     if (!id || id === FIRST_CARDS[place]) return null
     // Most visits need no other card, so its words come only now.
@@ -97,7 +79,7 @@ export function useNextCard(
   useEffect(() => {
     if (!answer || status === 'loading' || settled.current) return
     settled.current = true
-    if (box && box.getBoundingClientRect().top < window.innerHeight) return
+    if (box && !belowTheScreen(box)) return
     setChosen(answer)
   }, [answer, box, status])
 
@@ -105,26 +87,13 @@ export function useNextCard(
   const shown = chosen && href ? { chosen, href } : null
   const id = shown ? shown.chosen.id : place && FIRST_CARDS[place]
 
-  useEffect(() => {
-    if (!box || !id || typeof IntersectionObserver === 'undefined') return
-    const eye = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.intersectionRatio >= 0.5)) return
-        eye.disconnect()
-        settled.current = true
-        countSeen(id)
-      },
-      { threshold: 0.5 }
-    )
-    eye.observe(box)
-    return () => eye.disconnect()
-  }, [box, id])
+  const settle = useCallback(() => {
+    settled.current = true
+  }, [])
+  useSeen(box, id, settle)
 
   const press = useCallback(() => {
-    if (!id) return
-    // Whoever presses it has seen it, also where the browser cannot say so.
-    countSeen(id)
-    trackFunnelEvent('next_card_pressed', { source: id })
+    if (id) countPress(id)
   }, [id])
 
   if (!shown) return { card: null, watch, press }
