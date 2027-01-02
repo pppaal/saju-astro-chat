@@ -1,9 +1,12 @@
 // First job after a release: which commit is this run about, and has the host finished building it?
 import { github } from './github.mjs'
-import { mode, otherDoor } from './decide.mjs'
+import { isRepair, mode, otherDoor } from './decide.mjs'
 import { MINUTE, hand, isCommit, start, tell, wait } from './words.mjs'
 
-/** Asks every 15 seconds, for 15 minutes at most. A build that failed is "missing" at once. */
+/**
+ * Asks every 15 seconds, for 15 minutes at most. A build that failed is "missing" at once. When the host
+ * is building the same commit once more, the new build is the one this run is about.
+ */
 export async function waitForRelease(
   commit,
   { gh, sleep = wait, now = Date.now, every = 15_000, atMost = 15 * MINUTE }
@@ -11,8 +14,11 @@ export async function waitForRelease(
   const end = now() + atMost
   for (;;) {
     const release = await gh.release(commit).catch(() => null)
-    if (release?.state === 'ready') return { word: 'arrived', at: release.at }
-    if (release?.state === 'failed' || now() >= end) return { word: 'missing', at: null }
+    const late = now() >= end
+    if (release?.state === 'ready' && (!release.newer || late)) {
+      return { word: 'arrived', at: release.at }
+    }
+    if (release?.state === 'failed' || late) return { word: 'missing', at: null }
     await sleep(every)
   }
 }
@@ -27,30 +33,42 @@ export async function isOldState(commit, { gh }) {
   )
 }
 
+/** Did it come through neither door? Answers that are missing make no alarm. */
+async function throughOtherDoor(commit, { gh, old, tree }) {
+  const number = (await gh.pull(commit))?.number
+  if (!number) return otherDoor({ pull: null, old })
+  const pull = await gh.read(`/pulls/${number}`)
+  const sameFiles = isRepair(pull) && (await gh.commit(pull.head.sha)).commit.tree.sha === tree
+  return otherDoor({ pull, old, sameFiles })
+}
+
 start(import.meta.url, async () => {
   const gh = github()
   tell(mode(process.env.RELEASE_GUARD), 'mode')
-  const asked = process.env.COMMIT?.trim()
-  const commit = asked || (await gh.mainHead())
-  const place = isCommit(commit) ? await gh.relation('main', commit) : null
-  if (place !== 'behind' && place !== 'identical') {
+  const commit = process.env.COMMIT?.trim()
+  const place = isCommit(commit) ? await gh.relation('main', commit) : 'nowhere'
+  // No answer is no reason to leave a version alone: only main has a live version at the host.
+  if (place !== 'behind' && place !== 'identical' && place !== null) {
     tell('not-on-main')
     return 1
   }
   hand('commit', commit)
 
-  const old = await isOldState(commit, { gh })
-  hand('old', old ? 'yes' : 'no')
-  const facts = await gh.commit(commit)
-  const pull = await gh.pull(commit)
-  if (otherDoor({ pull: pull && (await gh.read(`/pulls/${pull.number}`)), old })) {
-    tell('other-door', 'door')
-  }
-  // The list of files of one commit ends at 300. A longer one counts as "the database changed".
-  const files = facts.files ?? []
+  // Three side questions. Whatever they say, or when nobody answers, the version is looked at.
+  const facts = await gh.commit(commit).catch(() => null)
+  // The list of files of one commit ends at 300. A longer one counts as "the database changed", and so
+  // does one that nobody could read.
+  const files = facts?.files ?? []
   const database =
-    files.length >= 300 || files.some((file) => /^prisma\//.test(file.filename ?? ''))
+    !facts || files.length >= 300 || files.some((file) => /^prisma\//.test(file.filename ?? ''))
   hand('database', database ? 'yes' : 'no')
+  const old = await isOldState(commit, { gh }).catch(() => null)
+  hand('old', old ? 'yes' : 'no')
+  const door =
+    facts && old !== null
+      ? await throughOtherDoor(commit, { gh, old, tree: facts.commit.tree.sha }).catch(() => false)
+      : false
+  if (door) tell('other-door', 'door')
 
   const { word, at } = await waitForRelease(commit, { gh })
   hand('at', at ?? '')

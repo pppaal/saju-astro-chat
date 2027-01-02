@@ -52,7 +52,7 @@ export async function setUp({ host, task, guard }) {
 start(import.meta.url, async ([task]) => {
   if (!['way-in', 'on', 'off'].includes(task)) throw new Error('which task?')
   const gh = github()
-  const host = await hostFromEnv(gh, await gh.mainHead())
+  const host = await hostFromEnv(gh, 'main')
   if (!host) {
     tell('no-key')
     return 1

@@ -25,6 +25,7 @@ export type Job = {
   environment?: string
   permissions?: Record<string, string>
   outputs?: Record<string, string>
+  env?: Record<string, string>
   steps: Step[]
 }
 export type Workflow = {
@@ -166,6 +167,8 @@ export function runWorkflow(
     key,
     cwd,
     broken = {},
+    again,
+    cancelAt,
   }: {
     event: Event
     guard?: string
@@ -173,22 +176,37 @@ export function runWorkflow(
     cwd: string
     /** Jobs that die: before their script runs, or right after it and before their word is out. */
     broken?: Record<string, 'before' | 'after'>
+    /** "Re-run failed jobs": the run before, and the first job that is started anew. */
+    again?: { run: Run; from: string }
+    /** Somebody stops the run when this job is about to start. */
+    cancelAt?: string
   }
 ): Run {
   const workflow = readWorkflow()
   const results: Run['results'] = {}
   const outputs: Run['outputs'] = {}
   let log = ''
+  let cancelled = false
   const github = {
     event_name: event.name,
     sha: event.sha,
+    run_attempt: again ? '2' : '1',
     token: 'the-github-token',
     repository_owner: 'the-owner',
     event: { repository: { fork: false } },
   }
+  const anew = new Set<string>()
   for (const [name, job] of Object.entries(workflow.jobs)) {
     const needs = [job.needs ?? []].flat()
     for (const one of needs) if (!(one in results)) throw new Error(`${name} comes before ${one}`)
+    // GitHub starts the failed job and everything behind it again, and keeps the words of the others.
+    if (again && name !== again.from && !needs.some((one) => anew.has(one))) {
+      results[name] = again.run.results[name]
+      outputs[name] = again.run.outputs[name]
+      continue
+    }
+    anew.add(name)
+    cancelled ||= name === cancelAt
     const context: Context = {
       github,
       inputs: event.inputs ?? {},
@@ -204,8 +222,8 @@ export function runWorkflow(
     const asksItself = /\b(always|cancelled|failure|success)\(/.test(rule)
     const wants = evaluate(rule, context, {
       always: () => true,
-      cancelled: () => false,
-      success: () => good,
+      cancelled: () => cancelled,
+      success: () => good && !cancelled,
     })
     outputs[name] = {}
     if (!truth(wants) || (!asksItself && !good)) {
@@ -224,7 +242,7 @@ export function runWorkflow(
       const out = path.join(temp, 'output')
       writeFileSync(out, '')
       const env = Object.fromEntries(
-        Object.entries({ ...workflow.env, ...step.env }).map(([one, text]) => [
+        Object.entries({ ...workflow.env, ...job.env, ...step.env }).map(([one, text]) => [
           one,
           fill(text, inside),
         ])

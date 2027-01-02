@@ -112,6 +112,31 @@ describe('the key and the rights', () => {
     ])
     expect(flow.jobs['old-state'].environment).toBeUndefined()
   })
+  it('a job that moves the live site or main does nothing on the answers of an earlier attempt', () => {
+    const asks = jobs
+      .filter(([, job]) => job.if?.includes('needs.arrive.outputs.attempt == github.run_attempt'))
+      .map(([name]) => name)
+    expect(asks).toEqual(['older', 'back', 'forward', 'back-again', 'old-state'])
+    expect(flow.jobs.arrive.outputs?.attempt).toBe('${{ github.run_attempt }}')
+  })
+  it('the switch is read once, and every other job gets that answer', () => {
+    const reads = jobs.filter(([, job]) => JSON.stringify(job).includes('vars.'))
+    expect(reads.map(([name]) => name)).toEqual(['setup', 'arrive'])
+    expect(JSON.stringify(flow.env)).not.toContain('vars.')
+    for (const [name, job] of jobs) {
+      const asks = job.steps.some((step) =>
+        /(vercel|old-state)\.mjs|look\.mjs own/.test(step.run ?? '')
+      )
+      const given = job.env?.RELEASE_GUARD
+      expect(given, name).toBe(
+        asks
+          ? '${{ needs.arrive.outputs.mode }}'
+          : reads.some(([one]) => one === name)
+            ? given
+            : undefined
+      )
+    }
+  })
   it('only the job that pushes keeps the way to push', () => {
     for (const [name, job] of jobs) {
       const checkout = job.steps.find((step) => step.uses?.startsWith('actions/checkout'))

@@ -102,7 +102,10 @@ describe('the switch job', () => {
     [{ own: 'could-not-look', place: 'ahead' }, 'promote'],
     [{ own: '', place: 'ahead' }, 'promote'],
     [{ own: 'dead', place: 'ahead' }, 'held'],
-    [{ own: 'dead', place: 'identical' }, 'already-live'],
+    // The host built the same commit again: a new build is looked at like a new version.
+    [{ own: 'healthy', place: 'identical' }, 'promote'],
+    [{ own: 'dead', place: 'identical' }, 'held'],
+    [{ own: 'healthy', place: 'identical', mark: 'went-back' }, 'promote'],
     [{ own: 'healthy', place: 'behind' }, 'overtaken'],
     [{ own: 'healthy', place: 'diverged' }, 'overtaken'],
     [{ own: 'healthy', place: 'ahead', mark: 'went-back' }, 'went-back-before'],
@@ -110,11 +113,18 @@ describe('the switch job', () => {
 })
 
 it('the old state comes back only when main still ends with the held version and nothing closed changed', () => {
-  const good = { held: 'x', mainHead: 'x', liveIsOlder: true, changed: ['src/a.ts'] }
+  const good = {
+    held: 'x',
+    mainHead: 'x',
+    liveIsOlder: true,
+    onlyThis: true,
+    changed: ['src/a.ts'],
+  }
   expect(mayPutOldStateBack(good)).toBe('old-state-back')
   expect(mayPutOldStateBack({ ...good, mainHead: 'y' })).toBe('main-moved')
   expect(mayPutOldStateBack({ ...good, liveIsOlder: false })).toBe('closed-place')
-  expect(mayPutOldStateBack({ ...good, changed: [] })).toBe('same-already')
+  expect(mayPutOldStateBack({ ...good, onlyThis: false })).toBe('closed-place')
+  expect(mayPutOldStateBack({ ...good, onlyThis: false, changed: [] })).toBe('same-already')
   for (const file of ['prisma/schema.prisma', '.github/workflows/ci.yml']) {
     expect(mayPutOldStateBack({ ...good, changed: ['src/a.ts', file] })).toBe('closed-place')
   }
@@ -122,10 +132,12 @@ it('the old state comes back only when main still ends with the held version and
 
 it('the door: a repair branch comes through the lane, everything else through a pull request', () => {
   const pull = (ref: string, login: string) => ({ head: { ref }, merged_by: { login } })
-  expect(otherDoor({ pull: pull('claude/repair-x', 'github-actions[bot]'), old: false })).toBe(
-    false
-  )
-  expect(otherDoor({ pull: pull('claude/repair-x', 'somebody'), old: false })).toBe(true)
+  const lane = { pull: pull('claude/repair-x', 'github-actions[bot]'), old: false }
+  expect(otherDoor({ ...lane, sameFiles: true })).toBe(false)
+  // Merged together with something the lane had not seen.
+  expect(otherDoor({ ...lane, sameFiles: false })).toBe(true)
+  const person = { pull: pull('claude/repair-x', 'somebody'), old: false }
+  expect(otherDoor({ ...person, sameFiles: true })).toBe(true)
   expect(otherDoor({ pull: pull('claude/other', 'somebody'), old: false })).toBe(false)
   expect(otherDoor({ pull: null, old: false })).toBe(true)
   expect(otherDoor({ pull: null, old: true })).toBe(false)
@@ -133,14 +145,73 @@ it('the door: a repair branch comes through the lane, everything else through a 
 
 describe('the end of a run', () => {
   const healthy = { arrive: 'arrived', own: 'healthy', switch: 'promoted', live: 'healthy' }
+  const held = { ...healthy, own: 'dead', switch: 'held', live: '' }
+  const changed = { ...held, database: 'yes', oldState: 'closed-place' }
   const dead = { ...healthy, live: 'dead' }
-  const wentBack = { ...dead, olderNow: 'healthy', back: 'went-back', liveBack: 'healthy' }
+  const wentBack = {
+    ...dead,
+    olderNow: 'healthy',
+    back: 'went-back',
+    liveBack: 'healthy',
+    oldState: 'old-state-back',
+  }
   it.each([
     ['a normal release says nothing', healthy, 'healthy', null, false],
     ['only looking', { arrive: 'arrived', live: 'healthy' }, 'healthy', null, false],
     ['without a key', { ...healthy, own: 'no-key', switch: 'no-key' }, 'healthy', null, false],
     ['a repair of the lane', { ...healthy, repair: true }, 'healthy', 'repaired', false],
-    ['held', { ...healthy, own: 'dead', switch: 'held', live: '' }, 'held', 'held', false],
+    ['held', { ...held, oldState: 'old-state-back' }, 'held', 'held', false],
+    ['held, and main has moved on', { ...held, oldState: 'main-moved' }, 'held', 'held', false],
+    ...['closed-place', 'push-refused', 'stopped', ''].map(
+      (oldState) =>
+        [
+          `held, and main still ends with it (${oldState || 'no word'})`,
+          { ...held, oldState },
+          'held',
+          'held-main',
+          false,
+        ] as const
+    ),
+    [
+      'held, a second build',
+      { ...held, rebuild: true, oldState: 'same-already' },
+      null,
+      'held',
+      false,
+    ],
+    ['held, database, older one well', { ...changed, live: 'healthy' }, 'held', 'held-main', false],
+    ['held, database, older one dead', { ...changed, live: 'dead-one' }, 'held', 'ring', true],
+    [
+      'held, database, not seen',
+      { ...changed, live: 'could-not-look' },
+      'held',
+      'not-checked',
+      false,
+    ],
+    ['held, database, the look broke', { ...changed, live: '' }, 'held', 'not-checked', false],
+    ['the first job broke', { arrive: 'stopped' }, 'not-checked', 'not-checked', true],
+    ['the first job never said a word', { arrive: '' }, 'not-checked', 'not-checked', true],
+    [
+      'somebody asked for a commit that is not on main',
+      { arrive: 'not-on-main' },
+      null,
+      null,
+      true,
+    ],
+    [
+      'it waits, nobody lets it go',
+      { arrive: 'arrived', live: 'waiting' },
+      'not-checked',
+      'waiting',
+      true,
+    ],
+    [
+      'it waits, because the host refused',
+      { ...healthy, switch: 'plan-refused', live: 'waiting' },
+      'not-checked',
+      'not-checked',
+      true,
+    ],
     ['a false alarm before', { ...healthy, own: 'false-alarm' }, 'false-alarm', null, false],
     [
       'nobody could look',
@@ -188,10 +259,10 @@ describe('the end of a run', () => {
       false,
     ],
     [
-      'went back, newer one not seen',
-      { ...wentBack, again: 'could-not-look' },
+      'went back, newer one not seen, so main keeps it',
+      { ...wentBack, again: 'could-not-look', oldState: '' },
       'went-back',
-      'went-back',
+      'went-back-main',
       false,
     ],
     [
@@ -217,15 +288,15 @@ describe('the end of a run', () => {
     [
       'the same, and the second way back is refused',
       { ...wentBack, again: 'healthy', forward: 'promoted', liveAgain: 'dead', backAgain: 'busy' },
-      null,
+      'not-checked',
       'ring',
       true,
     ],
     [
       'went back, the newer one is refused',
-      { ...wentBack, again: 'healthy', forward: 'not-possible' },
+      { ...wentBack, again: 'healthy', forward: 'not-possible', oldState: '' },
       'went-back',
-      'went-back',
+      'went-back-main',
       false,
     ],
     [
@@ -238,6 +309,13 @@ describe('the end of a run', () => {
     [
       'went back and it did not help',
       { ...wentBack, liveBack: 'dead', forward: 'promoted' },
+      'not-checked',
+      'ring',
+      true,
+    ],
+    [
+      'went back, it did not help, and the newer one is refused',
+      { ...wentBack, liveBack: 'dead', forward: 'busy' },
       null,
       'ring',
       true,
@@ -254,6 +332,23 @@ describe('the end of a run', () => {
   })
 })
 
+it('"not checked" never takes the place of something that somebody saw', () => {
+  const blind = { arrive: 'arrived', switch: 'promoted', live: 'could-not-look' }
+  const late = { arrive: 'arrived', switch: 'overtaken' }
+  const mark = (words: object) => finish(words as any).mark
+  for (const before of ['healthy', 'false-alarm']) {
+    expect(mark({ ...blind, before })).toBeNull()
+    expect(mark({ ...late, before })).toBeNull()
+  }
+  for (const before of ['held', 'went-back']) {
+    // It is live now, so this mark would be wrong.
+    expect(mark({ ...blind, before })).toBe('not-checked')
+    expect(mark({ ...late, before })).toBeNull()
+  }
+  expect(mark(late)).toBe('not-checked')
+  expect(mark({ ...late, before: 'healthy', switch: 'held' })).toBe('held')
+})
+
 describe('the sentences', () => {
   const day = Date.parse('2027-01-01T10:04:00Z')
   const late = Date.parse('2027-01-01T14:30:00Z')
@@ -262,13 +357,21 @@ describe('the sentences', () => {
   it('word for word', () => {
     expect(SENTENCES).toEqual({
       held: '새 버전이 검사에서 걸려서 안 올렸어요. 손님은 전 버전을 잘 쓰고 있어요. 하실 일은 없어요.',
+      'held-main':
+        '새 버전이 검사에서 걸려서 안 올렸어요. 손님은 전 버전을 잘 쓰고 있어요. 다음 버전을 올리기 전에 클로드에게 "고쳐"라고 말해 주세요.',
       'went-back':
         '새 버전에서 버튼이 안 눌려서 {시각}에 전 버전으로 되돌렸어요. 지금은 잘 돼요. 하실 일은 없어요.',
+      'went-back-main':
+        '새 버전에서 버튼이 안 눌려서 {시각}에 전 버전으로 되돌렸어요. 지금은 잘 돼요. 다음 버전을 올리기 전에 클로드에게 "고쳐"라고 말해 주세요.',
       repaired: '{곳}에서 {고장}을 고쳐서 {시각}에 올렸어요. 지금 잘 돼요. 하실 일은 없어요.',
       'false-alarm': '잘못 본 거였어요. 새 버전을 다시 켰어요. 하실 일은 없어요.',
       ring: '지금 사이트가 안 되는데 혼자 고치면 안 되는 곳이에요. 클로드에게 "사이트 고쳐"라고 말해 주세요.',
       'not-checked':
         '이번 새 버전은 기계가 확인하지 못했어요. 클로드에게 "확인해"라고 말해 주세요.',
+      waiting:
+        '새 버전이 못 나가고 기다리고 있어요. 손님은 전 버전을 쓰고 있어요. 클로드에게 "기다림 풀어 줘(setup-off)"라고 말해 주세요.',
+      'other-door':
+        '새 버전이 정해진 길로 오지 않았어요. 클로드에게 "누가 올렸는지 확인해"라고 말해 주세요.',
     })
   })
   it('Korean time in plain words', () => {

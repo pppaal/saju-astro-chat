@@ -43,9 +43,11 @@ permissions:
   statuses: read
 
 env:
-  RELEASE_GUARD: ${{ vars.RELEASE_GUARD }}
   GITHUB_TOKEN: ${{ github.token }}
 
+# The switch is read once, in the job "arrive". All later jobs of this run get that answer, so a run never
+# begins as one thing and ends as another. "attempt" is there for "Re-run failed jobs": GitHub then keeps the
+# answers of the first time, and a job that moves the live site or main does nothing on old answers.
 jobs:
   # Only by hand, never by itself.
   setup:
@@ -53,6 +55,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ vars.RELEASE_GUARD }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,7 +84,10 @@ jobs:
     if: github.event.repository.fork == false && !startsWith(inputs.task, 'setup-')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      RELEASE_GUARD: ${{ vars.RELEASE_GUARD }}
     outputs:
+      attempt: ${{ github.run_attempt }}
       word: ${{ steps.wait.outputs.word }}
       mode: ${{ steps.wait.outputs.mode }}
       commit: ${{ steps.wait.outputs.commit }}
@@ -107,6 +114,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     outputs:
       word: ${{ steps.look.outputs.word || steps.way.outputs.word }}
     steps:
@@ -134,6 +143,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     outputs:
       word: ${{ steps.switch.outputs.word }}
       live: ${{ steps.switch.outputs.live }}
@@ -151,19 +162,20 @@ jobs:
         env:
           COMMIT: ${{ needs.arrive.outputs.commit }}
           OWN: ${{ needs.own.outputs.word }}
+          DATABASE: ${{ needs.arrive.outputs.database }}
           VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
 
-  # The look every release gets. When the release did not arrive but changed the database, the site is looked
-  # at all the same.
+  # The look every release gets. When the release did not arrive, or is held, but changed the database, the
+  # version visitors have is looked at instead.
   live:
     needs: [arrive, own, switch]
     if: >-
       ${{ !cancelled() && needs.switch.outputs.look != 'no' && (needs.arrive.outputs.word == 'arrived' ||
       (needs.arrive.outputs.word == 'missing' && needs.arrive.outputs.database == 'yes')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     outputs:
-      word: ${{ steps.look.outputs.word }}
+      word: ${{ steps.this.outputs.word || steps.shown.outputs.word }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -171,21 +183,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - id: look
+      - id: this
+        if: needs.arrive.outputs.word == 'arrived' && needs.switch.outputs.look != 'any'
         run: node scripts/release-watch/look.mjs live
         env:
           COMMIT: ${{ needs.arrive.outputs.commit }}
-          ARRIVED: ${{ needs.arrive.outputs.word }}
+      - id: shown
+        if: needs.arrive.outputs.word == 'missing' || needs.switch.outputs.look == 'any'
+        run: node scripts/release-watch/look.mjs shown
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
 
   # Go back, part 1: may it, to which version, and is that one healthy right now?
   older:
     needs: [arrive, switch, live]
     if: >-
       ${{ !cancelled() && needs.live.outputs.word == 'dead' && needs.arrive.outputs.word == 'arrived' &&
-      needs.arrive.outputs.mode != 'look' }}
+      needs.arrive.outputs.mode != 'look' && needs.arrive.outputs.attempt == github.run_attempt }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     outputs:
       may: ${{ steps.may.outputs.word }}
       older: ${{ steps.may.outputs.older }}
@@ -219,10 +238,14 @@ jobs:
 
   back:
     needs: [arrive, older]
-    if: ${{ !cancelled() && needs.older.outputs.may == 'may-go-back' && needs.older.outputs.word != 'no-key' }}
+    if: >-
+      ${{ !cancelled() && needs.older.outputs.may == 'may-go-back' && needs.older.outputs.word != 'no-key' &&
+      needs.arrive.outputs.attempt == github.run_attempt }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     permissions:
       contents: read
       deployments: read
@@ -273,6 +296,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     outputs:
       word: ${{ steps.look.outputs.word || steps.way.outputs.word }}
     steps:
@@ -299,10 +324,13 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.back.outputs.word == 'went-back' && (needs.again.outputs.word == 'healthy' ||
       (needs.live-back.outputs.word != 'healthy' &&
-      !(needs.live-back.outputs.word == 'could-not-look' && needs.older.outputs.word == 'healthy'))) }}
+      !(needs.live-back.outputs.word == 'could-not-look' && needs.older.outputs.word == 'healthy'))) &&
+      needs.arrive.outputs.attempt == github.run_attempt }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     outputs:
       word: ${{ steps.forward.outputs.word }}
     steps:
@@ -340,10 +368,14 @@ jobs:
 
   back-again:
     needs: [arrive, older, live-again]
-    if: ${{ !cancelled() && needs.live-again.outputs.word == 'dead' }}
+    if: >-
+      ${{ !cancelled() && needs.live-again.outputs.word == 'dead' &&
+      needs.arrive.outputs.attempt == github.run_attempt }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: site-heal
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     permissions:
       contents: read
       deployments: read
@@ -370,7 +402,8 @@ jobs:
   old-state:
     needs: [arrive, switch, older, back, live-back, again, back-again]
     if: >-
-      ${{ !cancelled() && (needs.switch.outputs.word == 'held' ||
+      ${{ !cancelled() && needs.arrive.outputs.attempt == github.run_attempt &&
+      (needs.switch.outputs.word == 'held' ||
       (needs.switch.outputs.word == 'would-hold' && needs.switch.outputs.live != '') ||
       needs.back.outputs.word == 'would-go-back' || (needs.live-back.outputs.word == 'healthy' &&
       (needs.again.outputs.word == 'dead' || needs.back-again.outputs.word == 'went-back'))) }}
@@ -379,6 +412,8 @@ jobs:
     permissions:
       contents: write
       actions: write
+    env:
+      RELEASE_GUARD: ${{ needs.arrive.outputs.mode }}
     outputs:
       word: ${{ steps.old.outputs.word }}
     steps:
@@ -409,7 +444,7 @@ jobs:
       - live-again
       - back-again
       - old-state
-    if: ${{ always() && needs.arrive.outputs.commit != '' }}
+    if: ${{ always() && needs.arrive.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -426,7 +461,7 @@ jobs:
       - run: node scripts/release-watch/say.mjs
         env:
           OWNER: ${{ github.repository_owner }}
-          COMMIT: ${{ needs.arrive.outputs.commit }}
+          COMMIT: ${{ needs.arrive.outputs.commit || inputs.commit || github.sha }}
           REPAIR: ${{ inputs.repair }}
           ARRIVE: ${{ needs.arrive.outputs.word }}
           DATABASE: ${{ needs.arrive.outputs.database }}
@@ -434,6 +469,7 @@ jobs:
           DOOR: ${{ needs.arrive.outputs.door }}
           OWN: ${{ needs.own.outputs.word }}
           SWITCH: ${{ needs.switch.outputs.word }}
+          LIVE_COMMIT: ${{ needs.switch.outputs.live }}
           LIVE: ${{ needs.live.outputs.word }}
           LIVE_AT: ${{ needs.switch.outputs.at || needs.arrive.outputs.at }}
           OLDER_NOW: ${{ needs.older.outputs.word }}
@@ -444,3 +480,4 @@ jobs:
           FORWARD: ${{ needs.forward.outputs.word }}
           LIVE_AGAIN: ${{ needs.live-again.outputs.word }}
           BACK_AGAIN: ${{ needs.back-again.outputs.word }}
+          OLD_STATE: ${{ needs.old-state.outputs.word }}

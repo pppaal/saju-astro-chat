@@ -8,7 +8,7 @@
 //   node scripts/release-watch/vercel.mjs forward   lets COMMIT go live again after that
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { NOT_LIVE, mode, olderMayCome, switchPlan } from './decide.mjs'
+import { mode, olderMayCome, switchPlan, whatToLookAt } from './decide.mjs'
 import { github } from './github.mjs'
 import { MINUTE, hand, isCommit, start, tell, wait } from './words.mjs'
 
@@ -238,8 +238,9 @@ start(import.meta.url, async ([task]) => {
     const done = await switchTo({ host, gh, commit, own, dry })
     word = done.word
     hand('live', done.live ?? '')
-    hand('look', NOT_LIVE.has(word) ? 'no' : 'yes')
-    hand('at', Date.now())
+    hand('look', whatToLookAt(word, process.env.DATABASE))
+    // Live since now only when this run did it. Else it counts from the day the host finished it.
+    if (word === 'promoted') hand('at', Date.now())
   } else if (task === 'back') {
     if (!isCommit(older)) throw new Error('no commit')
     word = olderMayCome(process.env.OLDER_NOW)

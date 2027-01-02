@@ -226,6 +226,9 @@ describe('how often it looks', () => {
     expect((await run(watchLive, ['other-version', 'other-version', 'healthy'])).word).toBe(
       'healthy'
     )
+    // An older one to the end: the new version waits, and somebody has to let it go.
+    expect((await run(watchLive, ['other-version'])).word).toBe('waiting')
+    expect((await run(watchLive, ['could-not-look', 'other-version'])).word).toBe('waiting')
     const newer = await run(watchLive, ['other-version'], { isNewer: async () => true })
     expect(newer).toMatchObject({ word: 'overtaken', rounds: 1 })
   })

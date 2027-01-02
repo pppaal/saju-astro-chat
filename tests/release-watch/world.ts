@@ -40,6 +40,10 @@ export type Release = {
   files?: string[]
   robot?: boolean
   tree?: string
+  /** Files of a branch, by its last commit. */
+  heads?: Record<string, string>
+  /** The host built the commit before this one again, for example after a changed setting. */
+  rebuild?: boolean
 }
 type State = Omit<ReturnType<typeof newState>, 'marks'> & {
   marks: Record<string, { word: string }[]>

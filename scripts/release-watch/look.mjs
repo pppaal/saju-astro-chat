@@ -3,6 +3,7 @@
 // counts as healthy or dead.
 //
 //   node scripts/release-watch/look.mjs live              the live site has COMMIT: healthy, twice?
+//   node scripts/release-watch/look.mjs shown             whichever version the live site has: healthy, twice?
 //   node scripts/release-watch/look.mjs own               COMMIT at its own address, before visitors get it
 //   node scripts/release-watch/look.mjs older             is OLDER healthy at its own address right now?
 //   node scripts/release-watch/look.mjs again             COMMIT at its own address, after it was taken back
@@ -12,7 +13,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { openChrome } from './chrome.mjs'
-import { mode, oneRound } from './decide.mjs'
+import { isDead, mode, oneRound } from './decide.mjs'
 import { github } from './github.mjs'
 import { commitIn, readEngine, readPage, verdict } from './page.mjs'
 import { walkAll } from './walk.mjs'
@@ -94,11 +95,10 @@ export async function lookOnce(
   return { word, other: shown, pages: { plain: plain.pages, browser: pages, engine: plain.engine } }
 }
 
-const isDead = (word) => word === 'dead' || word === 'dead-one'
-
 /**
  * The live site: healthy twice, or dead twice, two minutes apart. Everything else is tried again for half an
- * hour, then the word is "could not look". A newer version on the live site ends it at once.
+ * hour, then the word is "could not look", or "waiting" when an older version was shown to the end. A newer
+ * version on the live site ends it at once.
  */
 export async function watchLive({
   round,
@@ -118,7 +118,7 @@ export async function watchLive({
     // Dead twice, but once only one of the two witnesses said so: then it is no more than that.
     if (isDead(word) && isDead(before)) return 'dead-one'
     before = sure ? word : null
-    if (now() >= end) return 'could-not-look'
+    if (now() >= end) return word === 'other-version' ? 'waiting' : 'could-not-look'
     await sleep(sure ? between : word === 'other-version' ? MINUTE / 2 : 3 * MINUTE)
   }
 }
@@ -167,6 +167,15 @@ export async function lookTimes({ round, times, between, sleep = wait }) {
   return word
 }
 
+/**
+ * Whichever version visitors have. Dead is only "dead-one" here: it is not the new version's fault, and
+ * going back would not help.
+ */
+async function lookAtShown(atMost) {
+  const word = await watchLive({ round: () => lookOnce(SITE, { commit: null }), atMost })
+  return word === 'dead' ? 'dead-one' : word
+}
+
 /** Looks at a version's own address, with the pass an earlier step laid into a file, if there is one. */
 async function ownAddress(gh, commit, then) {
   const { address } = await gh.release(commit)
@@ -193,27 +202,30 @@ start(import.meta.url, async ([which, address]) => {
   const { COMMIT: commit, OLDER: older } = process.env
   if (!isCommit(commit)) throw new Error('no commit')
 
+  if (which === 'shown') {
+    tell(await lookAtShown())
+    return 0
+  }
   if (which === 'live') {
-    // Without a release there is no commit to wait for. Then any version that answers is looked at.
-    const arrived = process.env.ARRIVED === 'arrived'
     const word = await watchLive({
-      round: () => lookOnce(SITE, { commit: arrived ? commit : null }),
+      round: () => lookOnce(SITE, { commit }),
       isNewer: async (other) => (await gh.relation(commit, other)) === 'ahead',
     })
-    tell(word)
+    // The new version waits. Then at least: is the older one well?
+    const shown = word === 'waiting' ? await lookAtShown(10 * MINUTE) : null
+    tell(isDead(shown) ? shown : word)
     return 0
   }
   if (which === 'back') {
     if (!isCommit(older)) throw new Error('no commit')
     // Nobody could see the older one before the change: then one minute decides, not half an hour.
     const unseen = process.env.OLDER_NOW !== 'healthy'
-    tell(
-      await watchLive({
-        round: () => lookOnce(SITE, { commit: older }),
-        between: unseen ? MINUTE / 2 : 2 * MINUTE,
-        atMost: unseen ? MINUTE : 10 * MINUTE,
-      })
-    )
+    const word = await watchLive({
+      round: () => lookOnce(SITE, { commit: older }),
+      between: unseen ? MINUTE / 2 : 2 * MINUTE,
+      atMost: unseen ? MINUTE : 10 * MINUTE,
+    })
+    tell(word === 'waiting' ? 'could-not-look' : word)
     return 0
   }
 

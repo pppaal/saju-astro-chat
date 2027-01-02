@@ -47,7 +47,9 @@ function make(plans: Plan[], more: Record<string, unknown> = {}) {
   execFileSync('git', ['init', '--quiet', '--bare', far])
   execFileSync('git', ['init', '--quiet', cwd])
   git('remote', 'add', 'origin', far)
+  let commit = ''
   const line = plans.map(({ write, ...plan }, n) => {
+    if (plan.rebuild) return { ...plan, commit }
     const files = write ?? { 'src/components/a.ts': `version ${n}` }
     for (const [file, text] of Object.entries({
       ...(n ? {} : { 'vercel.json': '{}' }),
@@ -58,7 +60,8 @@ function make(plans: Plan[], more: Record<string, unknown> = {}) {
     }
     git('add', '-A')
     git('commit', '--quiet', '-m', `release ${n}`)
-    return { files: Object.keys(files), ...plan, commit: git('rev-parse', 'HEAD') }
+    commit = git('rev-parse', 'HEAD')
+    return { files: Object.keys(files), ...plan, commit }
   })
   git('push', '--quiet', 'origin', 'HEAD:refs/heads/main')
   git('fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main')
@@ -80,6 +83,17 @@ function make(plans: Plan[], more: Record<string, unknown> = {}) {
     world,
     logs,
     mark: (n: number) => world().marks[line[n].commit]?.[0]?.word ?? null,
+    change: (work: (state: any) => void) => {
+      const state = world()
+      work(state)
+      writeFileSync(file, JSON.stringify(state))
+    },
+    /** The text of one file on main as it is now, or null. */
+    onMain: (name: string) => {
+      const head = git('ls-remote', 'origin', 'refs/heads/main').split('\t')[0]
+      git('fetch', '--quiet', 'origin')
+      return git('ls-tree', '--name-only', head, name) ? git('show', `${head}:${name}`) : null
+    },
     /** Requests that change something at the host. */
     changes: () =>
       world().asked.filter((one: any) => one.host === 'api.vercel.com' && one.method !== 'GET')
@@ -348,6 +362,195 @@ describe('on: going back', () => {
     expect(end.outputs.back.word).toBe('plan-refused')
     expect(made.changes()).toBe(3)
     expect(made.told()).toEqual([expect.stringMatching(/^@the-owner 지금 사이트가/)])
+  })
+})
+
+describe('on: what a busy week brings', () => {
+  const ready = T('10:04:05')
+  const DAY = 24 * 60 * MIN
+  const marked = (made: ReturnType<typeof make>, n: number, word: string) =>
+    made.change((state) => {
+      state.marks[made.line[n].commit] = [{ word, at: state.now - 5 * DAY }]
+    })
+
+  it('live for five days and dead for a moment, looked at by hand: a person decides', () => {
+    const made = make(day({ ready: ready - 5 * DAY, seen: true, dead: { only: 'live' } }), {
+      ...held,
+      live: 1,
+    })
+    marked(made, 1, 'healthy')
+    const end = made.run(1, {
+      event: { name: 'workflow_dispatch', sha: made.line[1].commit, inputs: { task: 'look' } },
+    })
+    expect(end.outputs.older.may).toBe('ring')
+    expect(made.changes()).toBe(0)
+    expect(made.world().live).toBe(1)
+    expect(made.told()).toEqual([expect.stringMatching(/^@the-owner 지금 사이트가/)])
+  })
+
+  it.each(['/commits/\\w+/pulls', '/commits$', '/commits/\\w+$', '/compare/'])(
+    'GitHub does not answer a side question (%s): the healthy version goes live all the same',
+    (at) => {
+      const made = make(day({ ready }), {
+        ...held,
+        faults: [{ at: `^GET /repos/o/r${at}`, status: 502, times: 3 }],
+      })
+      const end = made.run(1)
+      expect(end.outputs.arrive.word).toBe('arrived')
+      expect(made.world().live).toBe(1)
+      expect(made.mark(1)).toBe('healthy')
+      expect(end.log).not.toContain('other-door')
+      expect(made.told()).toEqual([])
+    }
+  )
+  it('the first job dies: one sentence, so that nobody waits for a version that waits', () => {
+    const made = make(day({ ready }), held)
+    const end = made.run(1, { broken: { arrive: 'before' } })
+    expect(end.red).toBe(true)
+    expect(made.mark(1)).toBe('not-checked')
+    expect(made.told()).toEqual([expect.stringMatching(/^@the-owner 이번 새 버전은/)])
+  })
+
+  it('the host built the live version again: the new build goes live', () => {
+    const made = make(day({ ready: ready - DAY, seen: true }, { ready, rebuild: true }), {
+      ...held,
+      live: 1,
+    })
+    marked(made, 1, 'healthy')
+    const end = made.run(1)
+    expect(end.outputs.switch.word).toBe('promoted')
+    expect(made.world().live).toBe(2)
+    expect(made.changes()).toBe(1)
+    expect(made.mark(1)).toBe('healthy')
+  })
+  it('and when the new build is dead, it stays away and the version keeps its good mark', () => {
+    const made = make(day({ ready: ready - DAY, seen: true }, { ready, rebuild: true, dead: {} }), {
+      ...held,
+      live: 1,
+    })
+    marked(made, 1, 'healthy')
+    const end = made.run(1)
+    expect(end.outputs.switch.word).toBe('held')
+    expect(end.outputs['old-state'].word).toBe('same-already')
+    expect(made.world().live).toBe(1)
+    expect(made.changes()).toBe(0)
+    expect(made.mark(1)).toBe('healthy')
+    expect(made.told()).toEqual([expect.stringMatching(/^@the-owner 새 버전이 검사에서 걸려서/)])
+  })
+
+  const step = { 'prisma/migrations/1_x/migration.sql': 'ALTER TABLE "A" DROP COLUMN "b";' }
+  it('dead and held, but the database changed already: the older version is looked at', () => {
+    const well = make(day({ ready, dead: {}, write: step }), held)
+    const good = well.run(1)
+    expect(good.outputs.live.word).toBe('healthy')
+    expect(good.outputs['old-state'].word).toBe('closed-place')
+    expect(well.mark(1)).toBe('held')
+    expect(well.told()).toEqual([expect.stringMatching(/손님은 전 버전을 잘 쓰고 있어요. 다음/)])
+    const broken = make(
+      [{ ready: 0, seen: true, dead: { only: 'live' } } as Plan, { ready, dead: {}, write: step }],
+      held
+    )
+    const bad = broken.run(1)
+    expect(bad.red).toBe(true)
+    expect(broken.changes()).toBe(0)
+    expect(broken.mark(1)).toBe('held')
+    expect(broken.told()).toEqual([expect.stringMatching(/^@the-owner 지금 사이트가 안 되는데/)])
+  })
+
+  it('work that was never built lies below the held version: main keeps it, and the owner hears it', () => {
+    const made = make(
+      day(
+        { ready: null, write: { 'src/lib/a.ts': 'work nobody has seen' } },
+        { ready: T('10:08:00'), dead: {} }
+      ),
+      held
+    )
+    const end = made.run(2)
+    expect(end.outputs['old-state'].word).toBe('closed-place')
+    expect(made.onMain('src/lib/a.ts')).toBe('work nobody has seen')
+    expect(made.told()).toEqual([expect.stringMatching(/다음 버전을 올리기 전에 클로드에게/)])
+  })
+  it('a second version on top of an old state that was put back can be put back too', () => {
+    const made = make(
+      day(
+        { ready, dead: {} },
+        { ready, robot: true, write: { 'src/components/a.ts': 'version 0' } },
+        { ready: T('10:08:00'), dead: {} }
+      ),
+      held
+    )
+    made.change((state) => (state.marks[made.line[1].commit] = [{ word: 'held', at: 1 }]))
+    expect(made.run(3).outputs['old-state'].word).toBe('old-state-back')
+    expect(made.onMain('src/components/a.ts')).toBe('version 0')
+  })
+
+  it('going back failed, and two days later somebody presses "Re-run failed jobs": nothing moves', () => {
+    const made = make(day({ ready, dead: { only: 'live', until: T('11:00:00') } }), {
+      ...held,
+      promote: [201, 503],
+    })
+    const first = made.run(1)
+    expect(first.results.back).toBe('failure')
+    const asked = made.changes()
+    made.change((state) => (state.now += 2 * DAY))
+    const second = made.run(1, { again: { run: first, from: 'back' } })
+    expect(second.results.back).toBe('skipped')
+    expect(made.changes()).toBe(asked)
+    expect(made.world().live).toBe(1)
+    // "Re-run all jobs" asks everything anew, and that is allowed.
+    expect(made.run(1, { again: { run: first, from: 'arrive' } }).red).toBe(false)
+    expect(made.mark(1)).toBe('healthy')
+  })
+
+  it("yesterday's run of a healthy version started again: its good mark stays", () => {
+    const made = make(
+      day({ ready: ready - 2 * DAY, seen: true }, { ready: ready - DAY, seen: true }),
+      { ...held, live: 2 }
+    )
+    marked(made, 1, 'healthy')
+    made.run(1)
+    expect(made.mark(1)).toBe('healthy')
+    expect(made.changes()).toBe(0)
+  })
+  it('going back did not help: the version that is live again is not marked as taken back', () => {
+    const made = make(
+      [
+        { ready: 0, seen: true, hidden: 'own', dead: { only: 'live' } } as Plan,
+        { ready, dead: { only: 'live' } },
+      ],
+      held
+    )
+    made.run(1)
+    expect(made.world().live).toBe(1)
+    expect(made.mark(1)).toBe('not-checked')
+  })
+  it('versions wait, and nobody is there to let them go: red, and the sentence says what to do', () => {
+    const made = make(day({ ready }), held)
+    const end = made.run(1, { guard: undefined, key: undefined })
+    expect(end.red).toBe(true)
+    expect(end.outputs.live.word).toBe('waiting')
+    expect(made.told()).toEqual([expect.stringMatching(/^@the-owner .*setup-off/)])
+  })
+  it('somebody stops the run before the switch: nothing moves, and the owner hears it', () => {
+    const made = make(day({ ready }), held)
+    made.run(1, { cancelAt: 'switch' })
+    expect(made.changes()).toBe(0)
+    expect(made.mark(1)).toBe('not-checked')
+    expect(made.told()).toHaveLength(1)
+  })
+  it("the lane merged on top of something nobody had looked at: like a stranger's release", () => {
+    const lane = { head: { ref: 'claude/repair-x' }, merged_by: { login: 'github-actions[bot]' } }
+    const trees = (tree: string) => ({
+      pull: { ...lane, head: { ...lane.head, sha: 'e'.repeat(40) } },
+      tree: 'what-was-judged',
+      heads: { ['e'.repeat(40)]: tree },
+    })
+    const good = make(day({ ready, ...trees('what-was-judged') }), held)
+    expect(good.run(1).log).not.toContain('other-door')
+    const mixed = make(day({ ready, ...trees('something-else') }), held)
+    expect(mixed.run(1).log).toContain('other-door')
+    expect(mixed.told()).toEqual([expect.stringMatching(/^@the-owner 새 버전이 정해진 길/)])
+    expect(mixed.mark(1)).toBe('healthy')
   })
 })
 

@@ -6,6 +6,8 @@ const PAGES = JSON.parse(readFileSync(new URL('./fixtures/pages.json', import.me
 const SHOWN = '1469d0b794353d45f3f3fbfffc043f88fc6f3019'
 const HOST = { login: 'vercel[bot]' }
 const ROBOT = { login: 'github-actions[bot]' }
+/** How long before its end a build is announced. */
+const BUILD = 20 * 60_000
 /** Stands in every answer that a job must never print. */
 export const REASON = 'a reason nobody may print'
 
@@ -25,6 +27,8 @@ export const newState = (given = {}) => ({
   comments: {},
   asked: [],
   dispatched: [],
+  /** Requests that go wrong: { at: a pattern for "GET /path", status, times }. */
+  faults: [],
   ...given,
 })
 
@@ -73,16 +77,18 @@ function github(state, method, path, body) {
   const time = (ms) => new Date(ms).toISOString()
   let found
   if (method === 'GET' && (found = /^\/deployments\?sha=(\w+)/.exec(path))) {
-    const n = at(found[1])
-    if (n < 0) return { status: 200, body: [] }
     const entry = { sha: found[1], environment: 'Production' }
+    // Newest first. A commit that was built again has two entries, and is in the line twice.
+    const builds = state.line.flatMap((one, n) =>
+      one.commit === found[1] && (one.ready ?? 0) <= state.now + BUILD ? [n] : []
+    )
     return {
       status: 200,
-      body: [
+      body: builds.reverse().flatMap((n) => [
         // GitHub's own entry for a protected place of a workflow. It must never count as a release.
         { ...entry, id: 900 + n, creator: ROBOT },
         { ...entry, id: 100 + n, creator: HOST },
-      ],
+      ]),
     }
   }
   if ((found = /^\/deployments\/(\d+)\/statuses/.exec(path))) {
@@ -174,6 +180,10 @@ function github(state, method, path, body) {
     }
   }
   if ((found = /^\/commits\/(\w+)$/.exec(path))) {
+    const branch = state.line.find((one) => one.heads?.[found[1]])
+    if (branch) {
+      return { status: 200, body: facts({ commit: found[1], tree: branch.heads[found[1]] }) }
+    }
     const one = found[1] === 'main' ? state.line.at(-1) : state.line[at(found[1])]
     return one ? { status: 200, body: facts(one) } : { status: 404, body: {} }
   }
@@ -229,6 +239,13 @@ export function reply(state, url, { method = 'GET', body, headers = {} } = {}) {
   const { host, pathname, search } = new URL(url)
   const sent = body ? JSON.parse(body) : null
   state.asked.push({ method, host, path: pathname, body: sent })
+  const fault = state.faults.find(
+    (one) => one.times > 0 && new RegExp(one.at).test(`${method} ${pathname}`)
+  )
+  if (fault) {
+    fault.times -= 1
+    return { status: fault.status, body: {} }
+  }
   if (host === 'api.github.com') {
     return github(state, method, `${pathname}${search}`.replace(/^\/repos\/o\/r/, ''), sent)
   }

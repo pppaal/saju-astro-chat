@@ -87,6 +87,18 @@ describe('main gets the files back that visitors have', () => {
     expect(putOldStateBack({ folder, live, held }).word).toBe('closed-place')
     expect(main()).toBe(held)
   })
+  it('work below the held version that visitors never had: nothing is thrown out with it', () => {
+    const live = write({ 'src/a.ts': 'one' })
+    const unseen = write({ 'src/b.ts': 'never built' })
+    const held = write({ 'src/a.ts': 'broken' })
+    expect(putOldStateBack({ folder, live, held })).toEqual({ word: 'closed-place', commit: null })
+    expect(main()).toBe(held)
+    // But an old state in between is the same as the live version itself.
+    write({ 'src/a.ts': 'one', 'src/b.ts': null })
+    const next = write({ 'src/a.ts': 'broken again' })
+    expect(putOldStateBack({ folder, live, held: next }).word).toBe('old-state-back')
+    expect(git('log', '--format=%H', 'origin/main')).toContain(unseen)
+  })
   it('GitHub refuses the push: nothing, and the word says so', () => {
     const live = write({ 'src/a.ts': 'one' })
     const held = write({ 'src/a.ts': 'broken' })

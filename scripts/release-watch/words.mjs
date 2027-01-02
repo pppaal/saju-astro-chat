@@ -9,7 +9,7 @@ export const WORDS = new Set([
   // did the release arrive
   'arrived', 'missing',
   // what a look says
-  'healthy', 'dead', 'dead-one', 'could-not-look', 'overtaken', 'false-alarm',
+  'healthy', 'dead', 'dead-one', 'could-not-look', 'waiting', 'overtaken', 'false-alarm',
   // what happened to a version
   'promoted', 'already-live', 'held', 'went-back', 'went-back-before', 'not-checked', 'hold-on', 'hold-off',
   // what dry would have done

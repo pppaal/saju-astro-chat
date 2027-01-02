@@ -1,5 +1,6 @@
 // The few questions this folder asks GitHub, and the three things it writes there: a mark, a comment, a
 // start of the same workflow. Plain requests, no packages.
+import { wait } from './words.mjs'
 
 /** The mark a release carries: one status with this name and one fixed word, for everybody to read. */
 export const MARK = 'release-watch'
@@ -18,10 +19,11 @@ export function github({
   repo = process.env.GITHUB_REPOSITORY,
   token = process.env.GITHUB_TOKEN,
   fetcher = fetch,
+  sleep = wait,
 } = {}) {
-  /** Status 0 means no answer. A question is asked twice, a change is never repeated. */
+  /** Status 0 means no answer. A question is asked three times, a change is never repeated. */
   async function call(method, path, body) {
-    for (let left = method === 'GET' ? 2 : 1; ; ) {
+    for (let left = method === 'GET' ? 3 : 1; ; ) {
       left -= 1
       let status = 0
       let json = null
@@ -44,6 +46,7 @@ export function github({
         // no answer
       }
       if (left === 0 || (status > 0 && status < 500)) return { status, json }
+      await sleep(5000)
     }
   }
   const read = async (path) => {
@@ -54,11 +57,13 @@ export function github({
 
   /**
    * The host's own entry for the live version of this commit. GitHub writes entries of its own for
-   * protected places of a workflow, so the writer and the name both count.
+   * protected places of a workflow, so the writer and the name both count. The newest finished build is
+   * the one; `newer` says that the host is building this commit once more.
    */
   async function release(commit) {
     const entries = await read(`/deployments?sha=${commit}&environment=Production&per_page=20`)
     let state = entries.length ? 'building' : 'none'
+    let newer = false
     for (const entry of entries) {
       if (entry.creator?.login !== HOST || entry.environment !== 'Production') continue
       if (entry.sha !== commit) continue
@@ -68,9 +73,11 @@ export function github({
       const good = steps.find((step) => step.state === 'success')
       if (good) {
         const address = /^https:\/\/([a-z0-9-]+\.vercel\.app)\/?$/.exec(good.environment_url ?? '')
-        return { state: 'ready', address: address?.[1] ?? null, at: Date.parse(good.created_at) }
+        const at = Date.parse(good.created_at)
+        return { state: 'ready', address: address?.[1] ?? null, at, newer }
       }
       if (steps.some((step) => step.state === 'failure' || step.state === 'error')) state = 'failed'
+      else newer = true
     }
     return { state, address: null, at: null }
   }
@@ -145,7 +152,6 @@ export function github({
     relation,
     pull,
     comment,
-    mainHead: async () => (await read('/commits/main')).sha,
     commit: (sha) => read(`/commits/${sha}`),
     dispatch: async (commit) =>
       (

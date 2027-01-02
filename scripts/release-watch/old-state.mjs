@@ -41,17 +41,21 @@ export function putOldStateBack({ folder, live, held, push = true }) {
   git('fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main')
   const mainHead = git('rev-parse', 'refs/remotes/origin/main')
   const liveIsOlder = ok('merge-base', '--is-ancestor', live, mainHead)
+  const tree = (commit) => git('rev-parse', `${commit}^{tree}`)
   const word = mayPutOldStateBack({
     held,
     mainHead,
     liveIsOlder,
+    // Just below the held version lie exactly the files visitors have: the live version itself, or an old
+    // state that was put back before.
+    onlyThis: liveIsOlder && live !== held && tree(`${held}^`) === tree(live),
     changed: liveIsOlder
       ? git('diff', '--name-only', '--no-renames', '-z', live, mainHead).split('\0').filter(Boolean)
       : [],
   })
   if (word !== 'old-state-back') return { word, commit: null }
   if (!push) return { word: 'would-put-old-state-back', commit: null }
-  const commit = git('commit-tree', `${live}^{tree}`, '-p', mainHead, '-m', MESSAGE)
+  const commit = git('commit-tree', tree(live), '-p', mainHead, '-m', MESSAGE)
   // Without force: when main moved in this second, GitHub refuses and nothing happened.
   if (!ok('push', '--quiet', 'origin', `${commit}:refs/heads/main`)) {
     return { word: 'push-refused', commit: null }
