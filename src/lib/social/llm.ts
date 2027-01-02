@@ -35,6 +35,7 @@ import {
   extractJsonObject,
   isClaudeAvailable,
   type ClaudeContentBlock,
+  type ClaudeImage,
   type ClaudeMessageParam,
   type ClaudeToolDefinition,
 } from '@/lib/llm/claude'
@@ -96,6 +97,16 @@ export function socialFeatureFor(
   return row ? (row[tier] ?? row.standard) : SOCIAL_FEATURE[kind]
 }
 
+export interface SocialClaudeImage extends ClaudeImage {
+  /** Pixels, for the estimate. */
+  width: number
+  height: number
+}
+
+/** What a picture costs in input tokens: one per 28 x 28 pixels, every started one counts. */
+export const imageTokens = (i: { width: number; height: number }): number =>
+  Math.ceil(i.width / 28) * Math.ceil(i.height / 28)
+
 export interface SocialClaudeRequest {
   kind: SocialSpendKind
   /** 장부만 이 kind 로 (상한·모드도) — 퇴짜 맞은 만화를 다시 쓰는 호출은 'draft' 정책에 'look' 장부. 기본 kind. */
@@ -106,6 +117,8 @@ export interface SocialClaudeRequest {
   systemPrompt: string
   /** 호출마다; 신뢰할 수 없는 텍스트는 이미 구분 블록 안에 */
   userPrompt: string
+  /** Pictures before the text (toon/pipeline/look.ts). They count in the estimate and never reach a log. */
+  images?: readonly SocialClaudeImage[]
   /** 메트릭/로그 태그, 기본 `social-${kind}` */
   label?: string
   /**
@@ -170,13 +183,15 @@ export function estimateSocialClaudeUsd(
   kind: SocialSpendKind,
   systemPrompt: string,
   userPrompt: string,
-  tier: SocialClaudeTier = 'standard'
+  tier: SocialClaudeTier = 'standard',
+  images: readonly { width: number; height: number }[] = []
 ): number {
   const policy = resolveLlmPolicy(socialFeatureFor(kind, tier))
   const chars = (systemPrompt?.length ?? 0) + (userPrompt?.length ?? 0)
   return worstCaseCallUsd({
     model: policy.model,
-    inputTokens: Math.ceil(chars / ESTIMATE_CHARS_PER_TOKEN),
+    inputTokens:
+      Math.ceil(chars / ESTIMATE_CHARS_PER_TOKEN) + images.reduce((n, i) => n + imageTokens(i), 0),
     maxOutputTokens: policy.maxOutputTokens,
   })
 }
@@ -287,7 +302,13 @@ export async function callSocialClaude(req: SocialClaudeRequest): Promise<Social
   }
 
   const policy = resolveLlmPolicy(feature)
-  const estimateUsd = estimateSocialClaudeUsd(kind, req.systemPrompt, req.userPrompt, tier)
+  const estimateUsd = estimateSocialClaudeUsd(
+    kind,
+    req.systemPrompt,
+    req.userPrompt,
+    tier,
+    req.images
+  )
   // 거절 사유(월 예산 / kind 월 상한)는 spend.ts 가 로그로 남긴다.
   const reservation = await reserveSocialSpend(estimateUsd, bookAs)
   if (!reservation) {
@@ -300,6 +321,9 @@ export async function callSocialClaude(req: SocialClaudeRequest): Promise<Social
       feature,
       systemPrompt: req.systemPrompt,
       userPrompt: req.userPrompt,
+      ...(req.images?.length
+        ? { images: req.images.map(({ mediaType, data }) => ({ mediaType, data })) }
+        : {}),
       maxTokens: policy.maxOutputTokens,
       timeoutMs: policy.timeoutMs,
       label,

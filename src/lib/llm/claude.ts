@@ -198,6 +198,12 @@ function thinkingConfig(
 // 직접 쓰지 말고 feature 라벨을 넘긴다.
 export const PREMIUM_CLAUDE_MODEL: ClaudeModel = 'claude-sonnet-4-6'
 
+export interface ClaudeImage {
+  mediaType: 'image/jpeg' | 'image/png'
+  /** base64 */
+  data: string
+}
+
 export interface CallClaudeOptions {
   /** 정적인 시스템 프롬프트. 자동으로 cache_control: ephemeral 마킹됨. */
   systemPrompt: string
@@ -210,6 +216,11 @@ export interface CallClaudeOptions {
    * 같은 유저의 여러 호출에 걸쳐 재사용되면 cache_read 단가 (90% 할인) 적용.
    */
   cachedUserContext?: string
+  /**
+   * Pictures for the last user turn, in order, before its text. Only the base64 data, no data: prefix.
+   * Without pictures the request is byte for byte what it was. Never log them.
+   */
+  images?: readonly ClaudeImage[]
   /**
    * 이전 대화 턴 (user/assistant 번갈아). 제공되면 진짜 multi-turn으로 전송.
    * 첫 user 턴에는 cachedUserContext가 cached block으로 prepend됨.
@@ -455,6 +466,24 @@ function buildMessages(
   return messages
 }
 
+/** Puts the pictures in front of the text of the last user turn. */
+function withImages(
+  messages: Array<{ role: string; content: unknown }>,
+  images?: readonly ClaudeImage[]
+) {
+  const last = messages[messages.length - 1]
+  if (!images?.length || last?.role !== 'user') return
+  const text =
+    typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content
+  last.content = [
+    ...images.map((i) => ({
+      type: 'image',
+      source: { type: 'base64', media_type: i.mediaType, data: i.data },
+    })),
+    ...(text as unknown[]),
+  ]
+}
+
 interface AnthropicRequest {
   model: string
   timeoutMs: number
@@ -517,6 +546,7 @@ function buildAnthropicRequest(
     role: 'user' | 'assistant'
     content: unknown
   }>
+  withImages(messages, opts.images)
   if (mode.stream && prefillAssistant && prefillAssistant.length > 0) {
     messages.push({ role: 'assistant', content: prefillAssistant })
     if (!modelSupportsPrefill(model)) {
@@ -1098,6 +1128,10 @@ export type ClaudeCacheControl = { type: 'ephemeral'; ttl: '1h' }
 /** 응답 블록은 받은 그대로 보관한다 — 모르는 type 도 그대로 (verbatim). */
 export type ClaudeContentBlock =
   | { type: 'text'; text: string; cache_control?: ClaudeCacheControl }
+  | {
+      type: 'image'
+      source: { type: 'base64'; media_type: ClaudeImage['mediaType']; data: string }
+    }
   | { type: 'thinking'; thinking: string; signature: string }
   | { type: 'redacted_thinking'; data: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }

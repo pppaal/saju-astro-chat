@@ -42,6 +42,7 @@ import {
   callSocialClaude,
   callSocialClaudeJson,
   estimateSocialClaudeUsd,
+  imageTokens,
   MIN_CALL_WINDOW_MS,
   SOCIAL_FEATURE,
 } from '@/lib/social/llm'
@@ -117,6 +118,56 @@ beforeEach(() => {
 afterEach(() => {
   process.env = originalEnv
   global.fetch = ORIGINAL_FETCH
+})
+
+describe('pictures', () => {
+  const images = [1, 2].map((n) => ({
+    mediaType: 'image/jpeg' as const,
+    data: `PICTURE-${n}`,
+    width: 810,
+    height: 1012,
+  }))
+
+  it('a picture counts one token per 28 x 28 pixels, every started one', () => {
+    expect(imageTokens({ width: 810, height: 1012 })).toBe(1073)
+    expect(imageTokens({ width: 1080, height: 1350 })).toBe(1911)
+    const plain = estimateSocialClaudeUsd('look', SYSTEM, USER)
+    const seen = estimateSocialClaudeUsd('look', SYSTEM, USER, 'standard', images)
+    const longer = estimateSocialClaudeUsd('look', SYSTEM, USER + 'x'.repeat(2 * 1073 * 3))
+    expect(seen).toBeGreaterThan(plain)
+    expect(seen).toBeCloseTo(longer, 4)
+  })
+
+  it('they are reserved, sent without their size, and never logged', async () => {
+    mocks.getSocialBudget.mockResolvedValue(budget('full'))
+    mocks.reserveSocialSpend.mockResolvedValue({ ...RESERVATION, kind: 'look' })
+    mocks.callClaude.mockResolvedValue({
+      text: '{}',
+      usd: 0.1,
+      model: 'm',
+      inputTokens: 1,
+      outputTokens: 1,
+      stopReason: 'end_turn',
+    })
+    await callSocialClaude({ kind: 'look', systemPrompt: SYSTEM, userPrompt: USER, images })
+    expect(mocks.reserveSocialSpend).toHaveBeenCalledWith(
+      estimateSocialClaudeUsd('look', SYSTEM, USER, 'standard', images),
+      'look'
+    )
+    expect(mocks.callClaude.mock.calls[0][0].images).toEqual(
+      images.map(({ mediaType, data }) => ({ mediaType, data }))
+    )
+    const said = JSON.stringify(Object.values(mocks.logger).map((f) => f.mock.calls))
+    expect(said).not.toContain('PICTURE')
+  })
+
+  it('without pictures the call has no such field', async () => {
+    mocks.getSocialBudget.mockResolvedValue(budget('full'))
+    mocks.reserveSocialSpend.mockResolvedValue(RESERVATION)
+    mocks.callClaude.mockResolvedValue({ text: 'x', usd: 0, model: 'm', outputTokens: 1 })
+    await callSocialClaude({ kind: 'draft', systemPrompt: SYSTEM, userPrompt: USER })
+    expect('images' in mocks.callClaude.mock.calls[0][0]).toBe(false)
+  })
 })
 
 describe('SOCIAL_FEATURE / estimate', () => {

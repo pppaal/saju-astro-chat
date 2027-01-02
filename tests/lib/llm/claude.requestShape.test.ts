@@ -154,6 +154,32 @@ describe('legacy request shape pin — callClaude', () => {
     })
   })
 
+  it('pictures go in front of the text of the last turn; no pictures changes nothing', async () => {
+    const calls = installJsonFetch()
+    const { callClaude } = await import('@/lib/llm/claude')
+    const images = [
+      { mediaType: 'image/jpeg' as const, data: 'AAAA' },
+      { mediaType: 'image/png' as const, data: 'BBBB' },
+    ]
+    const base = { feature: 'tarot.followup' as const, systemPrompt: 'S', userPrompt: 'U' }
+    await callClaude({ ...base, images })
+    await callClaude({ ...base, images: [] })
+    await callClaude(base)
+    const body = (i: number) => JSON.parse(calls[i].init.body) as { messages: unknown }
+    expect(body(0).messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } },
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'BBBB' } },
+          { type: 'text', text: 'U' },
+        ],
+      },
+    ])
+    expect(calls[1].init.body).toBe(calls[2].init.body)
+    expect({ ...body(0), messages: null }).toEqual({ ...body(2), messages: null })
+  })
+
   it('tarot.followup (defaults → clamped to policy cap 700)', async () => {
     const calls = installJsonFetch()
     const { callClaude } = await import('@/lib/llm/claude')
