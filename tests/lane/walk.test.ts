@@ -1,5 +1,6 @@
+import { EventEmitter } from 'node:events'
 import { runInNewContext } from 'node:vm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
 import { changedShare } from '../../scripts/lane/pictures.mjs'
 import { KINDS, PAGES, readKinds, readPages, kindNumber } from '../../scripts/lane/rules.mjs'
@@ -10,6 +11,7 @@ import {
   SAME_CHANCE,
   seenTwice,
   steady,
+  watchTraffic,
 } from '../../scripts/lane/walk.mjs'
 import { judgeWays, waysDiffer } from '../../scripts/lane/ways.mjs'
 
@@ -225,6 +227,52 @@ describe('a page that reloads itself while it is looked at', () => {
     const broken = steady(newTab, () => Promise.reject(new Error('browser has been closed')), '/')
     await expect(broken).rejects.toThrow('browser has been closed')
     expect(tabs).toHaveLength(1)
+  })
+})
+
+describe('what is still on its way to a page', () => {
+  const ask = (type: string, url = 'http://localhost:3000/calendar') => ({
+    resourceType: () => type,
+    url: () => url,
+    failure: () => ({ errorText: 'net::ERR_CONNECTION_RESET' }),
+  })
+  const answer = (one: object, status = 200) => ({ request: () => one, status: () => status })
+  const open = () => {
+    const page = new EventEmitter()
+    return { page, traffic: watchTraffic(page, 'localhost:3000') }
+  }
+
+  it('an answer that is still being written is not there yet', () => {
+    const { page, traffic } = open()
+    const one = ask('fetch')
+    page.emit('request', one)
+    page.emit('response', answer(one))
+    expect(traffic.coming.size).toBe(1)
+    page.emit('requestfinished', one)
+    expect(traffic.coming.size).toBe(0)
+  })
+  it('a no, a line that stays open and a text nobody reads do not hold the walk up', () => {
+    vi.useFakeTimers()
+    try {
+      const { page, traffic } = open()
+      const [no, line, unread] = [ask('fetch'), ask('eventsource'), ask('xhr')]
+      for (const one of [no, line, unread]) page.emit('request', one)
+      page.emit('response', answer(no, 401))
+      page.emit('response', answer(line))
+      page.emit('response', answer(unread))
+      expect(traffic.coming.size).toBe(1)
+      vi.advanceTimersByTime(4_000)
+      expect(traffic.coming.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('only a file of our own that broke off makes the page incomplete', () => {
+    const { page, traffic } = open()
+    page.emit('requestfailed', ask('image', 'https://elsewhere.example/a.png'))
+    expect(traffic.broke).toBe(false)
+    page.emit('requestfailed', ask('image'))
+    expect(traffic.broke).toBe(true)
   })
 })
 

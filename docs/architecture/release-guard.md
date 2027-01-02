@@ -221,7 +221,8 @@ node scripts/lane/walk.mjs --live --only=/calendar     # the same on the live si
 node scripts/lane/ways.mjs before.json after.json      # two walks saved with --out=
 ```
 
-The walk never signs in, pays, asks the AI or writes. `--only=` takes pages from `open.json`, `--shots=` a folder for
+The walk never signs in, pays, asks the AI or writes. It reads a page only when nothing is on its way and nothing
+changes any more, and chance gives the same numbers every time, so two walks over the same build see the same. `--only=` takes pages from `open.json`, `--shots=` a folder for
 pictures. It ends with 0 (nothing broken), 1 (something broken) or 2 (could not look).
 
 ### Changing it

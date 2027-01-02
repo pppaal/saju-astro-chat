@@ -28,6 +28,9 @@ const LIVE = 'https://destinypal.com'
 const MOST_PRESSES = 24
 const MOST_LINKS = 400
 const TALLEST_PICTURE = 15_000
+const ZONE = 'America/New_York'
+/** An answer whose text nobody reads never ends. After this time it counts as arrived. */
+const UNREAD = 4_000
 
 export class CouldNotLook extends Error {}
 
@@ -62,6 +65,28 @@ export async function steady(newTab, work, address) {
       await tab.close().catch(() => undefined)
     }
   }
+}
+
+/** What is still on its way to a tab, and whether one of our own files broke off. */
+export function watchTraffic(page, host) {
+  const traffic = { coming: new Set(), broke: false }
+  const { coming } = traffic
+  page.on('request', (one) => coming.add(one))
+  page.on('requestfinished', (one) => coming.delete(one))
+  page.on('response', (answer) => {
+    const one = answer.request()
+    const type = one.resourceType()
+    // A no has no text that matters, and a line that stays open has no end.
+    if (type === 'eventsource' || (/^(fetch|xhr)$/.test(type) && answer.status() >= 400))
+      coming.delete(one)
+    else if (/^(fetch|xhr)$/.test(type)) setTimeout(() => coming.delete(one), UNREAD).unref()
+  })
+  page.on('requestfailed', (one) => {
+    coming.delete(one)
+    if (new URL(one.url()).host === host && BROKE_OFF.test(one.failure()?.errorText ?? ''))
+      traffic.broke = true
+  })
+  return traffic
 }
 
 /** Runs before anything of ours: no consent, and the rules of the page that stopped one of our scripts. */
@@ -115,7 +140,7 @@ async function look({ browser, base, page: address, screen, patience, picture, l
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
     locale: 'en-US',
-    timezoneId: 'America/New_York',
+    timezoneId: ZONE,
     serviceWorkers: 'block',
   })
   const errors = new Set()
@@ -137,26 +162,17 @@ async function look({ browser, base, page: address, screen, patience, picture, l
       }
       return reads ? route.continue() : route.abort()
     })
-    /** What is still on its way to a tab, and whether something broke off. */
     const traffic = new WeakMap()
     const newTab = async () => {
       const page = await context.newPage()
-      const coming = new Set()
-      traffic.set(page, { coming, broke: false })
-      page.on('request', (one) => coming.add(one))
-      page.on('requestfinished', (one) => coming.delete(one))
-      // A call whose answer nobody reads to the end never finishes: the answer is enough.
-      page.on('response', (answer) => {
-        if (/^(fetch|xhr|eventsource)$/.test(answer.request().resourceType()))
-          coming.delete(answer.request())
-      })
-      page.on('requestfailed', (one) => {
-        coming.delete(one)
-        if (new URL(one.url()).host === own.host && BROKE_OFF.test(one.failure()?.errorText ?? ''))
-          traffic.get(page).broke = true
-      })
-      // On our own test server every tab is another visitor, or the limits per visitor would answer.
-      if (!live) await page.setExtraHTTPHeaders({ 'x-forwarded-for': nextVisitor() })
+      traffic.set(page, watchTraffic(page, own.host))
+      // On our own test server every tab is another visitor, or the limits per visitor would answer. The
+      // host says where a visitor is; without it a page is first built for another place and then changes.
+      if (!live)
+        await page.setExtraHTTPHeaders({
+          'x-forwarded-for': nextVisitor(),
+          'x-vercel-ip-timezone': ZONE,
+        })
       page.on('pageerror', (error) => {
         // Our own stop of a request is not a fault of the page.
         if (listening && !/failed to fetch|load failed|networkerror|aborted/i.test(error.message))
