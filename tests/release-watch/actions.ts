@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { parse } from 'yaml'
+import { load } from 'js-yaml'
 
 export type Step = {
   id?: string
@@ -38,7 +38,7 @@ export type Workflow = {
 
 export const ROOT = process.cwd()
 export const FILE = path.join(ROOT, '.github/workflows/after-release.yml')
-export const readWorkflow = (file = FILE) => parse(readFileSync(file, 'utf8')) as Workflow
+export const readWorkflow = (file = FILE) => load(readFileSync(file, 'utf8')) as Workflow
 
 type Value = string | number | boolean | null | Record<string, unknown>
 type Context = Record<string, unknown>

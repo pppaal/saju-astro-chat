@@ -34,6 +34,8 @@ export type Release = {
   commit: string
   /** When the host has finished it. null = the build failed. */
   ready: number | null
+  /** The host's entry was there before this run began. */
+  seen?: boolean
   dead?: { only?: 'own' | 'live'; until?: number; engine?: boolean }
   hidden?: boolean | 'own' | 'live'
   pull?: Record<string, unknown> | null

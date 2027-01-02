@@ -138,9 +138,10 @@ it('the door: a repair branch comes through the lane, everything else through a 
   expect(otherDoor({ ...lane, sameFiles: false })).toBe(true)
   const person = { pull: pull('claude/repair-x', 'somebody'), old: false }
   expect(otherDoor({ ...person, sameFiles: true })).toBe(true)
-  expect(otherDoor({ pull: pull('claude/other', 'somebody'), old: false })).toBe(false)
-  expect(otherDoor({ pull: null, old: false })).toBe(true)
-  expect(otherDoor({ pull: null, old: true })).toBe(false)
+  const other = { pull: pull('claude/other', 'somebody'), old: false, sameFiles: false }
+  expect(otherDoor(other)).toBe(false)
+  expect(otherDoor({ ...other, pull: null })).toBe(true)
+  expect(otherDoor({ ...other, pull: null, old: true })).toBe(false)
 })
 
 describe('the end of a run', () => {
@@ -155,7 +156,8 @@ describe('the end of a run', () => {
     liveBack: 'healthy',
     oldState: 'old-state-back',
   }
-  it.each([
+  type End = [string, object, string | null, string | null, boolean]
+  it.each<End>([
     ['a normal release says nothing', healthy, 'healthy', null, false],
     ['only looking', { arrive: 'arrived', live: 'healthy' }, 'healthy', null, false],
     ['without a key', { ...healthy, own: 'no-key', switch: 'no-key' }, 'healthy', null, false],
@@ -163,14 +165,13 @@ describe('the end of a run', () => {
     ['held', { ...held, oldState: 'old-state-back' }, 'held', 'held', false],
     ['held, and main has moved on', { ...held, oldState: 'main-moved' }, 'held', 'held', false],
     ...['closed-place', 'push-refused', 'stopped', ''].map(
-      (oldState) =>
-        [
-          `held, and main still ends with it (${oldState || 'no word'})`,
-          { ...held, oldState },
-          'held',
-          'held-main',
-          false,
-        ] as const
+      (oldState): End => [
+        `held, and main still ends with it (${oldState || 'no word'})`,
+        { ...held, oldState },
+        'held',
+        'held-main',
+        false,
+      ]
     ),
     [
       'held, a second build',
