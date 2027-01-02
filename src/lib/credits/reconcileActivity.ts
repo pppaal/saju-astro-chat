@@ -14,9 +14,11 @@
  *
  * 한계(v1, 의도된 보수성):
  *  - 활동 링크가 없는 과금(레거시/게스트/링크 누락)은 스캔 대상이 아니다.
- *  - 정당하게 *환불된* 턴(replay 등)도 활동 레코드가 없을 수 있다 → 고아로
- *    잡힐 수 있다. 조치 전 같은 사용자·기간의 REFUND/REVOKE 와 교차 확인할 것.
  *  - tarot_followup 은 부모 리딩 존재만 확인한다(append 턴 자체가 아니라).
+ *
+ * 환불된 차감은 고아가 아니다: REFUND 행에는 어느 차감을 되돌렸는지 적혀 있지 않아서,
+ * 같은 사람·같은 apiRoute 의 바로 앞 차감 하나와 짝짓는다(refundedCharges). 같은 활동
+ * (activityRef)은 차감이 여러 번이어도 한 건으로 보고한다.
  */
 
 import { prisma } from '@/lib/db/prisma'
@@ -42,7 +44,7 @@ export interface ReconcileResult {
   scanned: number
   /** 그중 활동 링크(activityType+activityRef)가 있던 행 수. */
   linked: number
-  /** 링크는 있는데 활동 레코드가 없는 고아 과금. */
+  /** 링크는 있는데 활동 레코드가 없고 환불도 안 된 고아 과금. 같은 활동은 한 건. */
   orphaned: OrphanedCharge[]
 }
 
@@ -71,6 +73,55 @@ function readLink(
     activityRef,
     apiRoute: typeof m.apiRoute === 'string' ? m.apiRoute : undefined,
   }
+}
+
+type LedgerRow = { id: string; userId: string; createdAt: Date; metadata: unknown }
+
+/** One charge or one refund can be several rows, one per credit pack, written one after the other. */
+const SAME_MOMENT_MS = 5_000
+
+const routeOf = (metadata: unknown): string | null => {
+  const route = (metadata as { apiRoute?: unknown } | null)?.apiRoute
+  return typeof route === 'string' && route ? route.replace(/^\/?(?:api\/)?/, '') : null
+}
+
+/** Rows of one person and one route, oldest first, with the rows of one moment put together. */
+function moments(rows: readonly LedgerRow[]): Map<string, { at: number; ids: string[] }[]> {
+  const found = new Map<string, { at: number; ids: string[] }[]>()
+  const oldestFirst = [...rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+  for (const row of oldestFirst) {
+    const route = routeOf(row.metadata)
+    if (!route) continue
+    const key = `${row.userId}|${route}`
+    const at = row.createdAt.getTime()
+    const list = found.get(key) ?? []
+    const last = list[list.length - 1]
+    if (last && at - last.at <= SAME_MOMENT_MS) last.ids.push(row.id)
+    else list.push({ at, ids: [row.id] })
+    found.set(key, list)
+  }
+  return found
+}
+
+/**
+ * Ids of the charges that were paid back. A refund does not say which charge it
+ * belongs to, so each refund takes the last charge before it, of the same
+ * person on the same route, that no other refund has taken.
+ */
+function refundedCharges(charges: readonly LedgerRow[], refunds: readonly LedgerRow[]) {
+  const paidBack = new Set<string>()
+  const chargesOf = moments(charges)
+  for (const [key, list] of moments(refunds)) {
+    const open = [...(chargesOf.get(key) ?? [])]
+    for (const refund of list) {
+      const before = open.filter((charge) => charge.at <= refund.at)
+      const charge = before[before.length - 1]
+      if (!charge) continue
+      for (const id of charge.ids) paidBack.add(id)
+      open.splice(open.indexOf(charge), 1)
+    }
+  }
+  return paidBack
 }
 
 /**
@@ -138,7 +189,25 @@ export async function findOrphanedCharges(opts: {
   for (const r of counselorRows) existing.add(r.id)
   for (const r of tarotRows) existing.add(r.id)
 
-  const orphaned = linked.filter((l) => !existing.has(l.activityRef))
+  const without = linked.filter((l) => !existing.has(l.activityRef))
+  if (!without.length) return { scanned: rows.length, linked: linked.length, orphaned: [] }
+
+  const refunds = await prisma.creditTransaction.findMany({
+    where: {
+      type: 'REFUND',
+      userId: { in: [...new Set(without.map((l) => l.userId))] },
+      createdAt: { gte: opts.since },
+    },
+    select: { id: true, userId: true, createdAt: true, metadata: true },
+  })
+  const paidBack = refundedCharges(rows, refunds)
+
+  const seen = new Set<string>()
+  const orphaned = without.filter((l) => {
+    if (paidBack.has(l.transactionId) || seen.has(l.activityRef)) return false
+    seen.add(l.activityRef)
+    return true
+  })
 
   return { scanned: rows.length, linked: linked.length, orphaned }
 }

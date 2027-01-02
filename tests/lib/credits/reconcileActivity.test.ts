@@ -29,8 +29,10 @@ const consume = (
   metadata,
 })
 
-const mockTxns = (rows: unknown[]) =>
-  (prisma.creditTransaction.findMany as ReturnType<typeof vi.fn>).mockResolvedValue(rows)
+const mockTxns = (rows: unknown[], refunds: unknown[] = []) =>
+  (prisma.creditTransaction.findMany as ReturnType<typeof vi.fn>).mockImplementation(
+    async ({ where }: { where: { type: string } }) => (where.type === 'REFUND' ? refunds : rows)
+  )
 const mockCounselor = (ids: string[]) =>
   (prisma.counselorChatSession.findMany as ReturnType<typeof vi.fn>).mockResolvedValue(
     ids.map((id) => ({ id }))
@@ -140,5 +142,69 @@ describe('findOrphanedCharges', () => {
         }),
       })
     )
+  })
+
+  describe('a charge that was paid back is no orphan', () => {
+    const at = (time: string) => new Date(`2026-06-19T${time}Z`)
+    const chat = (id: string, ref: string, time: string, userId = 'user-1') =>
+      consume(
+        id,
+        { activityType: 'counselor_session', activityRef: ref, apiRoute: 'counselor/realtime' },
+        { createdAt: at(time), userId }
+      )
+    const refund = (time: string, apiRoute = '/api/counselor/realtime', userId = 'user-1') => ({
+      id: `r-${time}-${apiRoute}-${userId}`,
+      userId,
+      createdAt: at(time),
+      metadata: { apiRoute, transactionId: null },
+    })
+    const refsOf = async () =>
+      (await findOrphanedCharges({ since })).orphaned.map((o) => o.activityRef)
+
+    it('leaves out the charge right before the refund and keeps the other one', async () => {
+      mockTxns(
+        [chat('t2', 'chat_b', '11:00:00'), chat('t1', 'chat_a', '10:00:00')],
+        [refund('11:00:40')]
+      )
+      expect(await refsOf()).toEqual(['chat_a'])
+    })
+
+    it('a refund of an answer that is kept does not hide an orphan before it', async () => {
+      mockTxns(
+        [chat('t2', 'chat_kept', '11:00:00'), chat('t1', 'chat_a', '10:00:00')],
+        [refund('11:00:40')]
+      )
+      mockCounselor(['chat_kept'])
+      expect(await refsOf()).toEqual(['chat_a'])
+    })
+
+    it('one refund out of two packs takes one charge, not two', async () => {
+      mockTxns(
+        [chat('t2', 'chat_b', '11:00:00'), chat('t1', 'chat_a', '10:00:00')],
+        [refund('11:00:40'), { ...refund('11:00:41'), id: 'second-pack' }]
+      )
+      expect(await refsOf()).toEqual(['chat_a'])
+    })
+
+    it('a refund of another person, another route or an earlier time changes nothing', async () => {
+      mockTxns(
+        [chat('t1', 'chat_a', '10:00:00')],
+        [
+          refund('10:00:40', '/api/counselor/realtime', 'user-2'),
+          refund('10:00:40', '/api/tarot/followup'),
+          refund('09:00:00'),
+        ]
+      )
+      expect(await refsOf()).toEqual(['chat_a'])
+    })
+
+    it('reports the same case once, however many answers were charged in it', async () => {
+      mockTxns([
+        chat('t3', 'chat_a', '10:20:00'),
+        chat('t2', 'chat_a', '10:10:00'),
+        chat('t1', 'chat_a', '10:00:00'),
+      ])
+      expect(await refsOf()).toEqual(['chat_a'])
+    })
   })
 })
