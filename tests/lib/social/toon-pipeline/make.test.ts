@@ -810,6 +810,34 @@ describe('two weeks from an empty store: the 9th to the 22nd of January, after t
     }
   })
 
+  it('sixty days, good and bad ones mixed: one post for one place, and each post once', async () => {
+    let n = 0
+    look.lookAtToon.mockImplementation(async () => (n++ % 3 === 0 ? bad : good))
+    writer.writeToonPost.mockImplementation(async (i) => (n++ % 7 === 0 ? null : comic(i.series)))
+    const ids = { instagram: [] as string[], threads: [] as string[] }
+    for (let i = 0; i < 60; i++) {
+      const date = shiftDate(first, i)
+      await morning(date)
+      const said = await play(date)
+      for (const on of ['instagram', 'threads'] as const) {
+        expect(said[on].length, `${date} ${on}`).toBeGreaterThan(0)
+        expect(said[on].length).toBeLessThanOrEqual(on === 'instagram' ? 3 : 4)
+        expect(new Set(said[on]).size).toBe(said[on].length)
+        const posted = drafts(date).filter(
+          (d) => d.variants[0].platform === on && d.variants[0].externalId
+        )
+        expect(posted).toHaveLength(said[on].length)
+        // nothing refused and nothing unseen among them
+        expect(posted.every((d) => !d.toon || d.toon.look?.ok)).toBe(true)
+        ids[on].push(...posted.flatMap((d) => (d.toon ? [d.toon.comic] : [])))
+      }
+      // never the same comic on both on one day
+      const today = gone(date).map((d) => d.toon!.comic)
+      expect(new Set(today).size).toBe(today.length)
+    }
+    for (const list of Object.values(ids)) expect(new Set(list).size).toBe(list.length)
+  })
+
   it('stop pressed: nothing new goes out', async () => {
     sales.aiMayAct.mockResolvedValue(false)
     await morning(first)
