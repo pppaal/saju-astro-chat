@@ -36,6 +36,32 @@ const nextVisitor = () => `10.1.${(visitors >> 8) & 255}.${visitors++ & 255}`
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
+const RELOADED = 'the page was destroyed because of a navigation'
+
+/**
+ * Does one piece of work in a new tab. A page that reloads itself under our hands is tried once more in
+ * another tab; one that never stays still could not be looked at, and that is never a yes.
+ * @template T
+ * @param {() => Promise<any>} newTab
+ * @param {(tab: any) => Promise<T>} work
+ * @param {string} address
+ * @returns {Promise<T>}
+ */
+export async function steady(newTab, work, address) {
+  for (let again = false; ; again = true) {
+    const tab = await newTab()
+    try {
+      return await work(tab)
+    } catch (error) {
+      if (!/context was destroyed|because of a navigation|frame was detached/i.test(error.message))
+        throw error
+      if (again) throw new CouldNotLook(address)
+    } finally {
+      await tab.close().catch(() => undefined)
+    }
+  }
+}
+
 /** Runs before anything of ours: no consent, and the rules of the page that stopped one of our scripts. */
 const BEFORE = `try {
   // Every tab is a first visit: nothing of the press before it may stay open.
@@ -148,99 +174,104 @@ async function look({ browser, base, page: address, screen, patience, picture, l
       while (!(await page.evaluate('window.__eyes.alive()')) && Date.now() < end) await pause(200)
       return answer.status()
     }
-    const page = await newTab()
-    const status = await open(page)
-    const faults = []
-    const say = (kind, where) =>
+    const say = (faults, kind, where) =>
       faults.push({ page: address, width: screen.width, kind, where: where.slice(0, 120) })
-    if (status >= 400) say('link', `answers ${status}`)
 
-    // Everything that loads only when it comes into view.
-    await page.evaluate(async () => {
-      for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight / 2) {
-        window.scrollTo({ top: y, behavior: 'instant' })
-        await new Promise((done) => setTimeout(done, 40))
+    const read = async (page) => {
+      const faults = []
+      const status = await open(page)
+      await page.evaluate('window.__sameLoad = true')
+      if (status >= 400) say(faults, 'link', `answers ${status}`)
+
+      // Everything that loads only when it comes into view.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight / 2) {
+          window.scrollTo({ top: y, behavior: 'instant' })
+          await new Promise((done) => setTimeout(done, 40))
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      })
+      await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
+      await pause(300)
+      let shot = null
+      if (picture) {
+        await page.addStyleTag({
+          content:
+            '*,*::before,*::after{caret-color:transparent!important} nextjs-portal{display:none}',
+        })
+        const tall = await page.evaluate(() => document.documentElement.scrollHeight)
+        shot = await page.screenshot({
+          animations: 'disabled',
+          fullPage: true,
+          clip: { x: 0, y: 0, width: screen.width, height: Math.min(tall, TALLEST_PICTURE) },
+        })
       }
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    })
-    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
-    await pause(300)
-    let shot = null
-    if (picture) {
-      await page.addStyleTag({
-        content:
-          '*,*::before,*::after{caret-color:transparent!important} nextjs-portal{display:none}',
-      })
-      const tall = await page.evaluate(() => document.documentElement.scrollHeight)
-      shot = await page.screenshot({
-        animations: 'disabled',
-        fullPage: true,
-        clip: { x: 0, y: 0, width: screen.width, height: Math.min(tall, TALLEST_PICTURE) },
-      })
+      for (const { kind, where } of await page.evaluate(
+        (w) => window.__eyes.faults(w),
+        screen.width
+      ))
+        say(faults, kind, where)
+      for (const text of await page.evaluate('window.__stopped')) errors.add(text)
+      const links = await page.evaluate('window.__eyes.links()')
+      const texts = await page.evaluate('window.__eyes.texts()')
+      const ways = (await page.evaluate((way) => window.__eyes.wayLinks(way), WAY.source)).map(
+        (one) => ({ ...one, page: address, screen: screen.width })
+      )
+      for (const text of errors) say(faults, 'script', text)
+      const buttons = await page.evaluate('window.__eyes.buttons()')
+      // All of it must come from one and the same load of the page.
+      if (!(await page.evaluate('window.__sameLoad === true'))) throw new Error(RELOADED)
+      return { faults, links, texts, ways, buttons, shot }
     }
-    for (const { kind, where } of await page.evaluate((w) => window.__eyes.faults(w), screen.width))
-      say(kind, where)
-    for (const text of await page.evaluate('window.__stopped')) errors.add(text)
-    const links = await page.evaluate('window.__eyes.links()')
-    const texts = await page.evaluate('window.__eyes.texts()')
-    const ways = (await page.evaluate((way) => window.__eyes.wayLinks(way), WAY.source)).map(
-      (one) => ({ ...one, page: address, screen: screen.width })
-    )
-    for (const text of errors) say('script', text)
+    const { faults, links, texts, ways, buttons, shot } = await steady(newTab, read, address)
     listening = false
 
     // Presses one button after the other, each in a tab of its own: a page may remember what was open.
-    const buttons = await page.evaluate('window.__eyes.buttons()')
-    await page.close()
-    const press = async (name) => {
-      const tab = await newTab()
-      try {
-        await open(tab)
-        const at = await tab.evaluate((one) => window.__eyes.aim(one), name)
-        if (!at) return null
-        const measured = await tab.evaluate((one) => window.__eyes.wayButton(one), name)
-        await tab.evaluate((one) => window.__eyes.aim(one), name)
-        asked.length = 0
-        elsewhere = null
-        const before = tab.url()
-        // First over it, so that what only follows the mouse is not taken for an answer.
-        await tab.mouse.move(at.x, at.y)
-        await tab.evaluate((one) => window.__eyes.listen(one), name)
-        await pause(300)
-        await tab.mouse.down()
-        await tab.mouse.up()
-        const moved = () => tab.url() !== before || asked.length > 0 || elsewhere !== null
-        let answered = false
-        for (const end = Date.now() + patience; !answered && Date.now() < end; ) {
-          // While the page changes to another one it cannot be asked: that is an answer too.
-          answered =
-            moved() || (await tab.evaluate('window.__eyes.answered()').catch(() => true)) === true
-          if (!answered) await pause(50)
-        }
-        for (const end = Date.now() + patience; answered && !moved() && Date.now() < end; )
-          await pause(50)
-        const to = new URL(tab.url())
-        const gone = tab.url() === before ? '' : to.pathname + to.search + to.hash
-        const target = asked.find((one) => / \//.test(one)) ?? (elsewhere ? 'another site' : gone)
-        const opens = await tab
-          .evaluate(() => {
-            const window = [...document.querySelectorAll('[role="dialog"], dialog[open]')].find(
-              (one) => one.checkVisibility()
-            )
-            return window ? window.innerText.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
-          })
-          .catch(() => '')
-        return { answered, target, opens, measured }
-      } finally {
-        await tab.close().catch(() => undefined)
+    const press = (name) => steady(newTab, (tab) => pressIn(tab, name), address)
+    const pressIn = async (tab, name) => {
+      await open(tab)
+      const at = await tab.evaluate((one) => window.__eyes.aim(one), name)
+      if (!at) return null
+      const measured = await tab.evaluate((one) => window.__eyes.wayButton(one), name)
+      await tab.evaluate((one) => window.__eyes.aim(one), name)
+      asked.length = 0
+      elsewhere = null
+      const before = tab.url()
+      // First over it, so that what only follows the mouse is not taken for an answer.
+      await tab.mouse.move(at.x, at.y)
+      await tab.evaluate((one) => window.__eyes.listen(one), name)
+      await pause(300)
+      await tab.mouse.down()
+      await tab.mouse.up()
+      const moved = () => tab.url() !== before || asked.length > 0 || elsewhere !== null
+      let answered = false
+      for (const end = Date.now() + patience; !answered && Date.now() < end; ) {
+        // While the page changes to another one it cannot be asked: that is an answer too.
+        answered =
+          moved() || (await tab.evaluate('window.__eyes.answered()').catch(() => true)) === true
+        if (!answered) await pause(50)
       }
+      for (const end = Date.now() + patience; answered && !moved() && Date.now() < end; )
+        await pause(50)
+      const to = new URL(tab.url())
+      const gone = tab.url() === before ? '' : to.pathname + to.search + to.hash
+      const target = asked.find((one) => / \//.test(one)) ?? (elsewhere ? 'another site' : gone)
+      const opens = await tab
+        .evaluate(() => {
+          const window = [...document.querySelectorAll('[role="dialog"], dialog[open]')].find(
+            (one) => one.checkVisibility()
+          )
+          return window ? window.innerText.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+        })
+        .catch(() => '')
+      return { answered, target, opens, measured }
     }
     for (const name of buttons.slice(0, MOST_PRESSES)) {
       let result = await press(name)
       // Once more in a new tab, before it is called dead.
       if (result && !result.answered) result = await press(name)
       if (!result) continue
-      if (!result.answered) say('button', name)
+      if (!result.answered) say(faults, 'button', name)
       const way = result.target.replace(/^[A-Z]+ /, '')
       if (WAY.test(way) || LEADS_ON.test(`${name} ${result.opens}`))
         ways.push({

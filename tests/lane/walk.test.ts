@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import sharp from 'sharp'
 import { changedShare } from '../../scripts/lane/pictures.mjs'
 import { KINDS, PAGES, readKinds, readPages, kindNumber } from '../../scripts/lane/rules.mjs'
-import { judgeWalks, MOST_CHANGED, seenTwice } from '../../scripts/lane/walk.mjs'
+import {
+  CouldNotLook,
+  judgeWalks,
+  MOST_CHANGED,
+  seenTwice,
+  steady,
+} from '../../scripts/lane/walk.mjs'
 import { judgeWays, waysDiffer } from '../../scripts/lane/ways.mjs'
 
 const SCREENS = [{ width: 360 }, { width: 1366 }]
@@ -145,6 +151,55 @@ describe('the walk before and after', () => {
 
   it('only what was seen twice is named', () => {
     expect(seenTwice(walkOf([dead, other]), walkOf([other]))).toEqual([other])
+  })
+})
+
+describe('a page that reloads itself while it is looked at', () => {
+  const torn = new Error('page.evaluate: Execution context was destroyed, most likely because of')
+  const room = () => {
+    const tabs: { closed: boolean }[] = []
+    const newTab = async () => {
+      const tab = {
+        closed: false,
+        close: async () => {
+          tab.closed = true
+        },
+      }
+      tabs.push(tab)
+      return tab
+    }
+    return { tabs, newTab }
+  }
+
+  it('is tried once more in another tab', async () => {
+    const { tabs, newTab } = room()
+    let tries = 0
+    const seen = await steady(
+      newTab,
+      async () => {
+        if (tries++ === 0) throw torn
+        return 'seen'
+      },
+      '/about'
+    )
+    expect(seen).toBe('seen')
+    expect(tabs).toHaveLength(2)
+    expect(tabs.every((tab) => tab.closed)).toBe(true)
+  })
+
+  it('could not be looked at when it never stays still', async () => {
+    const { tabs, newTab } = room()
+    const never = steady(newTab, () => Promise.reject(torn), '/about')
+    await expect(never).rejects.toBeInstanceOf(CouldNotLook)
+    expect(tabs).toHaveLength(2)
+    expect(tabs.every((tab) => tab.closed)).toBe(true)
+  })
+
+  it('any other error is not tried again', async () => {
+    const { tabs, newTab } = room()
+    const broken = steady(newTab, () => Promise.reject(new Error('browser has been closed')), '/')
+    await expect(broken).rejects.toThrow('browser has been closed')
+    expect(tabs).toHaveLength(1)
   })
 })
 
