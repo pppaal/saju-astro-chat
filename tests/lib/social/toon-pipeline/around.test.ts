@@ -120,7 +120,10 @@ describe('Stories', () => {
 
 it('comics, example cards and written posts are not turned into short videos', async () => {
   const card = cardDraft(DATE, 'threads')
-  const text = { ...cardDraft(DATE, 'threads'), extra: { kind: 'text', on: 'threads', label: 'text' } }
+  const text = {
+    ...cardDraft(DATE, 'threads'),
+    extra: { kind: 'text', on: 'threads', label: 'text' },
+  }
   putDrafts(DATE, [mk('tarot'), mk('sky'), card, text as SocialPostDraft])
   expect(await loadShortVideoKit(DATE)).toEqual([])
   // the same draft without the mark is an old post, and old posts have one
