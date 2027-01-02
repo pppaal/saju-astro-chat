@@ -3,15 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const loadSalesReport = vi.hoisted(() => vi.fn())
 const callClaude = vi.hoisted(() => vi.fn())
-const countPaidWithoutCredits = vi.hoisted(() => vi.fn())
 const logAdminAction = vi.hoisted(() => vi.fn(async (_line: unknown) => {}))
 vi.mock('@/lib/cache/redis-cache', async () => (await import('./fakeRedis')).cacheFake)
 vi.mock('@/lib/auth/adminAudit', () => ({ logAdminAction }))
 vi.mock('@/lib/sales/report', () => ({ loadSalesReport }))
-vi.mock('@/lib/sales/watch', async (original) => ({
-  ...(await original<typeof import('@/lib/sales/watch')>()),
-  countPaidWithoutCredits,
-}))
 vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -58,7 +53,6 @@ beforeEach(() => {
   vi.stubEnv('SALES_AI', '')
   report()
   callClaude.mockReset().mockResolvedValue(say(2))
-  countPaidWithoutCredits.mockReset().mockResolvedValue(0)
   logAdminAction.mockClear()
 })
 afterEach(() => vi.unstubAllEnvs())
@@ -210,11 +204,11 @@ describe('a run', () => {
   })
 
   it('a payment without credits stands before everything else', async () => {
-    countPaidWithoutCredits.mockResolvedValue(2)
+    report({ pay: { paidWithoutCredits: 2 } })
     await runSales(MONDAY)
     expect(now().plan?.stuck).toMatch(/^돈을 냈는데 크레딧을 못 받은 결제가 2건 있을 수 있어요\. /)
-    for (const nothing of [0, undefined]) {
-      countPaidWithoutCredits.mockResolvedValue(nothing)
+    for (const nothing of [0, 'unread'] as const) {
+      report({ pay: { paidWithoutCredits: nothing } })
       await runSales(MONDAY, { asked: true })
       expect(now().plan?.stuck).toBe('아직 적어서 몰라요.')
     }

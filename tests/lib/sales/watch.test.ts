@@ -6,27 +6,24 @@ const db = vi.hoisted(() => ({
   bonusCreditPurchase: { findMany: vi.fn() },
   adminAuditLog: { findMany: vi.fn() },
 }))
-const warn = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/db/prisma', () => ({ prisma: db }))
-vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn, error: vi.fn(), debug: vi.fn() } }))
 
-import { countPaidWithoutCredits, paidWithoutCreditsText } from '@/lib/sales/watch'
+import { readPaidWithoutCredits, paidWithoutCreditsText } from '@/lib/sales/watch'
 
 const NOW = new Date('2027-02-15T11:10:00Z')
 const SINCE = new Date('2027-01-18T05:00:00Z')
 const event = (paymentIntentId?: string, sessionId?: string) => ({
   metadata: { paymentIntentId, sessionId },
 })
-const count = () => countPaidWithoutCredits(SINCE, NOW)
+const count = () => readPaidWithoutCredits(SINCE, NOW)
 
 beforeEach(() => {
   db.stripeEventLog.findMany.mockReset().mockResolvedValue([])
   db.bonusCreditPurchase.findMany.mockReset().mockResolvedValue([])
   db.adminAuditLog.findMany.mockReset().mockResolvedValue([])
-  warn.mockClear()
 })
 
-describe('countPaidWithoutCredits', () => {
+describe('readPaidWithoutCredits', () => {
   it('nothing failed: 0, without a second question', async () => {
     expect(await count()).toBe(0)
     expect(db.bonusCreditPurchase.findMany).not.toHaveBeenCalled()
@@ -55,17 +52,16 @@ describe('countPaidWithoutCredits', () => {
     expect(await count()).toBe(0)
   })
 
-  it('not read is not 0, and the log has no details', async () => {
-    db.stripeEventLog.findMany.mockRejectedValue(new Error('made-up inner text'))
-    expect(await count()).toBeUndefined()
-    expect(JSON.stringify(warn.mock.calls)).not.toContain('inner text')
+  it('not read is not 0: it throws, and the report says "unread"', async () => {
+    db.stripeEventLog.findMany.mockRejectedValue(new Error('away'))
+    await expect(count()).rejects.toThrow('away')
   })
 })
 
 describe('paidWithoutCreditsText', () => {
   it('speaks only of a number above 0', () => {
     expect(paidWithoutCreditsText(0)).toBe('')
-    expect(paidWithoutCreditsText(undefined)).toBe('')
+    expect(paidWithoutCreditsText('unread')).toBe('')
     expect(paidWithoutCreditsText(3)).toContain('3건')
   })
 })

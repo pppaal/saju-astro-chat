@@ -21,7 +21,7 @@ import {
   type SalesReport,
   type SalesState,
 } from './types'
-import { countPaidWithoutCredits, paidWithoutCreditsText } from './watch'
+import { paidWithoutCreditsText } from './watch'
 import { possibleOrders } from './workOrders'
 
 /** As long as the function may live, so a run that was killed does not hold the next one up. */
@@ -92,7 +92,6 @@ async function runAlone(now: Date, asked: boolean, deadlineMs: number): Promise<
   const reason = reasonToThink(report, state, now, asked)
   if (!reason) return end('looked')
 
-  const unpaid = await countPaidWithoutCredits(new Date(report.windows.last28.from), now)
   const yearOnSale = isYearReportEnabled()
   const allowed = allowedCards(state, now, yearOnSale, report)
   const thought = await think({ report, state, allowed, reason, now }, deadlineMs)
@@ -104,7 +103,7 @@ async function runAlone(now: Date, asked: boolean, deadlineMs: number): Promise<
       plan: {
         at: now.toISOString(),
         reason,
-        stuck: paidWithoutCreditsText(unpaid) + stuck,
+        stuck: paidWithoutCreditsText(report.pay.paidWithoutCredits) + stuck,
         cause,
         week,
         // The most urgent one. Which of them the AI would take is not asked yet.

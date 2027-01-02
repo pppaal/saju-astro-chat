@@ -58,6 +58,13 @@ export const PAGE_EVENTS = {
 export const SIGNIN_BY_ITSELF = '^/year-report(/|$)'
 
 export const CHECKOUT_EVENT: FunnelEventType = 'checkout_started'
+/** Buttons that lead to paying. Who opened the payment window another way pressed one of them, too. */
+export const PAY_EVENTS: readonly (FunnelEventType | FunnelEvent)[] = [
+  'year.unlock_click',
+  'starter_offer_clicked',
+  'last_free_notice_clicked',
+  CHECKOUT_EVENT,
+]
 export const CARD_SHOWN: FunnelEventType = 'next_card_shown'
 export const CARD_PRESSED: FunnelEventType = 'next_card_pressed'
 

@@ -60,7 +60,7 @@ describe('who is who', () => {
       { visitorId: 'm2', userId: 'boss' },
       { visitorId: 'm2', userId: 'c' },
     ])
-    const known = await readSignedIn(db, 'PageView', w, ['boss'])
+    const known = await readSignedIn(db, 'PageView', w.last28, ['boss'])
     expect(known.admins).toEqual(new Set(['m2']))
     expect(known.members.get('m1')).toBe('a')
   })
