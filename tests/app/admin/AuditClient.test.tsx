@@ -149,6 +149,66 @@ describe('AuditClient', () => {
     expect(screen.getByText('db timeout')).toBeInTheDocument()
   })
 
+  it('shows a phone alert as its sentence and says when no phone got it', async () => {
+    const alert = (id: string, success: boolean, errorMessage: string | null) => ({
+      id,
+      createdAt: '2026-06-21T00:00:00.000Z',
+      adminEmail: 'DestinyPal',
+      action: 'admin_alert',
+      targetType: 'phone_alert',
+      targetId: 'paid_no_credit',
+      metadata: { cases: ['pi_1'] },
+      success,
+      errorMessage,
+    })
+    fetchOnce({
+      data: {
+        rangeDays: 30,
+        totalLogs: 2,
+        actionBreakdown: [{ action: 'admin_alert', count: 2 }],
+        recentLogs: [alert('a1', true, null), alert('a2', false, '알림을 받을 기기가 없어요.')],
+      },
+    })
+    render(<AuditClient />)
+    await waitFor(() =>
+      expect(screen.getAllByText(/돈을 냈는데 크레딧을 못 받은 손님이 있어요/)).toHaveLength(2)
+    )
+    expect(screen.getAllByText('폰 알림')).toHaveLength(3)
+    expect(screen.getByText('알림을 받을 기기가 없어요.')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: '화면 열기' })[0]).toHaveAttribute(
+      'href',
+      '/admin/reconcile?q=pi_1'
+    )
+  })
+
+  it('gives every payment of one alert its own link, because the repair page takes one', async () => {
+    fetchOnce({
+      data: {
+        rangeDays: 30,
+        totalLogs: 1,
+        actionBreakdown: [],
+        recentLogs: [
+          {
+            id: 'a1',
+            createdAt: '2026-06-21T00:00:00.000Z',
+            adminEmail: 'DestinyPal',
+            action: 'admin_alert',
+            targetType: 'phone_alert',
+            targetId: 'paid_no_credit',
+            metadata: { cases: ['pi_1', 'pi_2', 'pi_3'] },
+            success: true,
+            errorMessage: null,
+          },
+        ],
+      },
+    })
+    render(<AuditClient />)
+    await waitFor(() => expect(screen.getByText(/여러 건 있어요/)).toBeInTheDocument())
+    expect(
+      screen.getAllByRole('link', { name: /^결제 \d 열기$/ }).map((a) => a.getAttribute('href'))
+    ).toEqual(['pi_1', 'pi_2', 'pi_3'].map((id) => `/admin/reconcile?q=${id}`))
+  })
+
   it('renders empty state when no logs', async () => {
     fetchOnce({ data: { rangeDays: 30, totalLogs: 0, actionBreakdown: [], recentLogs: [] } })
     render(<AuditClient />)
