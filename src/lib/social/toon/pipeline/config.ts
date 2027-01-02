@@ -3,7 +3,7 @@
 // The one switch of the automatic comics, read from the environment (nothing else, no clock).
 //
 //   SOCIAL_TOONS=hold (default)  comics are made every day; the starter pack goes out, new ones wait for the owner's
-//                                tap or, once the look is proven (LOOK_PROVEN), for a yes of the AI
+//                                tap or for a yes of the AI that looked at the pictures (LOOK_PROVEN)
 //   SOCIAL_TOONS=auto            the same: nothing goes out that nobody has looked at
 //   SOCIAL_TOONS=off             the old posts, nothing of the comics runs
 //   SOCIAL_TOON_LOOK=off         the AI's look at the pictures releases nothing (lookReleases)
@@ -19,16 +19,25 @@ export interface ToonDay {
 }
 
 /**
- * Was the AI's look at the pictures tried on comics with planted faults, and was it good enough? Until then it writes
- * what it sees and every new comic waits for the tap.
+ * Was the AI's look at the pictures tried on comics with planted faults, and was it good enough? Yes, on 2 January 2027,
+ * with exactly the words and the picture size of look.ts: 20 of 20 planted faults found, 1 of 21 good comics refused
+ * (needed: 18, and at most 2). Whoever changes LOOK_INSTRUCTION or LOOK_SIZE sets this to false until it was tried
+ * again; then it only writes what it sees, and every new comic waits for the tap.
  */
-const LOOK_PROVEN = false
+const LOOK_PROVEN = true
+
+const isOff = (name: string): boolean =>
+  ['off', 'false', '0'].includes((process.env[name] || '').trim().toLowerCase())
 
 /** Does the AI's yes release a comic? SOCIAL_TOON_LOOK=off: no, every new comic waits for the tap. */
-export function lookReleases(): boolean {
-  const v = (process.env.SOCIAL_TOON_LOOK || '').trim().toLowerCase()
-  return LOOK_PROVEN && !['off', 'false', '0'].includes(v)
-}
+export const lookReleases = (): boolean => LOOK_PROVEN && !isOff('SOCIAL_TOON_LOOK')
+
+/**
+ * The switch of the example card and of the written post. Asked when one is made and once more before it goes out, so
+ * switching off also stops what was made the day before.
+ */
+export const extraSwitchedOff = (kind: 'product' | 'text'): boolean =>
+  isOff(kind === 'product' ? 'SOCIAL_PRODUCT_POST' : 'SOCIAL_REACH_TEXT')
 
 /** A comic goes to Instagram on day D and to Threads this many days later. */
 export const THREADS_DELAY_DAYS = 2

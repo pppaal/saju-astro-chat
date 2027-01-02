@@ -12,6 +12,7 @@ import type { DraftExtra, SocialPostDraft, SocialToon } from '../../types'
 import { TOON_SERIES, type ToonSeries } from '../types'
 import {
   THREADS_DELAY_DAYS,
+  extraSwitchedOff,
   shiftDate,
   toonDay,
   toonMode,
@@ -157,7 +158,7 @@ export async function readToonDay(date: string, now: Date = new Date()): Promise
           extra.on,
           extra.choice,
           markers,
-          !plan || over ? null : extraAllowed(d, may.extras)
+          !plan || over || extraSwitchedOff(extra.kind) ? null : extraAllowed(d, may.extras)
         ),
         ...(extra.choice ? { choice: extra.choice } : {}),
       },
@@ -212,9 +213,19 @@ async function stored(
   return hits.length > 0 && hits.every((d) => (d.toon ?? d.extra)?.choice === choice)
 }
 
+/** The example card of this day on the other platform, when it is the same one and not out yet. */
+const sameCardAs =
+  (hit: SocialPostDraft) =>
+  (d: SocialPostDraft): boolean => {
+    const [a, b] = [hit.extra?.card, d.extra?.card]
+    return Boolean(a && b && a.title === b.title && a.who === b.who) && !hasPublishRecord(d)
+  }
+
 /**
- * The two buttons, for a comic, an example card and a written post alike. The answer on an Instagram comic counts for its Threads post two days later as well: a
- * Threads draft that exists already is changed here, a later one takes the answer over when it is made.
+ * The two buttons, for a comic, an example card and a written post alike. One thing gets one answer: what he says about
+ * the example card counts for the same card on the other platform, and what he says about an Instagram comic counts for
+ * its Threads post two days later (one that exists already is changed here, a later one takes the answer over when it
+ * is made).
  */
 export async function chooseToon(
   date: string,
@@ -226,7 +237,9 @@ export async function chooseToon(
     found.ran = true
     const hit = drafts.find((d) => d.id === id && (d.toon || d.extra))
     found.draft = hit
-    return hit ? drafts.map((d) => (d === hit ? withChoice(d, choice) : d)) : null
+    if (!hit) return null
+    const same = sameCardAs(hit)
+    return drafts.map((d) => (d === hit || same(d) ? withChoice(d, choice) : d))
   })
   if (!saved) return found.ran && !found.draft ? 'not_found' : 'not_saved'
   if (!(await stored(date, (d) => d.id === id, choice))) return 'not_saved'

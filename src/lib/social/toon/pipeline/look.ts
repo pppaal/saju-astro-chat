@@ -7,6 +7,7 @@
 // them. It answers with the numbers of its questions, and only these numbers are kept: no sentence of it is stored,
 // shown or posted. Its money is the kind 'look' of spend.ts with its own hard stop per month.
 
+import { cacheIncr, cacheMGetNumbers } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { callSocialClaudeJson, type SocialClaudeImage } from '../../llm'
 import { getSocialBudget, kindAllowedInMode, socialKindCapUsd } from '../../spend'
@@ -17,9 +18,18 @@ import { loadStage } from './seams'
 /** Smaller than what is posted: three fifths of the tokens, and still every word of a comic that is fit for a phone. */
 export const LOOK_SIZE = { width: 810, height: 1012 } as const
 
-/** What one look at one comic costs at most, and how many comics a day has: for mayWriteAgain. */
+/**
+ * For mayWriteAgain: what we expect one look at one comic to cost, and how many comics a day has. Not the most it can
+ * cost: llm.ts reserves about $0.24 (one picture) to $0.41 (ten) for the worst case and books what it really was. The
+ * hard stop of the month holds either way (spend.ts, kind 'look').
+ */
 const LOOK_USD = 0.12
 const COMICS_A_DAY = 3
+
+/** So often we pay for an answer about one comic that makes no sense. Then it waits for the owner. */
+const MAX_DAMAGED = 3
+const DAMAGED_TTL_SECONDS = 4 * 86_400
+const damagedKey = (comic: string) => `social:toon:look-damaged:${comic}`
 
 /** The same words for every comic (and for the trial with planted faults). The questions follow TOON_LOOK_FAULTS. */
 export const LOOK_INSTRUCTION = `You check a finished comic before it is posted on Instagram and Threads. Nobody looks at it after you. People see it on a phone, about as wide as a hand, for a few seconds.
@@ -144,15 +154,18 @@ export function readLook(raw: unknown, pictures: number): ToonLook['faults'] | n
 
 /**
  * Looks once. null: no answer, no money, no time, or an answer that makes no sense. Then the comic is not released and
- * the next run may ask again. Stores nothing.
+ * the next run may ask again, but never after MAX_DAMAGED paid answers that made no sense. Stores only that number.
  */
 export async function lookAtToon(
   draft: SocialPostDraft,
   opts: { deadlineMs: number }
 ): Promise<ToonLook | null> {
-  const script = draft.toon?.post.script
-  if (!script) return null
+  const toon = draft.toon
+  if (!toon) return null
+  const script = toon.post.script
+  const damaged = damagedKey(toon.comic)
   try {
+    if ((await cacheMGetNumbers([damaged]))[0] >= MAX_DAMAGED) return null
     const [images, userPrompt] = await Promise.all([lookImages(script), lookQuestion(draft)])
     if (!userPrompt || images.length === 0) return null
     const r = await callSocialClaudeJson(
@@ -166,7 +179,10 @@ export async function lookAtToon(
       },
       (raw) => readLook(raw, images.length)
     )
-    if (!r.ok) return null
+    if (!r.ok) {
+      if (r.usd > 0) await cacheIncr(damaged, DAMAGED_TTL_SECONDS)
+      return null
+    }
     return { ok: r.data.length === 0, faults: r.data, at: new Date().toISOString() }
   } catch (error) {
     logger.error('[social/toon] the look at a comic failed', {

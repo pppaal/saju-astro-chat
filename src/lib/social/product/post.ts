@@ -9,7 +9,7 @@
 import { randomUUID } from 'crypto'
 import { logger } from '@/lib/logger'
 import { YEAR_POSTS_UNTIL, type PostExample } from '@/lib/sales/types'
-import { shiftDate } from '../toon/pipeline/config'
+import { extraSwitchedOff, shiftDate } from '../toon/pipeline/config'
 import { toonPictureUrls } from '../toon/pipeline/urls'
 import { dice } from '../toon/stage/geometry'
 import type { ToonFace } from '../toon/types'
@@ -66,9 +66,6 @@ const CATEGORY: Record<Product, SocialCategory> = {
   couple: 'compatibility',
   card: 'tarot',
 }
-
-export const productSwitchedOff = (): boolean =>
-  ['off', 'false', '0'].includes((process.env.SOCIAL_PRODUCT_POST || '').trim().toLowerCase())
 
 /* ------------------------------------------------------------------ one candidate */
 
@@ -356,7 +353,7 @@ export async function productPostDrafts(
   input: ProductPostInput & { on: ReadonlyArray<DraftExtra['on']> }
 ): Promise<SocialPostDraft[]> {
   const { date, on, example, now } = input
-  if (on.length === 0 || example === 'ex_none' || productSwitchedOff()) return []
+  if (on.length === 0 || example === 'ex_none' || extraSwitchedOff('product')) return []
   const asked = PRODUCT_OF[example]
   const product = asked === 'year' && date > YEAR_POSTS_UNTIL ? 'calendar' : asked
   const recent = input.recent ?? []

@@ -21,6 +21,7 @@ import { pickNextPlatformDraft } from '@/lib/social/schedule'
 import { buildStoryFrame } from '@/lib/social/stories'
 import { chooseToon, readToonDay, waitingToons } from '@/lib/social/toon/pipeline/day'
 import { buildToonDraft } from '@/lib/social/toon/pipeline/draft'
+import { pickNextToonDraft, toonPlaces } from '@/lib/social/toon/pipeline/pick'
 import { toonPictureJpeg } from '@/lib/social/toon/pipeline/picture'
 import { withTarotStoryDraft } from '@/lib/social/toon/pipeline/tarotStory'
 import type { DraftExtra, SocialPostDraft } from '@/lib/social/types'
@@ -28,13 +29,18 @@ import { comic, drafts, putDrafts, resetFixture } from './fixture'
 
 const DATE = '2027-01-20'
 const NOW = new Date('2027-01-20T14:00:00Z')
-const CARD = { alt: 'An example card.' } as unknown as ProductCard
+const CARD = {
+  title: 'On Monday I nap',
+  who: 'A made-up visitor',
+  lines: ['One fact.'],
+  alt: 'An example card.',
+} as unknown as ProductCard
 
 let made = 0
 function extra(
   kind: DraftExtra['kind'],
   on: DraftExtra['on'] = 'threads',
-  caption = 'One plain sentence.'
+  caption = kind === 'product' ? 'An example for a made-up visitor.' : 'One plain sentence.'
 ): SocialPostDraft {
   return {
     id: `00000000-0000-4000-8000-${String(++made).padStart(12, '0')}`,
@@ -124,6 +130,65 @@ describe('the page of the day', () => {
     vi.mocked(aiMayAct).mockResolvedValue(true)
     expect((await readToonDay(DATE, NOW)).extras[0].state).toBe('dropped')
     expect(await waitingToons(DATE, NOW)).toHaveLength(1)
+  })
+
+  it.each(['instagram', 'threads'] as const)(
+    'his answer to the card counts for the same card on the other platform (given on %s)',
+    async (on) => {
+      const here = extra('product', on)
+      const there = extra('product', on === 'threads' ? 'instagram' : 'threads')
+      const text = extra('text')
+      putDrafts(DATE, [here, there, text])
+      vi.mocked(aiMayAct).mockResolvedValue(true)
+      await chooseToon(DATE, here.id, 'drop')
+      expect(drafts(DATE).map((d) => d.status)).toEqual(['rejected', 'rejected', 'pending'])
+      for (const hour of [13, 19, 21, 23]) {
+        for (const p of ['instagram', 'threads'] as const) {
+          const now = new Date(`2027-01-20T${hour}:05:00Z`)
+          const pick = await pickNextToonDraft(DATE, p, { mode: 'hold', day: 17 }, now)
+          expect(pick.draft?.extra?.kind).not.toBe('product')
+        }
+      }
+      await chooseToon(DATE, here.id, 'ok')
+      expect(drafts(DATE).map((d) => d.extra?.choice)).toEqual(['ok', 'ok', undefined])
+    }
+  )
+
+  it('another card, or one that is out already, keeps its own answer', async () => {
+    const here = extra('product', 'instagram')
+    const other = extra('product')
+    const card = { ...CARD, title: 'Another card' } as ProductCard
+    putDrafts(DATE, [here, { ...other, extra: { ...other.extra!, card } }])
+    await chooseToon(DATE, here.id, 'drop')
+    expect(drafts(DATE).map((d) => d.status)).toEqual(['rejected', 'pending'])
+    const gone = extra('product')
+    putDrafts(DATE, [
+      here,
+      { ...gone, status: 'published', variants: [{ ...gone.variants[0], externalId: '1' }] },
+    ])
+    await chooseToon(DATE, here.id, 'drop')
+    expect(drafts(DATE)[1]).toMatchObject({ status: 'published' })
+    expect(drafts(DATE)[1].extra).not.toHaveProperty('choice')
+  })
+
+  it.each([
+    ['SOCIAL_PRODUCT_POST', 'product'],
+    ['SOCIAL_REACH_TEXT', 'text'],
+  ] as const)('%s=off also stops what was made before', async (env, kind) => {
+    const d = extra(kind)
+    putDrafts(DATE, [d])
+    vi.mocked(aiMayAct).mockResolvedValue(true)
+    const plan = { mode: 'hold' as const, day: 17 }
+    const at = new Date('2027-01-20T22:05:00Z')
+    expect((await pickNextToonDraft(DATE, 'threads', plan, at)).draft?.id).toBe(d.id)
+    expect((await toonPlaces(DATE, 'threads', at)).hours).toHaveLength(4)
+    vi.stubEnv(env, 'off')
+    expect((await pickNextToonDraft(DATE, 'threads', plan, at)).draft).toBeNull()
+    expect((await toonPlaces(DATE, 'threads', at)).hours).toHaveLength(3)
+    expect((await readToonDay(DATE, NOW)).extras[0].state).toBe('no')
+    // off is off, also for one he said yes to
+    await chooseToon(DATE, d.id, 'ok')
+    expect((await pickNextToonDraft(DATE, 'threads', plan, at)).draft).toBeNull()
   })
 
   it('says what the AI saw in a comic', async () => {

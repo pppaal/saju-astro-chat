@@ -1,4 +1,5 @@
 // The AI's look at the drawn pictures: what it gets, what counts as an answer, and when it says nothing.
+import { createHash } from 'crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({
@@ -15,8 +16,10 @@ vi.mock('@/lib/social/spend', async (orig) => ({
   getSocialBudget: m.getSocialBudget,
 }))
 vi.mock('@/lib/logger', () => ({ logger: m.logger }))
+vi.mock('@/lib/cache/redis-cache', async () => (await import('./fixture')).cacheMock)
 
 import sharp from 'sharp'
+import { lookReleases } from '@/lib/social/toon/pipeline/config'
 import { buildToonDraft } from '@/lib/social/toon/pipeline/draft'
 import {
   LOOK_INSTRUCTION,
@@ -126,6 +129,22 @@ describe('lookAtToon', () => {
     60_000
   )
 
+  it('three paid answers without sense: this comic is never paid for again, another one is', async () => {
+    m.callSocialClaudeJson.mockResolvedValue({
+      ok: false,
+      reason: 'invalid_json',
+      usd: 0.03,
+      mode: 'full',
+    })
+    const [one, other] = [draftOf(0), draftOf(1)]
+    for (let i = 0; i < 6; i++) await lookAtToon(one, deadline)
+    expect(m.callSocialClaudeJson).toHaveBeenCalledTimes(3)
+    // nothing was paid: that is no such answer, and a later run may ask
+    m.callSocialClaudeJson.mockResolvedValue({ ok: false, reason: 'error', usd: 0, mode: 'full' })
+    for (let i = 0; i < 5; i++) await lookAtToon(other, deadline)
+    expect(m.callSocialClaudeJson).toHaveBeenCalledTimes(8)
+  }, 60_000)
+
   it('something breaks: no release, and no word or picture of the comic in the log', async () => {
     m.callSocialClaudeJson.mockRejectedValue(new Error('boom with a secret'))
     const d = draftOf(0)
@@ -157,6 +176,17 @@ describe('lookQuestion', () => {
   it('the Threads post is asked with the text of Threads', async () => {
     const text = (await lookQuestion(draftOf(0, 'threads')))!
     expect(text).toContain(STARTER[0].post.threadsText)
+  })
+})
+
+describe('the trial', () => {
+  it('was made with exactly these words and this size; who changes them tries again (LOOK_PROVEN)', () => {
+    const sha = createHash('sha256').update(LOOK_INSTRUCTION).digest('hex')
+    const tried =
+      sha === '0c15b4f2eed58ca39ac7e59f819941c566719bffdc0c9e92a27024c45711eefe' &&
+      LOOK_SIZE.width === 810 &&
+      LOOK_SIZE.height === 1012
+    expect(lookReleases()).toBe(tried)
   })
 })
 

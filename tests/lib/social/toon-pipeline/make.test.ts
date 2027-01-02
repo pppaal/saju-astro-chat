@@ -685,7 +685,7 @@ describe('the example card of a day', () => {
     )
   })
 
-  it('what he took out stays out, and is not offered on the other platform', async () => {
+  it('he took the card out: no card that day, also no other one he has not seen', async () => {
     await fill(on(20))
     const no = card(on(20), 'threads')!
     await chooseToon(on(20), no.id, 'drop')
@@ -694,10 +694,14 @@ describe('the example card of a day', () => {
       drafts(on(20)).filter((d) => d.toon?.on !== 'instagram' || d.toon.series !== 'sky')
     )
     writer.writeToonPost.mockResolvedValue(null)
-    await fill(on(20), { replaceDropped: true })
+    const report = await fill(on(20), { replaceDropped: true })
     expect(card(on(20), 'threads')!.id).toBe(no.id)
-    expect(asked()[1]).toMatchObject({ on: ['instagram'] })
-    expect(asked()[1].recent).toContainEqual(no.extra!.card)
+    expect(card(on(20), 'instagram')).toBeUndefined()
+    expect(asked()).toHaveLength(1)
+    expect(report.cards).toEqual([])
+    // the next day has its card again
+    writer.writeToonPost.mockImplementation(async (i) => comic(i.series))
+    expect((await fill(on(21))).cards).toEqual(['threads'])
   })
 
   it('a card that cannot be made stops no comic', async () => {

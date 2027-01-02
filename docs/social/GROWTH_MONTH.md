@@ -1008,9 +1008,10 @@ Day 1 is 2 January 2027, US Eastern (`FIRST_DAY` in `src/lib/social/toon/pipelin
 days the old generator, its judge and its pictures are not called. Stories (also in `hold`), replies, insights,
 learning, the pause buttons and the daily limits stay as they are.
 
-**The first weeks:** the first week goes out without a tap. From the first comic of the writer on (day 8), look at
-the comics on `/admin/social` and tap **올려도 돼요**, until the AI's look releases them (next part). Which comics wait is said once a day in the error log (first publish run, 12:05 UTC) and all day long in the
-status box of `/admin/social`. A starter comic whose text somebody changed waits for a tap, too.
+**Who lets a comic out:** the first week goes out without a tap. From the first comic of the writer on (day 8) the AI
+looks at every comic and lets the good ones out (next part). On `/admin/social` **빼기** takes one out, and **올려도 돼요**
+lets one out that waits. Which comics wait is said once a day in the error log (first publish run, 12:05 UTC) and all day
+long in the status box of `/admin/social`. A starter comic whose text somebody changed waits for a tap, too.
 
 ### The AI looks at the pictures
 
@@ -1019,13 +1020,15 @@ and asks seven questions: readable, nothing cut off, the right figure, nothing b
 words in picture and text, nothing we do not allow. Only the numbers of the answers are kept.
 
 A comic goes out without a tap when it is a starter comic, or when its look found nothing **and** the AI may act
-(`/admin/sales` is not stopped and its state can be read). A **빼기** always wins. No answer, no money left or a damaged
-answer counts as "not looked at", so the comic waits. A refused comic is written once more; refused twice, its place gets
+(`/admin/sales` is not stopped and its state can be read). A **빼기** always wins, also for the same comic or the same
+example card on the other platform. No answer, no money left or a damaged
+answer counts as "not looked at", so the comic waits; after three damaged answers it is not asked again. A refused comic is written once more; refused twice, its place gets
 the example card. The Threads post two days later keeps the look of the Instagram one.
 
-`LOOK_PROVEN` in `toon/pipeline/config.ts` says whether the look was tried on comics with planted faults and was good
-enough. **While it is `false`, the look only writes down what it sees, and every new comic waits for the tap.**
-`SOCIAL_TOON_LOOK=off` does the same later. The look has its own money, kind `look`, at most $15 a month.
+The look was tried on 41 comics, 20 of them with one planted fault, by somebody who did not know which: 20 of 20 faults
+found, 1 of 21 good comics refused (needed: 18, and at most 2). So `LOOK_PROVEN` in `toon/pipeline/config.ts` is `true`.
+It holds for exactly these words and this picture size. Who changes them sets it to `false` until it was tried again; a
+test asks for that. Then, and with `SOCIAL_TOON_LOOK=off`, every new comic waits for the tap. The look has its own money, kind `look`, at most $15 a month.
 
 ### What goes out when
 
@@ -1040,12 +1043,13 @@ enough. **While it is `false`, the look only writes down what it sees, and every
   than `SOCIAL_THREADS_DAILY_LIMIT`.
 - **Example card** (`src/lib/social/product/`): a result of our own calculation for a made-up person, drawn by code, and
   the card says that the person is made up. What it shows is a choice of the sales AI (`post_example`). At most one a day
-  per platform; on Instagram only in a place whose comic was refused twice.
+  per platform; on Instagram only in a place whose comic was refused twice. After a **빼기** the day has no card.
 - **Written post** (`src/lib/social/reach/texts.ts`): the reader's birth-year animal, a tarot card or the Moon of that
   evening. At most 220 characters, no link, no question, no AI. Nothing on a day of mourning or remembrance. When people
   look at the texts less than half as often as at the comics after 28 days, they stop by themselves. That stands on
   `/admin/sales`, and a tap brings them back for good.
-- Card and text go out only while the AI may act, or after a tap. A card or text that is missing never stops a comic.
+- Card and text go out only while the AI may act, or after a tap. Their switches (`SOCIAL_PRODUCT_POST`,
+  `SOCIAL_REACH_TEXT`) also stop what was made before. A card or text that is missing never stops a comic.
 
 - The same comic is never on both platforms on one day. Where the planned comic is missing, was taken out
   or was already on Threads (days 8 and 9), the writer makes one for Threads only.

@@ -25,7 +25,7 @@ import {
 } from '../../schedule'
 import type { DraftExtra, SocialPostDraft } from '../../types'
 import { TOON_SERIES } from '../types'
-import { lookReleases, type ToonDay, type ToonMode } from './config'
+import { extraSwitchedOff, lookReleases, type ToonDay, type ToonMode } from './config'
 
 const INSTAGRAM_HOURS: readonly number[] = [15, 19, 23]
 /** The example card on Instagram: in the first empty place, never before this one. */
@@ -71,10 +71,11 @@ export function toonAllowed(draft: SocialPostDraft, _mode: ToonMode, mayAct = fa
 
 /**
  * May the example card or the written post go out? Without a tap only while the AI may act (`mayAct`:
- * releases(now).extras). A no always wins.
+ * releases(now).extras). A no always wins, and so does the switch of its kind: it also stops what was made before.
  */
 export function extraAllowed(draft: SocialPostDraft, mayAct: boolean): boolean {
   if (!draft.extra || draft.extra.choice === 'drop' || draft.status === 'rejected') return false
+  if (extraSwitchedOff(draft.extra.kind)) return false
   return mayAct || draft.extra.choice === 'ok' || draft.status === 'approved'
 }
 

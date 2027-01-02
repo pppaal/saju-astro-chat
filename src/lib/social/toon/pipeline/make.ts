@@ -60,6 +60,10 @@ export const MAX_PICTURES = 10
 const MAX_PICTURE_BYTES = 8 * 1024 * 1024
 /** Instagram takes 2,200 characters; the rest is room for the hashtags. */
 const MAX_IG_CAPTION = 2_000
+/** The owner took it out. */
+const isDropped = (d: SocialPostDraft): boolean =>
+  (d.toon ?? d.extra)?.choice === 'drop' || d.status === 'rejected'
+
 /** Less time than this is not enough for the writer: the next run tries again. */
 const WRITER_MIN_MS = 80_000
 /** The same for one look at the pictures. */
@@ -384,8 +388,9 @@ async function putInPlace(
 /* ------------------------------------------------------------------ the example card */
 
 /**
- * Stores the example card where it belongs on this day. At most one per platform and day, the same on both; what the
- * owner took out stays out. Never throws: a missing card stops no comic.
+ * Stores the example card where it belongs on this day. At most one per platform and day, the same on both. The owner
+ * took it out: then the day has none, and no other one goes out that he has not seen. Never throws: a missing card stops
+ * no comic.
  */
 async function addCards(input: {
   date: string
@@ -397,6 +402,7 @@ async function addCards(input: {
   const { date, mode, now, example } = input
   try {
     const [stored, may] = await Promise.all([getDrafts(date), releases(now)])
+    if (stored.some((d) => d.extra?.card && isDropped(d))) return
     const slots = new Map(stored.map((d) => [draftSlotKey(d), d]))
     const wanted = PLATFORMS.filter((on) => {
       if (slots.has(extraSlotKey(on, 'product'))) return false
@@ -408,19 +414,12 @@ async function addCards(input: {
     })
     if (wanted.length === 0) return
     const { productPostDrafts, repeatsFrom } = await loadProduct()
-    // A card he took out on the other platform is not offered again on this one.
-    const no = stored.flatMap((d) =>
-      d.extra?.card && (d.extra.choice === 'drop' || d.status === 'rejected') ? [d.extra.card] : []
-    )
     const made = await productPostDrafts({
       date,
       on: wanted,
       example: example === 'ex_none' ? 'ex_calendar' : example,
       now,
-      recent: [
-        ...input.recent.filter((r) => r.date >= repeatsFrom(date)).map((r) => r.card),
-        ...no,
-      ],
+      recent: input.recent.filter((r) => r.date >= repeatsFrom(date)).map((r) => r.card),
     })
     if (made.length > 0) await appendDrafts(date, made)
   } catch (error) {
@@ -457,8 +456,6 @@ export async function fillToonDay(
   if (!plan) throw new Error('not a comics day')
   const now = opts.now ?? new Date()
   const today = await getDrafts(date)
-  const isDropped = (d: SocialPostDraft) =>
-    (d.toon ?? d.extra)?.choice === 'drop' || d.status === 'rejected'
   const replaced = new Map(
     opts.replaceDropped
       ? today.filter((d) => d.toon && isDropped(d)).map((d) => [draftSlotKey(d), d.toon?.comic])

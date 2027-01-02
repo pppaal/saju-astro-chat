@@ -18,7 +18,7 @@ import type { TextLabel } from '@/lib/sales/types'
 import { SOCIAL_DAY_TIMEZONE, recentSocialDayKeys } from '../dayKey'
 import { getDrafts } from '../draftStore'
 import { animalNameEn, birthYearsOf, seriesYearFacts, yearRelations } from '../series'
-import { toonDay } from '../toon/pipeline/config'
+import { extraSwitchedOff, toonDay } from '../toon/pipeline/config'
 import { MAJOR_CARDS, SIGN_NAMES, monthDay, solemnDay } from '../toon/writer/brief'
 import { dayNumber } from '../toon/writer/shelf'
 import { textHits } from '../toon/writer/textRules'
@@ -106,10 +106,7 @@ export function reachText(date: string): ReachText | null {
   return turns[dayNumber(date) % turns.length](date, turns.length) ?? cardText(date)
 }
 
-export function reachTextOn(): boolean {
-  const v = (process.env.SOCIAL_REACH_TEXT || '').trim().toLowerCase()
-  return !['off', 'false', '0'].includes(v)
-}
+export const reachTextOn = (): boolean => !extraSwitchedOff('text')
 
 const middle = (all: readonly number[]): number => {
   const s = [...all].sort((a, b) => a - b)
