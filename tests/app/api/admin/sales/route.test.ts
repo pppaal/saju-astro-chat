@@ -1,4 +1,4 @@
-// /api/admin/sales with the real middleware; the three files behind it are replaced. MADE-UP numbers.
+// /api/admin/sales with the real middleware; the four files behind it are replaced. MADE-UP numbers.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import type { MonthRow, RunOutcome } from '@/lib/sales/types'
@@ -25,6 +25,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 vi.mock('@/lib/sales/report', () => ({ loadSalesReport: vi.fn() }))
 vi.mock('@/lib/sales/run', () => ({ runSales: vi.fn() }))
+vi.mock('@/lib/social/reach/numbers', () => ({ readReach: vi.fn() }))
 vi.mock('@/lib/sales/store', () => ({
   readMonths: vi.fn(),
   readSales: vi.fn(),
@@ -39,6 +40,7 @@ import { csrfGuard } from '@/lib/security/csrf'
 import { loadSalesReport } from '@/lib/sales/report'
 import { runSales } from '@/lib/sales/run'
 import { readMonths, readSales, setStopped, undoChange } from '@/lib/sales/store'
+import { readReach } from '@/lib/social/reach/numbers'
 import { report, storeAway, view } from '../../../admin/salesView.fixture'
 import { madeUpMonth } from '../../../../lib/sales/madeUpMonth'
 
@@ -60,10 +62,11 @@ beforeEach(() => {
   vi.mocked(getServerSession).mockResolvedValue(ADMIN as never)
   vi.mocked(isAdminUser).mockResolvedValue(true)
   vi.mocked(csrfGuard).mockReturnValue(null)
-  const { report: counted, ...store } = view()
+  const { report: counted, reach, months, ...store } = view()
   vi.mocked(loadSalesReport).mockResolvedValue(counted)
+  vi.mocked(readReach).mockResolvedValue(reach)
   vi.mocked(readSales).mockResolvedValue(store)
-  vi.mocked(readMonths).mockResolvedValue(store.months)
+  vi.mocked(readMonths).mockResolvedValue(months)
   vi.mocked(setStopped).mockResolvedValue(true)
   vi.mocked(undoChange).mockResolvedValue('done')
   vi.mocked(runSales).mockResolvedValue('thought')
@@ -109,8 +112,16 @@ describe('GET', () => {
     }
   })
 
+  it('still gives the numbers of the site when the numbers of Instagram and Threads cannot be read', async () => {
+    vi.mocked(readReach).mockRejectedValue(new Error('away'))
+    const res = await get()
+    expect(res.status).toBe(200)
+    expect((await res.json()).data).toEqual({ ...view(), reach: null })
+  })
+
   it('still gives the numbers when the store does not answer', async () => {
     vi.mocked(readSales).mockResolvedValue({ mode: 'no_store', state: null, spentUsd: null })
+    vi.mocked(readMonths).mockResolvedValue('unread')
     const res = await get()
     expect(res.status).toBe(200)
     expect((await res.json()).data).toEqual(storeAway())
@@ -124,9 +135,10 @@ describe('POST', () => {
   ])('%s carries who pressed and answers without counting again', async (action, stopped) => {
     const res = await post({ action })
     expect(res.status).toBe(200)
-    const { report: _counted, ...store } = view()
+    const { report: _counted, reach: _seen, months: _looked, ...store } = view()
     expect((await res.json()).data).toEqual(JSON.parse(JSON.stringify(store)))
     expect(loadSalesReport).not.toHaveBeenCalled()
+    expect(readReach).not.toHaveBeenCalled()
     expect(setStopped).toHaveBeenCalledWith(stopped, BY, expect.any(Date))
   })
 

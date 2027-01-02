@@ -63,9 +63,11 @@ const LEAKS: Record<SalesProduct, Leak> = {
   calendar: { kind: 'ok' },
 }
 
+/** Midnight in New York: an hour earlier in summer. */
+const midnight = (date: string): string => `${date}T0${/-0[4-9]-/.test(date) ? 4 : 5}:00:00.000Z`
 const day = (from: string, to: string, deadButtons = false) => ({
-  from: `${from}T05:00:00.000Z`,
-  to: `${to}T05:00:00.000Z`,
+  from: midnight(from),
+  to: midnight(to),
   deadButtons,
 })
 
@@ -211,7 +213,7 @@ export const PLAN: SalesPlan = {
   cause: '무료 결과 끝에서 다음에 무엇을 할 수 있는지 잘 안 보이는 것 같아요.',
   week: '캘린더를 본 사람이 가장 많아서, 거기에 2027 미리보기를 보여 줘요.',
   pick: 'calendar_year',
-  order: { id: 'card', counts: '본 사람 96명 가운데 4명이 갔어요.' },
+  order: { id: 'card', counts: '본 사람 70명 가운데 2명이 갔어요.' },
   proposal: '',
   fromCode: [],
 }
@@ -312,6 +314,7 @@ export function saleWeek(): SalesView {
         last7: site(164, 7, 3, 1, 1, 999),
         last28: site(542, 19, 5, 1, 1, 999),
       },
+      pay: { ...base.pay, windows: { opened: 5, paid: 1, expired: 3, refused: 0 } },
       products: {
         ...base.products,
         year: perWindow((key) => sold(key, base.products.year[key])),
@@ -369,6 +372,15 @@ export function firstDay(): SalesView {
         last7: site(31, 1),
         prev7: site(22, 2),
         last28: site(74, 3),
+      },
+      inApp: { app: way(5, 2), browser: way(69, 31, 0, 3) },
+      openedOutside: 0,
+      profileLink: { kind: 'path', path: '/free', visits: 3 },
+      pay: {
+        setup: { state: 'ok' },
+        windows: { opened: 0, paid: 0, expired: 0, refused: 0 },
+        pressed: 2,
+        paidWithoutCredits: 0,
       },
       leaks,
       cards,

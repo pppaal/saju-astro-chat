@@ -867,7 +867,7 @@ describe('the work for Claude', () => {
     const writeText = clipboard(async () => undefined)
     await show(view())
     expect(work().getByRole('heading', { name: WORK_ORDERS.card.title })).toBeInTheDocument()
-    expect(work().getByText(/본 사람 96명 가운데 4명이 갔어요\.$/)).toBeInTheDocument()
+    expect(work().getByText(/본 사람 70명 가운데 2명이 갔어요\.$/)).toBeInTheDocument()
     expect(
       work().getByText('아직 아무도 안 가져갔어요. 지금 시키려면 복사해서 클로드에게 주세요.')
     ).toBeInTheDocument()
