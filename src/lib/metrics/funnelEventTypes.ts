@@ -9,7 +9,8 @@
 export const FUNNEL_EVENT_TYPES = [
   /** 로그인 안내 모달이 열림 — context 로 어디서 막혔는지(상담·궁합·타로·그 외). */
   'login_prompt_shown',
-  /** 인앱 브라우저(인스타·스레드 등)에서 Google 로그인을 누름 — 외부 브라우저로 넘겨야 하는 순간. */
+  /** 인앱 브라우저(인스타·스레드 등)에서 Google 로그인을 누름 — 외부 브라우저로 넘겨야 하는 순간.
+   *  source 'open_button' 은 경고 상자의 "브라우저로 열기"를 직접 누른 것. */
   'inapp_google_blocked',
   /** 크레딧 소진(402) 안내 모달이 열림. */
   'credits_depleted_shown',
