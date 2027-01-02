@@ -180,7 +180,7 @@ describe('reading honestly', () => {
   })
 
   it('says "not read" when Stripe fails, hangs or is not set up', async () => {
-    list.mockRejectedValue(new Error('No such key sk_live_x'))
+    list.mockRejectedValue(new Error('No such key: made-up-key'))
     expect(await look()).toEqual({ missing: [], read: false })
     expect(await readPaidList(null, NOW, 5_000)).toEqual({ missing: [], read: false })
 

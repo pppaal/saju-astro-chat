@@ -678,10 +678,10 @@ describe('reading honestly and in time', () => {
   it('writes no amount, no person and no text of an error into the log', async () => {
     sales.push(sale())
     db.user.findMany.mockRejectedValue(new Error('anna@example.test paid 24.99'))
-    stripe.disputes.list.mockRejectedValue(new Error('No such key sk_live_secret'))
+    stripe.disputes.list.mockRejectedValue(new Error('No such key: made-up-key'))
     await look()
     const written = JSON.stringify([log.warn.mock.calls, log.info.mock.calls])
-    expect(written).not.toMatch(/anna|24\.99|sk_live|No such key/)
+    expect(written).not.toMatch(/anna|24\.99|made-up-key|No such key/)
     expect(log.error).not.toHaveBeenCalled()
   })
 })
