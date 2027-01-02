@@ -42,7 +42,7 @@ const call = () =>
     })
   )
 
-const QUIET = { at: '', kinds: [], readPaidList: true, unread: [] }
+const QUIET = { at: '', kinds: [], readPaidList: true, unread: [], unreadSince: {} }
 beforeEach(() => {
   vi.mocked(lookAtMoney).mockReset().mockResolvedValue(QUIET)
   vi.mocked(writeRun).mockReset().mockResolvedValue(undefined)
@@ -281,7 +281,7 @@ describe('/api/cron/anomaly-check money look and run mark', () => {
     delete process.env.CRON_SECRET
   })
 
-  it('looks at the money after its own work and leaves its mark last', async () => {
+  it('looks at the money first, then at the credits, and leaves its mark last', async () => {
     const order: string[] = []
     vi.mocked(deliverHeldAdminAlerts).mockImplementationOnce(async () => {
       order.push('credits')
@@ -295,7 +295,7 @@ describe('/api/cron/anomaly-check money look and run mark', () => {
       order.push('mark')
     })
     const body = await (await call()).json()
-    expect(order).toEqual(['credits', 'money', 'mark'])
+    expect(order).toEqual(['money', 'credits', 'mark'])
     expect(body.money).toEqual({ kinds: ['paid_no_credit'], unread: ['members'] })
     expect(vi.mocked(lookAtMoney).mock.calls[0][1]).toBe(25_000)
     expect(writeRun).toHaveBeenCalledWith('anomaly-check', 'done', 0)
@@ -308,14 +308,16 @@ describe('/api/cron/anomaly-check money look and run mark', () => {
     expect(writeRun).toHaveBeenCalledWith('anomaly-check', 'failed', undefined)
   })
 
-  it('gives the look only what is left of the minute', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.mocked(deliverHeldAdminAlerts).mockImplementationOnce(async () => {
-      vi.setSystemTime(Date.now() + 40_000)
-      return {}
-    })
-    await call()
-    expect(vi.mocked(lookAtMoney).mock.calls[0][1]).toBe(14_000)
+  it('gives the credit check up inside the minute and says that it failed', async () => {
+    vi.useFakeTimers()
+    vi.mocked(prisma.creditTransaction.groupBy).mockReturnValue(new Promise(() => {}) as any)
+    const answer = call().then(
+      () => 'done',
+      (err) => err.code
+    )
+    await vi.advanceTimersByTimeAsync(54_100)
+    expect(await answer).toBe('LATE')
+    expect(writeRun).toHaveBeenCalledWith('anomaly-check', 'failed', undefined)
   })
 
   it('does nothing of this for a caller without the secret', async () => {

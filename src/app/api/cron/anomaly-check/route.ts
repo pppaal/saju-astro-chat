@@ -25,8 +25,9 @@
 //
 // 밤(한국시간 23:00~08:00)에 미뤄 둔 다른 관리자 알림도 이 실행(15:00 KST)이 배달한다.
 //
-// 이 일을 마친 뒤 돈을 한 번 살펴본다(@/lib/money/look: 읽고 알리기만 한다). 크레딧 점검이
-// 실패해도 돈은 살펴보고, 맨 끝에 실행 표시(@/lib/watch/diary)를 남긴다.
+// 순서: 돈을 먼저 살펴보고(@/lib/money/look: 읽고 알리기만 한다) 그다음 크레딧을 점검한다. 돈
+// 알림이 더 급하고, 앞의 일이 늦어 돈을 못 보는 일이 없어야 한다. 맨 끝에 실행 표시
+// (@/lib/watch/diary)를 남긴다. Redis 가 답하지 않아도 어느 일도 거기서 오래 기다리지 않는다.
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db/prisma'
@@ -36,6 +37,7 @@ import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { extractLocale } from '@/lib/api/middleware'
 import { lookAtMoney } from '@/lib/money/look'
 import { rateLimit } from '@/lib/rateLimit'
+import { inTime, soon } from '@/lib/sales/soon'
 import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
@@ -53,9 +55,10 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
-// 돈 살펴보기는 25초까지. 크레딧 점검이 오래 걸렸으면 그만큼 줄여 60초 안에 끝낸다.
+// 돈 살펴보기는 25초까지, 크레딧 점검은 남은 시간 안에서. 실행 표시까지 60초 안에 끝난다.
 const MONEY_LOOK_MS = 25_000
-const LOOK_OVER_BY_MS = 54_000
+const ALL_OVER_BY_MS = 54_000
+const REDIS_WAIT_MS = 1_500
 
 // 크론 실행 간격(시간) — vercel.json 의 anomaly-check 는 하루 1회.
 const CRON_INTERVAL_HOURS = 24
@@ -80,12 +83,12 @@ function validateCronSecret(request: Request): boolean {
 /** 처음 보는 초과면 로그·카운터를 남기고 true, 이미 본 것이면 false. */
 async function recordNewBreach(breach: Breach, dedupeTtlSeconds: number): Promise<boolean> {
   const key = dedupeKey(breach)
-  if (await cacheGet<string>(key)) return false
+  if (await soon(cacheGet<string>(key), REDIS_WAIT_MS)) return false
 
   recordCounter('anomaly.detected', 1, { kind: breach.kind })
   // 종류와 기준값만 — 회원 번호와 쓴 양은 로그(Vercel·Sentry)로 내보내지 않는다.
   logger.warn('[Cron anomaly-check] breach', { kind: breach.kind, threshold: breach.threshold })
-  await cacheSet(key, '1', dedupeTtlSeconds)
+  await soon(cacheSet(key, '1', dedupeTtlSeconds), REDIS_WAIT_MS)
   return true
 }
 
@@ -161,33 +164,40 @@ async function checkCredits() {
 
   // 창 끝별 키라 TTL 은 그 창을 다시 볼 수 있는 기간(실행 간격 + 여유)만 넘으면 된다.
   const dedupeTtlSeconds = lookbackHours * 60 * 60
-  const newKinds = new Set<Breach['kind']>()
-  let fresh = 0
-  for (const b of breaches) {
-    if (!(await recordNewBreach(b, dedupeTtlSeconds))) continue
-    newKinds.add(b.kind)
-    fresh += 1
-  }
+  const isNew = await Promise.all(breaches.map((b) => recordNewBreach(b, dedupeTtlSeconds)))
+  const newKinds = new Set(breaches.filter((_b, i) => isNew[i]).map((b) => b.kind))
+  const fresh = isNew.filter(Boolean).length
 
   // 알림 실패는 실행을 막지 않는다 — 초과는 위 로그와 화면에 이미 남았다.
-  const alerts = await deliverHeldAdminAlerts()
-  if (newKinds.has('consume')) alerts.credit_use = await raiseAdminAlert('credit_use')
-  if (newKinds.has('free_grant')) alerts.free_credits = await raiseAdminAlert('free_credits')
+  const held = await deliverHeldAdminAlerts()
+  const [credit_use, free_credits] = await Promise.all([
+    newKinds.has('consume') ? raiseAdminAlert('credit_use') : undefined,
+    newKinds.has('free_grant') ? raiseAdminAlert('free_credits') : undefined,
+  ])
 
   const result = {
     breaches: breaches.length,
     new: fresh,
     duplicate: breaches.length - fresh,
-    alerts,
+    alerts: {
+      ...held,
+      ...(credit_use ? { credit_use } : {}),
+      ...(free_credits ? { free_credits } : {}),
+    },
   }
   logger.warn('[Cron anomaly-check] completed', { ...result, windowHours, lookbackHours })
   return result
 }
 
 async function handle(request: Request): Promise<NextResponse> {
+  const started = Date.now()
   const ip = getClientIp(request.headers)
-  const rl = await rateLimit(`cron:anomaly-check:${ip}`, { limit: 5, windowSeconds: 60 })
-  if (!rl.allowed) {
+  // 답이 없으면 지나간다 — 바로 아래 비밀 값이 문을 지킨다.
+  const rl = await soon(
+    rateLimit(`cron:anomaly-check:${ip}`, { limit: 5, windowSeconds: 60 }),
+    REDIS_WAIT_MS
+  )
+  if (rl && !rl.allowed) {
     return createErrorResponse({
       code: ErrorCodes.RATE_LIMITED,
       locale: extractLocale(request),
@@ -198,16 +208,14 @@ async function handle(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const started = Date.now()
+  const money = await lookAtMoney(new Date(), MONEY_LOOK_MS)
   let credits: Awaited<ReturnType<typeof checkCredits>> | undefined
   let failure: unknown
   try {
-    credits = await checkCredits()
+    credits = await inTime(checkCredits(), ALL_OVER_BY_MS - (Date.now() - started))
   } catch (err) {
     failure = err
   }
-  const left = LOOK_OVER_BY_MS - (Date.now() - started)
-  const money = await lookAtMoney(new Date(), Math.max(1, Math.min(MONEY_LOOK_MS, left)))
   await writeRun('anomaly-check', credits ? 'done' : 'failed', credits?.new)
   if (!credits) throw failure
   return NextResponse.json({
