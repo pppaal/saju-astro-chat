@@ -41,7 +41,10 @@ export type Release = {
   robot?: boolean
   tree?: string
 }
-type State = ReturnType<typeof newState> & { [name: string]: any }
+type State = Omit<ReturnType<typeof newState>, 'marks'> & {
+  marks: Record<string, { word: string }[]>
+  [name: string]: any
+}
 
 const reach = (state: State, now: () => number) =>
   fetchOf((url: string | URL, init: RequestInit) => {
@@ -56,8 +59,7 @@ export function world(line: Release[], { now = () => Date.now() } = {}) {
     gh: github({ repo: 'o/r', token: 'token', fetcher: reach(state, now) }),
     asked: state.asked as { method: string; path: string }[],
     comments: state.comments as Record<string, string[]>,
-    marks: (commit: string) =>
-      (state.marks[commit] ?? []).map((one: { word: string }) => one.word).reverse() as string[],
+    marks: (commit: string) => (state.marks[commit] ?? []).map((one) => one.word).reverse(),
   }
 }
 

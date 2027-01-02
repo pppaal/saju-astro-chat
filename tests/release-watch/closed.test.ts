@@ -57,7 +57,7 @@ describe('the last 39 releases', () => {
 
 describe('the two lists', () => {
   it('whatever a machine may not take back, no machine may release alone', () => {
-    const alone = NEVER_ALONE.map((one) => one.source)
+    const alone = NEVER_ALONE.map((one: RegExp) => one.source)
     for (const one of NEVER_BACK) expect(alone).toContain(one.source)
   })
   it.each([
