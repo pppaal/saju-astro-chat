@@ -146,13 +146,7 @@ const SITE = 'http://localhost:3000'
  * The real room. Two users every Linux has and nobody else uses: what runs from one side can change neither
  * the other side nor this program.
  */
-export function openRoom({
-  from,
-  folder,
-  base,
-  sha,
-  users = { main: 'daemon', repair: 'nobody' },
-}) {
+function openRoom({ from, folder, base, sha, users = { main: 'daemon', repair: 'nobody' } }) {
   const store = path.join(folder, 'git')
   const commits = { main: base, repair: sha }
   const root = (...command) => execFileSync('sudo', ['-n', ...command], { stdio: 'ignore' })

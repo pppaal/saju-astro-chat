@@ -10,7 +10,7 @@ const PLACE = 8
 /** Colours closer than this look the same. */
 const STEP = 12
 /** Above this share of restless places a page cannot be judged. */
-export const MOST_RESTLESS = 0.1
+const MOST_RESTLESS = 0.1
 
 async function points(png) {
   const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true })

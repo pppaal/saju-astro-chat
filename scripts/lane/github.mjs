@@ -7,7 +7,7 @@ import { DAY, isCommit, markOf, readLaneCommit } from './rules.mjs'
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
-export class Unreadable extends Error {}
+class Unreadable extends Error {}
 
 /**
  * @param {{ repo: string, token: string, fetch?: typeof fetch, wait?: (ms: number) => Promise<void> }} input

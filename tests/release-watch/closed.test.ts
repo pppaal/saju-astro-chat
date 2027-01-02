@@ -2,15 +2,8 @@
 //
 // Which releases a machine may take back: the last 39 ones replayed, and every kind of database step.
 import { describe, expect, it } from 'vitest'
-import {
-  NEVER_ALONE,
-  NEVER_BACK,
-  addsOnly,
-  collect,
-  neverAlone,
-  neverBack,
-  whyNotBack,
-} from '../../scripts/release-watch/closed.mjs'
+import { readNeverAlone } from '../../scripts/lane/check.mjs'
+import { addsOnly, collect, neverBack, whyNotBack } from '../../scripts/release-watch/closed.mjs'
 import { mayGoBack } from '../../scripts/release-watch/decide.mjs'
 import history from './fixtures/releases.json'
 import { sha, world } from './world'
@@ -56,9 +49,11 @@ describe('the last 39 releases', () => {
 })
 
 describe('the two lists', () => {
-  it('whatever a machine may not take back, no machine may release alone', () => {
-    const alone = NEVER_ALONE.map((one: RegExp) => one.source)
-    for (const one of NEVER_BACK) expect(alone).toContain(one.source)
+  // As everybody who asks "never alone?" reads it: both lists together.
+  const both: RegExp[] = readNeverAlone()
+  const neverAlone = (file: string) => both.some((place) => place.test(file))
+  it('no line twice', () => {
+    expect(new Set(both.map((one) => one.source)).size).toBe(both.length)
   })
   it.each([
     'src/lib/credits/creditService.ts',

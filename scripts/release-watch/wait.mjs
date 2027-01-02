@@ -7,7 +7,7 @@ import { MINUTE, hand, isCommit, start, tell, wait } from './words.mjs'
  * Asks every 15 seconds, for 15 minutes at most. A build that failed is "missing" at once. When the host
  * is building the same commit once more, the new build is the one this run is about.
  */
-export async function waitForRelease(
+async function waitForRelease(
   commit,
   { gh, sleep = wait, now = Date.now, every = 15_000, atMost = 15 * MINUTE }
 ) {

@@ -1,4 +1,4 @@
-// The two lists of lists.json and the one question this folder asks with them: may the live site go
+// The closed places of lists.json and the one question this folder asks with them: may the live site go
 // back from a newer version to an older one? Reads git objects only, never the files on disk.
 //
 //   node scripts/release-watch/closed.mjs   asked for COMMIT, after the live look found it dead
@@ -9,17 +9,13 @@ import { github } from './github.mjs'
 import { hand, isCommit, start, tell } from './words.mjs'
 
 const LISTS = JSON.parse(readFileSync(new URL('./lists.json', import.meta.url), 'utf8'))
-const patterns = (name) => LISTS[name].map((line) => new RegExp(line, 'i'))
-
-export const NEVER_BACK = patterns('neverBack')
-export const NEVER_ALONE = patterns('neverAlone')
+const NEVER_BACK = LISTS.neverBack.map((line) => new RegExp(line, 'i'))
 
 // None of these reaches a visitor, so going back changes nothing there.
 const NOT_SERVED =
   /^(docs|tests|e2e|scripts|\.github|\.claude|public|artifacts)\/|\.(md|test\.tsx?|spec\.ts)$/
 
 export const neverBack = (file) => !NOT_SERVED.test(file) && NEVER_BACK.some((p) => p.test(file))
-export const neverAlone = (file) => NEVER_ALONE.some((p) => p.test(file))
 
 /** The parts of a list, cut at the commas outside brackets. */
 function parts(text) {
@@ -57,7 +53,7 @@ export function addsOnly(sql) {
   })
 }
 
-export const gitIn =
+const gitIn =
   (folder) =>
   (...args) =>
     execFileSync('git', ['-C', folder, ...args], {
@@ -101,7 +97,7 @@ export function whyNotBack(git, older, newer) {
 const LOOK_BACK = 30
 
 /** The version visitors had before this one, with its mark. Held and taken back ones were not it. */
-export async function versionBefore(gh, line) {
+async function versionBefore(gh, line) {
   for (const commit of line) {
     const mark = (await gh.mark(commit))?.word ?? null
     if (mark === 'held' || mark === 'went-back') continue

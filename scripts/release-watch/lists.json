@@ -1,5 +1,5 @@
 {
-  "about": "Two lists for two questions. Each line is a pattern for a file path, upper and lower case alike. neverBack: a change here means a machine may not take the live version back (read by scripts/release-watch/closed.mjs). neverAlone: a change here never goes live without a person. It repeats every line of neverBack, so that a reader of one list misses nothing; a test keeps both in step.",
+  "about": "Two lists for two questions. Each line is a pattern for a file path, upper and lower case alike. neverBack: a change here means a machine may not take the live version back (read by scripts/release-watch/closed.mjs). neverAlone: a change here never goes live without a person. Everything in neverBack counts there too, so whoever asks the second question reads both lists (scripts/lane/check.mjs, .claude/hooks/repair-guard.mjs).",
   "neverBack": [
     "^src/lib/(credits|payments|stripe|referral|auth|legal|safety|security|user|consent|push)/",
     "^src/lib/config/(pricing|credit)",
@@ -16,19 +16,6 @@
     "^(auth\\.config|src/auth|src/instrumentation)"
   ],
   "neverAlone": [
-    "^src/lib/(credits|payments|stripe|referral|auth|legal|safety|security|user|consent|push)/",
-    "^src/lib/config/(pricing|credit)",
-    "^src/lib/userProfile",
-    "^src/lib/db/dataRetention",
-    "^src/lib/api/(idempotency|chargedRefund|middleware/|zodValidation/payment)",
-    "^src/lib/(saju|astrology|calendar-engine|compatibility|destiny|ziwei|fortune|tarot)/(?!.*\\.(md|css)$)",
-    "^src/app/api/(checkout|webhook|auth|me|credits|consent|user|referral|year-report)/",
-    "^src/app/api/(compatibility/counselor|counselor/realtime|tarot/(followup|interpret-stream))/",
-    "^src/app/api/cron/(reset-credits|reconcile|year-report-settle)",
-    "^src/app/(\\(legal\\)/|(policy|privacy|terms|auth|success|pricing)\\b)",
-    "^src/components/(auth|consent|billing|payments|pricing|legal|crisis|safety)/",
-    "(consent|crisis|refund|creditPack|checkout|birthAccount|deleteAccount|safetyCheck|reconcile)",
-    "^(auth\\.config|src/auth|src/instrumentation)",
     "^\\.(github|claude|husky)/",
     "^CLAUDE\\.md$",
     "^(prisma|scripts|config|eslint-rules)/",

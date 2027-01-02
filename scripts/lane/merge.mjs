@@ -6,7 +6,6 @@
  * From the environment: LANE, GITHUB_REPOSITORY, GITHUB_TOKEN, PULL, SHA, BASE, and from the proof
  * PAGES and KINDS as numbers.
  */
-import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { doorIsOpen, github } from './github.mjs'
 import {
@@ -23,6 +22,7 @@ import {
   readPages,
   repairWords,
   say,
+  SINCE,
   untilOpenHour,
 } from './rules.mjs'
 
@@ -139,7 +139,7 @@ async function main() {
     base: BASE,
     pages,
     kinds,
-    since: JSON.parse(readFileSync(new URL('./open.json', import.meta.url), 'utf8')).since,
+    since: SINCE,
   })
   // Released and something about it is not as it should be: the run is red, so that somebody looks.
   if (word === 'mixed' || word === 'unwatched') process.exitCode = 1

@@ -3,11 +3,8 @@
  * The database step of `npm run vercel-build`, called before `next build`.
  *
  * A test build never changes the database: with any VERCEL_ENV other than exactly "production" the
- * build says in one line that it leaves the step out, and goes on.
- *
- * Without VERCEL_ENV nobody can tell a live build from a test build (the host hands it over only
- * while "Automatically expose System Environment Variables" is on). The step then runs, with a
- * warning: a live site without its new tables would be worse than a test build that changes them.
+ * build says in one line that it leaves the step out, and goes on. The host must hand over VERCEL_ENV
+ * (project settings, "Automatically expose System Environment Variables").
  *
  * In the live build the commands run in this order, with the environment and the log of the build.
  * The first one that fails stops the build with its exit code, so a new site never starts on a
@@ -25,7 +22,7 @@ const target = process.env.VERCEL_ENV
 
 if (!target) {
   console.warn(
-    '[vercel-db-step] VERCEL_ENV is not set, so this may be the live build: the database step runs. Switch on "Automatically expose System Environment Variables" to keep test builds away from the database.'
+    '[vercel-db-step] VERCEL_ENV is not set. Switch on "Automatically expose System Environment Variables" in the project settings. The database step runs.'
   )
 } else if (target !== 'production') {
   console.log(

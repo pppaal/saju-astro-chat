@@ -215,7 +215,9 @@ export function countersSay({ now, since, releases, files, pages }) {
 
 // ── What the lane writes into main's history ────────────────────────────────
 
-export const PAGES = JSON.parse(readFileSync(path.join(HERE, 'open.json'), 'utf8')).pages
+export const { pages: PAGES, since: SINCE } = JSON.parse(
+  readFileSync(path.join(HERE, 'open.json'), 'utf8')
+)
 /** The faults the walk knows, in plain words for the history. */
 export const KINDS = {
   button: 'a button that did not react',

@@ -52,7 +52,7 @@ export function waysDiffer(before, after) {
 }
 
 /** Ways that lead nowhere, whatever they did before. */
-export const waysBroken = (ways) =>
+const waysBroken = (ways) =>
   ways
     .filter((way) => typeof way.next === 'string' && !/^(200|30[1278]) /.test(way.next))
     .map((way) => `${groupOf(way)}, ${way.name}: the next step does not open`)

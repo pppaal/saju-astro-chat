@@ -1,5 +1,5 @@
 {
-  "about": "The last 39 releases before 2 January 2027: which files each one changed (A added, M changed, D deleted) and its timetable. A release that may go back alone lists every file; the others list what stands in the way.",
+  "about": "The last 39 releases before 2 January 2027: which files each one changed (A added, M changed, D deleted) and its timetable. A release that may go back alone lists every file that reaches a visitor and two others; the rest list what stands in the way.",
   "jobs": {
     "v1": {
       "add": [
@@ -133,21 +133,13 @@
       "before": "v6",
       "after": "v6",
       "files": [
-        "M .env.example",
         "M docs/social/GROWTH_MONTH.md",
+        "M tests/app/admin/ToonPanel.test.tsx",
+        "M .env.example",
         "M src/app/admin/social/ToonPanel.tsx",
         "M src/lib/social/toon/pipeline/config.ts",
         "M src/lib/social/toon/pipeline/day.ts",
-        "M src/lib/social/toon/starter/index.ts",
-        "M tests/app/admin/ToonPanel.test.tsx",
-        "M tests/app/api/admin/social-toons/route.test.ts",
-        "M tests/app/api/admin/socialStatus.route.test.ts",
-        "M tests/app/api/cron/social-toons.test.ts",
-        "M tests/lib/social/agent/handlers.test.ts",
-        "M tests/lib/social/toon-pipeline/config.test.ts",
-        "M tests/lib/social/toon-pipeline/day.test.ts",
-        "M tests/lib/social/toon-pipeline/make.test.ts",
-        "M tests/lib/social/toon-pipeline/real.test.ts"
+        "M src/lib/social/toon/starter/index.ts"
       ]
     },
     {
@@ -155,7 +147,7 @@
       "may": true,
       "before": "v6",
       "after": "v6",
-      "files": ["M src/proxy.ts", "M tests/proxy.test.ts"]
+      "files": ["M tests/proxy.test.ts", "M src/proxy.ts"]
     },
     {
       "release": "8878984d9",
@@ -182,14 +174,6 @@
         "A src/lib/admin/counselorCompare/view.ts",
         "M src/lib/cache/redis-cache.ts",
         "M src/lib/llm/claude.ts",
-        "A tests/app/admin/CompareClient.test.tsx",
-        "A tests/app/api/admin/counselor-compare/route.test.ts",
-        "A tests/app/api/counselor-compare/route.test.ts",
-        "A tests/app/api/cron/counselor-compare/route.test.ts",
-        "M tests/config/vercelCrons.test.ts",
-        "A tests/lib/admin/counselorCompare/fakeRedis.ts",
-        "A tests/lib/admin/counselorCompare/round.test.ts",
-        "M tests/lib/cache/redisCache.atomic.test.ts",
         "M vercel.json"
       ]
     },
@@ -199,15 +183,11 @@
       "before": "v5",
       "after": "v5",
       "files": [
-        "M .env.example",
-        "M .prettierignore",
         "M docs/reference/api-routes.md",
         "M docs/reference/health-dashboard.md",
-        "M docs/social/GROWTH_MONTH.md",
+        "M .env.example",
+        "M .prettierignore",
         "M next.config.ts",
-        "A scripts/social/build-toon-glyphs.mjs",
-        "A scripts/social/toon-preview.ts",
-        "M scripts/verify-engine-traces.mjs",
         "M src/app/admin/social/SocialClient.tsx",
         "A src/app/admin/social/ToonPanel.tsx",
         "M src/app/api/admin/social/generate/route.ts",
@@ -305,41 +285,7 @@
         "A src/lib/social/toon/writer/validate.ts",
         "A src/lib/social/toon/writer/worn.ts",
         "A src/lib/social/toon/writer/writable.ts",
-        "M src/lib/social/types.ts",
-        "M tests/app/admin/SocialClient.spend.test.tsx",
-        "A tests/app/admin/ToonPanel.test.tsx",
-        "M tests/app/api/admin/social-publish/route.test.ts",
-        "A tests/app/api/admin/social-toons/route.test.ts",
-        "M tests/app/api/admin/socialStatus.route.test.ts",
-        "A tests/app/api/cron/social-toons.test.ts",
-        "A tests/app/api/social/toon.route.test.ts",
-        "M tests/config/apiCacheHeaders.test.ts",
-        "M tests/config/engineTraceIncludes.test.ts",
-        "M tests/config/verifyEngineTraces.test.ts",
-        "M tests/lib/social/agent/cards.test.ts",
-        "M tests/lib/social/agent/handlers.test.ts",
-        "M tests/lib/social/draftStore.test.ts",
-        "M tests/lib/social/publishIdempotent.test.ts",
-        "M tests/lib/social/stories.test.ts",
-        "A tests/lib/social/toon-art-animals.test.ts",
-        "A tests/lib/social/toon-pipeline/around.test.ts",
-        "A tests/lib/social/toon-pipeline/config.test.ts",
-        "A tests/lib/social/toon-pipeline/day.test.ts",
-        "A tests/lib/social/toon-pipeline/fixture.ts",
-        "A tests/lib/social/toon-pipeline/make.test.ts",
-        "A tests/lib/social/toon-pipeline/pick.test.ts",
-        "A tests/lib/social/toon-pipeline/posting.test.ts",
-        "A tests/lib/social/toon-pipeline/real.test.ts",
-        "A tests/lib/social/toon/stage/layout.test.ts",
-        "A tests/lib/social/toon/stage/randomScripts.ts",
-        "A tests/lib/social/toon/stage/render.test.ts",
-        "A tests/lib/social/toon/starter.test.ts",
-        "A tests/lib/social/toon/writer/brief.test.ts",
-        "A tests/lib/social/toon/writer/fixtures.ts",
-        "A tests/lib/social/toon/writer/instruction.test.ts",
-        "A tests/lib/social/toon/writer/validate.test.ts",
-        "A tests/lib/social/toon/writer/worn.test.ts",
-        "A tests/lib/social/toon/writer/writeToonPost.test.ts"
+        "M src/lib/social/types.ts"
       ]
     },
     {
@@ -420,6 +366,8 @@
       "before": "v5",
       "after": "v5",
       "files": [
+        "M tests/app/compatibility/freeOptionalDetails.test.tsx",
+        "M tests/app/compatibility/freePickedCityLine.test.tsx",
         "M src/app/2027/paperWindow.module.css",
         "A src/app/compatibility/free/MatchResult.tsx",
         "A src/app/compatibility/free/free.module.css",
@@ -445,14 +393,7 @@
         "M src/components/site/convertedPaths.ts",
         "M src/components/tarot/ShareTarotButton.tsx",
         "M src/components/tarot/TarotShareCard.tsx",
-        "M src/lib/share/qr.ts",
-        "M tests/app/compatibility/freeOptionalDetails.test.tsx",
-        "M tests/app/compatibility/freePickedCityLine.test.tsx",
-        "M tests/app/tarot/dailyPage.test.tsx",
-        "M tests/components/share/StoryShareButton.test.tsx",
-        "M tests/components/share/StoryShareFrame.test.tsx",
-        "M tests/components/site/look.test.ts",
-        "D tests/components/ui/headerRoom.test.ts"
+        "M src/lib/share/qr.ts"
       ]
     },
     {
@@ -549,6 +490,7 @@
       "after": "v4",
       "files": [
         "M docs/social/GROWTH_MONTH.md",
+        "M tests/app/api/social/card.route.test.ts",
         "M src/app/admin/social/SocialClient.tsx",
         "M src/app/api/social/card/route.tsx",
         "M src/lib/social/cardDesign/ink/request.tsx",
@@ -559,13 +501,7 @@
         "M src/lib/social/series.ts",
         "M src/lib/social/stories.ts",
         "M src/lib/social/topicPlan.ts",
-        "M src/lib/social/visuals.ts",
-        "M tests/app/api/social/card.route.test.ts",
-        "M tests/lib/social/generateDrafts.bestOf.test.ts",
-        "M tests/lib/social/generateDrafts.prompt.test.ts",
-        "M tests/lib/social/learn.plan.test.ts",
-        "A tests/lib/social/s1Window.test.ts",
-        "M tests/lib/social/topicPlan.test.ts"
+        "M src/lib/social/visuals.ts"
       ]
     },
     {
@@ -647,14 +583,11 @@
       "before": "v4",
       "after": "v4",
       "files": [
-        "M .env.example",
-        "M .prettierignore",
         "M docs/reference/health-dashboard.md",
         "M docs/social/AGENT.md",
-        "M docs/social/GROWTH_MONTH.md",
+        "M .env.example",
+        "M .prettierignore",
         "M next.config.ts",
-        "A scripts/social/build-ink-font-data.mjs",
-        "A scripts/social/build-ink-tables.py",
         "M src/app/admin/social/SocialClient.tsx",
         "M src/app/api/admin/automation-status/route.ts",
         "M src/app/api/cron/social-drafts/route.ts",
@@ -724,39 +657,7 @@
         "A src/lib/social/stories.ts",
         "M src/lib/social/types.ts",
         "A src/lib/social/visualText.ts",
-        "M src/lib/social/visuals.ts",
-        "A tests/app/admin/SocialClient.stories.test.tsx",
-        "M tests/app/api/admin/automationStatus.social.test.ts",
-        "M tests/app/api/admin/socialStatus.route.test.ts",
-        "M tests/app/api/cron/social-drafts/route.test.ts",
-        "M tests/app/api/cron/social-publish/route.test.ts",
-        "M tests/app/api/social/card.route.test.ts",
-        "A tests/config/apiCacheHeaders.test.ts",
-        "M tests/lib/social/agent/handlers.test.ts",
-        "M tests/lib/social/agent/loop.test.ts",
-        "A tests/lib/social/cardDesign/inkDrawnCopy.test.tsx",
-        "A tests/lib/social/cardDesign/inkParams.test.ts",
-        "A tests/lib/social/cardDesign/inkR3.test.tsx",
-        "A tests/lib/social/cardDesign/inkRender.test.tsx",
-        "M tests/lib/social/cardImageUrl.test.ts",
-        "M tests/lib/social/copySafety.golden.test.ts",
-        "A tests/lib/social/copySafety.mainParity.json",
-        "A tests/lib/social/copySafety.mainParity.test.ts",
-        "M tests/lib/social/dayKey.test.ts",
-        "M tests/lib/social/draftJudge.veto.test.ts",
-        "A tests/lib/social/drawnCopy.corpus.json",
-        "A tests/lib/social/drawnCopy.property.test.tsx",
-        "A tests/lib/social/drawnText.safety.test.ts",
-        "M tests/lib/social/generateDrafts.bestOf.test.ts",
-        "A tests/lib/social/inkArt.test.ts",
-        "M tests/lib/social/instagramCarousel.test.ts",
-        "A tests/lib/social/instagramStory.test.ts",
-        "A tests/lib/social/oneAnimalTexts.test.ts",
-        "A tests/lib/social/publicTextRules.main.oracle.ts",
-        "A tests/lib/social/publishInput.ink.test.ts",
-        "M tests/lib/social/spend.boost.test.ts",
-        "A tests/lib/social/stories.test.ts",
-        "M tests/lib/social/visuals.test.ts"
+        "M src/lib/social/visuals.ts"
       ]
     },
     {
@@ -879,22 +780,7 @@
         "A src/lib/social/shortVideoCopy.ts",
         "A src/lib/social/shortVideoKit.ts",
         "M src/lib/social/video.ts",
-        "M src/lib/social/visuals.ts",
-        "A tests/app/admin/ShortVideoKitPanel.test.tsx",
-        "M tests/app/admin/VisitorsClient.test.tsx",
-        "M tests/app/api/admin/free-funnel/route.test.ts",
-        "A tests/app/api/admin/social-shortkit/route.test.ts",
-        "M tests/app/api/social/card.route.test.ts",
-        "M tests/lib/admin/referrerSource.test.ts",
-        "M tests/lib/admin/visitSource.test.ts",
-        "M tests/lib/admin/visitSourceBreakdown.test.ts",
-        "M tests/lib/cache/redisCache.atomic.test.ts",
-        "A tests/lib/share/ogFont.heavyHan.test.ts",
-        "M tests/lib/social/agent/fakeRedis.ts",
-        "A tests/lib/social/shortVideoCopy.test.ts",
-        "A tests/lib/social/shortVideoKit.test.ts",
-        "M tests/lib/social/video.test.ts",
-        "M tests/lib/social/visuals.test.ts"
+        "M src/lib/social/visuals.ts"
       ]
     },
     {
@@ -917,9 +803,9 @@
       "before": "v1",
       "after": "v1",
       "files": [
-        "M .env.example",
         "M docs/social/AGENT.md",
         "M docs/social/GROWTH_MONTH.md",
+        "M .env.example",
         "M src/app/admin/social/SocialClient.tsx",
         "M src/app/api/cron/social-insights/route.ts",
         "M src/app/api/cron/social-publish/route.ts",
@@ -940,23 +826,7 @@
         "M src/lib/social/publish/types.ts",
         "M src/lib/social/schedule.ts",
         "M src/lib/social/types.ts",
-        "M src/lib/social/visuals.ts",
-        "M tests/app/api/admin/socialStatus.route.test.ts",
-        "M tests/app/api/cron/social-publish/route.test.ts",
-        "M tests/app/api/social/card.route.test.ts",
-        "M tests/lib/social/agent/cards.test.ts",
-        "M tests/lib/social/agent/handlers.test.ts",
-        "M tests/lib/social/agent/tools.test.ts",
-        "M tests/lib/social/cardImageUrl.test.ts",
-        "M tests/lib/social/draftJudge.test.ts",
-        "M tests/lib/social/englishOnly.test.ts",
-        "M tests/lib/social/generateDrafts.bestOf.test.ts",
-        "M tests/lib/social/generateDrafts.extra.test.ts",
-        "M tests/lib/social/generateDrafts.prompt.test.ts",
-        "M tests/lib/social/publishIdempotent.test.ts",
-        "A tests/lib/social/publishTags.test.ts",
-        "M tests/lib/social/schedule.test.ts",
-        "M tests/lib/social/slots.test.ts"
+        "M src/lib/social/visuals.ts"
       ]
     }
   ]

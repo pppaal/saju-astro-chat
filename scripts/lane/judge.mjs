@@ -14,7 +14,7 @@ import { checksSay, countersSay, HOUR, isCommit, isOurs, MINUTE, say } from './r
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 /** Room 3 waits a few hours at most, so a longer way to go is a no already here. */
-export const LONGEST_WAIT = 5 * HOUR
+const LONGEST_WAIT = 5 * HOUR
 
 /**
  * @returns {Promise<{ word: string, number?: number, sha?: string, base?: string, runs?: number[] }>}

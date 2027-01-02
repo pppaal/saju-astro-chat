@@ -63,8 +63,6 @@ export function readNeverAlone(file = LISTS) {
 export const isOpenPlace = (file) =>
   OPEN_PLACE.some((place) => place.test(file)) && !CLOSED_NAME.test(file) && !NEVER_MOVED.test(file)
 
-export const isTestFile = (file) => TEST.test(file)
-
 // ── Words and ways ──────────────────────────────────────────────────────────
 
 /** An address that asks, signs in or pays. A link to one of these never changes in the lane. */
@@ -152,7 +150,7 @@ function standsIn(node, source) {
   return 'code'
 }
 
-export function readCode(text, name = 'file.tsx') {
+function readCode(text, name = 'file.tsx') {
   const source = ts.createSourceFile(
     name,
     text,
@@ -227,7 +225,7 @@ export function readCode(text, name = 'file.tsx') {
 }
 
 /** What came and what went, each thing as often as it did. */
-export function comeAndGo(before, after) {
+function comeAndGo(before, after) {
   const left = new Map()
   for (const one of before) left.set(one, (left.get(one) ?? 0) + 1)
   const came = []

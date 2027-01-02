@@ -3,7 +3,7 @@
 import { wait } from './words.mjs'
 
 /** The mark a release carries: one status with this name and one fixed word, for everybody to read. */
-export const MARK = 'release-watch'
+const MARK = 'release-watch'
 export const MARKS = ['healthy', 'held', 'went-back', 'not-checked', 'false-alarm']
 const MARK_STATE = {
   healthy: 'success',
