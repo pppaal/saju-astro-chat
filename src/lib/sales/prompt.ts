@@ -364,7 +364,7 @@ function placeLines({ report, state, yearOnSale, now }: FactsInput): string[] {
 function verdictText({ verdict, undoneAt }: Pick<CardChange, 'verdict' | 'undoneAt'>): string {
   if (!verdict) return undoneAt ? '' : ' 판정은 아직이에요.'
   const why = verdict.is === 'cannot_tell' ? ` ${VERDICT_WHY[verdict.because]}` : ''
-  return ` 판정: ${VERDICT_NAME[verdict.is]}${why}`
+  return ` 판정: ${VERDICT_NAME[verdict.is]}.${why}`
 }
 
 export function changeLines(changes: readonly Omit<CardChange, 'id' | 'why'>[]): string[] {
@@ -384,10 +384,12 @@ export function changeLines(changes: readonly Omit<CardChange, 'id' | 'why'>[]):
 export const fixedLines = (fixed: readonly Omit<FixedChange, 'id'>[]): string[] =>
   fixed.length === 0
     ? ['없어요.']
-    : fixed.map(
-        ({ at, what, undoneAt }) =>
-          `- ${day(at)} ${FIXED_NAME[what]}${undoneAt ? ` ${day(undoneAt)}에 되돌렸어요.` : ''}`
-      )
+    : fixed
+        .slice(0, 10)
+        .map(
+          ({ at, what, undoneAt }) =>
+            `- ${day(at)} ${FIXED_NAME[what]}${undoneAt ? ` ${day(undoneAt)}에 되돌렸어요.` : ''}`
+        )
 
 /** 1 and 99 are the ends of what is worked out (leak.ts). */
 function chanceText(percent: number): string {
