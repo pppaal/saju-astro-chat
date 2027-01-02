@@ -78,6 +78,10 @@
       "schedule": "0 6 * * *"
     },
     {
+      "path": "/api/cron/sales-ai",
+      "schedule": "10 6 * * *"
+    },
+    {
       "path": "/api/cron/threads-token-refresh",
       "schedule": "30 20 * * 1"
     },

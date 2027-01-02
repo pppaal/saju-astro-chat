@@ -141,6 +141,13 @@ describe('vercel.json crons — social schedules', () => {
   })
 })
 
+describe('vercel.json crons — sales AI', () => {
+  // 06:10 UTC 는 뉴욕의 여름에도 겨울에도 자정이 지난 뒤 — 어제가 끝난 숫자로 세고, 월요일은 뉴욕의 월요일이다.
+  it('sales-ai: once a day, after midnight in New York', () => {
+    expect(schedulesFor('/api/cron/sales-ai')).toEqual(['10 6 * * *'])
+  })
+})
+
 describe('vercel.json crons — year report settle', () => {
   // 신년 리포트 멈춘 시도 정리(실패 + 1회 환불) — 탭을 닫고 돌아오지 않는 사람도 하루 안에 환불.
   it('year-report-settle: 4×/day, every 6 hours at :50', () => {

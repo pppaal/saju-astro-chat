@@ -97,6 +97,20 @@ describe('FreeFunnelClient', () => {
     expect(screen.getByText('12/09 (오늘)')).toBeInTheDocument()
   })
 
+  it('labels the card after a free result, seen and pressed', async () => {
+    const day = '2026-12-09'
+    fetchOnce({ data: BASE }, 200, {
+      ...EMPTY_EVENTS,
+      types: [
+        { type: 'next_card_shown', total: 12, people: 11, byDay: { [day]: 12 } },
+        { type: 'next_card_pressed', total: 2, people: 2, byDay: { [day]: 2 } },
+      ],
+    })
+    render(<FreeFunnelClient />)
+    expect(await screen.findByText('다음 카드 보임')).toBeInTheDocument()
+    expect(screen.getByText('다음 카드 누름')).toBeInTheDocument()
+  })
+
   it('describes referral rates against the same signup cohort', async () => {
     fetchOnce({ data: BASE })
     render(<FreeFunnelClient />)

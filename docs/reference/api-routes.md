@@ -15,7 +15,7 @@ status: auto-generated
 <!-- gen:api-routes -->
 <!-- 이 표는 자동 생성됩니다. 직접 수정하지 마세요 — `npm run docs:sync`. -->
 
-**총 136개 라우트** (원천: `src/app/api/**/route.ts`)
+**총 139개 라우트** (원천: `src/app/api/**/route.ts`)
 
 | 라우트                                                | 메서드             |
 | ----------------------------------------------------- | ------------------ |
@@ -38,6 +38,7 @@ status: auto-generated
 | `/api/admin/reconcile-purchase`                       | POST               |
 | `/api/admin/refund-credit-pack`                       | POST               |
 | `/api/admin/revenue`                                  | GET                |
+| `/api/admin/sales`                                    | GET, POST          |
 | `/api/admin/social/agent`                             | GET                |
 | `/api/admin/social/agent/cards/[cardId]/cancel`       | POST               |
 | `/api/admin/social/agent/cards/[cardId]/confirm`      | POST               |
@@ -101,6 +102,7 @@ status: auto-generated
 | `/api/cron/keyday-push`                               | GET, POST          |
 | `/api/cron/reconcile-activity`                        | GET, POST          |
 | `/api/cron/reset-credits`                             | GET, POST          |
+| `/api/cron/sales-ai`                                  | GET                |
 | `/api/cron/social-drafts`                             | GET, POST          |
 | `/api/cron/social-insights`                           | GET, POST          |
 | `/api/cron/social-learn`                              | GET, POST          |
@@ -128,6 +130,7 @@ status: auto-generated
 | `/api/me/starter-eligibility`                         | GET                |
 | `/api/me/streak`                                      | POST               |
 | `/api/me/upload-photo`                                | POST               |
+| `/api/next-card`                                      | GET                |
 | `/api/referral/claim`                                 | POST               |
 | `/api/referral/create-code`                           | POST               |
 | `/api/referral/link`                                  | POST               |

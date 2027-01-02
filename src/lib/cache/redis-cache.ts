@@ -448,30 +448,41 @@ export async function cacheDelIfValue(key: string, value: string): Promise<boole
 // 락을 아직 내가 쥐고 있을 때만 쓴다 — 오래 걸려 락을 잃은 쓰기가 그 뒤의 새 값을 덮지 못하게 한 번에(Lua).
 const SET_IF_LOCKED_LUA =
   "if redis.call('get', KEYS[2]) == ARGV[2] then redis.call('set', KEYS[1], ARGV[1], 'EX', ARGV[3]) return 1 else return 0 end"
+// 같은 것, 기한 없이. SET 은 전에 있던 기한도 지운다.
+const KEEP_IF_LOCKED_LUA =
+  "if redis.call('get', KEYS[2]) == ARGV[2] then redis.call('set', KEYS[1], ARGV[1]) return 1 else return 0 end"
 
 /**
  * 락 안에서 읽고-고치고-쓰는 값의 저장 (Redis 전용 — L1 우회). `lock` 은 cacheSetNx 로 잡은 키와 값.
+ * `ttlSeconds` null = 기한 없이 둔다 (지워지면 안 되는 상태용).
  * true = 저장함, false = 락이 이미 남의 것이거나 없음(저장 안 함), null = Redis 미설정/오류(알 수 없음).
  */
 export async function cacheSetIfLocked(
   key: string,
   value: unknown,
-  ttlSeconds: number,
+  ttlSeconds: number | null,
   lock: { key: string; value: string }
 ): Promise<boolean | null> {
   try {
     validateCacheKey(key)
     validateCacheKey(lock.key)
-    if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0 || ttlSeconds > 31536000) {
+    if (
+      ttlSeconds !== null &&
+      (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0 || ttlSeconds > 31536000)
+    ) {
       throw new Error('TTL must be between 1 second and 1 year')
     }
     const client = getRedisClient()
     if (!client) return null
-    const n = await client.eval(
-      SET_IF_LOCKED_LUA,
-      [key, lock.key],
-      [JSON.stringify(value), JSON.stringify(lock.value), String(Math.ceil(ttlSeconds))]
-    )
+    const args = [JSON.stringify(value), JSON.stringify(lock.value)]
+    const n =
+      ttlSeconds === null
+        ? await client.eval(KEEP_IF_LOCKED_LUA, [key, lock.key], args)
+        : await client.eval(
+            SET_IF_LOCKED_LUA,
+            [key, lock.key],
+            [...args, String(Math.ceil(ttlSeconds))]
+          )
     return Number(n) === 1
   } catch {
     logger.warn('[cache] set under lock failed', { kind: cacheKeyKind(key) })

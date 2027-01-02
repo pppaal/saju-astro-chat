@@ -21,6 +21,8 @@ import { buildSocialStatus, type SocialStatus } from '@/lib/social/status'
 import { logger } from '@/lib/logger'
 import { isGithubAutofixConfigured } from '@/lib/ops/githubIssue'
 import { sentryClientSecret } from '@/lib/ops/sentryWebhook'
+import { readSales } from '@/lib/sales/store'
+import type { SalesMode } from '@/lib/sales/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -37,6 +39,12 @@ interface AutomationStatus {
 }
 
 const usd = (n: number) => `$${(Number.isFinite(n) ? n : 0).toFixed(2)}`
+/** 매출 AI 가 쉬는 까닭. 'on' 이면 없음. */
+const SALES_RESTS: Record<Exclude<SalesMode, 'on'>, string> = {
+  stopped: '매출 AI 화면에서 멈춤',
+  off: 'SALES_AI=off 로 꺼짐',
+  no_store: 'Redis 응답 없음 — 분석·변경 안 함',
+}
 /** "12/10 09:00 ET" */
 function etText(iso: string): string {
   const d = new Date(iso)
@@ -276,6 +284,8 @@ export const GET = withApiMiddleware(
     // 푸시 구독 수 — 0이면 보낼 대상이 없어 사실상 꺼진 것.
     const activeSubs = await prisma.pushSubscription.count({ where: { failCount: { lt: 5 } } })
 
+    const { mode: salesMode } = await readSales()
+
     const pushHealth = (): [Health, string] => {
       if (!cronSecret) return ['off', 'CRON_SECRET 미설정 — 크론 거부']
       if (!vapid) return ['off', 'VAPID 키 미설정 — 발송 불가']
@@ -324,6 +334,20 @@ export const GET = withApiMiddleware(
           : githubAutofix
             ? '감지 + GitHub 이슈 생성'
             : '감지·로그만 (GitHub 키 없어 이슈 미생성)',
+      },
+      {
+        id: 'sales-ai',
+        label: '매출 AI',
+        kind: 'cron',
+        schedule: '매일 15:10 KST',
+        health: !cronSecret || salesMode !== 'on' ? 'off' : claude ? 'on' : 'partial',
+        detail: !cronSecret
+          ? 'CRON_SECRET 미설정 — 크론 거부'
+          : salesMode !== 'on'
+            ? SALES_RESTS[salesMode]
+            : claude
+              ? '매일 세고, 월요일과 안 팔린 7일째에 분석'
+              : 'Claude(ANTHROPIC) 키 미설정 — 분석 불가',
       },
       {
         id: 'error-autofix',

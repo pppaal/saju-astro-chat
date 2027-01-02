@@ -3,3 +3,34 @@
   composes: fine from './TarotTable.module.css';
   margin: 14px 0 0;
 }
+
+/* 다음 걸음의 말. 단추는 아래 단추 줄에 있다. */
+.next {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: var(--site-line-thin);
+}
+
+.next > h3 {
+  margin: 0;
+  font: 500 21px/1.2 var(--serif);
+  text-wrap: balance;
+}
+
+.next > p {
+  margin: 6px 0 0;
+}
+
+.cost {
+  composes: fine from './TarotTable.module.css';
+}
+
+/* 단추를 찾는 이름표일 뿐, 자리는 차지하지 않는다. 단추 줄은 단추만 있을 때와 같다. */
+.step {
+  display: contents;
+}
+
+/* 말이 긴 단추. 화살표까지 셋이 서도 두 줄을 넘지 않게 한다. */
+.step[data-long] > a {
+  flex-shrink: 0.8;
+}

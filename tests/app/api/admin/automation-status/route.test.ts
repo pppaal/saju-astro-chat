@@ -37,6 +37,7 @@ vi.mock('@/lib/social/publish', () => ({
   autoPublishLocales: vi.fn(() => []),
 }))
 vi.mock('@/lib/social/status', () => ({ buildSocialStatus: vi.fn(async () => null) }))
+vi.mock('@/lib/sales/store', () => ({ readSales: vi.fn(async () => ({ mode: 'stopped' })) }))
 vi.mock('@/lib/ops/githubIssue', () => ({ isGithubAutofixConfigured: vi.fn(() => false) }))
 vi.mock('@/lib/ops/sentryWebhook', () => ({ sentryClientSecret: vi.fn(() => null) }))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn(async () => true) }))
@@ -74,6 +75,7 @@ const DAILY_ROWS = [
   'keyday-push',
   'winback-push',
   'anomaly-check',
+  'sales-ai',
   'reset-credits',
   'reconcile',
 ]
@@ -112,6 +114,17 @@ describe('GET /api/admin/automation-status schedule labels', () => {
       checked.push(r.id)
     }
     expect(checked).toEqual(expect.arrayContaining(DAILY_ROWS))
+  })
+
+  it('says that the sales AI rests and why', async () => {
+    vi.stubEnv('CRON_SECRET', 'made-up')
+    const res = await GET(new NextRequest('http://localhost/api/admin/automation-status'))
+    vi.unstubAllEnvs()
+    const rows = (await res.json()).data.automations as { id: string }[]
+    expect(rows.find((r) => r.id === 'sales-ai')).toMatchObject({
+      health: 'off',
+      detail: '매출 AI 화면에서 멈춤',
+    })
   })
 
   it('shows the anomaly alert as daily at 15:00 KST', async () => {
