@@ -181,6 +181,34 @@ describe('AuditClient', () => {
     )
   })
 
+  it('gives every payment of one alert its own link, because the repair page takes one', async () => {
+    fetchOnce({
+      data: {
+        rangeDays: 30,
+        totalLogs: 1,
+        actionBreakdown: [],
+        recentLogs: [
+          {
+            id: 'a1',
+            createdAt: '2026-06-21T00:00:00.000Z',
+            adminEmail: 'DestinyPal',
+            action: 'admin_alert',
+            targetType: 'phone_alert',
+            targetId: 'paid_no_credit',
+            metadata: { cases: ['pi_1', 'pi_2', 'pi_3'] },
+            success: true,
+            errorMessage: null,
+          },
+        ],
+      },
+    })
+    render(<AuditClient />)
+    await waitFor(() => expect(screen.getByText(/여러 건 있어요/)).toBeInTheDocument())
+    expect(
+      screen.getAllByRole('link', { name: /^결제 \d 열기$/ }).map((a) => a.getAttribute('href'))
+    ).toEqual(['pi_1', 'pi_2', 'pi_3'].map((id) => `/admin/reconcile?q=${id}`))
+  })
+
   it('renders empty state when no logs', async () => {
     fetchOnce({ data: { rangeDays: 30, totalLogs: 0, actionBreakdown: [], recentLogs: [] } })
     render(<AuditClient />)

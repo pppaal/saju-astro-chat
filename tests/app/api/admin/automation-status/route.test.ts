@@ -32,6 +32,7 @@ vi.mock('@/lib/db/prisma', () => ({
 }))
 vi.mock('@/lib/push/webPush', () => ({ getWebPush: vi.fn(() => null) }))
 vi.mock('@/lib/push/adminTargets', () => ({ countAdminDevices: vi.fn(async () => 1) }))
+vi.mock('@/lib/money/look', () => ({ readLastLook: vi.fn(async () => 'none') }))
 vi.mock('@/lib/llm/claude', () => ({ isClaudeAvailable: vi.fn(() => false) }))
 vi.mock('@/lib/social/publish', () => ({
   configuredPlatforms: vi.fn(() => []),
@@ -48,6 +49,7 @@ vi.mock('@/lib/logger', () => ({
 
 import { GET } from '@/app/api/admin/automation-status/route'
 import { getServerSession } from '@/lib/auth/session'
+import { readLastLook } from '@/lib/money/look'
 import { countAdminDevices } from '@/lib/push/adminTargets'
 import { getWebPush } from '@/lib/push/webPush'
 
@@ -138,7 +140,13 @@ describe('GET /api/admin/automation-status schedule labels', () => {
 
   it.each([
     ['one device', 1, '', 'on', '문제를 찾으면 관리자 기기 1대로 알려요.'],
-    ['no device', 0, '', 'partial', '알림을 켠 관리자 기기가 없어 감사로그에만 남아요. 푸시 진단'],
+    [
+      'no device',
+      0,
+      '',
+      'partial',
+      '알림을 켠 관리자 기기가 없어 감사로그에만 남아요. ‘푸시 진단’',
+    ],
     ['devices not read', null, '', 'partial', '알림을 켠 기기 수를 읽지 못했어요.'],
     ['switched off', 1, 'off', 'partial', '돈 알림은 꺼 두었어요'],
   ])(
@@ -156,6 +164,54 @@ describe('GET /api/admin/automation-status schedule labels', () => {
       const row = rows.find((r) => r.id === 'anomaly-check')
       expect(row).toMatchObject({ health })
       expect(row?.detail).toContain(text)
+      // 설정 이름은 주인이 읽는 말이 아니다.
+      expect(row?.detail).not.toMatch(/[A-Z]{2,}_/)
     }
   )
+
+  const sentence = async () => {
+    vi.stubEnv('CRON_SECRET', 'made-up')
+    vi.mocked(getWebPush).mockReturnValue({} as any)
+    const res = await GET(new NextRequest('http://localhost/api/admin/automation-status'))
+    vi.unstubAllEnvs()
+    vi.mocked(getWebPush).mockReturnValue(null)
+    const rows = (await res.json()).data.automations as {
+      id: string
+      health: string
+      detail: string
+    }[]
+    return rows.find((r) => r.id === 'anomaly-check')
+  }
+
+  it('says what the last look at the money found and what it could not read', async () => {
+    const look = {
+      at: '2027-01-04T06:00:10.000Z',
+      kinds: [],
+      readPaidList: true,
+      unread: [],
+      unreadSince: {},
+    }
+    vi.mocked(readLastLook).mockResolvedValueOnce(look)
+    expect(await sentence()).toMatchObject({
+      health: 'on',
+      detail: expect.stringContaining('2027. 1. 4. 오후 3:00:10. 찾은 문제는 없어요.'),
+    })
+    vi.mocked(readLastLook).mockResolvedValueOnce({
+      ...look,
+      kinds: ['ai_account'],
+      unread: ['paid_list', 'disputes'],
+    })
+    expect(await sentence()).toMatchObject({
+      health: 'partial',
+      detail: expect.stringMatching(
+        /찾은 것: AI 계정\. 읽지 못한 것: 결제 목록, 카드사에 낸 취소 요청\.$/
+      ),
+    })
+  })
+
+  it('does not call it quiet when there was no look or it could not be read', async () => {
+    expect((await sentence())?.detail).toMatch(/아직 한 번도 살펴보지 않았어요/)
+    vi.mocked(readLastLook).mockResolvedValueOnce('unread')
+    expect((await sentence())?.detail).toMatch(/기록은 읽지 못했어요/)
+  })
 })

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
 import { formatStripeAmount } from '../stripeAmount'
-import { ALERT_AUDIT, alertOf } from '@/lib/admin/alertTexts'
+import PhoneAlert, { phoneAlertOf } from './PhoneAlert'
+import { ALERT_AUDIT } from '@/lib/admin/alertTexts'
 import { formatKstDateTime } from '@/lib/admin/formatKst'
 import { CARD_NAME } from '@/lib/sales/cards'
 import { SALES_AUDIT } from '@/lib/sales/types'
@@ -87,13 +88,6 @@ function targetUserId(l: AuditLog): string | null {
     l.metadata && typeof l.metadata === 'object' ? (l.metadata as Record<string, unknown>) : {}
   if (typeof m.userId === 'string' && m.userId) return m.userId
   return l.target?.userId ?? null
-}
-
-// 폰 알림 행은 폰에 간 문장 그대로 보여 준다 — 알림을 켠 기기가 없으면 여기가 유일한 자리다.
-function alertOfRow(l: AuditLog) {
-  if (l.action !== ALERT_AUDIT.action) return null
-  const cases = (l.metadata as { cases?: unknown } | null)?.cases
-  return alertOf(l.targetId, Array.isArray(cases) ? cases[0] : undefined)
 }
 
 export default function AuditClient() {
@@ -220,7 +214,7 @@ export default function AuditClient() {
                   <tbody>
                     {data.recentLogs.map((l) => {
                       const uid = targetUserId(l)
-                      const alert = alertOfRow(l)
+                      const alert = phoneAlertOf(l)
                       return (
                         <tr
                           key={l.id}
@@ -244,15 +238,7 @@ export default function AuditClient() {
                           </td>
                           <td className="px-4 py-2 text-[13px] text-stone-500">
                             {alert ? (
-                              <>
-                                {alert.body}{' '}
-                                <Link
-                                  href={alert.url}
-                                  className="text-stone-500 underline hover:text-stone-800"
-                                >
-                                  화면 열기
-                                </Link>
-                              </>
+                              <PhoneAlert {...alert} />
                             ) : (
                               summarizeMeta(l.metadata, l.target)
                             )}

@@ -14,7 +14,10 @@ import {
   type ApiContext,
 } from '@/lib/api/middleware'
 import { moneyAlertsOff } from '@/lib/admin/adminAlert'
+import { formatKstDateTime } from '@/lib/admin/formatKst'
 import { prisma } from '@/lib/db/prisma'
+import { MONEY_KINDS, MONEY_PARTS } from '@/lib/money/kinds'
+import { readLastLook } from '@/lib/money/look'
 import { countAdminDevices } from '@/lib/push/adminTargets'
 import { getWebPush } from '@/lib/push/webPush'
 import { isClaudeAvailable } from '@/lib/llm/claude'
@@ -263,6 +266,22 @@ function socialRows(
   ]
 }
 
+/** 지난 돈 점검이 찾은 것과 읽지 못한 것. 읽지 못한 것이 있으면 "문제 없음"이 아니다. */
+function lastLookText(look: Awaited<ReturnType<typeof readLastLook>>): string {
+  if (look === 'none') return '돈은 아직 한 번도 살펴보지 않았어요.'
+  if (look === 'unread') return '돈을 마지막으로 살펴본 기록은 읽지 못했어요.'
+  const names = (list: string[]) => list.join(', ')
+  return [
+    `마지막으로 살펴본 때: ${formatKstDateTime(look.at)}.`,
+    look.kinds.length > 0
+      ? `찾은 것: ${names(look.kinds.map((kind) => MONEY_KINDS[kind]?.name ?? kind))}.`
+      : '찾은 문제는 없어요.',
+    ...(look.unread.length > 0
+      ? [`읽지 못한 것: ${names(look.unread.map((part) => MONEY_PARTS[part] ?? part))}.`]
+      : []),
+  ].join(' ')
+}
+
 export const GET = withApiMiddleware(
   async (_req: NextRequest, _context: ApiContext) => {
     const cronSecret = Boolean(process.env.CRON_SECRET)
@@ -289,6 +308,7 @@ export const GET = withApiMiddleware(
     const { mode: salesMode } = await readSales()
     // null: 읽지 못했다 — 기기가 없다고 말하지 않는다.
     const adminDevices = await countAdminDevices().catch(() => null)
+    const lastLook = await readLastLook()
 
     const pushHealth = (): [Health, string] => {
       if (!cronSecret) return ['off', 'CRON_SECRET 미설정 — 크론 거부']
@@ -299,17 +319,18 @@ export const GET = withApiMiddleware(
 
     // 점검은 기기가 없어도 하고, 찾은 일은 감사로그에 남는다.
     const watchHealth = (): [Health, string] => {
-      if (!cronSecret) return ['off', 'CRON_SECRET 미설정 — 크론 거부']
+      if (!cronSecret) return ['off', '서버 설정이 빠져서 점검이 돌지 않아요.']
       if (!vapid) return ['partial', '폰 알림이 아직 설정되지 않아 감사로그에만 남아요.']
       if (adminDevices === null) return ['partial', '알림을 켠 기기 수를 읽지 못했어요.']
       if (adminDevices === 0) {
         return [
           'partial',
-          '알림을 켠 관리자 기기가 없어 감사로그에만 남아요. 푸시 진단 화면에서 켜 주세요.',
+          '알림을 켠 관리자 기기가 없어 감사로그에만 남아요. ‘푸시 진단’ 화면에서 켜 주세요.',
         ]
       }
-      if (moneyAlertsOff()) return ['partial', '돈 알림은 꺼 두었어요(MONEY_ALERTS).']
-      return ['on', `문제를 찾으면 관리자 기기 ${adminDevices}대로 알려요.`]
+      if (moneyAlertsOff()) return ['partial', '돈 알림은 꺼 두었어요.']
+      const on = `문제를 찾으면 관리자 기기 ${adminDevices}대로 알려요.`
+      return [typeof lastLook === 'object' && lastLook.unread.length > 0 ? 'partial' : 'on', on]
     }
 
     const [watchH, watchD] = watchHealth()
@@ -349,7 +370,7 @@ export const GET = withApiMiddleware(
         kind: 'cron',
         schedule: '매일 15:00 KST',
         health: watchH,
-        detail: watchD,
+        detail: cronSecret ? `${watchD} ${lastLookText(lastLook)}` : watchD,
       },
       {
         id: 'sales-ai',
