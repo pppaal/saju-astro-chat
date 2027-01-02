@@ -77,6 +77,21 @@ addEventListener('securitypolicyviolation', (event) => {
 })
 ;(${eyes.toString()})()`
 
+/**
+ * Chance that is the same in every walk: a pile of cards that is laid a little differently each time
+ * could never be compared. The row of numbers starts again with every task of the page, so it does not
+ * matter what else asked for chance before.
+ */
+export const SAME_CHANCE = `(() => {
+  let step = 0
+  Math.random = () => {
+    if (step === 0) setTimeout(() => { step = 0 })
+    step += 1
+    const wave = Math.sin(step * 12.9898) * 43758.5453
+    return wave - Math.floor(wave)
+  }
+})()`
+
 /** Starts the browser of the repository's own Playwright. LANE_CHROME names another program. */
 export async function openBrowser() {
   const { chromium } = await import('@playwright/test')
@@ -107,6 +122,7 @@ async function look({ browser, base, page: address, screen, patience, picture, l
   let elsewhere = null
   try {
     await context.addInitScript(BEFORE)
+    if (!live) await context.addInitScript(SAME_CHANCE)
     await context.route('**/*', (route) => {
       const request = route.request()
       const to = new URL(request.url())

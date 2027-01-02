@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import sharp from 'sharp'
 import { changedShare } from '../../scripts/lane/pictures.mjs'
@@ -6,6 +7,7 @@ import {
   CouldNotLook,
   judgeWalks,
   MOST_CHANGED,
+  SAME_CHANCE,
   seenTwice,
   steady,
 } from '../../scripts/lane/walk.mjs'
@@ -151,6 +153,29 @@ describe('the walk before and after', () => {
 
   it('only what was seen twice is named', () => {
     expect(seenTwice(walkOf([dead, other]), walkOf([other]))).toEqual([other])
+  })
+})
+
+describe('chance on a page', () => {
+  const nextTask = () => new Promise((done) => setTimeout(done))
+  const page = () => {
+    const world = { Math: Object.create(Math) as Math, setTimeout }
+    runInNewContext(SAME_CHANCE, world)
+    return (count: number) => Array.from({ length: count }, () => world.Math.random())
+  }
+
+  it('gives every walk the same numbers, whatever asked for some before', async () => {
+    const one = page()
+    const other = page()
+    other(5)
+    await nextTask()
+    expect(other(20)).toEqual(one(20))
+  })
+
+  it('still gives different numbers between 0 and 1', () => {
+    const numbers = page()(200)
+    expect(new Set(numbers).size).toBe(200)
+    expect(numbers.every((one) => one >= 0 && one < 1)).toBe(true)
   })
 })
 
