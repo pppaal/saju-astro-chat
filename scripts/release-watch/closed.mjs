@@ -1,13 +1,18 @@
 // The two lists of lists.json and the one question this folder asks with them: may the live site go
 // back from a newer version to an older one? Reads git objects only, never the files on disk.
+//
+//   node scripts/release-watch/closed.mjs   asked for COMMIT, after the live look found it dead
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { mayGoBack } from './decide.mjs'
+import { github } from './github.mjs'
+import { hand, isCommit, start, tell } from './words.mjs'
 
 const LISTS = JSON.parse(readFileSync(new URL('./lists.json', import.meta.url), 'utf8'))
 const patterns = (name) => LISTS[name].map((line) => new RegExp(line, 'i'))
 
 export const NEVER_BACK = patterns('neverBack')
-export const NEVER_ALONE = [...NEVER_BACK, ...patterns('neverAlone')]
+export const NEVER_ALONE = patterns('neverAlone')
 
 // None of these reaches a visitor, so going back changes nothing there.
 const NOT_SERVED =
@@ -92,3 +97,56 @@ export function whyNotBack(git, older, newer) {
   }
   return why
 }
+
+const LOOK_BACK = 30
+
+/** The version visitors had before this one, with its mark. Held and taken back ones were not it. */
+export async function versionBefore(gh, line) {
+  for (const commit of line) {
+    const mark = (await gh.mark(commit))?.word ?? null
+    if (mark === 'held' || mark === 'went-back') continue
+    if ((await gh.release(commit)).state === 'ready') return { commit, mark }
+  }
+  return null
+}
+
+/** Everything the rules of decide.mjs want to know, except how the older version is right now. */
+export async function collect({ gh, git, commit, main, live, since, now = Date.now() }) {
+  const line = (...range) =>
+    git('rev-list', '--first-parent', `--max-count=${LOOK_BACK}`, ...range)
+      .split('\n')
+      .filter(Boolean)
+  const before = line(`${commit}^`)
+  const older = await versionBefore(gh, before)
+  const later = await Promise.all(line(`${commit}..${main}`).map((one) => gh.mark(one)))
+  const wentBackAt = (await Promise.all([commit, ...before].map((one) => gh.wentBack(one)))).flat()
+  return {
+    live,
+    liveFor: now - since,
+    // A later version that waits for its turn has no mark. One that was looked at has.
+    newest: later.every((mark) => mark === null),
+    wentBackAt,
+    now,
+    older: older?.commit ?? null,
+    olderMark: older?.mark ?? null,
+    closed: older ? whyNotBack(git, older.commit, commit) : null,
+  }
+}
+
+start(import.meta.url, async () => {
+  const { COMMIT: commit, LIVE: live, SINCE: since } = process.env
+  if (!isCommit(commit)) throw new Error('no commit')
+  const facts = await collect({
+    gh: github(),
+    git: gitIn(process.cwd()),
+    commit,
+    main: 'refs/remotes/origin/main',
+    live,
+    since: Number(since) || 0,
+  })
+  // The older version is looked at in the next step, and the job that goes back asks for that word again.
+  const word = mayGoBack({ ...facts, olderNow: 'could-not-look' })
+  if (word === 'may-go-back') hand('older', facts.older)
+  tell(word)
+  return 0
+})

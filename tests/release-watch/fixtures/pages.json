@@ -1,0 +1,58 @@
+{
+  "/": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-7a7bc59a-0c17-4f4d-88ef-0d3b6987b516'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"7a7bc59a-0c17-4f4d-88ef-0d3b6987b516\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"7a7bc59a-0c17-4f4d-88ef-0d3b6987b516\"></script><script type=\"application/ld+json\"></script><script nonce=\"7a7bc59a-0c17-4f4d-88ef-0d3b6987b516\"></script><script nonce=\"7a7bc59a-0c17-4f4d-88ef-0d3b6987b516\" id=\"_R_\"></script></head><body><p>page</p></body></html>"
+  },
+  "/calendar": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-f8c503be-3e82-43ab-9115-958b62414af8'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"f8c503be-3e82-43ab-9115-958b62414af8\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"f8c503be-3e82-43ab-9115-958b62414af8\"></script><script type=\"application/ld+json\"></script><script nonce=\"f8c503be-3e82-43ab-9115-958b62414af8\"></script><script nonce=\"f8c503be-3e82-43ab-9115-958b62414af8\" id=\"_R_\"></script></head><body><p>page</p></body></html>"
+  },
+  "/tarot": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-5a2732dd-1915-4a2f-bd4d-44e54a3389ad'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"5a2732dd-1915-4a2f-bd4d-44e54a3389ad\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"5a2732dd-1915-4a2f-bd4d-44e54a3389ad\"></script><script type=\"application/ld+json\"></script><script nonce=\"5a2732dd-1915-4a2f-bd4d-44e54a3389ad\"></script><script nonce=\"5a2732dd-1915-4a2f-bd4d-44e54a3389ad\" id=\"_R_\"></script></head><body><p>page</p></body></html>"
+  },
+  "/pricing": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-b199c5b4-6ed2-4200-9f97-04ef769bc027'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"b199c5b4-6ed2-4200-9f97-04ef769bc027\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"b199c5b4-6ed2-4200-9f97-04ef769bc027\"></script><script type=\"application/ld+json\"></script><script nonce=\"b199c5b4-6ed2-4200-9f97-04ef769bc027\" id=\"_R_\"></script><script nonce=\"b199c5b4-6ed2-4200-9f97-04ef769bc027\"></script></head><body><p>page</p></body></html>"
+  },
+  "/2027": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-dc80289b-62d2-476c-8a02-d88e29b17fde'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"dc80289b-62d2-476c-8a02-d88e29b17fde\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"dc80289b-62d2-476c-8a02-d88e29b17fde\"></script><script type=\"application/ld+json\"></script><script nonce=\"dc80289b-62d2-476c-8a02-d88e29b17fde\" id=\"_R_\"></script><script nonce=\"dc80289b-62d2-476c-8a02-d88e29b17fde\"></script></head><body><p>page</p></body></html>"
+  },
+  "/destiny-counselor": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-5627e62c-5635-4f19-951f-d1a1ef16ac08'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"5627e62c-5635-4f19-951f-d1a1ef16ac08\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"5627e62c-5635-4f19-951f-d1a1ef16ac08\"></script><script type=\"application/ld+json\"></script><script nonce=\"5627e62c-5635-4f19-951f-d1a1ef16ac08\" id=\"_R_\"></script><script nonce=\"5627e62c-5635-4f19-951f-d1a1ef16ac08\"></script></head><body><p>page</p></body></html>"
+  },
+  "/auth/signin": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-86ee54c3-6b3b-455c-8d7b-464468665f9b'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"86ee54c3-6b3b-455c-8d7b-464468665f9b\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"86ee54c3-6b3b-455c-8d7b-464468665f9b\"></script><script type=\"application/ld+json\"></script><script nonce=\"86ee54c3-6b3b-455c-8d7b-464468665f9b\" id=\"_R_\"></script><script nonce=\"86ee54c3-6b3b-455c-8d7b-464468665f9b\"></script></head><body><p>page</p></body></html>"
+  },
+  "/free": {
+    "headers": {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms https://t1.kakaocdn.net 'nonce-2919b749-37f8-4096-925b-175123d7f8dd'"
+    },
+    "html": "<!DOCTYPE html><html><head><meta name=\"baggage\" content=\"sentry-environment=production,sentry-release=1469d0b794353d45f3f3fbfffc043f88fc6f3019\"/><script src=\"/_next/static/immutable/chunks/2em1kdb7xgflx.js\" async=\"\" nonce=\"2919b749-37f8-4096-925b-175123d7f8dd\"></script><script src=\"/_next/static/immutable/chunks/2y81y86osj0bh.js\" async=\"\" nonce=\"2919b749-37f8-4096-925b-175123d7f8dd\"></script><script type=\"application/ld+json\"></script><script nonce=\"2919b749-37f8-4096-925b-175123d7f8dd\" id=\"_R_\"></script><script nonce=\"2919b749-37f8-4096-925b-175123d7f8dd\"></script></head><body><p>page</p></body></html>"
+  }
+}
