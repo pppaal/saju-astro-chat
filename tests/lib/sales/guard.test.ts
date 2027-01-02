@@ -8,6 +8,7 @@
 // the AI, the limits or the verdicts. The rest of the site asks the store by function and never reads its key.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
@@ -108,38 +109,86 @@ interface Import {
   from: string
   names: string[]
 }
-function importsOf(source: string): Import[] {
-  const found: Import[] = []
-  for (const [, clause, from] of source.matchAll(
-    /(?:import|export)\s+(?:type\s+)?([\w*{}\s,$]*?)\s*from\s*['"]([^'"]+)['"]/g
-  )) {
-    const names = clause
-      .replace(/[{}]/g, ' ')
-      .split(',')
-      .map(
-        (name) =>
-          name
-            .trim()
-            .replace(/^type\s+/, '')
-            .split(/\s+as\s+/)[0]
-      )
-      .filter(Boolean)
-    found.push({ from, names })
-  }
-  for (const [, from] of source.matchAll(/^\s*import\s*['"]([^'"]+)['"]/gm))
-    found.push({ from, names: ['*'] })
-  for (const [, from] of source.matchAll(/(?:import|require)\s*\(\s*['"]([^'"]+)['"]/g))
-    found.push({ from, names: ['*'] })
-  return found
+interface Read {
+  imports: Import[]
+  /** Last names of everything that is called: 'update' for prisma.user.update(x) and for prisma.user['update'](x). */
+  calls: string[]
+  /** Names that send something to another address. */
+  sends: string[]
 }
 
-const WRITES =
-  /\.(?:create|createMany|createManyAndReturn|update|updateMany|upsert|delete|deleteMany)\s*\(\s*\{|\$executeRaw|\$transaction|\b(?:INSERT INTO|DELETE FROM|TRUNCATE|DROP TABLE|ALTER TABLE)\b|\bUPDATE\s+"/
+/** Read with the parser, so that a comment, a line break or another kind of quote hides nothing. */
+function read(source: string): Read {
+  const found: Read = { imports: [], calls: [], sends: [] }
+  const text = (node?: ts.Node) =>
+    node && ts.isStringLiteralLike(node) ? node.text : '(an address made up while it runs)'
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause
+      const inside = clause?.namedBindings
+      const names = [
+        ...(clause?.name ? [clause.name.text] : []),
+        ...(inside && ts.isNamedImports(inside)
+          ? inside.elements.map((one) => (one.propertyName ?? one.name).text)
+          : []),
+        ...(inside && ts.isNamespaceImport(inside) ? ['*'] : []),
+      ]
+      found.imports.push({ from: text(node.moduleSpecifier), names: clause ? names : ['*'] })
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      const inside = node.exportClause
+      const names =
+        inside && ts.isNamedExports(inside)
+          ? inside.elements.map((one) => (one.propertyName ?? one.name).text)
+          : ['*']
+      found.imports.push({ from: text(node.moduleSpecifier), names })
+    } else if (ts.isExternalModuleReference(node)) {
+      found.imports.push({ from: text(node.expression), names: ['*'] })
+    } else if (ts.isImportTypeNode(node)) {
+      const from = ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined
+      found.imports.push({ from: text(from), names: [node.qualifier?.getText() ?? '*'] })
+    } else if (ts.isCallExpression(node)) {
+      const called = node.expression
+      if (called.kind === ts.SyntaxKind.ImportKeyword || called.getText() === 'require')
+        found.imports.push({ from: text(node.arguments[0]), names: ['*'] })
+      else if (ts.isPropertyAccessExpression(called)) found.calls.push(called.name.text)
+      else if (ts.isElementAccessExpression(called))
+        found.calls.push(text(called.argumentExpression))
+    }
+    if (ts.isIdentifier(node) && SENDS.includes(node.text)) found.sends.push(node.text)
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile('file.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX))
+  return found
+}
+const importsOf = (source: string): Import[] => read(source).imports
+
+const SENDS = ['fetch', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'axios']
+/** The two screens that ask our own admin routes. */
+const MAY_SEND: Record<string, string[]> = {
+  'src/app/admin/sales/SalesClient.tsx': ['/api/admin/sales'],
+  'src/app/admin/sales/Comics.tsx': ['/api/admin/social/toons'],
+}
+const WRITE_CALLS = [
+  'create',
+  'createMany',
+  'createManyAndReturn',
+  'update',
+  'updateMany',
+  'updateManyAndReturn',
+  'upsert',
+  'delete',
+  'deleteMany',
+]
+const WRITE_WORDS =
+  /\$executeRaw|\$transaction|\b(?:INSERT INTO|DELETE FROM|TRUNCATE|DROP TABLE|ALTER TABLE)\b|\bUPDATE\s+"/
 
 function faultsIn(source: string, file = ''): string[] {
-  const faults = importsOf(source).flatMap(({ from, names }) => {
-    // Its own files and the parts of the page beside it.
-    if (/^\.{1,2}\/[\w./-]+$/.test(from) || from.startsWith('@/lib/sales/')) return []
+  const { imports, calls, sends } = read(source)
+  const faults = imports.flatMap(({ from, names }) => {
+    // Its own files and the parts of the page beside it. A way back ('..') inside an address hides where it leads.
+    if (/^\.{1,2}\/(?:\.\.\/)*[\w/-]+(?:\.[\w-]+)*$/.test(from)) return []
+    if (from.includes('..')) return [from]
+    if (from.startsWith('@/lib/sales/')) return []
     if (WHOLE.includes(from)) return []
     const only = ONLY_IN[from]
     if (only && !only.files.test(file)) return [from]
@@ -147,7 +196,11 @@ function faultsIn(source: string, file = ''): string[] {
     if (!some) return [from]
     return names.filter((name) => !some.includes(name)).map((name) => `${from} ${name}`)
   })
-  return WRITES.test(source) ? [...faults, 'writes'] : faults
+  if (calls.some((name) => WRITE_CALLS.includes(name)) || WRITE_WORDS.test(source))
+    faults.push('writes')
+  if (!MAY_SEND[file]) faults.push(...sends.map((name) => `sends by ${name}`))
+  if (source.includes('social:reach')) faults.push('the key of the reach numbers')
+  return faults
 }
 
 describe('the files of the sales AI', () => {
@@ -158,6 +211,15 @@ describe('the files of the sales AI', () => {
 
   it.each(FILES)('%s reaches nothing it must not', (file) => {
     expect(faultsIn(readFileSync(path.join(ROOT, file), 'utf8'), file)).toEqual([])
+  })
+
+  it.each(Object.entries(MAY_SEND))('%s asks only our own admin route', (file, routes) => {
+    const code = codeOf(file)
+    for (const [, address] of code.matchAll(/\bfetch\(\s*([^,)]+)/g)) {
+      const written = address.trim()
+      const constant = code.match(new RegExp(`const ${written.replace(/\W/g, '')} = '([^']+)'`))
+      expect(routes).toContain(constant?.[1] ?? written.slice(1, -1))
+    }
   })
 
   it('a file outside its folder that it uses by a short path is a screen part, not a way out', () => {
@@ -188,9 +250,26 @@ describe('the guard itself', () => {
     `await db.$queryRaw\`UPDATE "User" SET "role" = 1\``,
     `import { getStripeOrNull } from '@/lib/stripe/client'`,
     `import { readReach } from '@/lib/social/reach/numbers'`,
+    `import {\n  // for later\n  chargeCredits,\n} from '@/lib/credits/creditService'`,
+    `import {\n  /* for later */ snapshotReach,\n} from '@/lib/social/reach/numbers'`,
+    `import { chargeCredits } from '@/lib/sales/../credits/creditService'`,
+    `import { chargeCredits } from './../credits/../credits/creditService'`,
+    'const x = await import(`@/lib/credits/creditService`)',
+    `const x = await import('@/lib/' + 'credits/creditService')`,
+    `let x: import('@/lib/credits/creditService').Charge`,
+    `await prisma.userCredits.update(c)`,
+    `await prisma.userCredits['update'](c)`,
+    `await fetch('https://api.example.com/v1/refunds', { method: 'POST' })`,
+    `navigator.sendBeacon('/api/checkout')`,
+    `await cacheGetManyResult(['social:reach:2027-01-02'])`,
   ])('would see %s', (source) =>
     expect(faultsIn(source, 'src/lib/sales/prompt.ts')).not.toEqual([])
   )
+
+  it('a comment is no import, and no write', () => {
+    const source = `// import { chargeCredits } from '@/lib/credits/creditService'\n/* prisma.user.update(x) */`
+    expect(faultsIn(source, 'src/lib/sales/prompt.ts')).toEqual([])
+  })
 
   it('a name that is free in one file is not free in all its neighbours', () => {
     const source = `import { getStripeOrNull, getStripeOrThrow } from '@/lib/stripe/client'`
@@ -292,6 +371,14 @@ describe('the rest of the site', () => {
     const readers = SOURCES.filter(
       ([file, source]) =>
         !file.startsWith('src/lib/sales/') && /SALES_KEYS|sales:(?:state|stop)/.test(source)
+    )
+    expect(readers.map(([file]) => file)).toEqual([])
+  })
+
+  it('nobody but the count of the posts itself knows the key of the reach numbers', () => {
+    const readers = SOURCES.filter(
+      ([file, source]) =>
+        !file.startsWith('src/lib/social/reach/') && source.includes('social:reach')
     )
     expect(readers.map(([file]) => file)).toEqual([])
   })
