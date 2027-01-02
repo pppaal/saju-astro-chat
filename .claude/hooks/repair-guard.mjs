@@ -277,6 +277,18 @@ const OTHER_WAYS =
 const PUSH_OPTIONS =
   /^(?:-u|-f|-q|-v|-n|--set-upstream|--force|--force-with-lease(?:=.*)?|--quiet|--verbose|--dry-run|--progress|--porcelain)$/
 
+/** Files git removes, moves or takes from another version. Back to the state of main is always fine. */
+function changedByGit(name, rest) {
+  const known = (version) => /^(?:HEAD|(?:origin\/)?main)$/.test(version)
+  const plain = rest.filter((arg) => !arg.startsWith('-'))
+  if (name === 'rm' || name === 'mv') return plain
+  if (name === 'checkout') return rest[0] === '--' || known(plain[0]) ? [] : plain.slice(1)
+  if (name !== 'restore') return []
+  const at = rest.findIndex((arg) => /^(?:-s|--source)/.test(arg))
+  const version = rest[at]?.match(/^(?:-s|--source=)(.+)$/)?.[1] ?? rest[at + 1]
+  return at < 0 || known(version) ? [] : plain
+}
+
 function checkGit(args, cwd) {
   let i = 0
   for (; args[i]?.startsWith('-'); i++) {
@@ -304,6 +316,7 @@ function checkGit(args, cwd) {
   ) {
     refuse('git settings stay as they are.')
   }
+  for (const file of changedByGit(name, rest)) checkFile(file, cwd)
   if (/^(?:send-pack|http-push|update-ref|subtree|svn)$/.test(name ?? '')) {
     refuse(`"git ${name}" is not used here.`)
   }
