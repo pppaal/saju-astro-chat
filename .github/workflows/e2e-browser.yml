@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps ${{ matrix.browser == 'mobile-chrome' && 'chromium' || matrix.browser }}
@@ -44,14 +44,14 @@ jobs:
         run: npm run build
         env:
           NODE_ENV: production
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
 
       - name: Start server in background
         run: |
           npm run start > /tmp/next-server.log 2>&1 &
           echo $! > /tmp/next-server.pid
         env:
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-test-secret-32-characters-long-test-secret' }}
+          NEXTAUTH_SECRET: ci-test-secret-32-characters-long-test-secret
           NEXTAUTH_URL: http://localhost:3000
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
           # 프로덕션 모드(next start)에서 TOKEN_ENCRYPTION_KEY 가 없거나 32자
@@ -60,10 +60,10 @@ jobs:
           # mobile-layout 잡과 동일하게 유효한 키/DB 를 명시한다. DATABASE_URL 은
           # localhost 플레이스홀더 — 즉시 ECONNREFUSED 로 빠르게 실패해야 페이지가
           # 행 없이 폴백 렌더된다(스모크 스펙은 DB 없이 결정적으로 설계됨).
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
-          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN || 'demo-test-token' }}
-          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL || 'support@destinypal.com' }}
+          DEMO_TOKEN: demo-test-token
+          SUPPORT_EMAIL: support@destinypal.com
 
       - name: Wait for server to be ready
         run: npm run test:e2e:wait
@@ -81,16 +81,23 @@ jobs:
         run: npx playwright test --config=playwright.ci.config.ts e2e/public-pages-smoke.spec.ts e2e/critical-flows/09-stripe-checkout-flow.spec.ts --project=${{ matrix.browser }}
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
-          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN || 'demo-test-token' }}
-          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL || 'support@destinypal.com' }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-test-secret-32-characters-long-test-secret' }}
+          DEMO_TOKEN: demo-test-token
+          SUPPORT_EMAIL: support@destinypal.com
+          NEXTAUTH_SECRET: ci-test-secret-32-characters-long-test-secret
           NEXTAUTH_URL: http://localhost:3000
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgres://user:pass@host/db' }}
-          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN || 'ci-placeholder' }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET || 'ci-placeholder' }}
-          PUBLIC_METRICS_TOKEN: ${{ secrets.PUBLIC_METRICS_TOKEN || 'ci-metrics-token' }}
-          NEXT_PUBLIC_PUBLIC_METRICS_TOKEN: ${{ secrets.NEXT_PUBLIC_PUBLIC_METRICS_TOKEN || 'ci-metrics-token' }}
+          DATABASE_URL: postgres://user:pass@host/db
+          ADMIN_API_TOKEN: ci-placeholder
+          CRON_SECRET: ci-placeholder
+          PUBLIC_METRICS_TOKEN: ci-metrics-token
+          NEXT_PUBLIC_PUBLIC_METRICS_TOKEN: ci-metrics-token
+
+      # The same look every release gets on the live site: eight pages, and the menu button on four of them.
+      # Here it runs on the finished build before anybody can merge it.
+      - name: Look at the build like a visitor
+        if: matrix.browser == 'chromium'
+        run: node scripts/release-watch/look.mjs pages http://localhost:3000
+        timeout-minutes: 5
 
       - name: Upload Playwright Report
         uses: actions/upload-artifact@v4
@@ -142,7 +149,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       # All mobile-layout projects (mobile-visibility, narrow-viewport,
       # reduced-motion) now run on chromium emulation, so chromium is the
@@ -162,20 +169,20 @@ jobs:
         run: npm run build
         env:
           NODE_ENV: production
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
 
       - name: Start server in background
         run: |
           npm run start > /tmp/next-server.log 2>&1 &
           echo $! > /tmp/next-server.pid
         env:
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-test-secret-32-characters-long-test-secret' }}
+          NEXTAUTH_SECRET: ci-test-secret-32-characters-long-test-secret
           NEXTAUTH_URL: http://localhost:3000
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
-          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN || 'demo-test-token' }}
-          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL || 'support@destinypal.com' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
+          DEMO_TOKEN: demo-test-token
+          SUPPORT_EMAIL: support@destinypal.com
 
       - name: Wait for server to be ready
         run: npm run test:e2e:wait
@@ -195,16 +202,16 @@ jobs:
         run: npx playwright test --config=playwright.ci.config.ts --project=${{ matrix.project }}
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
-          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN || 'demo-test-token' }}
-          SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL || 'support@destinypal.com' }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-test-secret-32-characters-long-test-secret' }}
+          DEMO_TOKEN: demo-test-token
+          SUPPORT_EMAIL: support@destinypal.com
+          NEXTAUTH_SECRET: ci-test-secret-32-characters-long-test-secret
           NEXTAUTH_URL: http://localhost:3000
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgres://user:pass@host/db' }}
-          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN || 'ci-placeholder' }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET || 'ci-placeholder' }}
-          PUBLIC_METRICS_TOKEN: ${{ secrets.PUBLIC_METRICS_TOKEN || 'ci-metrics-token' }}
-          NEXT_PUBLIC_PUBLIC_METRICS_TOKEN: ${{ secrets.NEXT_PUBLIC_PUBLIC_METRICS_TOKEN || 'ci-metrics-token' }}
+          DATABASE_URL: postgres://user:pass@host/db
+          ADMIN_API_TOKEN: ci-placeholder
+          CRON_SECRET: ci-placeholder
+          PUBLIC_METRICS_TOKEN: ci-metrics-token
+          NEXT_PUBLIC_PUBLIC_METRICS_TOKEN: ci-metrics-token
 
       - name: Upload Playwright Report
         uses: actions/upload-artifact@v4
