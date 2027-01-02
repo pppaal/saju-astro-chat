@@ -1,3 +1,9 @@
+---
+title: 매출 AI (Sales AI)
+tags: [architecture, admin, metrics]
+status: living
+---
+
 # Sales AI
 
 Counts what visitors do with the five products, names the step where a product loses people, and once a week lets a
