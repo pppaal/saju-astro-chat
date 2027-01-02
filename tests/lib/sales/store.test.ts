@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const logAdminAction = vi.hoisted(() => vi.fn(async (_line: unknown) => {}))
 vi.mock('@/lib/cache/redis-cache', async () => (await import('./fakeRedis')).cacheFake)
 vi.mock('@/lib/auth/adminAudit', () => ({ logAdminAction }))
+vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
 import { emptyRedis, expiry, kept, redis } from './fakeRedis'
+import { madeUpReport } from './madeUpReport'
 import {
   readSales,
   readState,
@@ -24,6 +26,8 @@ import { FIRST_CARDS, type CardChange, type SalesState } from '@/lib/sales/types
 
 const NOW = new Date('2027-02-15T11:10:00Z') // made-up Monday
 const BY = { email: 'admin@example.com', userId: 'made-up' }
+/** A hundred people saw every card. */
+const seen = madeUpReport(NOW)
 const change = (over: Partial<CardChange> = {}): CardChange => ({
   id: 'c1',
   at: '2027-02-01T11:10:00Z',
@@ -198,7 +202,7 @@ describe('undo', () => {
 
 describe('a new plan', () => {
   it('keeps the text and takes the card, in one value without expiry, with a line by the AI', async () => {
-    expect(await savePlan(plan, true, NOW)).toBe(true)
+    expect(await savePlan(plan, NOW, true, seen)).toBe(true)
     const state = now()
     expect(state.cards.couple).toBe('couple_ask')
     expect(state.plan).toMatchObject({ stuck: '가', pick: 'couple_ask' })
@@ -222,7 +226,7 @@ describe('a new plan', () => {
   it('stopped while it was thinking: the text is kept, the card is not taken', async () => {
     await setStopped(true, BY, NOW)
     logAdminAction.mockClear()
-    expect(await savePlan(plan, true, NOW)).toBe(true)
+    expect(await savePlan(plan, NOW, true, seen)).toBe(true)
     expect(now().cards).toEqual(FIRST_CARDS)
     expect(now().plan?.pick).toBeNull()
     expect(now().changes).toEqual([])
@@ -231,16 +235,22 @@ describe('a new plan', () => {
 
   it('the limits are looked at again: two runs at the same moment bring one change', async () => {
     const other: NewPlan = { ...plan, pick: { place: 'daily', card: 'daily_ask', why: '' } }
-    expect(await Promise.all([savePlan(plan, true, NOW), savePlan(other, true, NOW)])).toEqual([
-      true,
-      true,
-    ])
+    expect(
+      await Promise.all([savePlan(plan, NOW, true, seen), savePlan(other, NOW, true, seen)])
+    ).toEqual([true, true])
     expect(now().changes).toHaveLength(1)
+  })
+
+  it('few people saw the present card: the text is kept, the card is not taken', async () => {
+    const few = madeUpReport(NOW, { cards: { couple_today: { shown: 29, pressed: 4 } } })
+    expect(await savePlan(plan, NOW, true, few)).toBe(true)
+    expect(now().cards).toEqual(FIRST_CARDS)
+    expect(now().plan).toMatchObject({ stuck: '가', pick: null })
   })
 
   it('the report was closed meanwhile: no 2027 card', async () => {
     const year: NewPlan = { ...plan, pick: { place: 'couple', card: 'couple_year', why: '' } }
-    expect(await savePlan(year, false, NOW)).toBe(true)
+    expect(await savePlan(year, NOW, false, seen)).toBe(true)
     expect(now().cards).toEqual(FIRST_CARDS)
   })
 
@@ -250,14 +260,14 @@ describe('a new plan', () => {
         change({ id: `old-${i}`, at: '2026-11-01T11:10:00Z' })
       ),
     })
-    await savePlan(plan, true, NOW)
+    await savePlan(plan, NOW, true, seen)
     expect(now().changes).toHaveLength(60)
     expect(now().changes[0].to).toBe('couple_ask')
   })
 
   it('Redis away: false and no line', async () => {
     redis.down = true
-    expect(await savePlan(plan, true, NOW)).toBe(false)
+    expect(await savePlan(plan, NOW, true, seen)).toBe(false)
     expect(logAdminAction).not.toHaveBeenCalled()
   })
 
@@ -267,10 +277,41 @@ describe('a new plan', () => {
       kept.set('sales:lock:state', JSON.stringify('somebody else'))
       return { hit: true, data: keys.map(() => null) }
     })
-    expect(await savePlan(plan, true, NOW)).toBe(false)
+    expect(await savePlan(plan, NOW, true, seen)).toBe(false)
     expect(kept.has('sales:state')).toBe(false)
     expect(logAdminAction).not.toHaveBeenCalled()
     read.mockRestore()
+  })
+})
+
+describe('Redis or the database hangs', () => {
+  beforeEach(() => vi.useFakeTimers({ now: NOW }))
+  afterEach(() => vi.useRealTimers())
+  const after = async <T>(ms: number, answer: Promise<T>) => {
+    await vi.advanceTimersByTimeAsync(ms)
+    return Promise.race([answer, Promise.resolve('still waiting')])
+  }
+
+  it('every button and every save gives up instead of waiting for ever', async () => {
+    redis.hangs = true
+    expect(await after(20_000, setStopped(true, BY, NOW))).toBe(false)
+    expect(await after(20_000, setStopped(false, BY, NOW))).toBe(false)
+    expect(await after(20_000, undoChange('c1', BY, NOW))).toBe('no_store')
+    expect(await after(20_000, savePlan(plan, NOW, true, seen))).toBe(false)
+    expect(await after(20_000, saveLastRun('looked', NOW))).toBe(false)
+    expect(await after(20_000, servedCards())).toEqual(FIRST_CARDS)
+    expect(await after(20_000, readSales(NOW))).toMatchObject({ mode: 'no_store' })
+    expect(logAdminAction).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['hangs', () => new Promise<void>(() => {})],
+    ['fails', () => Promise.reject(new Error('made up'))],
+  ])('an audit line that %s: the stop is saved and said so', async (_name, line) => {
+    logAdminAction.mockImplementationOnce(line)
+    expect(await after(20_000, setStopped(true, BY, NOW))).toBe(true)
+    expect(kept.has('sales:stop')).toBe(true)
+    expect(kept.has('sales:lock:state')).toBe(false)
   })
 })
 

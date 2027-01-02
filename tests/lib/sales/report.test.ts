@@ -66,12 +66,14 @@ function fakeDb(
   members: Error | number = 2
 ) {
   const asked: Part[] = []
+  const values: Partial<Record<Part, unknown[]>> = {}
   const db: SalesDb = {
     $queryRaw: async <T>(query: Prisma.Sql) => {
       const text = query.text.replace(/\s+/g, ' ')
       const part = (Object.keys(PARTS) as Part[]).find((p) => text.includes(PARTS[p]))
       if (!part) throw new Error(`unknown question: ${text}`)
       asked.push(part)
+      values[part] = query.values
       const answer = change[part] ?? ANSWERS[part]
       if (answer instanceof Error) throw answer
       return answer as T
@@ -83,7 +85,7 @@ function fakeDb(
       },
     },
   }
-  return { db, asked }
+  return { db, asked, values }
 }
 const load = (...how: Parameters<typeof fakeDb>) => loadSalesReport(NOW, fakeDb(...how).db)
 const away = Object.assign(new Error('made-up value of a query'), { code: '42P01' })
@@ -147,7 +149,7 @@ describe('the sales report', () => {
     // No card was ever counted.
     expect(r.products.tarot.yesterday.got).toBe('new')
     expect(r.cards.daily_ask).toEqual({ shown: 'new', pressed: 'new' })
-    expect(r.products.tarot.last28.pressed).toBe(3)
+    expect(r.products.tarot.last28).toMatchObject({ pressed: 3, unclear: 0 })
     // 3 of 200 who came: the leak is measured past the missing free result.
     expect(r.leaks.tarot).toMatchObject({ kind: 'leak', at: 'pressed', from: 200, to: 3 })
   })
@@ -161,14 +163,25 @@ describe('the sales report', () => {
     expect(r.cards.calendar_ask).toEqual({ shown: 0, pressed: 0 })
   })
 
-  it('does not know the money of a pack size that is not sold', async () => {
+  it('puts everybody who used credits or opened a payment window into the people who went on', async () => {
+    const { db, values } = fakeDb()
+    await loadSalesReport(NOW, db)
+    const inEvents = values.events as unknown[][]
+    // a used tarot; a opened a window after the calendar, b after tarot.
+    expect(inEvents).toContainEqual(['a', 'a', 'b'])
+    expect(inEvents).toContainEqual(['tarot', 'calendar', 'tarot'])
+    expect(inEvents).toContainEqual([4, 4, 4])
+  })
+
+  it('leaves the money of a pack size that is not sold out, and says how many those are', async () => {
     const sales = [
       ...ANSWERS.sales,
       { payment: 'x', at: at('02-21T00:00'), userId: 'a', credits: 9 },
     ]
     const r = await load({ sales })
-    expect(r.site.last28).toMatchObject({ sales: 3, cents: 'unread' })
+    expect(r.site.last28).toMatchObject({ sales: 3, cents: 999 + 199 })
     expect(r.site.last7.cents).toBe(999)
+    expect([r.unpricedSales.last28, r.unpricedSales.last7]).toEqual([1, 0])
   })
 
   it('looks further back for the last sale only when the 28 days have none', async () => {
@@ -190,9 +203,30 @@ describe('what cannot be read', () => {
     ['births', (r) => [r.products.tarot.last7.got, r.site.last7.checkout], 'births'],
     ['events', (r) => [r.products.calendar.yesterday.got, r.products.tarot.last7.signin], 'events'],
     ['cards', (r) => [r.cards.daily_ask.shown, r.cards.daily_ask.pressed], 'cards'],
-    ['checkouts', (r) => [r.site.last7.checkout, r.products.tarot.last7.sold], 'checkouts'],
-    ['products', (r) => [r.products.tarot.last7.checkout, r.unknownSales.last7], 'products'],
-    ['sales', (r) => [r.site.last7.sales, r.site.last7.buyers, r.site.last7.cents], 'sales'],
+    [
+      'checkouts',
+      (r) => [
+        r.site.last7.checkout,
+        r.products.tarot.last7.sold,
+        // Who reached the payment window belongs to them, so without it their number would be too small.
+        r.products.tarot.last7.pressed,
+      ],
+      'checkouts',
+    ],
+    [
+      'products',
+      (r) => [
+        r.products.tarot.last7.checkout,
+        r.unknownSales.last7,
+        r.products.tarot.last7.pressed,
+      ],
+      'products',
+    ],
+    [
+      'sales',
+      (r) => [r.site.last7.sales, r.site.last7.buyers, r.site.last7.cents, r.unpricedSales.last7],
+      'sales',
+    ],
   ])('%s: is not known, and the rest still comes', async (part, missing) => {
     const r = await load({ [part]: away })
     expect(new Set(missing(r))).toEqual(new Set(['unread']))
@@ -218,6 +252,30 @@ describe('what cannot be read', () => {
     expect(numbers).toEqual([])
     expect(r.leaks.tarot).toEqual({ kind: 'unread' })
     expect(r.daysWithoutSale).toBe('unread')
+  })
+
+  it('a question that hangs is given up, and so is a report that takes too long', async () => {
+    vi.useFakeTimers()
+    try {
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      const { db, asked } = fakeDb()
+      const never: SalesDb = {
+        ...db,
+        $queryRaw: <T>(query: Prisma.Sql) =>
+          query.text.includes('"User"') ? db.$queryRaw<T>(query) : new Promise<T>(() => {}),
+      }
+      const started = Date.now()
+      const loading = loadSalesReport(NOW, never)
+      await vi.runAllTimersAsync()
+      const r = await loading
+      expect(Date.now() - started).toBeLessThanOrEqual(40_000)
+      expect(asked).toEqual(['admins'])
+      expect(r.site.last7.visitors).toBe('unread')
+      expect(r.leaks.tarot).toEqual({ kind: 'unread' })
+      expect(warn).toHaveBeenCalledWith('[sales] not read', { part: 'sales', code: 'LATE' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('writes down the part and the code, never the values of a question', async () => {

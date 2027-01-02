@@ -20,12 +20,14 @@ export const SALES_STEPS = [
   'came',
   /** Saw the free result. */
   'got',
-  /** Pressed the way to the paid thing, or was already at one of the steps below. */
+  /** Pressed the way on to a next thing, free or paid, or was already at one of the steps below. */
   'pressed',
   /** Saw the sign-in window. */
   'signin',
   /** Of those: not signed in later the same day. */
   'stopped',
+  /** Of those too: perhaps signed in where we cannot see it, in another browser or after the day had ended. */
+  'unclear',
   /** Pressed the Google button inside an app that blocks it. */
   'inapp',
   /** Was told that the credits are not enough. */
@@ -86,13 +88,16 @@ export type LeakPair = (typeof LEAK_PAIRS)[number]['id']
 
 /**
  *   'leak'    the first pair where clearly fewer go on than should
- *   'few'     not enough people to say; `at` is the first pair where that is so
+ *   'few'     not enough people to say; `at` is the first pair where that is so, `fineBefore` that the pairs before it
+ *             were measured and are fine
+ *   'new'     a step is not counted for the whole time yet; `at` is the first pair where that is so
  *   'ok'      no leak to be seen
  *   'unread'  a number that is needed could not be read
  */
 export type Leak =
   | { kind: 'leak'; at: LeakPair; from: number; to: number; share: number }
-  | { kind: 'few'; at: LeakPair; from: number }
+  | { kind: 'few'; at: LeakPair; from: number; fineBefore: boolean }
+  | { kind: 'new'; at: LeakPair }
   | { kind: 'ok' }
   | { kind: 'unread' }
 
@@ -112,13 +117,18 @@ export interface SalesReport {
   site: Record<WindowKey, Record<SiteStep, Count>>
   /** Purchases whose product the data does not show. */
   unknownSales: Record<WindowKey, Count>
+  /** Purchases of a pack size that is not sold any more. They are in `sales` and not in `cents`. */
+  unpricedSales: Record<WindowKey, Count>
   /** Over 'last28'. */
   leaks: Record<SalesProduct, Leak>
   /** Over 'last28' plus today. */
   cards: Record<CardId, CardCount>
   /** Whole days since the last sale. A sale today or yesterday gives 0. */
   daysWithoutSale: number | 'never' | 'unread'
-  /** Chance in percent that as many visitors as in 'last7' bring no sale, if one in ONE_BUYS_IN buys. */
+  /**
+   * Chance in percent that as many visitors as in 'last7' bring no sale, if one in ONE_BUYS_IN buys. From 1 to 99:
+   * 1 stands for "1 or less", 99 for "99 or more".
+   */
   noSaleChance: number | 'unread'
 }
 
@@ -177,6 +187,9 @@ export const SALES_KEYS = {
 
 export const SALES_DAY_CAP_USD = 2
 export const SALES_MONTH_CAP_USD = 5
+/** The button may use only so much of both, so that it never takes the money of the Mondays. */
+export const ASKED_DAY_CAP_USD = 1
+export const ASKED_MONTH_CAP_USD = 3
 /** Older changes fall out of the list. Every change also has its line in AdminAuditLog. */
 export const MAX_CHANGES = 60
 
@@ -219,6 +232,8 @@ export type RunOutcome =
   | 'looked'
   /** Counted and thought. */
   | 'thought'
+  /** The numbers it needs could not be read, so nothing was asked and nothing changed. */
+  | 'unread'
   /** No reservation in the money guard, so no call. */
   | 'no_money'
   /** The call or its answer failed. Nothing was changed. */
@@ -256,9 +271,14 @@ export interface SalesStore {
   spentUsd: { day: number; month: number } | null
 }
 
-/** GET /api/admin/sales, and the answer to every POST. */
+/** GET /api/admin/sales. */
 export interface SalesView extends SalesStore {
   report: SalesReport
+}
+
+/** The answer to a POST. Only 'analyze' counts again; the other buttons change no number and answer at once. */
+export interface SalesAnswer extends SalesStore {
+  report?: SalesReport
 }
 
 export type SalesAction =

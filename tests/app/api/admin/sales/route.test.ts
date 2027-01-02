@@ -111,10 +111,12 @@ describe('POST', () => {
   it.each([
     ['stop', true],
     ['start', false],
-  ])('%s carries who pressed and answers with the new view', async (action, stopped) => {
+  ])('%s carries who pressed and answers without counting again', async (action, stopped) => {
     const res = await post({ action })
     expect(res.status).toBe(200)
-    expect((await res.json()).data.report).toEqual(report())
+    const { report: _counted, ...store } = view()
+    expect((await res.json()).data).toEqual(JSON.parse(JSON.stringify(store)))
+    expect(loadSalesReport).not.toHaveBeenCalled()
     expect(setStopped).toHaveBeenCalledWith(stopped, BY, expect.any(Date))
   })
 
@@ -128,6 +130,7 @@ describe('POST', () => {
   it('undo passes the id on', async () => {
     expect((await post({ action: 'undo', id: 'c2' })).status).toBe(200)
     expect(undoChange).toHaveBeenCalledWith('c2', BY, expect.any(Date))
+    expect(loadSalesReport).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -141,8 +144,10 @@ describe('POST', () => {
     expect((await res.json()).error.message).toBe(message)
   })
 
-  it('analyze runs as asked for, with an end before the function is cut off', async () => {
-    expect((await post({ action: 'analyze' })).status).toBe(200)
+  it('analyze runs as asked for, with an end before the function is cut off, and counts again', async () => {
+    const res = await post({ action: 'analyze' })
+    expect(res.status).toBe(200)
+    expect((await res.json()).data.report).toEqual(report())
     expect(runSales).toHaveBeenCalledWith(expect.any(Date), {
       asked: true,
       deadlineMs: expect.any(Number),
@@ -151,7 +156,7 @@ describe('POST', () => {
     expect(Number(options?.deadlineMs) - Number(at)).toBe(240_000)
   })
 
-  it.each(['thought', 'looked', 'no_money', 'ai_failed'] as RunOutcome[])(
+  it.each(['thought', 'looked', 'unread', 'no_money', 'ai_failed'] as RunOutcome[])(
     'analyze that ended with %s answers with the view',
     async (outcome) => {
       vi.mocked(runSales).mockResolvedValue(outcome)

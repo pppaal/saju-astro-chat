@@ -1,7 +1,7 @@
 // src/app/api/admin/sales/route.ts
 //
 // The page "매출 AI". GET gives the numbers and what the sales AI keeps; POST carries one button out and answers
-// with the new view. Counting works without Redis, so the page never fails only because Redis is away.
+// with what is kept now. Only "analyze" counts again, so stopping never waits for the database. Counting works without Redis, so the page never fails only because Redis is away.
 // The lines in AdminAuditLog are written by store.ts and run.ts, next to the change they describe.
 
 import { NextRequest } from 'next/server'
@@ -18,7 +18,7 @@ import {
 import { loadSalesReport } from '@/lib/sales/report'
 import { runSales } from '@/lib/sales/run'
 import { readSales, setStopped, undoChange } from '@/lib/sales/store'
-import type { RunOutcome, SalesAction, SalesActor, SalesView } from '@/lib/sales/types'
+import type { RunOutcome, SalesAction, SalesActor, SalesAnswer, SalesView } from '@/lib/sales/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -49,7 +49,7 @@ interface Refusal {
 }
 const NOT_SAVED: Refusal = { code: ErrorCodes.SERVICE_UNAVAILABLE, words: 'not_saved' }
 
-// 'looked', 'no_money' and 'ai_failed' are no refusals: the run counted, and the view says how it ended.
+// 'looked', 'unread', 'no_money' and 'ai_failed' are no refusals: the run counted, and the view says how it ended.
 const RUN_REFUSED: Partial<Record<RunOutcome, Refusal>> = {
   locked: { code: ErrorCodes.BAD_REQUEST, words: 'locked' },
   stopped: { code: ErrorCodes.BAD_REQUEST, words: 'stopped' },
@@ -94,5 +94,6 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
   }
   const refused = await carryOut(parsed.data, by, new Date())
   if (refused) return apiError(refused.code, refused.words)
-  return apiSuccess(await view())
+  const answer: SalesAnswer = parsed.data.action === 'analyze' ? await view() : await readSales()
+  return apiSuccess(answer)
 }, GUARD)

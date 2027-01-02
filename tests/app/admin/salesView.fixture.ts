@@ -23,7 +23,7 @@ import {
 type Steps = Record<SalesStep, Count>
 type Site = Record<SiteStep, Count>
 
-// came, got, pressed, signin, stopped, inapp, no_credits, checkout, used, used_paid, sold
+// came, got, pressed, signin, stopped, unclear, inapp, no_credits, checkout, used, used_paid, sold
 const row = (...counts: Count[]) =>
   Object.fromEntries(SALES_STEPS.map((step, i) => [step, counts[i] ?? 0])) as Steps
 // visitors, members, checkout, buyers, sales, cents
@@ -39,16 +39,16 @@ const quarter = (steps: Steps): Steps =>
   )
 
 const MONTH: Record<SalesProduct, Steps> = {
-  tarot: row(212, 'new', 41, 33, 21, 4, 6, 1, 14, 0, 0),
-  year: row(187, 96, 4, 3, 2, 1, 1, 1, 1, 0, 0),
-  couple: row(143, 88, 23, 19, 15, 6, 2, 0, 3, 0, 0),
-  counselor: row(96, 'none', 44, 36, 30, 8, 5, 1, 7, 1, 0),
-  calendar: row(268, 171, 38, 12, 7, 2, 0, 0, 'none', 'none', 0),
+  tarot: row(212, 'new', 41, 33, 18, 2, 4, 6, 1, 14, 0, 0),
+  year: row(187, 96, 4, 3, 2, 0, 1, 1, 1, 1, 0, 0),
+  couple: row(143, 88, 23, 19, 15, 1, 6, 2, 0, 3, 0, 0),
+  counselor: row(96, 'none', 44, 36, 30, 0, 8, 5, 1, 7, 1, 0),
+  calendar: row(268, 171, 38, 12, 7, 0, 2, 0, 0, 'none', 'none', 0),
 }
 const LEAKS: Record<SalesProduct, Leak> = {
-  tarot: { kind: 'few', at: 'checkout', from: 6 },
+  tarot: { kind: 'few', at: 'checkout', from: 6, fineBefore: true },
   year: { kind: 'leak', at: 'pressed', from: 96, to: 4, share: 0.1 },
-  couple: { kind: 'few', at: 'signin', from: 19 },
+  couple: { kind: 'few', at: 'signin', from: 18, fineBefore: true },
   counselor: { kind: 'leak', at: 'signin', from: 36, to: 6, share: 0.3 },
   calendar: { kind: 'ok' },
 }
@@ -67,8 +67,9 @@ export function report(over: Partial<SalesReport> = {}): SalesReport {
       .flat()
       .map((id) => [id, { shown: 0, pressed: 0 }])
   ) as Record<CardId, CardCount>
-  cards.calendar_year = { shown: 118, pressed: 9 }
-  cards.calendar_today = { shown: 53, pressed: 1 }
+  // The card in the calendar changed the day before.
+  cards.calendar_year = { shown: 11, pressed: 1 }
+  cards.calendar_today = { shown: 158, pressed: 5 }
   cards.couple_today = { shown: 88, pressed: 21 }
   cards.daily_today = { shown: 64, pressed: 7 }
   return {
@@ -94,6 +95,7 @@ export function report(over: Partial<SalesReport> = {}): SalesReport {
       last28: site(516, 17, 4, 0, 0, 0),
     },
     unknownSales: perWindow(() => 0),
+    unpricedSales: perWindow(() => 0),
     leaks: LEAKS,
     cards,
     daysWithoutSale: 26,
@@ -106,12 +108,12 @@ export const PLAN: SalesPlan = {
   at: '2027-01-25T06:11:00.000Z',
   reason: 'weekly',
   stuck:
-    '2027 리포트는 무료 결과를 96명이 봤는데, 유료 버튼을 누른 사람은 4명이에요. 상담사는 로그인 창에서 많이 멈춰요.',
+    '2027 리포트에서 가장 많은 사람이 멈춘 것 같아요. 무료 결과를 96명이 봤는데, 다음 단계로 간 사람은 4명이에요.',
   cause: '무료 결과 끝에서 다음에 무엇을 할 수 있는지 잘 안 보이는 것 같아요.',
-  week: '캘린더를 본 268명에게 2027 미리보기를 먼저 보여 줄게요. 상담사 로그인 창은 아래 제안을 봐 주세요.',
+  week: '휴대폰으로 2027 미리보기를 끝까지 내려가 보고, 다음에 누를 버튼이 바로 보이는지 봐 주세요.',
   pick: 'calendar_year',
   proposal:
-    '상담사의 로그인 창을 고쳐 줘.\n\n지금은 질문을 쓰기 전에 로그인 창이 떠서 36명 중 30명이 그날 로그인하지 않았어. 질문을 먼저 쓰게 하고, 답을 받기 바로 전에 로그인하게 해 줘. 쓴 질문은 로그인한 뒤에도 그대로 있어야 해.\n\n고치기 전에 화면을 먼저 보여 줘.',
+    '2027 무료 미리보기의 맨 끝을 고쳐 주세요.\n\n휴대폰 크기로 열어 끝까지 내려가 보고, 다음에 누를 버튼이 한눈에 보이게 해 주세요. 버튼 위에는 전체 리포트에서 무엇을 더 볼 수 있는지 한 줄로 적어 주세요.\n\n고치기 전과 뒤의 화면을 나란히 보여 주면 다 된 거예요. 가격, 크레딧, 결제, 환불, 로그인 규칙은 바꾸지 말고, 다 만든 뒤 화면을 먼저 보여 주세요.',
   fromCode: [],
 }
 
@@ -186,7 +188,7 @@ export function firstDay(): SalesView {
     year: row(27, 12, 1, 1, 1),
     couple: row(14, 9, 2, 2, 1),
     counselor: row(11, 'none', 5, 4, 4),
-    calendar: row(28, 16, 3, 1, 1, 0, 0, 0, 'none', 'none'),
+    calendar: row(28, 16, 3, 1, 1, 0, 0, 0, 0, 'none', 'none'),
   }
   const leaks = Object.fromEntries(
     SALES_PRODUCTS.map((p) => [
@@ -195,6 +197,7 @@ export function firstDay(): SalesView {
         kind: 'few',
         at: typeof month[p].got === 'number' ? 'got' : 'pressed',
         from: month[p].came,
+        fineBefore: false,
       },
     ])
   ) as Record<SalesProduct, Leak>

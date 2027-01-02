@@ -1,5 +1,6 @@
 // What products, places, steps and windows are called, in Korean. The admin page shows these names and the AI reads
-// them, so the owner finds in the table what the text talks about. Pure, no server import.
+// them, so the reader finds in the table what the text talks about. Pure, no server import.
+import { freeResult } from './leak'
 import type {
   CardPlace,
   Count,
@@ -35,10 +36,11 @@ export const WINDOW_NAME: Record<WindowKey, string> = {
 export const STEP_NAME: Record<SalesStep, string> = {
   came: '온 사람',
   got: '무료 결과를 본 사람',
-  pressed: '유료 버튼을 누른 사람',
+  pressed: '다음 단계로 간 사람',
   signin: '로그인 창을 본 사람',
   stopped: '그날 로그인 안 한 사람',
-  inapp: '앱 안이라 구글 로그인이 막힌 사람',
+  unclear: '로그인했는지 모르는 사람',
+  inapp: '인스타그램 같은 앱 안이라 로그인이 막힌 사람',
   no_credits: '크레딧이 모자란 사람',
   checkout: '결제 창으로 간 사람',
   used: '크레딧을 쓴 사람',
@@ -55,21 +57,28 @@ export const SITE_NAME: Record<SiteStep, string> = {
   cents: '들어온 돈',
 }
 
-/** Who stands before and after a pair of the leak rule. `step` is the number before. */
+/** Who stands before and after a pair of the leak rule. */
 export function leakPeople(
   at: LeakPair,
-  got: Count
-): { step: SalesStep; from: string; to: string } {
-  const people = (step: SalesStep, to: string) => ({ step, from: STEP_NAME[step], to })
+  product: SalesProduct,
+  counts: Record<SalesStep, Count>
+): { from: string; to: string } {
   switch (at) {
     case 'got':
-      return people('came', STEP_NAME.got)
+      return { from: STEP_NAME.came, to: STEP_NAME.got }
     case 'pressed':
       // A product without a counted free result is compared with everybody who came.
-      return people(typeof got === 'number' ? 'got' : 'came', STEP_NAME.pressed)
+      return {
+        from: STEP_NAME[freeResult(product, counts) === 'none' ? 'came' : 'got'],
+        to: STEP_NAME.pressed,
+      }
     case 'signin':
-      return people('signin', '로그인한 사람')
+      // Whom we cannot follow is left out of both numbers.
+      return {
+        from: counts.unclear ? '로그인했는지 아는 사람' : STEP_NAME.signin,
+        to: '로그인한 사람',
+      }
     case 'checkout':
-      return people('no_credits', STEP_NAME.checkout)
+      return { from: STEP_NAME.no_credits, to: STEP_NAME.checkout }
   }
 }

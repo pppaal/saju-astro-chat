@@ -17,6 +17,7 @@ import {
   PRODUCT_OF_CHARGE,
   PRODUCT_OF_PLACE,
   PRODUCT_PATHS,
+  SIGNIN_BY_ITSELF,
   productOfPath,
   type Checkout,
 } from './products'
@@ -116,6 +117,11 @@ const pieceSql = (w: Windows, at: Prisma.Sql) => Prisma.sql`
        WHEN ${at} < ${from(w.yesterday)} THEN 3
        WHEN ${at} < ${from(w.today)} THEN 4
        ELSE 5 END`
+/** The same for a moment that is known here. null: before the first window, or after the last. */
+export function pieceOf(w: Windows, at: Date): number | null {
+  if (at < from(w.last28) || at >= to(w.today)) return null
+  return 1 + [w.prev7, w.last7, w.yesterday, w.today].filter((window) => at >= from(window)).length
+}
 const inTimeSql = (w: Windows, at: Prisma.Sql) =>
   Prisma.sql`${at} >= ${from(w.last28)} AND ${at} < ${to(w.today)}`
 
@@ -251,21 +257,39 @@ export function countUses(
   ) as PerWindow
 }
 
-const EVENT_STEPS = ['got', 'pressed', 'signin', 'stopped', 'inapp', 'no_credits'] as const
+const EVENT_STEPS = [
+  'got',
+  'pressed',
+  'signin',
+  'stopped',
+  'unclear',
+  'inapp',
+  'no_credits',
+] as const
 export type EventStep = Extract<SalesStep, (typeof EVENT_STEPS)[number]>
 
 const OWN = { ...OWN_EVENTS.got, ...OWN_EVENTS.pressed }
 const PAGE_TYPES = Object.values(PAGE_EVENTS)
 
+/** Somebody at a later step of a product, known from another table: credits used, a payment window opened. */
+export interface Later {
+  who: string
+  product: SalesProduct
+  piece: number
+}
+
 /**
- * 'pressed' holds everybody at a later step too, so the uses go in: somebody who starts at once is asked nothing.
- * Without them there is no 'pressed'.
+ * 'pressed' holds everybody at a later step too, so `later` goes in: somebody who has credits, or buys on the price
+ * page, never meets a button of ours that is counted. Without all of them there is no 'pressed'.
+ *
+ * The visitor mark ends with the UTC day and with the browser. Who was told to open another browser, or saw the
+ * sign-in window in the last half hour of that day, may have signed in under another mark: 'unclear', not 'stopped'.
  */
 export async function countEvents(
   db: SalesDb,
   w: Windows,
   known: Known,
-  uses: readonly Use[]
+  later: readonly Later[]
 ): Promise<Record<SalesProduct, Record<EventStep, PerWindow>>> {
   const type = Prisma.sql`e."type"`
   const place = Prisma.sql`split_part(e."source", '_', 1)`
@@ -279,20 +303,25 @@ export async function countEvents(
     ),
     Prisma.sql`WHEN ${type} = ANY(${PAGE_TYPES}::text[]) THEN ${productOfPathSql(Prisma.sql`e."path"`)}`,
   ]
+  const lateInTheDay = Prisma.sql`e."createdAt" >= date_trunc('day', e."createdAt") + interval '23 hours 30 minutes'`
   const rows = await db.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
     WITH "known" AS (${knownSql(known)}), "events" AS (
       SELECT COALESCE(e."userId", k."userId", e."visitorId") AS "who",
              COALESCE(e."userId", k."userId") IS NULL AS "stranger",
              ${type} AS "type",
              CASE ${Prisma.join(cases, ' ')} END AS "product",
-             ${pieceSql(w, Prisma.sql`e."createdAt"`)} AS "piece"
+             ${pieceSql(w, Prisma.sql`e."createdAt"`)} AS "piece",
+             (${type} = ${PAGE_EVENTS.inapp} OR (${type} = ${PAGE_EVENTS.signin} AND ${lateInTheDay})) AS "leaves"
       FROM "FunnelEvent" e LEFT JOIN "known" k ON k."visitorId" = e."visitorId"
       WHERE ${inTimeSql(w, Prisma.sql`e."createdAt"`)}
         AND ${type} = ANY(${[...Object.keys(OWN), ...PAGE_TYPES, CARD_SHOWN, CARD_PRESSED]}::text[])
         AND ${notAdminSql(Prisma.sql`e."visitorId"`, known)}
+        AND NOT (${type} = ${PAGE_EVENTS.signin} AND COALESCE(e."path", '') ~ ${SIGNIN_BY_ITSELF})
+    ), "followed" AS (
+      SELECT *, bool_or("leaves") OVER (PARTITION BY "who") AS "lost" FROM "events"
     ), "people" AS (
       SELECT "who", "product", "piece", "step"
-      FROM "events" CROSS JOIN LATERAL (VALUES
+      FROM "followed" CROSS JOIN LATERAL (VALUES
         ('got', "type" = ANY(${Object.keys(OWN_EVENTS.got)}::text[])
                 OR ("type" = ${CARD_SHOWN} AND "product" = ${PRODUCT_OF_PLACE.daily})),
         ('pressed', "type" = ANY(${[
@@ -302,16 +331,17 @@ export async function countEvents(
           PAGE_EVENTS.no_credits,
         ]}::text[])),
         ('signin', "type" = ${PAGE_EVENTS.signin}),
-        ('stopped', "type" = ${PAGE_EVENTS.signin} AND "stranger"),
+        ('stopped', "type" = ${PAGE_EVENTS.signin} AND "stranger" AND NOT "lost"),
+        ('unclear', "type" = ${PAGE_EVENTS.signin} AND "stranger" AND "lost"),
         ('inapp', "type" = ${PAGE_EVENTS.inapp}),
         ('no_credits', "type" = ${PAGE_EVENTS.no_credits})
       ) AS "s"("step", "is")
       WHERE "is" AND "product" IS NOT NULL
       UNION
       SELECT "who", "product", "piece", 'pressed' FROM unnest(
-        ${uses.map((u) => u.userId)}::text[], ${uses.map((u) => u.product)}::text[],
-        ${uses.map((u) => u.piece)}::int[]
-      ) AS "u"("who", "product", "piece")
+        ${later.map((l) => l.who)}::text[], ${later.map((l) => l.product)}::text[],
+        ${later.map((l) => l.piece)}::int[]
+      ) AS "later"("who", "product", "piece")
     )
     SELECT "product", "step", ${peoplePerWindow} FROM "people" GROUP BY 1, 2`)
   return Object.fromEntries(

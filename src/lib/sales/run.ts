@@ -9,10 +9,12 @@ import { logger } from '@/lib/logger'
 import { socialDayKey } from '@/lib/social/dayKey'
 import { allowedCards } from './allowed'
 import { loadSalesReport } from './report'
+import { REDIS_MS, soon } from './soon'
 import { readSales, saveLastRun, savePlan } from './store'
 import { think } from './think'
 import {
   SALES_KEYS,
+  SALES_PRODUCTS,
   type PlanReason,
   type RunOutcome,
   type SalesReport,
@@ -40,6 +42,11 @@ export function reasonToThink(
   return typeof dry === 'number' && dry > 0 && dry % 7 === 0 ? 'dry' : null
 }
 
+/** The AI would be paid for looking at nothing. */
+const nothingRead = ({ site, products }: Pick<SalesReport, 'site' | 'products'>) =>
+  site.last28.visitors === 'unread' ||
+  SALES_PRODUCTS.every((product) => products[product].last28.came === 'unread')
+
 /**
  * `asked`: somebody pressed the button, so it thinks whatever day it is. The limits stay the same.
  * `deadlineMs`: clock time (epoch ms) at which a running call is given up.
@@ -55,7 +62,7 @@ export async function runSales(
   if (mode !== 'on') return mode
 
   const mine = randomUUID()
-  const got = await cacheSetNx(SALES_KEYS.runLock, mine, LOCK_SECONDS)
+  const got = await soon(cacheSetNx(SALES_KEYS.runLock, mine, LOCK_SECONDS), REDIS_MS)
   if (got === null) return 'no_store'
   if (!got) return 'locked'
   try {
@@ -63,7 +70,7 @@ export async function runSales(
     logger.info('[sales] run', { asked, outcome })
     return outcome
   } finally {
-    await cacheDelIfValue(SALES_KEYS.runLock, mine)
+    await soon(cacheDelIfValue(SALES_KEYS.runLock, mine), REDIS_MS)
   }
 }
 
@@ -75,12 +82,13 @@ async function runAlone(now: Date, asked: boolean, deadlineMs: number): Promise<
 
   const end = async (outcome: RunOutcome) =>
     (await saveLastRun(outcome, now)) ? outcome : 'no_store'
+  if (nothingRead(report)) return end('unread')
   const reason = reasonToThink(report, state, now, asked)
   if (!reason) return end('looked')
 
   const unpaid = await countPaidWithoutCredits(new Date(report.windows.last28.from), now)
   const yearOnSale = isYearReportEnabled()
-  const allowed = allowedCards(state, now, yearOnSale)
+  const allowed = allowedCards(state, now, yearOnSale, report)
   const thought = await think({ report, state, allowed, reason, now }, deadlineMs)
   if ('failed' in thought) return end(thought.failed)
 
@@ -98,8 +106,9 @@ async function runAlone(now: Date, asked: boolean, deadlineMs: number): Promise<
       },
       pick: pick && { place: pick.place, card: pick.card, why: pickWhy },
     },
+    now,
     yearOnSale,
-    now
+    report
   )
   return kept ? 'thought' : 'no_store'
 }

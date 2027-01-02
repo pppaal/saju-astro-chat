@@ -108,7 +108,10 @@ describe('which card stands there', () => {
     expect(screen.getByRole('link', { name: 'Ask a question' }).getAttribute('href')).toBe(
       '/compatibility/counselor?persons=x'
     )
-    expect(fetch).toHaveBeenCalledWith('/api/next-card', { credentials: 'omit' })
+    expect(fetch).toHaveBeenCalledWith('/api/next-card', {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    })
   })
 
   it('never moves under somebody’s eyes: an answer that comes too late changes nothing', async () => {

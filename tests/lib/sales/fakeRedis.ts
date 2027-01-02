@@ -1,7 +1,7 @@
-// The cache module in memory, as far as the sales AI uses it. `down` is Redis that does not answer, `broken` the same
-// for single keys. Values are copied as JSON, counters are plain numbers.
+// The cache module in memory, as far as the sales AI uses it. `down` is Redis that says no, `broken` the same for single
+// keys, `hangs` Redis that never says anything. Values are copied as JSON, counters are plain numbers.
 export const kept = new Map<string, string>()
-export const redis = { down: false }
+export const redis = { down: false, hangs: false }
 export const broken = new Set<string>()
 /** What was written without expiry, with a time limit, or taken as a lock. */
 export const expiry = new Map<string, number | null>()
@@ -14,9 +14,10 @@ export function emptyRedis() {
   broken.clear()
   expiry.clear()
   redis.down = false
+  redis.hangs = false
 }
 
-export const cacheFake = {
+const answers = {
   cacheGetManyResult: async (keys: string[]) =>
     keys.some(away) ? { hit: false, data: null } : { hit: true, data: keys.map(read) },
   cacheIncrBy: async (key: string, delta: number, seconds: number) => {
@@ -55,3 +56,13 @@ export const cacheFake = {
     return true
   },
 }
+
+export const cacheFake = Object.fromEntries(
+  Object.entries(answers).map(([name, answer]) => [
+    name,
+    (...args: never[]) =>
+      redis.hangs
+        ? new Promise(() => {})
+        : (answer as (...args: never[]) => Promise<unknown>)(...args),
+  ])
+) as typeof answers

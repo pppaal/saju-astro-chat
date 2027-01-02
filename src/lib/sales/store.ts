@@ -14,6 +14,7 @@ import {
 } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { allowedCards } from './allowed'
+import { REDIS_MS, soon } from './soon'
 import { MICRO, spendKeys } from './spend'
 import {
   AI_ACTOR,
@@ -31,6 +32,7 @@ import {
   type SalesActor,
   type SalesMode,
   type SalesPlan,
+  type SalesReport,
   type SalesState,
   type SalesStore,
 } from './types'
@@ -76,6 +78,7 @@ const lastRunSchema = z.object({
   outcome: z.enum([
     'looked',
     'thought',
+    'unread',
     'no_money',
     'ai_failed',
     'locked',
@@ -109,22 +112,6 @@ export function readState(raw: unknown): SalesState {
   }
 }
 
-/** Redis that hangs is Redis that does not answer. */
-async function soon<T>(answer: Promise<T>, ms: number): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms)
-  })
-  try {
-    return await Promise.race([answer, late])
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-const READ_MS = 5_000
 /** A visitor waits for this one. */
 const SERVE_MS = 1_500
 
@@ -149,7 +136,7 @@ async function read(now: Date, ms: number): Promise<SalesStore> {
 }
 
 export async function readSales(now: Date = new Date()): Promise<SalesStore> {
-  const store = await read(now, READ_MS)
+  const store = await read(now, REDIS_MS)
   return isSalesAiOff() ? { ...store, mode: 'off' } : store
 }
 
@@ -167,6 +154,7 @@ export async function servedCards(): Promise<CardChoice> {
 // ── Writing, one after the other ─────────────────────────────────────────────────────────────────────────────────
 
 const LOCK_SECONDS = 15
+const AUDIT_MS = 5_000
 const LOCK_TRIES = 60
 const LOCK_WAIT_MS = 150
 
@@ -178,36 +166,40 @@ interface Held {
   lock: { key: string; value: string }
 }
 
+const write = async (key: string, value: unknown, lock: Held['lock']) =>
+  (await soon(cacheSetIfLocked(key, value, null, lock), REDIS_MS)) === true
+
 /** `work` sees the newest state and nobody else writes until it is done. null: Redis does not answer. */
 async function alone<T>(now: Date, work: (held: Held) => Promise<T>): Promise<T | null> {
   const lock = { key: SALES_KEYS.stateLock, value: randomUUID() }
   let got: boolean | null = false
   for (let tries = 0; tries < LOCK_TRIES && got === false; tries++) {
     if (tries > 0) await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS))
-    got = await cacheSetNx(lock.key, lock.value, LOCK_SECONDS)
+    got = await soon(cacheSetNx(lock.key, lock.value, LOCK_SECONDS), REDIS_MS)
   }
   if (!got) return null
   try {
-    const { mode, state } = await read(now, READ_MS)
+    const { mode, state } = await read(now, REDIS_MS)
     if (!state) return null
     return await work({
       state,
       stopped: mode === 'stopped',
-      save: async (next) => (await cacheSetIfLocked(SALES_KEYS.state, next, null, lock)) === true,
+      save: (next) => write(SALES_KEYS.state, next, lock),
       lock,
     })
   } finally {
-    await cacheDelIfValue(lock.key, lock.value)
+    await soon(cacheDelIfValue(lock.key, lock.value), REDIS_MS)
   }
 }
 
-const audit = (
+/** What it describes is done already, so a database that hangs or fails only costs this line. */
+async function audit(
   by: SalesActor,
   action: (typeof SALES_AUDIT)[keyof typeof SALES_AUDIT],
   place?: CardPlace,
   metadata?: Record<string, string>
-) =>
-  logAdminAction({
+): Promise<void> {
+  const line = logAdminAction({
     adminEmail: by.email,
     adminUserId: by.userId,
     action,
@@ -215,6 +207,8 @@ const audit = (
     targetId: place,
     metadata,
   })
+  if ((await soon(line, AUDIT_MS)) === null) logger.warn('[sales] no audit line', { action, place })
+}
 
 /** false: Redis did not take it. */
 export async function setStopped(
@@ -225,8 +219,8 @@ export async function setStopped(
   const done = await alone(now, async ({ stopped: already, lock }) => {
     if (already === stopped) return true
     const taken = stopped
-      ? (await cacheSetIfLocked(SALES_KEYS.stop, { at: now.toISOString() }, null, lock)) === true
-      : await cacheDel(SALES_KEYS.stop)
+      ? await write(SALES_KEYS.stop, { at: now.toISOString() }, lock)
+      : (await soon(cacheDel(SALES_KEYS.stop), REDIS_MS)) === true
     if (taken) await audit(by, stopped ? SALES_AUDIT.stop : SALES_AUDIT.start)
     return taken
   })
@@ -281,15 +275,16 @@ export interface NewPlan {
  */
 export async function savePlan(
   { plan, pick }: NewPlan,
+  now: Date,
   yearOnSale: boolean,
-  now: Date
+  report: Pick<SalesReport, 'cards'>
 ): Promise<boolean> {
   const done = await alone(now, async ({ state, stopped, save }) => {
     const still =
       pick !== null &&
       !stopped &&
       !isSalesAiOff() &&
-      allowedCards(state, now, yearOnSale).some(
+      allowedCards(state, now, yearOnSale, report).some(
         ({ place, card }) => place === pick.place && card === pick.card
       )
     const change: CardChange | null = still

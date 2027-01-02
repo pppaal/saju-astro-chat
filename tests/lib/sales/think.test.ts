@@ -6,6 +6,7 @@ const callClaude = vi.hoisted(() => vi.fn())
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }))
 vi.mock('@/lib/cache/redis-cache', async () => (await import('./fakeRedis')).cacheFake)
 vi.mock('@/lib/logger', () => ({ logger: log }))
+vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
 vi.mock('@/lib/llm/claude', async (original) => ({
   extractJsonObject: (await original<typeof import('@/lib/llm/claude')>()).extractJsonObject,
   isClaudeAvailable: () => Boolean(process.env.ANTHROPIC_API_KEY),
@@ -22,10 +23,11 @@ import { FIRST_CARDS, SALES_DAY_CAP_USD, type SalesState } from '@/lib/sales/typ
 const NOW = new Date('2027-02-15T11:10:00Z')
 const DAY = 'sales:spend:day:2027-02-15'
 const state: SalesState = { v: 1, cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }
+const report = madeUpReport(NOW, { site: { last7: { visitors: 57 } } })
 const input = {
-  report: madeUpReport(NOW, { site: { last7: { visitors: 57 } } }),
+  report,
   state,
-  allowed: allowedCards(state, NOW, true),
+  allowed: allowedCards(state, NOW, true, report),
   reason: 'weekly' as const,
   now: NOW,
 }
@@ -91,7 +93,8 @@ describe('think', () => {
 
   it.each([
     ['a refusal costs what it says', broken('ClaudeRefusalError', { usd: 0.03 }), 0.03],
-    ['an error of the API costs nothing', broken('ClaudeApiError', { status: 529 }), 0],
+    ['a call the API had no room for costs nothing', broken('ClaudeApiError', { status: 529 }), 0],
+    ['a call it turned away costs nothing', broken('ClaudeApiError', { status: 429 }), 0],
   ])('%s', async (_name, err, cost) => {
     callClaude.mockRejectedValue(err)
     expect(await think(input, soon())).toEqual({ failed: 'ai_failed' })
@@ -102,6 +105,15 @@ describe('think', () => {
     'after a %s it may have been billed, so the worst case stays',
     async (name) => {
       callClaude.mockRejectedValue(broken(name))
+      expect(await think(input, soon())).toEqual({ failed: 'ai_failed' })
+      expect(usd()).toBeGreaterThan(0.3)
+    }
+  )
+
+  it.each([500, 502, 504, undefined])(
+    'after an error %s of the API it may have been billed, so the worst case stays',
+    async (status) => {
+      callClaude.mockRejectedValue(broken('ClaudeApiError', { status }))
       expect(await think(input, soon())).toEqual({ failed: 'ai_failed' })
       expect(usd()).toBeGreaterThan(0.3)
     }
@@ -128,6 +140,13 @@ describe('think', () => {
     redis.down = true
     expect(await think(input, soon())).toEqual({ failed: 'no_money' })
     expect(callClaude).not.toHaveBeenCalled()
+  })
+
+  it('the button stops earlier than the Monday', async () => {
+    kept.set(DAY, String(0.9 * 1_000_000))
+    expect(await think({ ...input, reason: 'asked' }, soon())).toEqual({ failed: 'no_money' })
+    expect('checked' in (await think(input, soon()))).toBe(true)
+    expect(callClaude).toHaveBeenCalledTimes(1)
   })
 
   it('too little time or no key: no call and nothing reserved', async () => {

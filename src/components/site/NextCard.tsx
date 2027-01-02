@@ -37,8 +37,9 @@ type Chosen = WrittenCard & { id: WrittenCardId }
 /** The card that stands at this place now, with its words. null: the first card. */
 async function chosenAt(place: CardPlace): Promise<Chosen | null> {
   try {
-    // Nothing about the visitor is needed, so nothing is sent along.
-    const res = await fetch(NEXT_CARD_API, { credentials: 'omit' })
+    // Nothing about the visitor is needed, so nothing is sent along: no cookie, and not the address of the page, which
+    // may hold a birthday.
+    const res = await fetch(NEXT_CARD_API, { credentials: 'omit', referrerPolicy: 'no-referrer' })
     if (!res.ok) return null
     const json = (await res.json()) as { data?: { cards?: Partial<Record<CardPlace, unknown>> } }
     const said = json.data?.cards?.[place]

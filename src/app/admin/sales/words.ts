@@ -8,6 +8,8 @@ import { socialDayKey } from '@/lib/social/dayKey'
 import { CARD_NAME } from '@/lib/sales/cards'
 import { leakPeople, PLACE_NAME, PRODUCT_NAME, WINDOW_NAME } from '@/lib/sales/names'
 import {
+  ASKED_DAY_CAP_USD,
+  ASKED_MONTH_CAP_USD,
   DEAD_BUTTONS,
   LEAK_MIN_PEOPLE,
   ONE_BUYS_IN,
@@ -23,6 +25,7 @@ import {
   type RunOutcome,
   type SalesMode,
   type SalesPlan,
+  type SalesProduct,
   type SalesReport,
   type SalesStep,
   type SalesStore,
@@ -97,12 +100,12 @@ export const MODE: Record<SalesMode, { label: string; title?: string; lines: str
     title: '사이트 설정에서 꺼져 있어요.',
     lines: [
       '분석도 안 하고 아무것도 안 바꿔요. 숫자는 계속 세고 있어요.',
-      '이 화면에서는 켤 수 없어요. Vercel 설정에서 SALES_AI를 지우고 다시 배포하면 켜져요.',
+      '이 화면에서는 켤 수 없어요. Claude에게 「매출 AI를 켜 줘」라고 말하세요.',
     ],
   },
   no_store: {
     label: '기록 못 읽음',
-    title: '기록을 둔 곳이 지금 답하지 않아요.',
+    title: '저장해 둔 기록을 지금 못 읽어요.',
     lines: [
       'AI의 분석과 바꾼 것을 볼 수 없어요. 그동안은 아무것도 안 바뀌고, 손님은 원래 카드를 봐요.',
       '아래 숫자는 그대로 볼 수 있어요. 잠시 뒤 새로고침을 눌러 보세요.',
@@ -126,7 +129,7 @@ export function lastLook({ mode, state }: SalesStore, now: string): string | nul
 // ── 맨 위 ─────────────────────────────────────────────────────────────────────
 
 export function goalText(sales: Count): string {
-  if (typeof sales !== 'number') return '0건이라는 뜻이 아니에요.'
+  if (typeof sales !== 'number') return '지금 못 읽었어요. 0건이 아닐 수 있어요.'
   return sales >= WEEK_GOAL ? `목표 ${WEEK_GOAL}건을 채웠어요` : `목표는 ${WEEK_GOAL}건이에요`
 }
 
@@ -138,50 +141,87 @@ export function soldWhere(report: SalesReport, window: WindowKey): string | null
   })
   const unknown = report.unknownSales[window]
   if (typeof unknown === 'number' && unknown > 0) {
-    sold.push(`어디서 왔는지 모름 ${plain(unknown)}건`)
+    sold.push(`어느 상품인지 모름 ${plain(unknown)}건`)
   }
   return sold.length > 0 ? `팔린 곳: ${sold.join(', ')}` : null
 }
 
-/** 숫자 아래 짧은 문장들, 많아야 셋. */
-export function topLines(report: SalesReport): string[] {
-  const lines: string[] = []
-  const { visitors, sales } = report.site.today
-  if (typeof visitors === 'number' && typeof sales === 'number') {
-    const came =
-      visitors > 0 ? `오늘은 지금까지 약 ${plain(visitors)}명이 왔고` : '오늘은 아직 온 사람이 없고'
-    lines.push(`${came}, ${sales > 0 ? `${plain(sales)}건 팔렸어요` : '판매는 0건이에요'}.`)
+/** 오늘 온 사람과 판매. 하나만 읽었으면 그것만 말하고 나머지는 못 읽었다고 쓴다. */
+function todayLine({ visitors, sales }: SalesReport['site']['today']): string | null {
+  const today = '오늘(미국 날짜)은'
+  if (typeof visitors !== 'number') {
+    return typeof sales === 'number' && sales > 0
+      ? `${today} 지금까지 ${plain(sales)}건 팔렸어요. 온 사람 수는 못 읽었어요.`
+      : null
   }
+  const came = visitors > 0 ? `지금까지 약 ${plain(visitors)}명이 왔` : '아직 온 사람이 없'
+  if (typeof sales !== 'number') return `${today} ${came}어요. 판매 수는 못 읽었어요.`
+  return `${today} ${came}고, ${sales > 0 ? `${plain(sales)}건 팔렸어요` : '판매는 0건이에요'}.`
+}
+
+/**
+ * 안 팔린 한 주가 우연일 수 있는지. 1 과 99 는 "그보다 더"라는 뜻이다 (types.ts). 한 주만의 이야기라, 몇 주째 안 팔린 때에도
+ * 맞도록 안심시키는 말은 쓰지 않는다.
+ */
+function chanceLine(percent: number): string {
+  if (percent <= 1) {
+    return '이만큼 왔는데 하나도 안 팔리는 주는 100번에 한 번도 안 돼요. 아래에서 막힌 곳을 봐 주세요.'
+  }
+  if (percent >= 99) {
+    return '온 사람이 이만큼이면 거의 늘 하나도 안 팔려요. 그러니 이번 주만 보고는 아직 몰라요.'
+  }
+  return (
+    `이 정도 손님이면 하나도 안 팔리는 주가 100번에 ${percent}번쯤이에요. ` +
+    (percent >= 20 ? '그러니 이번 주만 보고는 아직 몰라요.' : '아래에서 막힌 곳을 봐 주세요.')
+  )
+}
+
+/** 이보다 짧으면 이번 주에 팔린 것이라, "판매 없이 며칠"이 좋은 소식 아래에서 이상하게 들린다. */
+const DRY_FROM_DAYS = 7
+
+/** 숫자 아래 짧은 문장들. */
+export function topLines(report: SalesReport): string[] {
+  const today = todayLine(report.site.today)
+  const lines = today ? [today] : []
   const dry = report.daysWithoutSale
   if (dry === 'never') lines.push('아직 한 번도 팔린 적이 없어요.')
-  else if (typeof dry === 'number' && dry > 0) lines.push(`판매 없이 ${plain(dry)}일이 지났어요.`)
+  else if (typeof dry === 'number' && dry >= DRY_FROM_DAYS) {
+    lines.push(`판매 없이 ${plain(dry)}일이 지났어요.`)
+  }
 
   const week = report.site.last7
   if (week.visitors === 0) {
     lines.push('지난 7일에 온 사람이 없어요. 사이트가 열리는지 한번 봐 주세요.')
   } else if (week.sales === 0 && typeof report.noSaleChance === 'number') {
-    lines.push(
-      `손님 ${ONE_BUYS_IN}명 중 1명이 산다고 치면, 이만큼 와도 한 주에 하나도 안 팔릴 확률이 ${report.noSaleChance}%예요.`
-    )
+    lines.push(chanceLine(report.noSaleChance))
   }
+  const unpriced = unpricedText(report, 'last7')
+  if (unpriced) lines.push(unpriced)
   return lines
 }
 
+function unpricedText(report: SalesReport, window: WindowKey): string | null {
+  const count = report.unpricedSales[window]
+  return typeof count === 'number' && count > 0
+    ? `팔린 팩 ${plain(count)}건은 값을 몰라서 들어온 돈에 안 넣었어요.`
+    : null
+}
+
 /**
- * 버튼이 안 눌린 날이 들어간 기간이 있으면 한 줄. 두 주를 나란히 보는 맨 위에 쓰고,
- * 두 주가 다 지나갔으면 28일 표 아래에 쓴다.
+ * 버튼이 안 눌린 날이 들어간 기간이 있으면 한 줄. 맨 위에 나오는 기간이면 맨 위에 쓰고,
+ * 28일에만 남았으면 28일 표 아래에 쓴다.
  */
 export function deadButtonsText(
   windows: SalesReport['windows'],
   place: 'top' | 'table'
 ): string | null {
-  const keys = (['last7', 'prev7', 'last28'] as const).filter((key) => windows[key].deadButtons)
-  const atTop = keys.includes('last7') || keys.includes('prev7')
+  const keys = (Object.keys(WINDOW_NAME) as WindowKey[]).filter((key) => windows[key].deadButtons)
+  const atTop = keys.some((key) => key !== 'last28')
   if (keys.length === 0 || atTop !== (place === 'top')) return null
   const { from, to } = DEAD_BUTTONS
   const hours = Math.round((Date.parse(to) - Date.parse(from)) / 3_600_000)
   const names = keys.map((key) => WINDOW_NAME[key]).join(', ')
-  return `${dayText(from)}에 ${hours}시간쯤 사이트 버튼이 안 눌렸어요. 그래서 ${names} 숫자는 실제보다 적어요.`
+  return `한국 시간 ${dayText(from)}에 ${hours}시간쯤 사이트 버튼이 안 눌렸어요. 그래서 ${names} 숫자는 실제보다 적어요.`
 }
 
 // ── AI 의 분석 ────────────────────────────────────────────────────────────────
@@ -191,17 +231,18 @@ export const FIRST_ANALYSIS =
 
 const REASON: Record<PlanReason, string> = {
   weekly: '월요일마다 하는 분석',
-  dry: '7일 동안 안 팔려서 한 번 더',
+  dry: '오래 안 팔려서 한 번 더',
   asked: '직접 눌러서 한 분석',
 }
 export const planWhen = (plan: SalesPlan) => `${dayText(plan.at)} · ${REASON[plan.reason]}`
 
 /** 카드 하나를 본 사람과 누른 사람. */
 export function cardCountText({ shown, pressed }: CardCount): string {
-  if (typeof shown !== 'number' && shown === pressed) {
-    return `본 사람과 누른 사람은 ${countText(shown, '명')}.`
-  }
-  return `본 사람 ${countText(shown, '명')} · 누른 사람 ${countText(pressed, '명')}`
+  if (shown === 'unread' && pressed === 'unread') return '본 사람 수와 누른 사람 수를 못 읽었어요.'
+  if (shown === 'new' && pressed === 'new') return '본 사람과 누른 사람은 아직 세는 중이에요.'
+  const people = (count: Count) =>
+    typeof count === 'number' ? `${plain(count)}명` : cellText(count)
+  return `본 사람 ${people(shown)} · 누른 사람 ${people(pressed)}`
 }
 
 /** `changes`: 새것이 먼저. 되돌린 카드를 아직 걸려 있는 것처럼 말하지 않는다. */
@@ -212,8 +253,8 @@ export function planPick({ pick }: SalesPlan, changes: CardChange[]): string {
 }
 
 export const FROM_CODE = {
-  analysis: 'AI가 쓴 글은 확인을 통과하지 못해서 뺐어요. 이 글은 프로그램이 숫자만 보고 썼어요.',
-  proposal: 'AI가 쓴 글은 확인을 통과하지 못해서 뺐어요. 이 글은 프로그램이 썼어요.',
+  analysis: 'AI 글에 틀린 데가 있어서 뺐어요. 대신 숫자만 보고 쓴 짧은 글이에요.',
+  proposal: 'AI 글에 틀린 데가 있어서 뺐어요. 대신 미리 준비해 둔 글이에요.',
 } satisfies Record<SalesPlan['fromCode'][number], string>
 
 type Spent = SalesStore['spentUsd']
@@ -223,12 +264,28 @@ export function spentText(spent: NonNullable<Spent>): string {
   return `AI에 쓴 돈: 오늘 ${usd(spent.day)} (한도 $${SALES_DAY_CAP_USD}), 이번 달 ${usd(spent.month)} (한도 $${SALES_MONTH_CAP_USD})`
 }
 
+/** 한 번 부를 때 미리 떼어 두는 돈보다 조금 많은 값. 이만큼 남아 있으면 그 한도에 걸린 것이 아니다. */
+const ONE_CALL_USD = 0.75
+
 /** 마지막 실행이 분석까지 못 간 까닭. 말할 것이 없으면 null. */
 export function outcomeText(outcome: RunOutcome | undefined, spent: Spent): string | null {
   if (outcome === 'ai_failed') {
     return 'AI가 답을 끝내지 못했어요. 바뀐 건 없어요. 나중에 다시 눌러 주세요.'
   }
+  if (outcome === 'unread') {
+    return '숫자를 못 읽어서 AI에게 묻지 않았어요. 돈도 안 썼고, 바뀐 것도 없어요.'
+  }
   if (outcome !== 'no_money') return null
+  if (
+    spent &&
+    SALES_DAY_CAP_USD - spent.day >= ONE_CALL_USD &&
+    SALES_MONTH_CAP_USD - spent.month >= ONE_CALL_USD
+  ) {
+    // 전체 한도는 남았으니 단추에만 있는 작은 한도다 (spend.ts).
+    return ASKED_MONTH_CAP_USD - spent.month <= ASKED_DAY_CAP_USD - spent.day
+      ? '이번 달에는 ‘지금 분석하기’를 다 썼어요. 월요일 분석은 그대로 해요.'
+      : '오늘은 ‘지금 분석하기’를 다 썼어요. 내일 다시 누를 수 있어요.'
+  }
   // 남은 돈이 더 적은 쪽이 막은 쪽이다.
   const monthIsFull = !spent || SALES_MONTH_CAP_USD - spent.month <= SALES_DAY_CAP_USD - spent.day
   return monthIsFull
@@ -252,41 +309,49 @@ export function oldPlanText({ mode, state }: SalesStore, now: string): string | 
 export const COLUMNS: { step: SalesStep; head: [string, string?]; leak?: LeakPair }[] = [
   { step: 'came', head: ['온', '사람'] },
   { step: 'got', head: ['무료', '결과'], leak: 'got' },
-  { step: 'pressed', head: ['유료', '버튼'], leak: 'pressed' },
+  { step: 'pressed', head: ['다음', '단계'], leak: 'pressed' },
   { step: 'checkout', head: ['결제', '창'], leak: 'checkout' },
   { step: 'sold', head: ['팔림'] },
 ]
 
 const LEAK_AT: Record<LeakPair, string> = {
   got: '무료 결과 보기',
-  pressed: '유료 버튼',
+  pressed: '다음 단계로 가기',
   signin: '로그인 창',
-  checkout: '크레딧이 모자랄 때',
+  checkout: '크레딧이 떨어진 뒤',
 }
 
 export interface LeakWords {
-  /** 막힌 곳의 이름. 막힌 곳이 있을 때만. */
+  /** 막힌 것 같은 곳의 이름. 있을 때만. */
   place?: string
   text: string
 }
 
-export function leakWords(leak: Leak, counts: Record<SalesStep, Count>): LeakWords {
+export function leakWords(
+  leak: Leak,
+  product: SalesProduct,
+  counts: Record<SalesStep, Count>
+): LeakWords {
   switch (leak.kind) {
     case 'leak': {
-      const { from, to } = leakPeople(leak.at, counts.got)
+      const { from, to } = leakPeople(leak.at, product, counts)
       return {
-        place: `막힌 곳: ${LEAK_AT[leak.at]}`,
+        place: `막힌 것 같은 곳: ${LEAK_AT[leak.at]}`,
         text: `${from} ${plain(leak.from)}명, ${to} ${plain(leak.to)}명`,
       }
     }
     case 'few': {
-      const { step, from } = leakPeople(leak.at, counts.got)
-      // 0 은 두 가지다: 정말 없거나, 아직 덜 세었거나.
-      if (leak.from > 0) return { text: `아직 몰라요. ${from}이 ${plain(leak.from)}명이라 적어요.` }
+      const { from } = leakPeople(leak.at, product, counts)
+      const n = plain(leak.from)
+      if (leak.fineBefore) {
+        return { text: `앞 단계는 괜찮아 보여요. ${from}은 ${n}명뿐이라 그다음은 아직 몰라요.` }
+      }
       return {
-        text: `아직 몰라요. ${counts[step] === 0 ? `${from}이 없었어요.` : '세기 시작한 지 얼마 안 됐어요.'}`,
+        text: `아직 몰라요. ${leak.from > 0 ? `${from}이 ${n}명이라 적어요.` : `${from}이 없었어요.`}`,
       }
     }
+    case 'new':
+      return { text: '아직 몰라요. 세기 시작한 지 얼마 안 됐어요.' }
     case 'ok':
       return { text: '눈에 띄게 막힌 곳은 없어요.' }
     case 'unread':
@@ -294,10 +359,14 @@ export function leakWords(leak: Leak, counts: Record<SalesStep, Count>): LeakWor
   }
 }
 
-/** 다섯 줄이 모두 "아직 몰라요"이면 한 번만 말한다. */
-export function allTooFew(report: SalesReport): string | null {
-  return SALES_PRODUCTS.every((product) => report.leaks[product].kind === 'few')
-    ? '사람이 아직 적어서 어디서 막히는지 몰라요.'
+/** 다섯 줄이 모두 같은 까닭으로 "아직 몰라요"이면 한 번만 말한다. */
+export function sameForAll(report: SalesReport): string | null {
+  const leaks = SALES_PRODUCTS.map((product) => report.leaks[product])
+  if (leaks.every((leak) => leak.kind === 'few' && !leak.fineBefore)) {
+    return '사람이 아직 적어서 어디서 막히는지 몰라요.'
+  }
+  return leaks.every((leak) => leak.kind === 'new')
+    ? '세기 시작한 지 얼마 안 돼서 어디서 막히는지 아직 몰라요.'
     : null
 }
 
@@ -306,9 +375,9 @@ export function tableNotes(report: SalesReport): string[] {
   const cells = SALES_PRODUCTS.flatMap((product) =>
     COLUMNS.map(({ step }) => report.products[product].last28[step])
   )
-  const notes = ['칸마다 따로 센 숫자예요. 사람 수는 대략이에요.']
+  const notes = ['칸끼리 빼거나 더하지 마세요. 사람 수는 대략이에요.']
   if (SALES_PRODUCTS.some((product) => report.leaks[product].kind === 'few')) {
-    notes.push(`${LEAK_MIN_PEOPLE}명이 안 되면 막혔는지 말하지 않아요.`)
+    notes.push(`${LEAK_MIN_PEOPLE}명보다 적으면 아직 모른다고 써요.`)
   }
   if (cells.includes('none')) notes.push('–는 그 상품에 없는 칸이에요.')
   if (cells.includes('new')) notes.push('‘아직’은 세기 시작한 지 얼마 안 됐다는 뜻이에요.')
@@ -317,16 +386,22 @@ export function tableNotes(report: SalesReport): string[] {
   else if (typeof unknown === 'number' && unknown > 0) {
     notes.push(`어느 상품인지 모르는 판매가 ${plain(unknown)}건 더 있어요.`)
   }
+  const unpriced = unpricedText(report, 'last28')
+  if (unpriced) notes.push(unpriced)
   return notes
 }
 
 export const HOW_WE_COUNT: readonly string[] = [
   '하루는 미국 동부 날짜예요. 오늘은 아직 안 끝나서 표에 안 넣어요.',
-  '방문 표시가 날마다 바뀌어서, 이틀 온 사람은 두 명으로 셀 수 있어요.',
+  '같은 사람이 이틀 오면 두 명으로 셀 수 있어요.',
   '로봇과 로그인한 관리자는 빼요. 로그인 안 한 우리 방문은 가려낼 수 없어서 들어 있어요.',
-  '‘막힌 곳’은 우리가 정한 기준으로 찾아요. 어림이라 틀릴 수 있어요.',
-  '팔린 곳은 결제 창을 열기 전에 마지막으로 본 상품이에요. 환불한 것은 빼요.',
-  '들어온 돈은 팩의 정가로 계산해요.',
+  '다른 브라우저로 옮겨서 로그인한 사람은 로그인 안 한 사람으로 셀 수 있어요.',
+  '답이 실패해서 크레딧을 돌려받은 사람도 ‘크레딧을 쓴 사람’에 들어 있어요.',
+  '‘막힌 것 같은 곳’은 짐작이에요. 틀릴 수 있어요.',
+  '팔린 곳은 결제 창을 열기 전에 마지막으로 본 상품이에요.',
+  '환불한 것은 빼요. 다 쓴 팩을 Stripe에서 직접 환불하면 여기서는 몰라요.',
+  '들어온 돈은 가격표 값으로 계산해요. 수수료는 안 뺐어요.',
+  `‘하나도 안 팔리는 주’는 손님 ${ONE_BUYS_IN}명 중 1명이 산다고 치고 계산해요. 우리가 정한 숫자예요.`,
 ]
 
 // ── 바꾼 것 ───────────────────────────────────────────────────────────────────
@@ -341,7 +416,8 @@ const REFUSED: Record<string, string> = {
   off: '사이트 설정에서 꺼져 있어서 분석하지 않았어요.',
   moved_on: '그 뒤에 또 바뀌어서 이건 되돌릴 수 없어요. 새로고침해 주세요.',
   not_found: '이 기록을 찾지 못했어요. 새로고침해 주세요.',
-  not_saved: '저장이 안 돼서 아무것도 바뀌지 않았어요. 잠시 뒤 다시 눌러 주세요.',
+  // 늦게라도 저장됐을 수 있어서 "안 바뀌었다"고 단정하지 않는다.
+  not_saved: '저장이 안 됐어요. 새로고침해서 보고, 그대로면 다시 눌러 주세요.',
 }
 
 /** 서버가 거절한 까닭. 모르는 까닭이면 그대로 말한다. */

@@ -54,6 +54,9 @@ export const PAGE_EVENTS = {
   no_credits: 'credits_depleted_shown',
 } as const satisfies Record<string, FunnelEventType>
 
+/** On the page of a bought report the sign-in window opens by itself. Nobody pressed anything, and nothing is sold. */
+export const SIGNIN_BY_ITSELF = '^/year-report(/|$)'
+
 export const CHECKOUT_EVENT: FunnelEventType = 'checkout_started'
 export const CARD_SHOWN: FunnelEventType = 'next_card_shown'
 export const CARD_PRESSED: FunnelEventType = 'next_card_pressed'

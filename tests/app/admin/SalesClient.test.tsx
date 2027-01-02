@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import AuditClient from '@/app/admin/audit/AuditClient'
 import SalesClient from '@/app/admin/sales/SalesClient'
+import { checkAnswer } from '@/lib/sales/answer'
 import { CARD_NAME } from '@/lib/sales/cards'
+import { salesFacts } from '@/lib/sales/prompt'
 import {
   AI_ACTOR,
   SALES_AUDIT,
@@ -12,6 +14,8 @@ import {
   SALES_WINDOWS,
   SITE_STEPS,
   type Count,
+  type Leak,
+  type SalesAnswer,
   type SalesReport,
   type SalesView,
 } from '@/lib/sales/types'
@@ -19,7 +23,12 @@ import { firstDay, PLAN, report, saleWeek, state, storeAway, view } from './sale
 
 const fetchMock = global.fetch as unknown as ReturnType<typeof vi.fn>
 
-const ok = (data: SalesView) => ({ ok: true, status: 200, json: async () => ({ data }) })
+const ok = (data: SalesAnswer) => ({ ok: true, status: 200, json: async () => ({ data }) })
+/** What the other buttons answer with: what is kept, no numbers. */
+const kept = (over: Partial<SalesView> = {}) => {
+  const { report: _counted, ...store } = view(over)
+  return ok(store)
+}
 const refused = (message: string) => ({
   ok: false,
   status: 400,
@@ -110,7 +119,39 @@ describe('a normal week without a sale', () => {
     expect(top.getByText('그 전 7일 약 121명')).toBeInTheDocument()
     expect(top.getByText('판매 없이 26일이 지났어요.')).toBeInTheDocument()
     expect(
-      top.getByText(/손님 200명 중 1명이 산다고 치면.*안 팔릴 확률이 50%예요/)
+      top.getByText(
+        '이 정도 손님이면 하나도 안 팔리는 주가 100번에 50번쯤이에요. 그러니 이번 주만 보고는 아직 몰라요.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      top.getByText('오늘(미국 날짜)은 지금까지 약 11명이 왔고, 판매는 0건이에요.')
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    [1, /100번에 한 번도 안 돼요/],
+    [2, /100번에 2번쯤이에요\. 아래에서 막힌 곳을/],
+    [98, /100번에 98번쯤이에요\. 그러니 이번 주만/],
+    [99, /거의 늘 하나도 안 팔려요/],
+  ])('a chance of %i percent is never told as 0 or as certain', async (noSaleChance, words) => {
+    await show(view({ report: report({ noSaleChance }) }))
+    const top = screen.getByRole('region', { name: '판매와 방문자' })
+    expect(within(top).getByText(words)).toBeInTheDocument()
+    expect(top.textContent).not.toMatch(/\b0%|100%|0번쯤/)
+  })
+
+  it('today’s sales could not be read: the visitors are still told', async () => {
+    const base = report()
+    const today = (over: object) =>
+      view({ report: report({ site: { ...base.site, today: { ...base.site.today, ...over } } }) })
+    await show(today({ sales: 'unread' }))
+    expect(
+      screen.getByText('오늘(미국 날짜)은 지금까지 약 11명이 왔어요. 판매 수는 못 읽었어요.')
+    ).toBeInTheDocument()
+    cleanup()
+    await show(today({ sales: 1, visitors: 'unread' }))
+    expect(
+      screen.getByText('오늘(미국 날짜)은 지금까지 1건 팔렸어요. 온 사람 수는 못 읽었어요.')
     ).toBeInTheDocument()
   })
 
@@ -122,11 +163,11 @@ describe('a normal week without a sale', () => {
   it('names the leak in words and marks its number in the table', async () => {
     await show(view())
     const products = part('상품 다섯 개')
-    expect(products.getByText('막힌 곳: 유료 버튼')).toBeInTheDocument()
+    expect(products.getByText('막힌 것 같은 곳: 다음 단계로 가기')).toBeInTheDocument()
     expect(
-      products.getByText('무료 결과를 본 사람 96명, 유료 버튼을 누른 사람 4명')
+      products.getByText('무료 결과를 본 사람 96명, 다음 단계로 간 사람 4명')
     ).toBeInTheDocument()
-    expect(products.getByText('막힌 곳: 로그인 창')).toBeInTheDocument()
+    expect(products.getByText('막힌 것 같은 곳: 로그인 창')).toBeInTheDocument()
     expect(products.getByText('로그인 창을 본 사람 36명, 로그인한 사람 6명')).toBeInTheDocument()
     expect(products.getByText('눈에 띄게 막힌 곳은 없어요.')).toBeInTheDocument()
     const year = products.getAllByRole('row', { name: /^2027 리포트/ })[0]
@@ -137,30 +178,60 @@ describe('a normal week without a sale', () => {
   it('does not guess when too few people came to a step', async () => {
     await show(view())
     expect(
-      part('상품 다섯 개').getByText('아직 몰라요. 크레딧이 모자란 사람이 6명이라 적어요.')
+      part('상품 다섯 개').getByText(
+        '앞 단계는 괜찮아 보여요. 크레딧이 모자란 사람은 6명뿐이라 그다음은 아직 몰라요.'
+      )
     ).toBeInTheDocument()
   })
 
-  it('tells "nobody came to this step" from "counted since a short time"', async () => {
-    const base = report()
-    const counts = { ...base.products.couple, last28: { ...base.products.couple.last28 } }
-    counts.last28.no_credits = 0
-    await show(
+  it.each([
+    [
+      'the steps before were not measured either',
+      { kind: 'few', at: 'got', from: 12, fineBefore: false },
+      '아직 몰라요. 온 사람이 12명이라 적어요.',
+    ],
+    [
+      'nobody came at all',
+      { kind: 'few', at: 'got', from: 0, fineBefore: false },
+      '아직 몰라요. 온 사람이 없었어요.',
+    ],
+    [
+      'counted since a short time',
+      { kind: 'new', at: 'pressed' },
+      '아직 몰라요. 세기 시작한 지 얼마 안 됐어요.',
+    ],
+    [
+      'people whose sign-in cannot be followed are left out',
+      { kind: 'leak', at: 'signin', from: 31, to: 2, share: 0.3 },
+      '로그인했는지 아는 사람 31명, 로그인한 사람 2명',
+    ],
+  ] as [string, Leak, string][])('%s', async (_name, leak, words) => {
+    await show(view({ report: report({ leaks: { ...report().leaks, couple: leak } }) }))
+    expect(part('상품 다섯 개').getByText(words)).toBeInTheDocument()
+  })
+
+  it('says once what holds for all five: too few people, or counted since a short time', async () => {
+    const all = (leak: Leak) =>
       view({
         report: report({
-          products: { ...base.products, couple: counts },
-          leaks: {
-            ...base.leaks,
-            tarot: { kind: 'few', at: 'signin', from: 0 },
-            couple: { kind: 'few', at: 'checkout', from: 0 },
-          },
+          leaks: Object.fromEntries(
+            SALES_PRODUCTS.map((product) => [product, leak])
+          ) as SalesReport['leaks'],
         }),
       })
-    )
-    const products = part('상품 다섯 개')
-    expect(products.getByText('아직 몰라요. 크레딧이 모자란 사람이 없었어요.')).toBeInTheDocument()
-    expect(products.getByText('아직 몰라요. 세기 시작한 지 얼마 안 됐어요.')).toBeInTheDocument()
-    expect(products.queryByText(/사람이 0명/)).not.toBeInTheDocument()
+    await show(all({ kind: 'new', at: 'pressed' }))
+    const words = () => part('상품 다섯 개')
+    expect(
+      words().getByText('세기 시작한 지 얼마 안 돼서 어디서 막히는지 아직 몰라요.')
+    ).toBeInTheDocument()
+    expect(words().queryByText(/사람이 아직 적어서/)).not.toBeInTheDocument()
+    cleanup()
+    await show(all({ kind: 'few', at: 'got', from: 12, fineBefore: false }))
+    expect(words().getByText('사람이 아직 적어서 어디서 막히는지 몰라요.')).toBeInTheDocument()
+    cleanup()
+    // The good news of the first steps is not lost in one line for all.
+    await show(all({ kind: 'few', at: 'checkout', from: 6, fineBefore: true }))
+    expect(words().getAllByText(/앞 단계는 괜찮아 보여요/)).toHaveLength(5)
   })
 
   it('a card that is not counted yet has words instead of 0', async () => {
@@ -175,6 +246,24 @@ describe('a normal week without a sale', () => {
     expect(
       part('AI가 바꾼 것').getByText('본 사람과 누른 사람은 아직 세는 중이에요.')
     ).toBeInTheDocument()
+    cleanup()
+    await show(
+      view({
+        report: report({
+          cards: { ...base.cards, calendar_year: { shown: 'unread', pressed: 'unread' } },
+        }),
+      })
+    )
+    expect(
+      part('AI가 바꾼 것').getByText('본 사람 수와 누른 사람 수를 못 읽었어요.')
+    ).toBeInTheDocument()
+  })
+
+  it('says over which days the cards are counted', async () => {
+    await show(view())
+    const changes = part('AI가 바꾼 것')
+    expect(changes.getByText('본 사람 11명 · 누른 사람 1명')).toBeInTheDocument()
+    expect(changes.getByText(/지난 28일과 오늘을 센 거예요/)).toBeInTheDocument()
   })
 
   it('writes a word, not 0, for a step that does not exist or is counted since a short time', async () => {
@@ -198,10 +287,23 @@ describe('a normal week without a sale', () => {
     await show(view())
     expect(
       part('상품 다섯 개').getByText(
-        /1월 1일에 8시간쯤 사이트 버튼이 안 눌렸어요. 그래서 지난 28일/
+        /^한국 시간 1월 1일에 8시간쯤 사이트 버튼이 안 눌렸어요. 그래서 지난 28일 숫자는/
       )
     ).toBeInTheDocument()
     expect(part('판매와 방문자').queryByText(/버튼이 안 눌렸어요/)).not.toBeInTheDocument()
+  })
+
+  it('names every window with dead buttons, today and yesterday too', async () => {
+    const { windows } = report()
+    const dead = (['today', 'yesterday', 'last7', 'last28'] as const).map((key) => [
+      key,
+      { ...windows[key], deadButtons: true },
+    ])
+    await show(view({ report: report({ windows: { ...windows, ...Object.fromEntries(dead) } }) }))
+    expect(
+      part('판매와 방문자').getByText(/그래서 오늘, 어제, 지난 7일, 지난 28일 숫자는 실제보다/)
+    ).toBeInTheDocument()
+    expect(part('상품 다섯 개').queryByText(/버튼이 안 눌렸어요/)).not.toBeInTheDocument()
   })
 
   it('shows what the AI says and what it picked', async () => {
@@ -225,8 +327,8 @@ describe('a normal week without a sale', () => {
 
   it('says when code wrote a part instead of the AI', async () => {
     await show(view({ state: state({ plan: { ...PLAN, fromCode: ['analysis', 'proposal'] } }) }))
-    expect(part('AI의 분석').getByText(/확인을 통과하지 못해서 뺐어요/)).toBeInTheDocument()
-    expect(part('더 큰 일 제안').getByText(/이 글은 프로그램이 썼어요/)).toBeInTheDocument()
+    expect(part('AI의 분석').getByText(/^AI 글에 틀린 데가 있어서 뺐어요/)).toBeInTheDocument()
+    expect(part('더 큰 일 제안').getByText(/미리 준비해 둔 글이에요/)).toBeInTheDocument()
   })
 
   it('says when the text is older than a week, because a failed Monday leaves the old one', async () => {
@@ -254,7 +356,19 @@ describe('the other states', () => {
     expect(top.getByText('목표 1건을 채웠어요')).toBeInTheDocument()
     expect(top.getByText('$9.99')).toBeInTheDocument()
     expect(top.getByText('팔린 곳: 2027 리포트 1건')).toBeInTheDocument()
-    expect(top.queryByText(/안 팔릴 확률/)).not.toBeInTheDocument()
+    expect(top.queryByText(/하나도 안 팔리는 주/)).not.toBeInTheDocument()
+    expect(top.queryByText(/판매 없이/)).not.toBeInTheDocument()
+  })
+
+  it('a pack without a known price: said, and the known money stays', async () => {
+    const week = saleWeek().report
+    const unpricedSales = { ...week.unpricedSales, last7: 1, last28: 2 }
+    await show(view({ report: { ...week, unpricedSales } }))
+    expect(part('판매와 방문자').getByText('$9.99')).toBeInTheDocument()
+    expect(
+      part('판매와 방문자').getByText('팔린 팩 1건은 값을 몰라서 들어온 돈에 안 넣었어요.')
+    ).toBeInTheDocument()
+    expect(part('상품 다섯 개').getByText(/팔린 팩 2건은 값을 몰라서/)).toBeInTheDocument()
   })
 
   it('a sale whose product is unknown is named as unknown', async () => {
@@ -268,7 +382,7 @@ describe('the other states', () => {
         },
       })
     )
-    expect(part('판매와 방문자').getByText('팔린 곳: 어디서 왔는지 모름 1건')).toBeInTheDocument()
+    expect(part('판매와 방문자').getByText('팔린 곳: 어느 상품인지 모름 1건')).toBeInTheDocument()
     expect(
       part('상품 다섯 개').getByText(/어느 상품인지 모르는 판매가 1건 더 있어요/)
     ).toBeInTheDocument()
@@ -289,7 +403,7 @@ describe('the other states', () => {
     await show(view({ report: allCounts(0) }))
     expect(part('판매와 방문자').getByText('그 전 7일 0명')).toBeInTheDocument()
     expect(part('판매와 방문자').getByText(/사이트가 열리는지/)).toBeInTheDocument()
-    expect(part('판매와 방문자').queryByText(/안 팔릴 확률/)).not.toBeInTheDocument()
+    expect(part('판매와 방문자').queryByText(/안 팔려요|안 팔리는 주/)).not.toBeInTheDocument()
     expect(
       part('상품 다섯 개').getByText('지난 28일에 온 사람이 없어서 보여 줄 숫자가 없어요.')
     ).toBeInTheDocument()
@@ -309,7 +423,7 @@ describe('the other states', () => {
     )
     const top = screen.getByRole('region', { name: '판매와 방문자' })
     expect(within(top).getAllByText('못 읽음')).toHaveLength(6)
-    expect(within(top).getByText('0건이라는 뜻이 아니에요.')).toBeInTheDocument()
+    expect(within(top).getByText('지금 못 읽었어요. 0건이 아닐 수 있어요.')).toBeInTheDocument()
     expect(top.textContent).not.toMatch(/0명|\$0/)
     expect(part('상품 다섯 개').getAllByText('못 읽은 숫자가 있어서 말할 수 없어요.')).toHaveLength(
       5
@@ -318,7 +432,7 @@ describe('the other states', () => {
 
   it('store away: says so, keeps the numbers, and offers no button that cannot work', async () => {
     await show(storeAway())
-    expect(screen.getByText('기록을 둔 곳이 지금 답하지 않아요.')).toBeInTheDocument()
+    expect(screen.getByText('저장해 둔 기록을 지금 못 읽어요.')).toBeInTheDocument()
     expect(part('판매와 방문자').getByText('약 138명')).toBeInTheDocument()
     expect(screen.getAllByRole('region')).toHaveLength(2)
     expect(
@@ -329,7 +443,7 @@ describe('the other states', () => {
   it('switched off in the settings: says how to switch it on, no switches here', async () => {
     await show(view({ mode: 'off' }))
     expect(screen.getByText('사이트 설정에서 꺼져 있어요.')).toBeInTheDocument()
-    expect(screen.getByText(/SALES_AI를 지우고/)).toBeInTheDocument()
+    expect(screen.getByText(/Claude에게 「매출 AI를 켜 줘」라고/)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '켜고 끄기' })).not.toBeInTheDocument()
   })
 
@@ -347,6 +461,25 @@ describe('the other states', () => {
     await show(view({ state: state({ lastRun }), spentUsd: { day: 1.8, month: 1.9 } }))
     expect(part('AI의 분석').getByText(/오늘 AI에 쓸 돈 \$2가 거의 다 찼어요/)).toBeInTheDocument()
   })
+
+  it.each([
+    [{ day: 0.5, month: 1.2 }, /오늘은 ‘지금 분석하기’를 다 썼어요\. 내일 다시/],
+    [{ day: 0, month: 2.5 }, /이번 달에는 ‘지금 분석하기’를 다 썼어요\. 월요일 분석은 그대로/],
+  ])('the smaller limit of the button: %j', async (spentUsd, words) => {
+    const lastRun = { at: '2027-01-26T06:10:20.000Z', outcome: 'no_money' as const }
+    await show(view({ state: state({ lastRun }), spentUsd }))
+    expect(part('AI의 분석').getByText(words)).toBeInTheDocument()
+  })
+
+  it('numbers away: says that nothing was asked and nothing was paid', async () => {
+    const lastRun = { at: '2027-01-26T06:10:20.000Z', outcome: 'unread' as const }
+    await show(view({ state: state({ lastRun }) }))
+    expect(
+      part('AI의 분석').getByText(
+        '숫자를 못 읽어서 AI에게 묻지 않았어요. 돈도 안 썼고, 바뀐 것도 없어요.'
+      )
+    ).toBeInTheDocument()
+  })
 })
 
 describe('the buttons', () => {
@@ -355,14 +488,12 @@ describe('the buttons', () => {
     const undone = { ...change, undoneAt: '2027-01-26T08:30:00.000Z' }
     await show(
       view(),
-      ok(
-        view({
-          state: state({
-            cards: { calendar: 'calendar_today', couple: 'couple_today', daily: 'daily_today' },
-            changes: [undone, older],
-          }),
-        })
-      )
+      kept({
+        state: state({
+          cards: { calendar: 'calendar_today', couple: 'couple_today', daily: 'daily_today' },
+          changes: [undone, older],
+        }),
+      })
     )
     press('캘린더 결과 아래 되돌리기')
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -371,6 +502,8 @@ describe('the buttons', () => {
     expect(sent()).toEqual({ action: 'undo', id: 'c2' })
     expect(screen.queryByRole('button', { name: /되돌리기/ })).not.toBeInTheDocument()
     expect(screen.getByText('(1월 26일에 되돌림)')).toBeInTheDocument()
+    // The answer brought no numbers, so the ones from before stay.
+    expect(part('판매와 방문자').getByText('약 138명')).toBeInTheDocument()
   })
 
   it('only the card that stands now can be undone', async () => {
@@ -388,7 +521,7 @@ describe('the buttons', () => {
       to: 'calendar_ask' as const,
       undoneAt: '2027-01-26T08:30:00.000Z',
     }
-    await show(view({ state: state({ changes: [second, first] }) }), ok(view()))
+    await show(view({ state: state({ changes: [second, first] }) }), kept())
     press('캘린더 결과 아래 되돌리기')
     await screen.findByRole('status')
     expect(sent()).toEqual({ action: 'undo', id: 'c2' })
@@ -397,7 +530,7 @@ describe('the buttons', () => {
   it.each([
     ['moved_on', '그 뒤에 또 바뀌어서 이건 되돌릴 수 없어요.'],
     ['not_found', '이 기록을 찾지 못했어요.'],
-    ['not_saved', '저장이 안 돼서 아무것도 바뀌지 않았어요.'],
+    ['not_saved', '저장이 안 됐어요.'],
     ['something the page does not know', '하지 못했어요.'],
   ])('undo refused with %s: says why in plain words', async (code, words) => {
     await show(view(), refused(code))
@@ -444,14 +577,15 @@ describe('the buttons', () => {
   })
 
   it('stop, and start again: the answer stays although the button changes', async () => {
-    await show(view(), ok(view({ mode: 'stopped' })))
+    await show(view(), kept({ mode: 'stopped' }))
     press('멈추기')
     expect(await screen.findByRole('status')).toHaveTextContent('멈췄어요.')
     expect(sent()).toEqual({ action: 'stop' })
     expect(screen.getByText('멈춰 있어요.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '지금 분석하기' })).not.toBeInTheDocument()
+    expect(part('판매와 방문자').getByText('약 138명')).toBeInTheDocument()
 
-    fetchMock.mockResolvedValueOnce(ok(view()))
+    fetchMock.mockResolvedValueOnce(kept())
     press('다시 켜기')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('다시 켰어요.'))
     expect(JSON.parse(String(fetchMock.mock.calls[2][1].body))).toEqual({ action: 'start' })
@@ -462,6 +596,25 @@ describe('the buttons', () => {
     await show(view({ mode: 'stopped' }))
     expect(part('AI가 바꾼 것').getByText(/지금은 손님에게 원래 카드가 보이고/)).toBeInTheDocument()
   })
+})
+
+it('the made-up plan of these tests and pictures is one the check lets through', () => {
+  const given = report()
+  const { stuck, cause, week, pick, fromCode } = PLAN
+  // The last sentence of a proposal is put there by code, and speaks of prices on purpose.
+  const proposal = PLAN.proposal.replace(/ 가격, 크레딧, .*$/, '')
+  const facts = salesFacts({
+    report: given,
+    state: state(),
+    allowed: [],
+    reason: 'weekly',
+    now: new Date(PLAN.at),
+  })
+  const answer = { stuck, cause, week, pick: 0, pickWhy: '', proposal }
+  const checked = checkAnswer(answer, { facts, report: given, allowed: [] })
+  expect(checked).toMatchObject({ stuck, cause, week, fromCode, faults: [] })
+  expect(checked?.proposal).toBe(PLAN.proposal)
+  expect(pick).toBe('calendar_year')
 })
 
 describe('the proposal', () => {

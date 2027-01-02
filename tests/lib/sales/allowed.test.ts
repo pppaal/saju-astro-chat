@@ -1,8 +1,18 @@
 // What the sales AI may pick: one change a day, two in seven days, seven days of rest for a place, never a card that was
-// taken back, and no 2027 card while the report is closed. Days are US Eastern calendar days.
-import { describe, expect, it } from 'vitest'
+// taken back, no 2027 card while the report is closed, and no place where few people saw the present card. Days are US Eastern calendar days.
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
+
+import { madeUpReport } from './madeUpReport'
 import { allowedCards } from '@/lib/sales/allowed'
-import { CARDS_AT, FIRST_CARDS, type CardChange, type SalesState } from '@/lib/sales/types'
+import {
+  CARDS_AT,
+  FIRST_CARDS,
+  type CardChange,
+  type Count,
+  type SalesState,
+} from '@/lib/sales/types'
 
 const NOW = new Date('2027-01-11T06:10:00Z') // Monday, 01:10 in New York
 const state = (changes: CardChange[] = [], cards = {}): SalesState => ({
@@ -22,12 +32,14 @@ const change = (over: Partial<CardChange>): CardChange => ({
   why: '',
   ...over,
 })
+/** A hundred people saw every card. */
+const seen = madeUpReport(NOW)
 const ids = (s: SalesState, now = NOW, yearOnSale = true) =>
-  allowedCards(s, now, yearOnSale).map((a) => a.card)
+  allowedCards(s, now, yearOnSale, seen).map((a) => a.card)
 
 describe('allowedCards', () => {
   it('offers every other card of every place, numbered from 1', () => {
-    const list = allowedCards(state(), NOW, true)
+    const list = allowedCards(state(), NOW, true, seen)
     expect(list.map((a) => a.n)).toEqual(list.map((_, i) => i + 1))
     expect(list.map((a) => a.card)).toEqual([
       'calendar_year',
@@ -94,5 +106,27 @@ describe('allowedCards', () => {
     expect(ids(state(two, { calendar: 'calendar_ask' }))).toEqual([])
     two[0] = change({ at: '2027-01-04T06:10:00Z' })
     expect(ids(state(two, { calendar: 'calendar_ask' })).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    [29, false],
+    [30, true],
+    ['unread', false],
+    ['new', false],
+  ] as [Count, boolean][])(
+    'the present card was seen by %s people: other cards %s',
+    (shown, offered) => {
+      const report = madeUpReport(NOW, { cards: { calendar_today: { shown, pressed: 0 } } })
+      const list = allowedCards(state(), NOW, true, report)
+      expect(list.some((a) => a.place === 'calendar')).toBe(offered)
+      expect(list.some((a) => a.place === 'couple')).toBe(true)
+      expect(list.map((a) => a.n)).toEqual(list.map((_, i) => i + 1))
+    }
+  )
+
+  it('asks about the card that stands there now, not about the first one', () => {
+    const report = madeUpReport(NOW, { cards: { calendar_ask: { shown: 12, pressed: 1 } } })
+    const list = allowedCards(state([change({})], { calendar: 'calendar_ask' }), NOW, true, report)
+    expect(list.some((a) => a.place === 'calendar')).toBe(false)
   })
 })

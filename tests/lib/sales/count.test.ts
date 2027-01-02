@@ -8,6 +8,7 @@ import {
   countUses,
   fillProducts,
   joinKnown,
+  pieceOf,
   readAdmins,
   readCheckouts,
   readOlderSale,
@@ -124,12 +125,53 @@ describe('uses', () => {
     expect(countUses(uses, 'tarot', true)).toMatchObject({ yesterday: 0, last7: 1, last28: 1 })
     expect(countUses(uses, 'year')).toMatchObject({ today: 1, last28: 0 })
   })
+})
 
-  it('go into the people who pressed', async () => {
+describe('events', () => {
+  const ask = async (...later: Parameters<typeof countEvents>[3]) => {
     const { db, asked } = fakeDb([])
-    const counts = await countEvents(db, w, nobody, uses)
-    expect(asked[0].values).toContainEqual(['a', 'a', 'b', 'b'])
+    return { counts: await countEvents(db, w, nobody, later), ...asked[0] }
+  }
+
+  it('everybody at a later step is among the people who went on', async () => {
+    const { counts, text, values } = await ask(
+      { who: 'a', product: 'tarot', piece: 4 },
+      { who: 'guest', product: 'counselor', piece: 2 }
+    )
+    expect(text).toContain(`UNION SELECT "who", "product", "piece", 'pressed' FROM unnest(`)
+    expect(values).toContainEqual(['a', 'guest'])
+    expect(values).toContainEqual(['tarot', 'counselor'])
+    expect(values).toContainEqual([4, 2])
+    // Read, and nobody was there.
     expect(counts.tarot.signin.last7).toBe(0)
+  })
+
+  it('a sign-in window that opens by itself on the page of a report is nobody going on', async () => {
+    const { text, values } = await ask()
+    expect(text).toMatch(/AND NOT \(e\."type" = \$\d+ AND COALESCE\(e\."path", ''\) ~ \$\d+\)/)
+    const own = values.find((v) => typeof v === 'string' && v.startsWith('^/year-report'))
+    expect('/year-report/abc').toMatch(new RegExp(String(own)))
+    expect('/year-report').toMatch(new RegExp(String(own)))
+    expect('/2027').not.toMatch(new RegExp(String(own)))
+  })
+
+  it('tells who did not sign in from who cannot be followed: another browser, or the end of the UTC day', async () => {
+    const { text } = await ask()
+    expect(text).toContain(`OVER (PARTITION BY "who") AS "lost"`)
+    expect(text).toContain(`date_trunc('day', e."createdAt") + interval '23 hours 30 minutes'`)
+    expect(text).toMatch(/\('stopped', "type" = \$\d+ AND "stranger" AND NOT "lost"\)/)
+    expect(text).toMatch(/\('unclear', "type" = \$\d+ AND "stranger" AND "lost"\)/)
+  })
+
+  it('a moment falls into one piece of the time, or into none', () => {
+    // 12 March, 10 in the morning in New York.
+    expect(pieceOf(w, at('12T13:00'))).toBe(5)
+    expect(pieceOf(w, at('11T20:00'))).toBe(4)
+    expect(pieceOf(w, at('05T12:00'))).toBe(3)
+    expect(pieceOf(w, at('05T04:59'))).toBe(2)
+    expect(pieceOf(w, new Date('2026-02-12T05:00:00Z'))).toBe(1)
+    expect(pieceOf(w, new Date('2026-02-12T04:59:59Z'))).toBeNull()
+    expect(pieceOf(w, at('12T14:00'))).toBeNull()
   })
 })
 

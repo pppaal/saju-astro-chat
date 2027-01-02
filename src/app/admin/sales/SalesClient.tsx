@@ -15,6 +15,7 @@ import {
   type CardPlace,
   type Count,
   type SalesAction,
+  type SalesAnswer,
   type SalesMode,
   type SalesPlan,
   type SalesReport,
@@ -40,12 +41,12 @@ interface Said {
 }
 const keyOf = (action: SalesAction) => (action.action === 'undo' ? action.id : action.action)
 
-async function readView(res: Response): Promise<SalesView> {
+async function read<T extends SalesAnswer>(res: Response): Promise<T> {
   const json = (await res.json().catch(() => null)) as {
-    data?: SalesView
+    data?: T
     error?: { message?: string }
   } | null
-  if (!res.ok || !json?.data?.report) throw new Error(json?.error?.message ?? `HTTP ${res.status}`)
+  if (!res.ok || !json?.data?.mode) throw new Error(json?.error?.message ?? `HTTP ${res.status}`)
   return json.data
 }
 
@@ -63,8 +64,11 @@ export default function SalesClient() {
     setLoading(true)
     setSaid(null)
     try {
-      const next = await readView(await fetch(API, { cache: 'no-store', signal: req.signal }))
+      const next = await read<SalesView>(
+        await fetch(API, { cache: 'no-store', signal: req.signal })
+      )
       if (!req.isLatest()) return
+      if (!next.report) throw new Error('no numbers')
       setView(next)
       setFailed(false)
     } catch (err) {
@@ -84,15 +88,19 @@ export default function SalesClient() {
     setBusy(key)
     setSaid(null)
     try {
-      const next = await readView(
+      const next = await read<SalesAnswer>(
         await fetch(API, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(action),
         })
       )
-      setView(next)
-      setFailed(false)
+      // 분석만 다시 센다. 다른 단추는 숫자를 안 바꾸니 지금 숫자를 그대로 둔다.
+      setView((now) => {
+        const report = next.report ?? now?.report
+        return report ? { ...next, report } : now
+      })
+      if (next.report) setFailed(false)
       const notDone = analyzing
         ? words.outcomeText(next.state?.lastRun?.outcome, next.spentUsd)
         : null
@@ -332,7 +340,7 @@ function Analysis({
             <dl className="mt-2 space-y-3 text-[15px] leading-relaxed text-stone-900">
               {(
                 [
-                  ['막힌 곳', plan.stuck],
+                  ['막힌 것 같은 곳', plan.stuck],
                   ['왜 그럴까', plan.cause],
                   ['이번 주에 할 일', plan.week],
                 ] as const
@@ -364,7 +372,7 @@ const NUMBER = 'px-0.5 py-1.5 text-right align-baseline tabular-nums'
 
 function Products({ report }: { report: SalesReport }) {
   const dead = words.deadButtonsText(report.windows, 'table')
-  const tooFew = words.allTooFew(report)
+  const forAll = words.sameForAll(report)
   return (
     <section aria-label="상품 다섯 개">
       <SectionTitle>
@@ -392,12 +400,12 @@ function Products({ report }: { report: SalesReport }) {
                 </tr>
               </thead>
               {SALES_PRODUCTS.map((product) => (
-                <ProductRows key={product} product={product} report={report} quiet={!!tooFew} />
+                <ProductRows key={product} product={product} report={report} quiet={!!forAll} />
               ))}
             </table>
           </div>
-          {tooFew && (
-            <p className="border-t border-stone-200 py-3 text-sm text-stone-900">{tooFew}</p>
+          {forAll && (
+            <p className="border-t border-stone-200 py-3 text-sm text-stone-900">{forAll}</p>
           )}
           <p className="border-t border-stone-200 pt-3 text-xs leading-relaxed text-stone-500">
             {words.tableNotes(report).join(' ')}
@@ -432,7 +440,7 @@ function ProductRows({
 }) {
   const counts = report.products[product].last28
   const leak = report.leaks[product]
-  const { place, text } = words.leakWords(leak, counts)
+  const { place, text } = words.leakWords(leak, product, counts)
   return (
     <tbody className="border-t border-stone-200">
       <tr className="text-stone-900">
@@ -574,6 +582,7 @@ function Changes({
       <p className="mb-2 text-sm text-stone-600">
         {state.changes.length === 0 ? '아직 바꾼 게 없어요. ' : ''}AI는 무료 결과 아래의 안내 카드만
         바꿀 수 있어요.
+        {state.changes.length > 0 && ' 숫자는 지난 28일과 오늘을 센 거예요.'}
         {mode !== 'on' && ' 지금은 손님에게 원래 카드가 보이고, 다시 켜면 아래 카드가 보여요.'}
       </p>
       {state.changes.length > 0 && (
@@ -749,7 +758,7 @@ function Switches({
               <p className="mt-2 text-[13px] text-stone-600">
                 {busy === 'analyze'
                   ? '몇 분 걸려요. 이 화면을 켜 두세요.'
-                  : '몇 분 걸려요. 카드가 바뀔 수도 있어요.'}
+                  : '몇 분 걸려요. 카드가 바뀔 수도 있어요. 하루에 몇 번만 돼요.'}
               </p>
               <SaidLine said={said} at="analyze" />
             </div>
@@ -763,7 +772,7 @@ function Switches({
                 {busy === 'stop' ? '멈추는 중…' : '멈추기'}
               </button>
               <p className="mt-2 text-[13px] text-stone-600">
-                분석도 안 하고 안 바꿔요. 손님은 원래 카드를 봐요.
+                누르면 AI가 쉬어요. 손님은 원래 카드를 봐요.
               </p>
             </div>
           </>

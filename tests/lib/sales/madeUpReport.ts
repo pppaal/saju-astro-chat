@@ -47,11 +47,12 @@ export function madeUpReport(now: Date, over: MadeUp = {}): SalesReport {
       ...over.site?.[key],
     })),
     unknownSales: each(SALES_WINDOWS, () => 0),
+    unpricedSales: each(SALES_WINDOWS, () => 0),
     leaks: each(SALES_PRODUCTS, (product) => over.leaks?.[product] ?? { kind: 'ok' }),
     cards: {
       ...each(
         CARD_PLACES.flatMap((place) => [...CARDS_AT[place]] as CardId[]),
-        () => ({ shown: 0, pressed: 0 })
+        () => ({ shown: 100, pressed: 10 })
       ),
       ...over.cards,
     },

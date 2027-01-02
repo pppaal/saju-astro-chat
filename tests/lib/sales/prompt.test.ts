@@ -21,7 +21,8 @@ const read = (
 ) => {
   const report = madeUpReport(NOW, over)
   edit?.(report)
-  return salesFacts({ report, state, allowed: allowedCards(state, NOW, true), reason, now: NOW })
+  const allowed = allowedCards(state, NOW, true, report)
+  return salesFacts({ report, state, allowed, reason, now: NOW })
 }
 const line = (facts: string, start: string) =>
   facts.split('\n').find((one) => one.startsWith(start)) ?? ''
@@ -64,15 +65,45 @@ describe('the facts', () => {
     expect(line(facts, '- 지난 28일:')).toContain('버튼이 죽어 있던 시간')
   })
 
-  it('a step that is not counted long enough has no number of people', () => {
+  it('say why nobody knows yet where a product is stuck', () => {
     const facts = read({
       leaks: {
-        tarot: { kind: 'few', at: 'got', from: 0 },
-        year: { kind: 'few', at: 'got', from: 7 },
+        tarot: { kind: 'new', at: 'pressed' },
+        year: { kind: 'few', at: 'got', from: 7, fineBefore: false },
+        couple: { kind: 'few', at: 'checkout', from: 6, fineBefore: true },
+        counselor: { kind: 'unread' },
       },
     })
-    expect(line(facts, '- 타로:')).toBe('- 타로: 아직 몰라요.')
-    expect(line(facts, '- 2027 리포트:')).toContain('7명뿐')
+    expect(line(facts, '- 타로:')).toBe('- 타로: 아직 몰라요. 세기 시작한 지 얼마 안 됐어요.')
+    expect(line(facts, '- 2027 리포트:')).toBe('- 2027 리포트: 아직 몰라요. 온 사람이 7명뿐이에요.')
+    expect(line(facts, '- 커플 리포트:')).toBe(
+      '- 커플 리포트: 앞 단계는 괜찮아 보여요. 그다음은 아직 몰라요. 크레딧이 모자란 사람이 6명뿐이에요.'
+    )
+    expect(line(facts, '- 상담사:')).toContain('못 읽은 숫자')
+    expect(line(facts, '- 캘린더:')).toContain('안 보여요')
+  })
+
+  it('hold none of our own limits, which would look like a count', () => {
+    const facts = read({
+      leaks: { tarot: { kind: 'leak', at: 'signin', from: 61, to: 4, share: 0.3 } },
+    })
+    expect(line(facts, '- 타로:')).toContain('61명')
+    expect(facts).not.toMatch(/30%|200명|기준/)
+    expect(facts).not.toContain(`${LEAK_MIN_PEOPLE}명`)
+  })
+
+  it('the ends of the chance are words', () => {
+    const chance = (noSaleChance: number) => line(read({ noSaleChance }), '지난 7일만큼')
+    expect(chance(1)).toContain('1%도 안 돼요')
+    expect(chance(40)).toContain('40%')
+    expect(chance(99)).toContain('거의 늘 그래요')
+  })
+
+  it('say that the money is not all when a pack size is unknown', () => {
+    const facts = (packs: number) =>
+      read({}, first, { edit: (report) => void (report.unpricedSales.last28 = packs) })
+    expect(facts(0)).not.toContain('값을 모르는 팩')
+    expect(facts(2)).toContain('값을 모르는 팩이 2건')
   })
 
   it('name the card that is there, since when, and what was undone', () => {
@@ -149,6 +180,14 @@ describe('the rules it is given', () => {
   it('what it shows as good would pass the check, apart from the open number', () => {
     const good = [...SALES_SYSTEM.matchAll(/좋음: "([^"]+)"/g)].map(([, text]) => text)
     expect(good).toHaveLength(4)
-    for (const text of good) expect(faultsOf(text.replace(/○+/g, '7'), '7 28')).toEqual([])
+    // A report in which every open number is 7, and every step that is named is the one that is stuck.
+    const seven = { came: 7, got: 7, pressed: 7, signin: 7, stopped: 7 }
+    const report = madeUpReport(NOW, {
+      products: { tarot: { last28: seven } },
+      site: { last28: { visitors: 7 } },
+      leaks: { tarot: { kind: 'leak', at: 'signin', from: 7, to: 7, share: 0.3 } },
+    })
+    for (const text of good)
+      expect(faultsOf(text.replace(/○+/g, '7'), { facts: '', report }), text).toEqual([])
   })
 })

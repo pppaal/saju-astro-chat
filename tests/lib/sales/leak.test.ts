@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findLeak, highestLikelyShare, noSaleChance } from '@/lib/sales/leak'
-import { SALES_STEPS, type Count, type SalesStep } from '@/lib/sales/types'
+import { SALES_STEPS, type Count, type SalesProduct, type SalesStep } from '@/lib/sales/types'
 
 /** Made-up numbers of a product where everybody goes on. */
 const healthy: Record<SalesStep, Count> = {
@@ -9,6 +9,7 @@ const healthy: Record<SalesStep, Count> = {
   pressed: 300,
   signin: 200,
   stopped: 40,
+  unclear: 0,
   inapp: 3,
   no_credits: 60,
   checkout: 20,
@@ -16,7 +17,8 @@ const healthy: Record<SalesStep, Count> = {
   used_paid: 10,
   sold: 4,
 }
-const leakOf = (changes: Partial<Record<SalesStep, Count>>) => findLeak({ ...healthy, ...changes })
+const leakOf = (changes: Partial<Record<SalesStep, Count>>, product: SalesProduct = 'couple') =>
+  findLeak(product, { ...healthy, ...changes })
 
 describe('the leak', () => {
   it('is not there when enough people go on everywhere', () => {
@@ -47,6 +49,7 @@ describe('the leak', () => {
       kind: 'few',
       at: 'got',
       from: 29,
+      fineBefore: false,
     })
     expect(leakOf({ came: 30, got: 0 })).toMatchObject({ kind: 'leak', at: 'got', from: 30 })
   })
@@ -58,7 +61,12 @@ describe('the leak', () => {
   })
 
   it('looks past a step with few people for a later leak, and names the first such step otherwise', () => {
-    expect(leakOf({ signin: 10, stopped: 9 })).toEqual({ kind: 'few', at: 'signin', from: 10 })
+    expect(leakOf({ signin: 10, stopped: 9 })).toEqual({
+      kind: 'few',
+      at: 'signin',
+      from: 10,
+      fineBefore: true,
+    })
     expect(leakOf({ signin: 10, stopped: 9, no_credits: 400, checkout: 2 })).toMatchObject({
       kind: 'leak',
       at: 'checkout',
@@ -70,13 +78,62 @@ describe('the leak', () => {
     expect(leakOf({ got, pressed: 40 })).toMatchObject({ at: 'pressed', from: 1000, to: 40 })
   })
 
-  it('says few, from nobody, while the events are too young for every step', () => {
-    const young = { got: 'new', pressed: 'new', signin: 'new', stopped: 'new' } as const
-    expect(leakOf({ ...young, no_credits: 'new', checkout: 'new' })).toEqual({
+  it('keeps what was found before the step with few people', () => {
+    const few = { came: 400, got: 300, pressed: 120, signin: 100, stopped: 20, checkout: 12 }
+    expect(leakOf({ ...few, no_credits: 6 })).toEqual({
       kind: 'few',
+      at: 'checkout',
+      from: 6,
+      fineBefore: true,
+    })
+    // Nobody ran out of credits: there is nothing to find out at that step.
+    expect(leakOf({ ...few, no_credits: 0 })).toEqual({ kind: 'ok' })
+    // Nobody came at all: that is not fine.
+    expect(leakOf({ came: 0, got: 0, pressed: 0, signin: 0, stopped: 0, no_credits: 0 })).toEqual({
+      kind: 'few',
+      at: 'got',
+      from: 0,
+      fineBefore: false,
+    })
+  })
+
+  it('tells "too young" from "too few people"', () => {
+    const young = { got: 'new', pressed: 'new', signin: 'new', stopped: 'new' } as const
+    const later = { unclear: 'new', no_credits: 'new', checkout: 'new' } as const
+    expect(leakOf({ ...young, ...later })).toEqual({ kind: 'new', at: 'pressed' })
+    // So few came that more days of counting would not help either.
+    expect(leakOf({ ...young, ...later, came: 12 })).toMatchObject({ kind: 'few', from: 12 })
+  })
+
+  it('tarot: the card of the day is one of two ways, so everybody who came is compared', () => {
+    // 80 of 100 asked the cards at once, 20 took the card of the day.
+    const many = { came: 100, got: 20, pressed: 82, signin: 0, stopped: 0, no_credits: 0 }
+    expect(leakOf(many, 'tarot')).toEqual({ kind: 'ok' })
+    expect(leakOf(many, 'couple')).toMatchObject({ kind: 'leak', at: 'got' })
+    expect(leakOf({ ...many, came: 1000, got: 20, pressed: 20 }, 'tarot')).toMatchObject({
+      kind: 'leak',
       at: 'pressed',
+      from: 1000,
+      to: 20,
+    })
+  })
+
+  it('leaves out of the sign-in pair whom we cannot follow', () => {
+    // 40 saw the window, 40 went on in another browser.
+    expect(leakOf({ signin: 40, stopped: 0, unclear: 40 })).toMatchObject({
+      kind: 'few',
+      at: 'signin',
       from: 0,
     })
+    expect(leakOf({ signin: 100, stopped: 48, unclear: 50 })).toMatchObject({
+      kind: 'leak',
+      at: 'signin',
+      from: 50,
+      to: 2,
+    })
+    expect(leakOf({ unclear: 'unread' })).toEqual({ kind: 'unread' })
+    // Nobody saw the window: nothing to find out.
+    expect(leakOf({ signin: 0, stopped: 0, unclear: 0 })).toEqual({ kind: 'ok' })
   })
 
   it('does not guess when a number could not be read', () => {
@@ -105,11 +162,17 @@ describe('the upper end of the likely share', () => {
 
 describe('the chance that nobody buys', () => {
   it.each([
-    [0, 100],
+    // 1 stands for "not even 1", 99 for "nearly always": never 0 and never 100.
+    [0, 99],
+    [1, 99],
+    [2, 99],
+    [3, 98],
     [100, 61],
     [200, 37],
     [600, 5],
-    [5000, 0],
+    [860, 2],
+    [1058, 1],
+    [5000, 1],
   ])('%i visitors: %i percent', (visitors, percent) => {
     expect(noSaleChance(visitors)).toBe(percent)
   })

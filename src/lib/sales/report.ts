@@ -17,14 +17,18 @@ import {
   readOlderSale,
   readPackSales,
   readSignedIn,
+  pieceOf,
   readUses,
   type EventStep,
+  type Later,
   type PerWindow,
   type SalesDb,
+  type Use,
   type Windows,
 } from './count'
 import { findLeak, noSaleChance } from './leak'
-import { productOfSale } from './products'
+import { productOfSale, type Checkout } from './products'
+import { inTime } from './soon'
 import {
   CARD_PLACES,
   CARDS_AT,
@@ -45,10 +49,18 @@ const CENTS = new Map(
   Object.values(CREDIT_PACKS).map((p) => [p.credits, Math.round(p.pricing.usd * 100)])
 )
 
+/** One question, and all of them together. A database that hangs is one that cannot be read. */
+const QUESTION_MS = 10_000
+const REPORT_MS = 40_000
+
 /** undefined: not known. The error itself can carry values of the query, so only its code is written down. */
-export async function attempt<T>(part: string, read: () => Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(
+  part: string,
+  read: () => Promise<T>,
+  ms = QUESTION_MS
+): Promise<T | undefined> {
   try {
-    return await read()
+    return await inTime(ms > 0 ? read() : new Promise<never>(() => {}), Math.max(0, ms))
   } catch (err) {
     const code = (err as { code?: unknown } | null)?.code
     logger.warn('[sales] not read', { part, code: typeof code === 'string' ? code : undefined })
@@ -56,39 +68,55 @@ export async function attempt<T>(part: string, read: () => Promise<T>): Promise<
   }
 }
 
+/** People at a later step who may never have met a counted button. */
+function laterSteps(w: Windows, uses: readonly Use[], placed: readonly Checkout[]): Later[] {
+  const windows = placed.flatMap(({ who, product, at }) => {
+    const piece = pieceOf(w, at)
+    return product && piece ? [{ who, product, piece }] : []
+  })
+  return [
+    ...uses.map(({ userId, product, piece }) => ({ who: userId, product, piece })),
+    ...windows,
+  ]
+}
+
 /** What one report is made of. Everything may be missing on its own. */
 async function readAll(db: SalesDb, w: Windows) {
-  const admins = await attempt('admins', () => readAdmins(db))
+  const end = Date.now() + REPORT_MS
+  const ask = <T>(part: string, read: () => Promise<T>) =>
+    attempt(part, read, Math.min(QUESTION_MS, end - Date.now()))
+
+  const admins = await ask('admins', () => readAdmins(db))
   // Without this list the numbers would hold our own visits. It also fails when the database is away, and then
   // nobody waits for the other questions.
   if (!admins) return {}
 
-  const onPages = await attempt('pages, members', () => readSignedIn(db, 'PageView', w, admins))
-  const onEvents = await attempt('events, members', () =>
-    readSignedIn(db, 'FunnelEvent', w, admins)
-  )
+  const onPages = await ask('pages, members', () => readSignedIn(db, 'PageView', w, admins))
+  const onEvents = await ask('events, members', () => readSignedIn(db, 'FunnelEvent', w, admins))
   const both = onPages && onEvents ? joinKnown(onPages, onEvents) : (onPages ?? onEvents)
 
-  const came = onPages && both && (await attempt('pages', () => countCame(db, w, both)))
-  const uses = await attempt('uses', () => readUses(db, w, admins))
-  const births = onEvents && (await attempt('events, first rows', () => readBirths(db)))
+  const came = onPages && both && (await ask('pages', () => countCame(db, w, both)))
+  const uses = await ask('uses', () => readUses(db, w, admins))
+  const births = onEvents && (await ask('events, first rows', () => readBirths(db)))
   const ready = births && both
-  const events = ready && (await attempt('events', () => countEvents(db, w, both, uses ?? [])))
-  const cards = ready && (await attempt('cards', () => countCards(db, w, both)))
-  const checkouts = ready && (await attempt('payment windows', () => readCheckouts(db, w, both)))
-  const placed =
-    checkouts && onPages && (await attempt('products', () => fillProducts(db, checkouts)))
+  const checkouts = ready && (await ask('payment windows', () => readCheckouts(db, w, both)))
+  const placed = checkouts && onPages && (await ask('products', () => fillProducts(db, checkouts)))
+  const later = uses && placed && laterSteps(w, uses, placed)
+  const events = ready && (await ask('events', () => countEvents(db, w, both, later ?? [])))
+  const cards = ready && (await ask('cards', () => countCards(db, w, both)))
 
-  const sales = await attempt('sales', () => readPackSales(db, w, admins))
+  const sales = await ask('sales', () => readPackSales(db, w, admins))
   const olderSale =
-    sales?.length === 0 ? await attempt('last sale', () => readOlderSale(db, w, admins)) : null
-  const members = await attempt('members', () => countMembers(db, w, admins))
+    sales?.length === 0 ? await ask('last sale', () => readOlderSale(db, w, admins)) : null
+  const members = await ask('members', () => countMembers(db, w, admins))
   return {
     onPages,
     came,
     uses,
     births,
     events,
+    /** 'pressed' holds everybody it should. */
+    pressedIsWhole: later !== undefined,
     cards,
     checkouts,
     placed,
@@ -130,10 +158,11 @@ function productNumbers(
       product === 'counselor'
         ? 'none'
         : since(product === 'tarot' ? births?.cards : ownBirth, ofEvents('got')),
-    pressed: uses ? since(ownBirth, ofEvents('pressed')) : 'unread',
+    pressed: read.pressedIsWhole ? since(ownBirth, ofEvents('pressed')) : 'unread',
     signin: since(births?.table, ofEvents('signin')),
     // Who signed in is seen on the pages that follow.
     stopped: read.onPages ? since(births?.table, ofEvents('stopped')) : 'unread',
+    unclear: read.onPages ? since(births?.table, ofEvents('unclear')) : 'unread',
     inapp: since(births?.table, ofEvents('inapp')),
     no_credits: since(births?.table, ofEvents('no_credits')),
     checkout: since(
@@ -154,7 +183,6 @@ function productNumbers(
 function siteNumbers(key: WindowKey, w: Windows, read: Read): Record<SiteStep, Count> {
   const { came, births, checkouts, members } = read
   const sales = read.sales?.filter((s) => isInside(w[key], s.at))
-  const cents = sales?.map((s) => CENTS.get(s.credits))
   return {
     visitors: came?.visitors[key] ?? 'unread',
     members: members?.[key] ?? 'unread',
@@ -168,11 +196,7 @@ function siteNumbers(key: WindowKey, w: Windows, read: Read): Record<SiteStep, C
         : 'unread',
     buyers: sales ? new Set(sales.map((s) => s.userId)).size : 'unread',
     sales: sales?.length ?? 'unread',
-    cents:
-      cents?.reduce<Count>(
-        (sum, c) => (typeof sum === 'number' && c !== undefined ? sum + c : 'unread'),
-        0
-      ) ?? 'unread',
+    cents: sales?.reduce((sum, s) => sum + (CENTS.get(s.credits) ?? 0), 0) ?? 'unread',
   }
 }
 
@@ -211,8 +235,13 @@ export async function loadSalesReport(
       if (!sales || !placed) return 'unread'
       return sales.filter((s) => isInside(windows[key], s.at) && !productOfSale(s, placed)).length
     }),
+    unpricedSales: eachWindow(
+      (key) =>
+        read.sales?.filter((s) => isInside(windows[key], s.at) && !CENTS.has(s.credits)).length ??
+        'unread'
+    ),
     leaks: Object.fromEntries(
-      SALES_PRODUCTS.map((p) => [p, findLeak(products[p].last28)])
+      SALES_PRODUCTS.map((p) => [p, findLeak(p, products[p].last28)])
     ) as SalesReport['leaks'],
     cards: Object.fromEntries(
       CARD_PLACES.flatMap((place) => CARDS_AT[place].map((id) => [id, cardNumbers(id, read)]))

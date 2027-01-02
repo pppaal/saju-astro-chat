@@ -110,6 +110,48 @@ describe('a run', () => {
     expect(logAdminAction).toHaveBeenCalledTimes(1)
   })
 
+  it('the numbers could not be read: nothing is asked or changed, and last week’s plan stays', async () => {
+    await runSales(MONDAY)
+    const { plan, cards } = now()
+    callClaude.mockClear()
+    const later = new Date('2027-02-22T11:10:00Z')
+    const unread = { last28: { came: 'unread' } } as const
+    for (const over of [
+      { site: { last28: { visitors: 'unread' } } },
+      {
+        products: {
+          tarot: unread,
+          year: unread,
+          couple: unread,
+          counselor: unread,
+          calendar: unread,
+        },
+      },
+    ] satisfies MadeUp[]) {
+      report(over)
+      for (const asked of [false, true]) expect(await runSales(later, { asked })).toBe('unread')
+    }
+    expect(callClaude).not.toHaveBeenCalled()
+    expect(now()).toMatchObject({
+      plan,
+      cards,
+      lastRun: { at: later.toISOString(), outcome: 'unread' },
+    })
+    // One product alone is no reason to keep quiet about the others.
+    report({ products: { tarot: unread } })
+    expect(await runSales(later)).toBe('thought')
+  })
+
+  it('few people saw the present cards: no number to pick from, and no change', async () => {
+    const few = { shown: 29, pressed: 2 }
+    report({ cards: { calendar_today: few, couple_today: few, daily_today: few } })
+    expect(await runSales(MONDAY)).toBe('thought')
+    expect(now().cards).toEqual(FIRST_CARDS)
+    expect(now().plan?.pick).toBeNull()
+    const [{ userPrompt }] = callClaude.mock.calls[0]
+    expect(userPrompt).toContain('오늘은 0만 고를 수 있어요')
+  })
+
   it('the button twice in a day: two plans, one change', async () => {
     await runSales(TUESDAY, { asked: true })
     callClaude.mockResolvedValue(say(1))
