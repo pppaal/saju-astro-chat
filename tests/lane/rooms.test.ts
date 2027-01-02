@@ -47,11 +47,9 @@ function room(start = '2027-01-05T06:10:00Z', files: Files = MAIN) {
     hub,
     door,
     judge: (who: { sha?: string; number?: number }) =>
-      judge({ hub, neverAlone, since: SINCE, clock, wait, ...who }),
+      judge({ hub, neverAlone, since: SINCE, clock, wait, sha: who.sha, number: who.number }),
     release: (pull: { number: number; sha: string; base?: string }, over = {}) =>
       release({
-        hub,
-        door,
         dry: false,
         since: SINCE,
         clock,
@@ -61,7 +59,9 @@ function room(start = '2027-01-05T06:10:00Z', files: Files = MAIN) {
         kinds: ['cut'],
         ...pull,
         ...over,
-      }),
+        hub,
+        door,
+      } as never),
   }
 }
 
@@ -80,7 +80,7 @@ describe('room 1: who comes in', () => {
   })
 
   const OTHER = { id: 8, login: 'stranger', type: 'User' }
-  const bad: [string, object][] = [
+  const bad: [string, Record<string, unknown>][] = [
     ['a stranger', { user: OTHER }],
     ['a program', { user: { id: 7, login: 'dependabot[bot]', type: 'Bot' } }],
     ['dependabot', { user: { id: 49699333, type: 'Bot' }, ref: 'dependabot/npm/next-17' }],

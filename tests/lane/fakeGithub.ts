@@ -62,7 +62,14 @@ export class FakeGithub {
   }
 
   /** A repair branch from the newest main with its pull request and green checks. */
-  open(edit: (files: Files) => void, { ref = '', checks = 'success', ...over } = {}) {
+  open(
+    edit: (files: Files) => void,
+    {
+      ref = '',
+      checks = 'success',
+      ...over
+    }: { ref?: string; checks?: string; [name: string]: unknown } = {}
+  ) {
     const number = ++this.#count
     const files = { ...this.commits.get(this.main)!.files }
     edit(files)
