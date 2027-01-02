@@ -178,53 +178,16 @@ PR Merged to main
 
 ---
 
-## Required GitHub Secrets
+## Values and secrets
 
-Add these secrets in: `Settings → Secrets and variables → Actions`
+The checks of a pull request need no secrets. Everything they ask for (`DATABASE_URL`,
+`NEXTAUTH_SECRET`, `TOKEN_ENCRYPTION_KEY`, ...) is a made-up value written in the workflow file.
+A new check that needs another value gets a made-up one in the same way.
+`tests/workflows/public-logs.test.ts` refuses every other name than `GITHUB_TOKEN` (GitHub hands it
+in by itself) and `CODECOV_TOKEN` (optional, coverage reporting).
 
-### Essential Secrets
-
-```bash
-# Authentication
-NEXTAUTH_SECRET
-NEXTAUTH_URL
-NEXTAUTH_COOKIE_DOMAIN
-
-# Database
-DATABASE_URL
-PRODUCTION_DATABASE_URL  # For migrations
-
-# Deployment
-VERCEL_TOKEN            # Vercel deployment
-PRODUCTION_URL          # Production health checks
-
-# API Keys
-OPENAI_API_KEY
-ADMIN_API_TOKEN
-CRON_SECRET
-PUBLIC_API_TOKEN
-PUBLIC_METRICS_TOKEN
-NEXT_PUBLIC_API_TOKEN
-NEXT_PUBLIC_PUBLIC_METRICS_TOKEN
-TOKEN_ENCRYPTION_KEY
-
-# Notifications
-NEXT_PUBLIC_VAPID_PUBLIC_KEY
-VAPID_PRIVATE_KEY
-
-# Email
-EMAIL_PROVIDER
-RESEND_API_KEY
-SENDGRID_API_KEY
-SMTP_HOST
-SMTP_PORT
-SMTP_USER
-SMTP_PASS
-
-# Optional
-SLACK_WEBHOOK           # For notifications
-CODECOV_TOKEN          # Coverage reporting
-```
+The values of the live site are kept at Vercel, not here. `VERCEL_TOKEN` is left out on purpose:
+Vercel builds each push to `main` by itself, and `deploy-production.yml` would deploy a second time.
 
 ---
 
