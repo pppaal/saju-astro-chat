@@ -1,8 +1,12 @@
 // The page "매출 AI" in every state. All numbers are MADE UP (salesView.fixture.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import AuditClient from '@/app/admin/audit/AuditClient'
 import SalesClient from '@/app/admin/sales/SalesClient'
+import { CARD_NAME } from '@/lib/sales/cards'
 import {
+  AI_ACTOR,
+  SALES_AUDIT,
   SALES_PRODUCTS,
   SALES_STEPS,
   SALES_WINDOWS,
@@ -355,6 +359,21 @@ describe('the buttons', () => {
     expect(part('AI가 바꾼 것').getByText('지난 기록 1개')).toBeInTheDocument()
   })
 
+  it('after an undo, the change before it stands again and can be undone too', async () => {
+    const [first] = state().changes
+    const second = {
+      ...first,
+      id: 'c3',
+      from: first.to,
+      to: 'calendar_ask' as const,
+      undoneAt: '2027-01-26T08:30:00.000Z',
+    }
+    await show(view({ state: state({ changes: [second, first] }) }), ok(view()))
+    press('캘린더 결과 아래 되돌리기')
+    await screen.findByRole('status')
+    expect(sent()).toEqual({ action: 'undo', id: 'c2' })
+  })
+
   it.each([
     ['moved_on', '그 뒤에 또 바뀌어서 이건 되돌릴 수 없어요.'],
     ['not_found', '이 기록을 찾지 못했어요.'],
@@ -454,5 +473,61 @@ describe('the proposal', () => {
     await show(view())
     press('다 읽기')
     expect(screen.queryByRole('button', { name: '다 읽기' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the log of admin actions', () => {
+  it('names what the sales AI did, and which card for which', async () => {
+    const line = (
+      id: string,
+      action: string,
+      metadata: unknown,
+      adminEmail = 'admin@example.com'
+    ) => ({
+      id,
+      createdAt: '2027-01-25T06:12:00.000Z',
+      adminEmail,
+      action,
+      targetType: 'sales_card',
+      targetId: 'calendar',
+      metadata,
+      success: true,
+      errorMessage: null,
+    })
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          rangeDays: 30,
+          totalLogs: 4,
+          actionBreakdown: [],
+          recentLogs: [
+            line(
+              'a',
+              SALES_AUDIT.change,
+              { changeId: 'c2', from: 'calendar_today', to: 'calendar_year' },
+              AI_ACTOR.email
+            ),
+            line('b', SALES_AUDIT.undo, {
+              changeId: 'c2',
+              from: 'nothing known',
+              to: 'calendar_year',
+            }),
+            line('c', SALES_AUDIT.stop, {}),
+            line('d', SALES_AUDIT.start, null),
+          ],
+        },
+      }),
+    })
+    render(<AuditClient />)
+    expect(await screen.findByText('매출 AI가 카드 바꿈')).toBeInTheDocument()
+    expect(
+      screen.getByText(`${CARD_NAME.calendar_today} → ${CARD_NAME.calendar_year}`)
+    ).toBeInTheDocument()
+    expect(screen.getByText('매출 AI 카드 되돌림')).toBeInTheDocument()
+    expect(screen.getByText('매출 AI 멈춤')).toBeInTheDocument()
+    expect(screen.getByText('매출 AI 다시 켬')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/undefined|nothing known/)
   })
 })

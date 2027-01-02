@@ -556,13 +556,10 @@ function Changes({
   said: Said | null
   onUndo: (id: string) => void
 }) {
-  // 지금 서 있는 카드의 변경은 위 칸에 있다. 나머지가 지난 기록.
-  const latest = Object.fromEntries(
-    CARD_PLACES.map((place) => [place, state.changes.find((c) => c.place === place)])
-  ) as Record<CardPlace, CardChange | undefined>
-  const standing = (place: CardPlace) => {
-    const change = latest[place]
-    return change && !change.undoneAt && state.cards[place] === change.to ? change : undefined
+  // 지금 서 있는 카드의 변경만 되돌릴 수 있다 (store.ts 의 undoChange 와 같은 규칙). 나머지는 지난 기록.
+  const standing = (place: CardPlace): CardChange | undefined => {
+    const change = state.changes.find((c) => c.place === place && !c.undoneAt)
+    return change && state.cards[place] === change.to ? change : undefined
   }
   const past = state.changes.filter((c) => standing(c.place) !== c)
   return (

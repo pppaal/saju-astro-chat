@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
 import { formatStripeAmount } from '../stripeAmount'
 import { formatKstDateTime } from '@/lib/admin/formatKst'
+import { CARD_NAME } from '@/lib/sales/cards'
 import { SALES_AUDIT } from '@/lib/sales/types'
 
 interface AuditLog {
@@ -70,6 +71,8 @@ function summarizeMeta(meta: unknown, target?: AuditLog['target']): string {
   if (typeof m.targetEmail === 'string') parts.push(String(m.targetEmail))
   else if (target?.userEmail) parts.push(target.userEmail)
   if (typeof m.note === 'string' && m.note) parts.push(`"${m.note}"`)
+  const card = (id: unknown) => (CARD_NAME as Record<string, string | undefined>)[String(id)]
+  if (card(m.from) && card(m.to)) parts.push(`${card(m.from)} → ${card(m.to)}`)
   if (typeof m.rejectionReason === 'string')
     parts.push(`거부: ${REJECTION_LABEL[m.rejectionReason] ?? m.rejectionReason}`)
   return parts.join(' · ')
