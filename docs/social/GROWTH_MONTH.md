@@ -1105,7 +1105,7 @@ comics days the social agent reports the hours and numbers of the comics and ref
 
 ### How many people see us
 
-The insights cron keeps one row per US Eastern day and network for 400 days (`src/lib/social/reach/numbers.ts`): on
+The insights cron keeps one row per US Eastern day and network for a year (`src/lib/social/reach/numbers.ts`): on
 Instagram people who saw us without following us, profile visits and followers; on Threads views, how often the profile
 was opened and followers, because Threads does not say who follows us. Numbers come up to two days late, so the last days
 are asked again. What Meta does not give is empty, never 0. `/admin/sales` shows them with one sentence by rule. They are
