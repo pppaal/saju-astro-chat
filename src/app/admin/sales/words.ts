@@ -38,7 +38,7 @@ export const WEEK_GOAL = 1
 
 // ── 숫자와 날짜 ───────────────────────────────────────────────────────────────
 
-const plain = (n: number) => n.toLocaleString('ko-KR')
+export const plain = (n: number) => n.toLocaleString('ko-KR')
 
 /** 표의 한 칸. */
 export function cellText(count: Count): string {
@@ -47,7 +47,7 @@ export function cellText(count: Count): string {
 }
 
 /** 단위가 붙은 숫자. 사람 수는 대략이라 `about` 이면 "약"을 붙인다. */
-export function countText(count: Count, unit: '명' | '건', about = false): string {
+export function countText(count: Count, unit: '명' | '건' | '번', about = false): string {
   if (typeof count !== 'number') {
     return { unread: '못 읽었어요', none: '없는 숫자예요', new: '아직 세는 중이에요' }[count]
   }
@@ -67,16 +67,19 @@ export function dayText(iso: string): string {
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`
 }
 
+/** '2월 1일'. 이미 미국 날짜인 'YYYY-MM-DD' 그대로. */
+export function dayKeyText(day: string): string {
+  const [, month, date] = day.split('-').map(Number)
+  return `${month}월 ${date}일`
+}
+
 function clockText(iso: string): string {
   const d = kst(iso)
   const h = d.getUTCHours()
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')}`
 }
 
-const usDay = (at: number) => {
-  const [, month, day] = socialDayKey(new Date(at)).split('-').map(Number)
-  return `${month}월 ${day}일`
-}
+const usDay = (at: number) => dayKeyText(socialDayKey(new Date(at)))
 
 /** '12월 26일~1월 1일' (미국 동부 날짜, 마지막 날 포함). */
 export function windowDays({ from, to }: SalesWindow): string {
@@ -91,7 +94,7 @@ export const MODE: Record<SalesMode, { label: string; title?: string; lines: str
     label: '멈춤',
     title: '멈춰 있어요.',
     lines: [
-      '분석도 안 하고 아무것도 안 바꿔요. 손님은 원래 카드를 봐요.',
+      '분석도 안 하고 아무것도 안 바꿔요. 손님은 처음 화면을 보고, 새 만화와 글은 눌러 줘야 올라가요.',
       '숫자는 계속 세고 있어요. 맨 아래에서 다시 켤 수 있어요.',
     ],
   },
@@ -99,7 +102,7 @@ export const MODE: Record<SalesMode, { label: string; title?: string; lines: str
     label: '꺼짐',
     title: '사이트 설정에서 꺼져 있어요.',
     lines: [
-      '분석도 안 하고 아무것도 안 바꿔요. 숫자는 계속 세고 있어요.',
+      '분석도 안 하고 아무것도 안 바꿔요. 새 만화와 글은 눌러 줘야 올라가요. 숫자는 계속 세고 있어요.',
       '이 화면에서는 켤 수 없어요. Claude에게 「매출 AI를 켜 줘」라고 말하세요.',
     ],
   },
@@ -107,7 +110,7 @@ export const MODE: Record<SalesMode, { label: string; title?: string; lines: str
     label: '기록 못 읽음',
     title: '저장해 둔 기록을 지금 못 읽어요.',
     lines: [
-      'AI의 분석과 바꾼 것을 볼 수 없어요. 그동안은 아무것도 안 바뀌고, 손님은 원래 카드를 봐요.',
+      'AI의 분석과 바꾼 것을 볼 수 없어요. 그동안은 아무것도 안 바뀌고, 손님은 처음 화면을 봐요.',
       '아래 숫자는 그대로 볼 수 있어요. 잠시 뒤 새로고침을 눌러 보세요.',
     ],
   },
@@ -115,6 +118,8 @@ export const MODE: Record<SalesMode, { label: string; title?: string; lines: str
 
 /** 하루 한 번 도는데 이만큼 조용하면 말한다. */
 const QUIET_HOURS = 50
+export const isQuiet = (lastRunAt: string | undefined, now: string): boolean =>
+  lastRunAt !== undefined && Date.parse(now) - Date.parse(lastRunAt) > QUIET_HOURS * 3_600_000
 
 /** 제목 아래 한 줄. */
 export function lastLook({ mode, state }: SalesStore, now: string): string | null {
@@ -122,8 +127,9 @@ export function lastLook({ mode, state }: SalesStore, now: string): string | nul
   if (!state.lastRun) return 'AI가 아직 한 번도 안 봤어요.'
   const { at } = state.lastRun
   const looked = `마지막으로 본 때: ${dayText(at)} ${clockText(at)}`
-  const quiet = Date.parse(now) - Date.parse(at) > QUIET_HOURS * 3_600_000
-  return mode === 'on' && quiet ? `${looked}. 하루에 한 번 봐야 하는데 멈춰 있어요.` : looked
+  return mode === 'on' && isQuiet(at, now)
+    ? `${looked}. 하루에 한 번 봐야 하는데 멈춰 있어요.`
+    : looked
 }
 
 // ── 맨 위 ─────────────────────────────────────────────────────────────────────
@@ -165,21 +171,23 @@ function todayLine({ visitors, sales }: SalesReport['site']['today']): string | 
  */
 function chanceLine(percent: number): string {
   if (percent <= 1) {
-    return '이만큼 왔는데 하나도 안 팔리는 주는 100번에 한 번도 안 돼요. 아래에서 막힌 곳을 봐 주세요.'
+    return '이만큼 왔는데 하나도 안 팔리는 주는 100번에 한 번도 안 돼요. 어디서 막히는지는 ‘상품 다섯 개’에 있어요.'
   }
   if (percent >= 99) {
     return '온 사람이 이만큼이면 거의 늘 하나도 안 팔려요. 그러니 이번 주만 보고는 아직 몰라요.'
   }
   return (
     `이 정도 손님이면 하나도 안 팔리는 주가 100번에 ${percent}번쯤이에요. ` +
-    (percent >= 20 ? '그러니 이번 주만 보고는 아직 몰라요.' : '아래에서 막힌 곳을 봐 주세요.')
+    (percent >= 20
+      ? '그러니 이번 주만 보고는 아직 몰라요.'
+      : '어디서 막히는지는 ‘상품 다섯 개’에 있어요.')
   )
 }
 
 /** 이보다 짧으면 이번 주에 팔린 것이라, "판매 없이 며칠"이 좋은 소식 아래에서 이상하게 들린다. */
 const DRY_FROM_DAYS = 7
 
-/** 숫자 아래 짧은 문장들. */
+/** 첫 화면 끝의 짧은 문장들. */
 export function topLines(report: SalesReport): string[] {
   const today = todayLine(report.site.today)
   const lines = today ? [today] : []
@@ -208,7 +216,7 @@ function unpricedText(report: SalesReport, window: WindowKey): string | null {
 }
 
 /**
- * 버튼이 안 눌린 날이 들어간 기간이 있으면 한 줄. 맨 위에 나오는 기간이면 맨 위에 쓰고,
+ * 버튼이 안 눌린 날이 들어간 기간이 있으면 한 줄. 첫 화면에 나오는 기간이면 거기에 쓰고,
  * 28일에만 남았으면 28일 표 아래에 쓴다.
  */
 export function deadButtonsText(
@@ -358,6 +366,17 @@ export function leakWords(
     case 'unread':
       return { text: '못 읽은 숫자가 있어서 말할 수 없어요.' }
   }
+}
+
+/** 접힌 줄: 막힌 것 같은 상품의 이름. */
+export function productsHint(report: SalesReport): string {
+  const stuck = SALES_PRODUCTS.filter((product) => report.leaks[product].kind === 'leak')
+  if (stuck.length > 0) {
+    return `막힌 것 같은 곳: ${stuck.map((product) => PRODUCT_NAME[product]).join(', ')}`
+  }
+  const kinds = SALES_PRODUCTS.map((product) => report.leaks[product].kind)
+  if (kinds.every((kind) => kind === 'unread')) return '못 읽었어요.'
+  return kinds.includes('ok') ? '눈에 띄게 막힌 곳은 없어요.' : '어디서 막히는지 아직 몰라요.'
 }
 
 /** 다섯 줄이 모두 같은 까닭으로 "아직 몰라요"이면 한 번만 말한다. */

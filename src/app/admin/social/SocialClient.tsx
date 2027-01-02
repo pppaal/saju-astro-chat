@@ -94,6 +94,7 @@ const SPEND_KIND_LABEL: Record<string, string> = {
   judge: '심사',
   safety: '안전 검사',
   visual: '비주얼',
+  look: '그림 보기',
   reply: '답글',
   learn: '학습',
   agent: '에이전트',

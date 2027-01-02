@@ -6,6 +6,7 @@ import { useLatestRequest, isAbortError } from '../useLatestRequest'
 import { formatStripeAmount } from '../stripeAmount'
 import { formatKstDateTime } from '@/lib/admin/formatKst'
 import { CARD_NAME } from '@/lib/sales/cards'
+import { FIXED_NAME, PLACE_NAME } from '@/lib/sales/names'
 import { SALES_AUDIT } from '@/lib/sales/types'
 
 interface AuditLog {
@@ -52,7 +53,7 @@ const REJECTION_LABEL: Record<string, string> = {
 // metadata 에서 사람이 볼 핵심만 짧게.
 // 환불 금액은 Stripe 최소 단위이고 통화가 기록되지 않아(USD 999 = $9.99) 원화로
 // 단정하지 않는다 — 예전엔 '환불 940원'으로 보였다.
-function summarizeMeta(meta: unknown, target?: AuditLog['target']): string {
+function summarizeMeta({ metadata: meta, target, targetType, targetId }: AuditLog): string {
   const parts: string[] = []
   const m = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {}
   const currency = typeof m.currency === 'string' ? m.currency : undefined
@@ -72,8 +73,16 @@ function summarizeMeta(meta: unknown, target?: AuditLog['target']): string {
   if (typeof m.targetEmail === 'string') parts.push(String(m.targetEmail))
   else if (target?.userEmail) parts.push(target.userEmail)
   if (typeof m.note === 'string' && m.note) parts.push(`"${m.note}"`)
-  const card = (id: unknown) => (CARD_NAME as Record<string, string | undefined>)[String(id)]
-  if (card(m.from) && card(m.to)) parts.push(`${card(m.from)} → ${card(m.to)}`)
+  const named = (names: object, id: unknown) =>
+    (names as Record<string, string | undefined>)[String(id)]
+  const card = (id: unknown) => named(CARD_NAME, id)
+  if (card(m.from) && card(m.to)) {
+    const place = targetType === 'sales_card' ? named(PLACE_NAME, targetId) : undefined
+    parts.push(`${place ? `${place}: ` : ''}${card(m.from)} → ${card(m.to)}`)
+  }
+  const fixed = named(FIXED_NAME, m.what)
+  if (fixed) parts.push(fixed)
+  if (m.verdict === 'fewer') parts.push('줄어서 스스로 되돌림')
   if (typeof m.rejectionReason === 'string')
     parts.push(`거부: ${REJECTION_LABEL[m.rejectionReason] ?? m.rejectionReason}`)
   return parts.join(' · ')
@@ -234,7 +243,7 @@ export default function AuditClient() {
                             )}
                           </td>
                           <td className="px-4 py-2 text-[13px] text-stone-500">
-                            {summarizeMeta(l.metadata, l.target)}
+                            {summarizeMeta(l)}
                             {(l.targetType === 'bonus_credit_purchase' || uid) && (
                               <span className="mt-0.5 block break-all text-[12px] text-stone-400">
                                 {l.targetType === 'bonus_credit_purchase' && l.targetId && (

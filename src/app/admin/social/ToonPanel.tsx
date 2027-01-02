@@ -1,12 +1,16 @@
 'use client'
 
-// 만화 칸 — 자동 만화(SOCIAL_TOONS)의 하루치를 그림 그대로 보고 "올려도 돼요 / 빼기"를 누른다.
+// 만화 칸 — 자동 만화(SOCIAL_TOONS)의 하루치와, 그 옆에 나가는 예시 그림·짧은 글을 그대로 보고
+// "올려도 돼요 / 빼기"를 누른다.
 // 자료는 GET·POST /api/admin/social/toons (규칙은 src/lib/social/toon/pipeline/day.ts). 스위치가 꺼져 있고
 // 그날 만화도 없으면 아무것도 그리지 않는다.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { socialDayKey } from '@/lib/social/dayKey'
-import type { ToonDayView, ToonState, ToonView } from '@/lib/social/toon/pipeline/day'
+import type { ExtraView, ToonDayView, ToonState, ToonView } from '@/lib/social/toon/pipeline/day'
+import { LABEL_NAME } from '@/lib/sales/names'
+import { TEXT_NAME } from '../sales/postWords'
+import { lookLine, RELEASED } from './toonLook'
 
 const SERIES_NAME: Record<ToonView['series'], string> = {
   tarot: '타로 카드',
@@ -23,11 +27,23 @@ const STATE: Record<ToonState, { text: string; style: string }> = {
   no: { text: '안 올라가요', style: 'bg-stone-200 text-stone-600' },
 }
 
-// 발행 시각(pick.ts TOON_SLOT_HOURS_UTC)을 한국 시각으로 — UTC+9.
-const PLATFORM: Record<ToonView['on'], { name: string; times: string }> = {
-  instagram: { name: '인스타그램', times: '한국 시각 밤 12시, 새벽 4시, 아침 8시쯤' },
-  threads: { name: '쓰레드', times: '한국 시각 밤 10시, 새벽 2시, 아침 10시쯤' },
+type Platform = ToonView['on']
+const PLATFORM_NAME: Record<Platform, string> = { instagram: '인스타그램', threads: '쓰레드' }
+
+/** 발행 시각(pick.ts toonPlaces)을 한국 시각으로 — UTC+9. 쓰레드는 예시 그림이 첫 자리를 쓰는 날 만화가 밀린다. */
+function timesOf(on: Platform, extras: ExtraView[]): string {
+  if (on === 'instagram') return '한국 시각 밤 12시, 새벽 4시, 아침 8시쯤'
+  return extras.some((e) => e.on === 'threads' && e.kind === 'product')
+    ? '한국 시각 밤 12시, 새벽 2시, 아침 10시쯤'
+    : '한국 시각 밤 10시, 새벽 2시, 아침 10시쯤'
 }
+function extraTime({ on, kind }: ExtraView): string {
+  if (on === 'instagram') return '만화가 빠진 자리에 한국 시각 새벽 4시쯤'
+  return kind === 'product' ? '한국 시각 밤 10시쯤' : '한국 시각 아침 6시쯤'
+}
+
+const extraName = (extra: ExtraView): string =>
+  ({ ...LABEL_NAME, ...TEXT_NAME })[extra.label] ?? '글'
 
 function shiftDay(date: string, n: number): string {
   const [y, m, d] = date.split('-').map(Number)
@@ -44,6 +60,9 @@ function modeLine(v: ToonDayView): string {
   if (!v.mode) return '만화가 꺼져 있어서 아무것도 올라가지 않아요.'
   if (v.day === null) return `만화는 ${koDay(v.start)}부터 나가요. 그날까지는 예전 글이 나가요.`
   if (!v.autoPublish) return '자동 게시가 꺼져 있어서 지금은 아무것도 올라가지 않아요.'
+  if (v.mode === 'hold' && v.comics.some((c) => lookLine(c) === RELEASED)) {
+    return 'AI가 그림을 보고 괜찮은 만화는 저절로 올라가요. 탈이 있는 만화는 눌러 줘야 올라가요.'
+  }
   return v.mode === 'hold'
     ? '미리 보신 첫 일주일 만화는 저절로 올라가요. 새로 만든 만화는 "올려도 돼요"를 눌러야 올라가요.'
     : '저절로 올라가요. 싫은 만화만 빼 주세요.'
@@ -98,22 +117,22 @@ export default function ToonPanel({
     void load(date)
   }, [load, date, refresh])
 
-  const choose = async (comic: ToonView, choice: 'ok' | 'drop') => {
+  const choose: Choose = async (id, choice) => {
     if (!view) return
-    setBusy(comic.id)
+    setBusy(id)
     setUnsaved(null)
     try {
       const res = await fetch('/api/admin/social/toons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: view.date, id: comic.id, choice }),
+        body: JSON.stringify({ date: view.date, id, choice }),
       })
       const json = (await res.json().catch(() => null)) as { data?: { toons?: ToonDayView } } | null
       const next = json?.data?.toons
       if (!res.ok || !next) throw new Error('failed')
       if (wanted.current === next.date) setView(next)
     } catch {
-      setUnsaved(comic.id)
+      setUnsaved(id)
     } finally {
       setBusy(null)
     }
@@ -135,7 +154,7 @@ export default function ToonPanel({
       </div>
     ) : null
   }
-  if (!view.mode && view.comics.length === 0) return null
+  if (!view.mode && view.comics.length === 0 && view.extras.length === 0) return null
 
   const canMake = view.day !== null && view.date >= socialDayKey()
   const dropped = view.comics.some((c) => c.state === 'dropped')
@@ -160,40 +179,53 @@ export default function ToonPanel({
       <p className="mt-1 text-sm text-stone-600">{modeLine(view)}</p>
       {notRead}
 
-      {view.comics.length === 0 ? (
+      {view.comics.length === 0 && (
         <p className="mt-4 rounded-lg bg-stone-50 px-4 py-6 text-center text-sm text-stone-500">
           {emptyLine(view)}
         </p>
-      ) : (
-        (['instagram', 'threads'] as const).map((on) => {
-          const comics = view.comics.filter((c) => c.on === on)
-          if (comics.length === 0) return null
-          return (
-            <div key={on} className="mt-5">
-              <h3 className="text-sm font-semibold text-stone-800">
-                {PLATFORM[on].name}
-                <span className="ml-2 font-normal text-stone-500">{PLATFORM[on].times}</span>
-              </h3>
+      )}
+      {(['instagram', 'threads'] as const).map((on) => {
+        const comics = view.comics.filter((c) => c.on === on)
+        const extras = view.extras.filter((e) => e.on === on)
+        if (comics.length + extras.length === 0) return null
+        return (
+          <div key={on} className="mt-5">
+            <h3 className="text-sm font-semibold text-stone-800">
+              {PLATFORM_NAME[on]}
+              {comics.length > 0 && (
+                <span className="ml-2 font-normal text-stone-500">{timesOf(on, view.extras)}</span>
+              )}
+            </h3>
+            {comics.length > 0 && (
               <p className="mb-2 text-xs text-stone-500">
                 {on === 'instagram'
                   ? '여기서 누르면 이틀 뒤 쓰레드에도 똑같이 적용돼요.'
                   : '이틀 전 인스타그램에 나간 만화예요. 첫 이틀은 따로 준비한 만화예요.'}
               </p>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {comics.map((c) => (
-                  <ToonCard
-                    key={c.id}
-                    comic={c}
-                    busy={busy === c.id}
-                    unsaved={unsaved === c.id}
-                    onChoose={choose}
-                  />
-                ))}
-              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {comics.map((c) => (
+                <ToonCard
+                  key={c.id}
+                  comic={c}
+                  busy={busy === c.id}
+                  unsaved={unsaved === c.id}
+                  onChoose={choose}
+                />
+              ))}
+              {extras.map((e) => (
+                <ExtraCard
+                  key={e.id}
+                  extra={e}
+                  busy={busy === e.id}
+                  unsaved={unsaved === e.id}
+                  onChoose={choose}
+                />
+              ))}
             </div>
-          )
-        })
-      )}
+          </div>
+        )
+      })}
 
       {canMake && (dropped || view.comics.length < 6) ? (
         <button
@@ -221,21 +253,120 @@ function DayButton({ onClick, children }: { onClick: () => void; children: strin
   )
 }
 
-function ToonCard({
-  comic,
+type Choose = (id: string, choice: 'ok' | 'drop') => Promise<void>
+interface Answer {
+  busy: boolean
+  /** 답이 저장되지 않았다. */
+  unsaved: boolean
+  onChoose: Choose
+}
+
+function StateChip({ state }: { state: ToonState }) {
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATE[state].style}`}>
+      {STATE[state].text}
+    </span>
+  )
+}
+
+function OutLink({ href, children }: { href?: string; children: string }) {
+  if (!href) return null
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="py-2 text-xs font-medium text-sky-700 underline"
+    >
+      {children}
+    </a>
+  )
+}
+
+const FAILED = '한 번 못 올렸어요. 다음 시간에 다시 해 볼게요.'
+
+/** 아직 안 올라간 것의 두 단추. 만화와 그 옆의 글이 같은 규칙이다. */
+function Choices({
+  post,
   busy,
   unsaved,
   onChoose,
-}: {
-  comic: ToonView
-  busy: boolean
-  unsaved: boolean
-  onChoose: (comic: ToonView, choice: 'ok' | 'drop') => Promise<void>
-}) {
+}: { post: Pick<ToonView, 'id' | 'state' | 'choice'> } & Answer) {
+  const open = post.state === 'waiting' || post.state === 'planned' || post.state === 'dropped'
+  return (
+    <>
+      {unsaved ? (
+        <p role="alert" className="text-xs text-rose-700">
+          저장하지 못했어요. 다시 눌러 주세요.
+        </p>
+      ) : null}
+      {open ? (
+        <div className="mt-auto flex gap-2 pt-1">
+          <button
+            type="button"
+            disabled={busy || post.choice === 'ok'}
+            onClick={() => void onChoose(post.id, 'ok')}
+            className="min-h-11 flex-1 rounded-full bg-stone-900 px-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-40"
+          >
+            올려도 돼요
+          </button>
+          <button
+            type="button"
+            disabled={busy || post.state === 'dropped'}
+            onClick={() => void onChoose(post.id, 'drop')}
+            className="min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+          >
+            빼기
+          </button>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+/** 예시 그림이나 짧은 글. 글이 곧 내용이라 접지 않는다. */
+function ExtraCard({ extra, ...answer }: { extra: ExtraView } & Answer) {
+  const name = extraName(extra)
+  const faded = extra.state === 'dropped' ? 'opacity-40' : ''
+  return (
+    <article
+      aria-label={name}
+      className="flex flex-col overflow-hidden rounded-xl border border-stone-200"
+    >
+      {extra.picture ? (
+        // eslint-disable-next-line @next/next/no-img-element -- 우리 서버가 그린 그림 그대로 봐야 한다
+        <img
+          src={extra.picture}
+          alt={name}
+          loading="lazy"
+          width={1080}
+          height={1350}
+          className={`aspect-[4/5] h-auto w-full bg-stone-100 ${faded}`}
+        />
+      ) : null}
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StateChip state={extra.state} />
+          <span className="text-xs text-stone-500">{extraTime(extra)}</span>
+        </div>
+        <p className="text-sm font-semibold text-stone-900">{name}</p>
+        {extra.failed && extra.state === 'planned' ? (
+          <p className="text-xs text-rose-700">{FAILED}</p>
+        ) : null}
+        <p className={`whitespace-pre-wrap break-words text-sm text-stone-700 ${faded}`}>
+          {extra.caption}
+        </p>
+        <OutLink href={extra.url}>올라간 글 보기</OutLink>
+        <Choices post={extra} {...answer} />
+      </div>
+    </article>
+  )
+}
+
+function ToonCard({ comic, ...answer }: { comic: ToonView } & Answer) {
   const [shown, setShown] = useState(1)
   const total = comic.pictures.length
-  const state = STATE[comic.state]
-  const open = comic.state === 'waiting' || comic.state === 'planned' || comic.state === 'dropped'
+  const look = lookLine(comic)
   // 이미 올라간 인스타그램 만화도 이틀 뒤 쓰레드에서는 뺄 수 있다.
   const laterThreads = comic.state === 'posted' && comic.on === 'instagram'
   return (
@@ -265,9 +396,7 @@ function ToonCard({
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${state.style}`}>
-            {state.text}
-          </span>
+          <StateChip state={comic.state} />
           <span className="text-xs text-stone-500">
             {total > 1 ? `${shown} / ${total} · 옆으로 넘기세요` : '그림 1장'}
           </span>
@@ -277,28 +406,11 @@ function ToonCard({
           <span className="ml-1.5 font-normal text-stone-500">{comic.title}</span>
         </p>
         {comic.failed && comic.state === 'planned' ? (
-          <p className="text-xs text-rose-700">한 번 못 올렸어요. 다음 시간에 다시 해 볼게요.</p>
+          <p className="text-xs text-rose-700">{FAILED}</p>
         ) : null}
-        {comic.url ? (
-          <a
-            href={comic.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="py-2 text-xs font-medium text-sky-700 underline"
-          >
-            올라간 글 보기
-          </a>
-        ) : null}
-        {comic.story ? (
-          <a
-            href={comic.story}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="py-2 text-xs font-medium text-sky-700 underline"
-          >
-            스토리 그림 보기
-          </a>
-        ) : null}
+        {look ? <p className="text-xs text-stone-600">{look}</p> : null}
+        <OutLink href={comic.url}>올라간 글 보기</OutLink>
+        <OutLink href={comic.story}>스토리 그림 보기</OutLink>
         <details className="text-xs text-stone-600">
           <summary className="cursor-pointer select-none py-2">같이 올라가는 글</summary>
           <p className="mt-1 whitespace-pre-wrap break-words">
@@ -306,36 +418,12 @@ function ToonCard({
             {comic.tags.length > 0 ? `\n\n${comic.tags.join(' ')}` : ''}
           </p>
         </details>
-        {unsaved ? (
-          <p role="alert" className="text-xs text-rose-700">
-            저장하지 못했어요. 다시 눌러 주세요.
-          </p>
-        ) : null}
-        {open ? (
-          <div className="mt-auto flex gap-2 pt-1">
-            <button
-              type="button"
-              disabled={busy || comic.choice === 'ok'}
-              onClick={() => void onChoose(comic, 'ok')}
-              className="min-h-11 flex-1 rounded-full bg-stone-900 px-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-40"
-            >
-              올려도 돼요
-            </button>
-            <button
-              type="button"
-              disabled={busy || comic.state === 'dropped'}
-              onClick={() => void onChoose(comic, 'drop')}
-              className="min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
-            >
-              빼기
-            </button>
-          </div>
-        ) : null}
+        <Choices post={comic} {...answer} />
         {laterThreads ? (
           <button
             type="button"
-            disabled={busy || comic.choice === 'drop'}
-            onClick={() => void onChoose(comic, 'drop')}
+            disabled={answer.busy || comic.choice === 'drop'}
+            onClick={() => void answer.onChoose(comic.id, 'drop')}
             className="mt-auto min-h-11 rounded-full border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-60"
           >
             {comic.choice === 'drop' ? '쓰레드에는 안 올라가요' : '쓰레드에는 빼기'}
