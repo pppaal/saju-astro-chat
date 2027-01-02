@@ -257,7 +257,7 @@ export type WrittenCardId = Exclude<CardId, FirstCardId>
 export const CARD_PLACES = Object.keys(CARDS_AT) as CardPlace[]
 
 /** What stands at each place. */
-export type CardChoice = Record<CardPlace, CardId>
+export type CardChoice = Pick<Values, CardPlace>
 
 export const FIRST_CARDS: CardChoice = {
   calendar: 'calendar_today',

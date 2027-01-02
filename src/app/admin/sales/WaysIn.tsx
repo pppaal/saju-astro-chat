@@ -127,7 +127,7 @@ export function Reach({ reach, now }: { reach: ReachView | null; now: string }) 
   const short = rows.filter((row) => row.onlyDays !== null)
   return (
     <Fold
-      title="인스타그램과 스레드"
+      title="인스타그램과 쓰레드"
       hint={faults[0] ?? words.reachHint(reach, now)}
       warn={faults.length > 0}
     >

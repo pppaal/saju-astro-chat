@@ -31,7 +31,7 @@ export function lookLine({ look, state, choice }: LookedToon): string | null {
     : 'AI가 그림을 봤는데 괜찮았어요.'
 }
 
-/** 오늘 AI 가 혼자 올린 만화와, 탈이 있어서 안 올린 만화. 같은 만화가 이틀 뒤 스레드에도 있어서 하나씩만 센다. */
+/** 오늘 AI 가 혼자 올린 만화와, 탈이 있어서 안 올린 만화. 같은 만화가 이틀 뒤 쓰레드에도 있어서 하나씩만 센다. */
 export function lookedToons(comics: LookedToon[]): { released: number; refused: LookedToon[] } {
   const looked = comics.filter((c) => c.on === 'instagram' && c.look && !c.choice)
   return {

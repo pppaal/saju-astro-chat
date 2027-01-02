@@ -47,7 +47,7 @@ function total(counts: Count[]): Count {
 export interface WayRow {
   label: Label
   name: string
-  /** 그 글을 본 사람 (스레드는 본 횟수). 글이 아니거나 모르면 없다. */
+  /** 그 글을 본 사람 (쓰레드는 본 횟수). 글이 아니거나 모르면 없다. */
   reached?: number
   counts: LabelCounts
   more: string | null
@@ -132,7 +132,7 @@ type Network = 'instagram' | 'threads'
 type ReachNumber = keyof ReachNetworkDay
 export const NETWORKS: { id: Network; name: string }[] = [
   { id: 'instagram', name: '인스타그램' },
-  { id: 'threads', name: '스레드' },
+  { id: 'threads', name: '쓰레드' },
 ]
 
 /** 아는 날만 더한다. 아는 날이 없으면 null. */
@@ -170,7 +170,7 @@ export function reachRows(reach: ReachView, now: string): ReachRow[] {
   const ended = recentSocialDayKeys(15, new Date(now)).slice(1)
   const week = ended.slice(0, 7)
   return NETWORKS.map(({ id, name }) => {
-    // 스레드는 누가 새 사람인지 알려 주지 않는다. 그래서 본 횟수를 쓴다.
+    // 쓰레드는 누가 새 사람인지 알려 주지 않는다. 그래서 본 횟수를 쓴다.
     const what: ReachNumber = id === 'instagram' ? 'strangers' : 'views'
     const unit = id === 'instagram' ? '명' : '번'
     const one = sumOf(reach, id, what, ended.slice(0, 1))
@@ -247,7 +247,7 @@ export function reachRule(reach: ReachView, network: Network, days: string[]): s
 }
 
 export const THREADS_NOTE =
-  '스레드는 몇 명이 봤는지 안 알려 줘서 본 횟수를 적어요. 팔로워가 거의 없을 때는 거의 다 처음 보는 사람이에요.'
+  '쓰레드는 몇 명이 봤는지 안 알려 줘서 본 횟수를 적어요. 팔로워가 거의 없을 때는 거의 다 처음 보는 사람이에요.'
 
 /** 접힌 줄: 어제. */
 export function reachHint(reach: ReachView | null, now: string): string {
@@ -263,11 +263,11 @@ export function reachFaults({ threads, topicRefused }: ReachView): string[] {
   const faults: string[] = []
   if (threads.limit < threads.planned) {
     faults.push(
-      `스레드에 하루 ${threads.planned}개를 올리려고 하는데, 사이트 설정이 ${threads.limit}개까지만 허락해요.`
+      `쓰레드에 하루 ${threads.planned}개를 올리려고 하는데, 사이트 설정이 ${threads.limit}개까지만 허락해요.`
     )
   }
   if (topicRefused) {
-    faults.push(`스레드가 글의 주제를 안 받아서, 주제 없이 올렸어요 (${dayText(topicRefused)}).`)
+    faults.push(`쓰레드가 글의 주제를 안 받아서, 주제 없이 올렸어요 (${dayText(topicRefused)}).`)
   }
   return faults
 }

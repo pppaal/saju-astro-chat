@@ -74,7 +74,7 @@ export const VERDICT_WHY: Record<VerdictBecause, string> = {
 
 /** Changes of the machine that are no lever. */
 export const FIXED_NAME: Record<FixedWhat, string> = {
-  threads_places: '스레드에 하루 다섯 자리를 써요.',
+  threads_places: '쓰레드에 하루 다섯 자리를 써요.',
   follow_reason: '새 만화 글 끝에 다음 만화가 있다고 적어요.',
   look_release: 'AI가 그림을 보고 괜찮으면 만화를 올려요.',
   text_stopped: '하루 한 번 쓰는 글을 멈췄어요. 만화보다 훨씬 적게 봤어요.',

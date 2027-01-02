@@ -125,7 +125,7 @@ describe('a normal week without a sale', () => {
       'AI의 분석',
       '상품 다섯 개',
       '어디서 왔나',
-      '인스타그램과 스레드',
+      '인스타그램과 쓰레드',
       '결제와 답',
       '달마다',
       '켜고 끄기',
@@ -434,7 +434,7 @@ describe('the other states', () => {
     expect(part('AI가 바꾼 것').getByText('아직 바꾼 게 없어요.')).toBeInTheDocument()
     expect(part('클로드가 고칠 일').getByText('첫 분석 뒤에 정해요.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /복사하기/ })).not.toBeInTheDocument()
-    expect(part('인스타그램과 스레드').getAllByText(/아직 모은 숫자가 없어요/)).not.toHaveLength(0)
+    expect(part('인스타그램과 쓰레드').getAllByText(/아직 모은 숫자가 없어요/)).not.toHaveLength(0)
     expect(screen.queryByRole('button', { name: /되돌리기/ })).not.toBeInTheDocument()
     expect(
       part('상품 다섯 개').getByText('사람이 아직 적어서 어디서 막히는지 몰라요.')
@@ -793,7 +793,7 @@ describe('what the AI changed', () => {
   it('the other fixed changes are told, without a button that cannot work', async () => {
     await show(view())
     const changes = part('AI가 바꾼 것')
-    expect(changes.getByText('1월 5일: 스레드에 하루 다섯 자리를 써요.')).toBeInTheDocument()
+    expect(changes.getByText('1월 5일: 쓰레드에 하루 다섯 자리를 써요.')).toBeInTheDocument()
     expect(changes.queryByRole('button', { name: '멈춘 글 되돌리기' })).not.toBeInTheDocument()
   })
 
@@ -948,19 +948,19 @@ describe('where people came from', () => {
     const ways = screen.getByRole('region', { name: '어디서 왔나' })
     expect(within(ways).getByText('못 읽었어요.')).toBeInTheDocument()
     expect(within(ways).queryByText(/아무도 안 온 곳/)).not.toBeInTheDocument()
-    expect(part('인스타그램과 스레드').getAllByText(/못 읽었어요/)).not.toHaveLength(0)
+    expect(part('인스타그램과 쓰레드').getAllByText(/못 읽었어요/)).not.toHaveLength(0)
   })
 })
 
 describe('Instagram and Threads', () => {
   it('new people yesterday and in seven days, the profile, the followers and their change', async () => {
     await show(view())
-    const reach = part('인스타그램과 스레드')
+    const reach = part('인스타그램과 쓰레드')
     expect(
       reach.getByRole('row', { name: /^인스타그램 48명 384명 17번 23명 7일에 \+1$/ })
     ).toBeInTheDocument()
     expect(
-      reach.getByRole('row', { name: /^스레드 38번 326번 3번 6명 7일에 그대로$/ })
+      reach.getByRole('row', { name: /^쓰레드 38번 326번 3번 6명 7일에 그대로$/ })
     ).toBeInTheDocument()
     expect(reach.getAllByText(/참고하는 숫자예요\. 목표는 판매예요\.$/)).toHaveLength(2)
     expect(reach.getByText(/AI는 이 숫자를 보지 않아요/)).toBeInTheDocument()
@@ -973,12 +973,12 @@ describe('Instagram and Threads', () => {
       topicRefused: '2027-01-20T10:00:00.000Z',
     }
     await show(view({ reach }))
-    const fold = part('인스타그램과 스레드')
+    const fold = part('인스타그램과 쓰레드')
     // Once while it is closed, once inside.
     expect(fold.getAllByText(/사이트 설정이 3개까지만 허락해요/)).toHaveLength(2)
     expect(fold.getByText(/주제 없이 올렸어요 \(1월 20일\)/)).toBeInTheDocument()
     expect(
-      part('한눈에').getByText('사이트 설정 때문에 스레드 글이 덜 올라가요.')
+      part('한눈에').getByText('사이트 설정 때문에 쓰레드 글이 덜 올라가요.')
     ).toBeInTheDocument()
   })
 })

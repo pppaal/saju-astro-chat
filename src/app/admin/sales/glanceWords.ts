@@ -96,7 +96,7 @@ export function brokenText({ mode, state, report, reach }: SalesView): Broken {
   }
   if (site.last7.visitors === 0) bad.push('7일 동안 아무도 안 왔어요.')
   if (reach && reach.threads.limit < reach.threads.planned) {
-    bad.push('사이트 설정 때문에 스레드 글이 덜 올라가요.')
+    bad.push('사이트 설정 때문에 쓰레드 글이 덜 올라가요.')
   }
   if (mode === 'on' && isQuiet(state?.lastRun?.at, report.at)) bad.push('AI가 이틀 넘게 안 봤어요.')
 
