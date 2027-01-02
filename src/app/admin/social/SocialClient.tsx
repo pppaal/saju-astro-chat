@@ -461,8 +461,8 @@ export default function SocialClient() {
           {autoPublish.length > 0 ? (
             <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
               ⚡ 완전 자동 발행 켜짐 ({autoPublish.join(', ').toUpperCase()}) —{' '}
-              {status?.toons?.mode === 'hold'
-                ? '새로 만든 만화는 "올려도 돼요"를 눌러야 올라갑니다'
+              {status?.toons
+                ? '기다리는 만화는 "올려도 돼요"를 눌러야 올라갑니다'
                 : '매일 아침 승인 없이 게시됩니다'}
             </p>
           ) : null}

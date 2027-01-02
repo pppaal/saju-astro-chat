@@ -153,7 +153,8 @@ describe('ToonPanel', () => {
   it.each([
     [{ start: '2099-01-04', day: null, comics: [] }, /1월 4일부터 나가요/],
     [{ autoPublish: false }, /자동 게시가 꺼져 있어서/],
-    [{ mode: 'auto' as const }, /싫은 만화만 빼 주세요/],
+    [{ mode: 'auto' as const, comics: [comic({ state: 'planned' })] }, /싫은 만화만 빼 주세요/],
+    [{ mode: 'auto' as const }, /새로 만든 만화는 "올려도 돼요"를 눌러야/],
     [{ comics: [] }, /아직 없어요/],
     [{ comics: [], runsOver: true }, /오늘 만화를 만들지 못했어요/],
     [{ date: '2026-01-05', comics: [], runsOver: true }, /이 날은 만화가 없었어요/],

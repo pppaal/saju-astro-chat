@@ -60,10 +60,10 @@ function modeLine(v: ToonDayView): string {
   if (!v.mode) return '만화가 꺼져 있어서 아무것도 올라가지 않아요.'
   if (v.day === null) return `만화는 ${koDay(v.start)}부터 나가요. 그날까지는 예전 글이 나가요.`
   if (!v.autoPublish) return '자동 게시가 꺼져 있어서 지금은 아무것도 올라가지 않아요.'
-  if (v.mode === 'hold' && v.comics.some((c) => lookLine(c) === RELEASED)) {
+  if (v.comics.some((c) => lookLine(c) === RELEASED)) {
     return 'AI가 그림을 보고 괜찮은 만화는 저절로 올라가요. 탈이 있는 만화는 눌러 줘야 올라가요.'
   }
-  return v.mode === 'hold'
+  return v.mode === 'hold' || v.comics.some((c) => c.state === 'waiting')
     ? '미리 보신 첫 일주일 만화는 저절로 올라가요. 새로 만든 만화는 "올려도 돼요"를 눌러야 올라가요.'
     : '저절로 올라가요. 싫은 만화만 빼 주세요.'
 }
