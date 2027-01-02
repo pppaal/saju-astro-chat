@@ -39,6 +39,17 @@ describe('bioTarget', () => {
     }
   })
 
+  it('follows the page of the month: the calendar on every day, otherwise the page of the day', () => {
+    for (const d of days('2026-12-01', '2027-03-31')) {
+      expect(bioTarget(d, ON, 'goal_calendar').path).toBe('/calendar')
+      expect(bioTarget(d, ON, 'goal_year')).toEqual(bioTarget(d, ON))
+      expect(bioBriefLineEn(d, ON, 'goal_calendar')).toContain('calendar')
+    }
+    expect(bioLocation('threads', '2027-01-10', ON, 'goal_calendar')).toBe(
+      '/calendar?utm_source=threads&utm_medium=bio&utm_campaign=bio_cal'
+    )
+  })
+
   it('gives our own places the marks of GROWTH_MONTH.md', () => {
     for (const place of ['threads', 'instagram', 'tiktok', 'youtube']) {
       expect(bioLocation(place, '2026-12-25', ON)).toBe(

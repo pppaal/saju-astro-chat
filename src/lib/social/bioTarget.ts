@@ -3,9 +3,11 @@
 // What the link in our social profiles opens. The owner sets one address per profile, once
 // (destinypal.com/go/<place>); the page behind it changes here. The day is the social day (dayKey.ts,
 // US Eastern), the day the posts and stories are written for, so "link in bio" in a post and the link
-// itself always mean the same page.
+// itself always mean the same page. When all posts lead to the calendar (post_goal of the sales AI), the link
+// does too; the other two values lead where the day leads anyway.
 
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
+import type { PostGoal } from '@/lib/sales/types'
 
 type Env = Record<string, string | undefined>
 
@@ -53,22 +55,36 @@ const SEASONS: readonly Season[] = [
 ]
 
 /** What the profile link opens on a social day ('YYYY-MM-DD', socialDayKey). */
-export function bioTarget(date: string, env: Env = process.env): BioTarget {
+export function bioTarget(
+  date: string,
+  env: Env = process.env,
+  goal: PostGoal = 'goal_own'
+): BioTarget {
+  if (goal === 'goal_calendar') return CALENDAR
   return SEASONS.find((s) => date >= s.from && date <= s.to && (s.open?.(env) ?? true)) ?? CALENDAR
 }
 
 /** The writer's brief, one line: the page behind "link in bio" on that social day, and nothing else. */
-export function bioBriefLineEn(date: string, env: Env = process.env): string {
-  return `Profile link (the only thing "link in bio" may mean today): ${bioTarget(date, env).gives}`
+export function bioBriefLineEn(
+  date: string,
+  env: Env = process.env,
+  goal: PostGoal = 'goal_own'
+): string {
+  return `Profile link (the only thing "link in bio" may mean today): ${bioTarget(date, env, goal).gives}`
 }
 
 /**
  * Where /go/<place> leads on a social day: always a page of ours, with the marks of our own place names.
  * Any other name opens the calendar without marks, so no text from an address ever gets into the answer.
  */
-export function bioLocation(place: string, date: string, env: Env = process.env): string {
+export function bioLocation(
+  place: string,
+  date: string,
+  env: Env = process.env,
+  goal: PostGoal = 'goal_own'
+): string {
   const source = BIO_PLACES.find((p) => p === place.toLowerCase())
   if (!source) return CALENDAR.path
-  const { path, campaign } = bioTarget(date, env)
+  const { path, campaign } = bioTarget(date, env, goal)
   return `${path}?utm_source=${source}&utm_medium=bio&utm_campaign=${campaign}`
 }

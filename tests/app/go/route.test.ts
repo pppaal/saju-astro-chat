@@ -5,6 +5,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
+
+const postGoal = vi.hoisted(() => vi.fn(async () => 'goal_own'))
+vi.mock('@/lib/sales/store', () => ({ postGoal }))
+
 import { GET } from '@/app/go/[place]/route'
 import sitemap from '@/app/sitemap'
 import { proxy } from '@/proxy'
@@ -53,6 +57,16 @@ describe('/go/<place>', () => {
     expect(await opens('tiktok')).toBe(
       '/calendar?utm_source=tiktok&utm_medium=bio&utm_campaign=bio_cal'
     )
+  })
+
+  it('opens the calendar when all posts lead to the calendar, and asks for an answer without waiting', async () => {
+    vi.setSystemTime(new Date('2027-01-11T03:00:00Z'))
+    postGoal.mockResolvedValueOnce('goal_calendar')
+    expect(await opens('instagram')).toBe(
+      '/calendar?utm_source=instagram&utm_medium=bio&utm_campaign=bio_cal'
+    )
+    // the day of the posts, not the day of the clock in London
+    expect(postGoal).toHaveBeenLastCalledWith('2027-01-10', { visitorWaits: true })
   })
 
   it('is a temporary forward that nobody keeps', async () => {

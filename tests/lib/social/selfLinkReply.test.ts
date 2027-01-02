@@ -23,6 +23,13 @@ vi.mock('@/lib/cache/redis-cache', async () => {
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
+const goal = vi.hoisted(() => ({ value: 'goal_own' as string, asked: 0 }))
+vi.mock('@/lib/sales/store', () => ({
+  postGoal: vi.fn(async () => {
+    goal.asked++
+    return goal.value
+  }),
+}))
 vi.mock('@/lib/social/threadsToken', () => ({ getThreadsAccessToken: vi.fn(async () => 'TT') }))
 
 import {
@@ -115,6 +122,8 @@ beforeEach(() => {
   process.env = { ...originalEnv, THREADS_USER_ID: 'tu1' }
   delete process.env.SOCIAL_SELF_LINK_REPLY
   delete process.env.NEXT_PUBLIC_BASE_URL
+  goal.value = 'goal_own'
+  goal.asked = 0
   fetchMock.mockReset()
   let seq = 0
   fetchMock.mockImplementation(async (url: string) =>
@@ -483,6 +492,155 @@ describe('runSelfLinkReply', () => {
       },
     })
     expect(r.status).toBe('failed')
+  })
+})
+
+describe('a day with comics: up to three replies, each with its own label and sentence', () => {
+  const DAY = '2027-01-12'
+  const at = (hhmm: string, plus = 0) => `2027-01-${12 + plus}T${hhmm}:00Z`
+  const out = (id: string, hhmm: string, over: Partial<SocialPostDraft>, plus = 0) => ({
+    ...draft(id, 'tarot', [
+      variant('threads', { externalId: `T_${id}`, publishedAt: at(hhmm, plus) }),
+    ]),
+    date: DAY,
+    ...over,
+  })
+  const toon = (series: string) => ({ toon: { series, on: 'threads' } }) as Partial<SocialPostDraft>
+  const card = (product = 'year') =>
+    ({
+      extra: {
+        kind: 'product',
+        on: 'threads',
+        label: `product_${product}`,
+        card: { product, who: 'x', title: 'x', lines: ['x'], alt: 'x' },
+      },
+    }) as Partial<SocialPostDraft>
+  const text = {
+    extra: { kind: 'text', on: 'threads', label: 'text_year' },
+  } as Partial<SocialPostDraft>
+  const ALL = [
+    out('tarot', '15:05', toon('tarot')),
+    out('animals', '17:05', toon('animals')),
+    out('text', '21:05', text),
+    out('sky', '01:05', toon('sky'), 1),
+    out('card', '13:05', card()),
+  ]
+  const upTo = (iso: string) =>
+    ALL.filter((d) => Date.parse(d.variants[0].publishedAt!) <= Date.parse(iso))
+  const go = (iso: string, drafts = upTo(iso)) =>
+    runSelfLinkReply({ date: DAY, now: new Date(iso), getDrafts: async () => drafts })
+  const said = () => forms().filter((c) => c.form.text)
+
+  it('the card first, then the first two comics, never the written post, never a fourth', async () => {
+    goal.value = 'goal_year'
+    const got: string[] = []
+    for (const t of [at('13:10'), at('15:10'), at('17:10'), at('19:10'), at('21:10')]) {
+      const r = await go(t)
+      got.push(r.status === 'posted' ? r.postId! : r.status)
+    }
+    got.push((await go(at('01:10', 1))).status)
+    expect(got).toEqual([
+      'T_card',
+      'T_tarot',
+      'T_animals',
+      'already_done',
+      'already_done',
+      'already_done',
+    ])
+    const texts = said().map((c) => c.form.text)
+    expect(new Set(texts.map((t) => t.split(' http')[0])).size).toBe(3)
+    expect(texts.map((t) => /utm_campaign=(\w+)/.exec(t)![1])).toEqual([
+      'product_year',
+      'toon_tarot',
+      'toon_animals',
+    ])
+    for (const t of texts) expect(t).toContain('https://destinypal.com/2027?')
+    // the record of the day is the first reply
+    expect((R().store.get(selfLinkRecordKey(DAY)) as SelfLinkRecord).postId).toBe('T_card')
+  })
+
+  it('one reply a run, also when three posts wait', async () => {
+    const late = upTo(at('17:10'))
+    expect((await go(at('17:10'), late)).postId).toBe('T_card')
+    expect(said()).toHaveLength(1)
+  })
+
+  it('without a card all three comics get one', async () => {
+    const comics = ALL.filter((d) => d.toon)
+    for (const [t, id] of [
+      [at('15:10'), 'T_tarot'],
+      [at('17:10'), 'T_animals'],
+      [at('01:10', 1), 'T_sky'],
+    ]) {
+      const ready = comics.filter((d) => Date.parse(d.variants[0].publishedAt!) <= Date.parse(t))
+      expect(await go(t, ready)).toMatchObject({ status: 'posted', postId: id })
+    }
+  })
+
+  it('a day with only a written post gets nothing', async () => {
+    expect((await go(at('21:10'), [ALL[2]])).status).toBe('no_post')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a refused reply uses up its place and its post', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ error: { code: 10, type: 'OAuthException' } }, 400))
+    expect((await go(at('13:10'))).status).toBe('failed')
+    expect((await go(at('13:20'))).status).toBe('already_done')
+    expect((await go(at('15:10'))).postId).toBe('T_tarot')
+    expect((await go(at('17:10'))).postId).toBe('T_animals')
+    expect((await go(at('01:10', 1))).status).toBe('already_done')
+  })
+
+  it('never the same sentence twice on one day', async () => {
+    const two = [out('a', '13:05', toon('tarot')), out('b', '15:05', toon('tarot'))]
+    expect((await go(at('13:10'), [two[0]])).status).toBe('posted')
+    expect((await go(at('15:10'), two)).status).toBe('already_done')
+    expect(said()).toHaveLength(1)
+  })
+
+  it('no reply while the locks cannot be read or kept', async () => {
+    R().failWrites.add(`${selfLinkDayKey(DAY)}:2`)
+    expect((await go(at('13:10'))).status).toBe('posted')
+    expect((await go(at('15:10'))).status).toBe('lock_unavailable')
+    expect(said()).toHaveLength(1)
+  })
+
+  it('follows the page of the month, and never 2027 after February 6', () => {
+    for (const series of ['tarot', 'animals', 'sky'] as const) {
+      const d = (date: string) => ({ ...out('x', '15:05', toon(series)), date })
+      for (const [date, g, path] of [
+        [DAY, 'goal_year', '/2027'],
+        ['2027-02-06', 'goal_year', '/2027'],
+        ['2027-02-07', 'goal_year', '/calendar'],
+        [DAY, 'goal_calendar', '/calendar'],
+      ] as const) {
+        const target = selfLinkTarget(d(date), g)
+        expect(target, `${series} ${date} ${g}`).toMatchObject({ path, campaign: `toon_${series}` })
+        for (const day of ['2027-01-12', '2027-01-13', '2027-01-14']) {
+          const t = selfLinkText('tarot', day, target)
+          expect(selfLinkTextProblems(t, selfLinkUrl('tarot', target)), t).toEqual([])
+          if (path === '/calendar') expect(t).not.toContain('2027')
+        }
+      }
+    }
+    for (const product of ['year', 'calendar', 'couple', 'card'] as const) {
+      for (const date of [DAY, '2027-02-07']) {
+        const target = selfLinkTarget({ ...out('x', '13:05', card(product)), date })
+        expect(target.campaign).toBe(`product_${product}`)
+        if (date > '2027-02-06') expect(target.path).not.toBe('/2027')
+        for (const day of ['2027-01-12', '2027-01-13', '2027-01-14']) {
+          const t = selfLinkText('calendar', day, target)
+          expect(selfLinkTextProblems(t, selfLinkUrl('calendar', target)), t).toEqual([])
+        }
+      }
+    }
+  })
+
+  it('asks for the page once, and not at all without a comic', async () => {
+    await go(at('15:10'))
+    expect(goal.asked).toBe(1)
+    await go(at('13:10'), [out('only', '13:05', card())])
+    expect(goal.asked).toBe(1)
   })
 })
 
