@@ -3,6 +3,7 @@
 // 못 읽은 것은 "괜찮다"고 하지 않고 못 읽었다고 쓴다.
 
 import { CARD_NAME } from '@/lib/sales/cards'
+import { PROOF_VISITORS } from '@/lib/sales/leak'
 import { goalServed } from '@/lib/sales/levers'
 import { FIXED_NAME, PAY_FAULT_NAME, PLACE_NAME } from '@/lib/sales/names'
 import {
@@ -112,12 +113,9 @@ export function brokenText({ mode, state, report, reach }: SalesView): Broken {
 
 // ── 까닭과 증거 ───────────────────────────────────────────────────────────────
 
-/** 한 주에 이만큼은 와야 바꾼 것이 정말 도움이 됐는지 숫자로 알 수 있다. 우리가 정한 어림수. */
-export const PROOF_FROM_VISITORS = 500
-
 export function reasonsNotProof({ site }: SalesReport): string | null {
   const came = site.last7.visitors
-  return typeof came === 'number' && came < PROOF_FROM_VISITORS
-    ? `한 주에 온 사람이 ${PROOF_FROM_VISITORS}명보다 적어요. 그래서 AI는 증거가 아니라 까닭을 보고 골라요.`
+  return typeof came === 'number' && came < PROOF_VISITORS
+    ? `한 주에 온 사람이 ${PROOF_VISITORS}명보다 적어요. 그래서 AI는 증거가 아니라 까닭을 보고 골라요.`
     : null
 }
