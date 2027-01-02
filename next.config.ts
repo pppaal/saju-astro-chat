@@ -255,8 +255,9 @@ const nextConfig = {
         // on 429/500. A matching rule here overrides the route's header, so the card route is left out
         // (a later, narrower rule could not tell a rendered card from a 429). Every other /api path,
         // /api itself included, keeps no-store. The pictures of the automatic comics (/api/social/toon/…)
-        // set their own header in the same way.
-        source: '/api/:path((?!social/card/?$|social/toon/).*)?',
+        // set their own header in the same way, and so does the card after a free result (/api/next-card): the
+        // same answer for everybody, kept for a minute.
+        source: '/api/:path((?!social/card/?$|social/toon/|next-card/?$).*)?',
         headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
       },
     ]

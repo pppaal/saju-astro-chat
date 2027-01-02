@@ -205,7 +205,7 @@ describe('what is counted', () => {
     expect(counted()).toHaveLength(1)
   })
 
-  it('still knows after a reload in the same tab, and keeps nothing but card names', async () => {
+  it('still knows after a reload in the same tab, and keeps nothing but one short mark', async () => {
     render(<Page />)
     await settle()
     await scrollTo()
@@ -218,7 +218,8 @@ describe('what is counted', () => {
     await settle()
     await scrollTo()
     expect(counted()).toEqual(['next_card_shown couple_ask'])
-    expect({ ...sessionStorage }).toEqual({ 'dp-next-card-seen': 'couple_ask' })
+    expect(Object.keys({ ...sessionStorage })).toEqual(['dp-funnel-once'])
+    expect(JSON.parse(sessionStorage.getItem('dp-funnel-once')!)).toHaveLength(1)
     expect(localStorage).toHaveLength(0)
   })
 

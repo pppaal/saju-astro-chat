@@ -31,7 +31,7 @@ describe('GET /api/next-card', () => {
     const { res } = await ask()
     const kept = 'public, s-maxage=60, stale-while-revalidate=300'
     expect(res.headers.get('cache-control')).toBe(kept)
-    // next.config.ts overwrites the line above for every /api path, but not this one.
+    // vercel.json names the line above for every /api path, but not this one.
     expect(res.headers.get('vercel-cdn-cache-control')).toBe(kept)
     expect(res.headers.get('set-cookie')).toBeNull()
   })

@@ -4,6 +4,8 @@
 // 제안, 켜고 끄기. 자료는 GET·POST /api/admin/sales, 말은 words.ts.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CARD_NAME } from '@/lib/sales/cards'
+import { PLACE_NAME, PRODUCT_NAME, SITE_NAME, STEP_NAME } from '@/lib/sales/names'
 import {
   CARD_PLACES,
   SALES_PRODUCTS,
@@ -151,10 +153,12 @@ export default function SalesClient() {
             <Analysis
               ref={analysis}
               plan={view.state.plan}
+              changes={view.state.changes}
               problem={
                 said?.key === 'analyze'
                   ? null
-                  : words.outcomeText(view.state.lastRun?.outcome, view.spentUsd)
+                  : (words.outcomeText(view.state.lastRun?.outcome, view.spentUsd) ??
+                    words.oldPlanText(view, view.report.at))
               }
             />
           )}
@@ -306,10 +310,12 @@ function DeadButtons({ text }: { text: string }) {
 
 function Analysis({
   plan,
+  changes,
   problem,
   ref,
 }: {
   plan: SalesPlan | null
+  changes: CardChange[]
   problem: string | null
   ref: React.Ref<HTMLElement>
 }) {
@@ -338,7 +344,7 @@ function Analysis({
               ))}
             </dl>
             <p className="mt-3 border-t border-stone-100 pt-3 text-sm text-stone-700">
-              {words.planPick(plan)}
+              {words.planPick(plan, changes)}
             </p>
             {plan.fromCode.includes('analysis') && (
               <p className="mt-2 text-xs text-stone-500">{words.FROM_CODE.analysis}</p>
@@ -431,7 +437,7 @@ function ProductRows({
     <tbody className="border-t border-stone-200">
       <tr className="text-stone-900">
         <th scope="row" className="whitespace-nowrap py-1.5 text-left align-baseline font-semibold">
-          {words.PRODUCT_NAME[product]}
+          {PRODUCT_NAME[product]}
         </th>
         {words.COLUMNS.map(({ step, leak: pair }) => {
           const here = leak.kind === 'leak' && pair === leak.at
@@ -478,13 +484,13 @@ function AllNumbers({ report }: { report: SalesReport }) {
     shown === 'site'
       ? SITE_STEPS.map((step) => ({
           key: step,
-          name: words.SITE_NAME[step],
+          name: SITE_NAME[step],
           counts: ALL_WINDOWS.map(({ key }) => report.site[key][step]),
           money: step === 'cents',
         }))
       : SALES_STEPS.map((step) => ({
           key: step,
-          name: words.STEP_NAME[step],
+          name: STEP_NAME[step],
           counts: ALL_WINDOWS.map(({ key }) => report.products[shown][key][step]),
         }))
   return (
@@ -501,7 +507,7 @@ function AllNumbers({ report }: { report: SalesReport }) {
               shown === key ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700'
             }`}
           >
-            {key === 'site' ? '사이트 전체' : words.PRODUCT_NAME[key]}
+            {key === 'site' ? '사이트 전체' : PRODUCT_NAME[key]}
           </button>
         ))}
       </div>
@@ -579,17 +585,15 @@ function Changes({
               <div key={place} className="py-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[13px] text-stone-500">{words.PLACE_NAME[place]}</p>
-                    <p className="text-[15px] font-semibold text-stone-900">
-                      {words.cardName(card)}
-                    </p>
+                    <p className="text-[13px] text-stone-500">{PLACE_NAME[place]}</p>
+                    <p className="text-[15px] font-semibold text-stone-900">{CARD_NAME[card]}</p>
                   </div>
                   {change && (
                     <button
                       type="button"
                       onClick={() => onUndo(change.id)}
                       disabled={busy !== null}
-                      aria-label={`${words.PLACE_NAME[place]} 되돌리기`}
+                      aria-label={`${PLACE_NAME[place]} 되돌리기`}
                       className={`${QUIET_BUTTON} shrink-0`}
                     >
                       {busy === change.id ? '되돌리는 중…' : '되돌리기'}
@@ -623,10 +627,10 @@ function Changes({
             {past.map((c) => (
               <li key={c.id}>
                 <span className="text-stone-500">
-                  {words.dayText(c.at)} · {words.PLACE_NAME[c.place]}
+                  {words.dayText(c.at)} · {PLACE_NAME[c.place]}
                 </span>
                 <br />
-                {words.cardName(c.from)} → {words.cardName(c.to)}
+                {CARD_NAME[c.from]} → {CARD_NAME[c.to]}
                 {c.undoneAt && <strong> ({words.dayText(c.undoneAt)}에 되돌림)</strong>}
               </li>
             ))}

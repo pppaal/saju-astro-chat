@@ -5,12 +5,16 @@ import { NextRequest } from 'next/server'
 const runSales = vi.hoisted(() => vi.fn())
 const rateLimit = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/rateLimit', () => ({ rateLimit }))
-vi.mock('@/lib/sales/run', () => ({ runSales }))
+vi.mock('@/lib/sales/run', async (original) => ({
+  ...(await original<typeof import('@/lib/sales/run')>()),
+  runSales,
+}))
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
 import * as route from '@/app/api/cron/sales-ai/route'
+import { DEADLINE_MS } from '@/lib/sales/run'
 
 const SECRET = 'made-up-secret'
 const call = (authorization?: string) =>
@@ -29,17 +33,12 @@ afterEach(() => vi.unstubAllEnvs())
 
 describe('GET /api/cron/sales-ai', () => {
   it('runs once with the right secret and says how it ended', async () => {
-    const before = Date.now()
     const answer = await call(`Bearer ${SECRET}`)
     expect(answer.status).toBe(200)
     expect(await answer.json()).toEqual({ success: true, outcome: 'looked' })
-    expect(runSales).toHaveBeenCalledTimes(1)
-    const [now, how] = runSales.mock.calls[0]
-    expect(now).toBeInstanceOf(Date)
     // Not `asked`, and the call is given up before the function is killed.
-    expect(Object.keys(how)).toEqual(['deadlineMs'])
-    expect(how.deadlineMs - before).toBeGreaterThanOrEqual(280_000)
-    expect(how.deadlineMs - before).toBeLessThan(route.maxDuration * 1000)
+    expect(runSales.mock.calls).toEqual([[]])
+    expect(DEADLINE_MS).toBeLessThan(route.maxDuration * 1000)
   })
 
   it.each([undefined, 'Bearer wrong', SECRET, 'Bearer '])('refuses %s', async (authorization) => {

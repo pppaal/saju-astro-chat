@@ -46,7 +46,7 @@ const CENTS = new Map(
 )
 
 /** undefined: not known. The error itself can carry values of the query, so only its code is written down. */
-async function attempt<T>(part: string, read: () => Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(part: string, read: () => Promise<T>): Promise<T | undefined> {
   try {
     return await read()
   } catch (err) {

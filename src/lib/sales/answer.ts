@@ -5,7 +5,7 @@
 // A text that fails is replaced by a sentence from code. `faults` names what failed, for the log, never the text.
 import { z } from 'zod'
 import type { Allowed } from './allowed'
-import { PRODUCT_NAME, leakPeople } from './prompt'
+import { leakPeople, PRODUCT_NAME } from './names'
 import { SALES_PRODUCTS, type LeakPair, type SalesPlan, type SalesReport } from './types'
 
 /** Longer than the prompt asks for, so that only a text that forgot its place fails. */
@@ -13,7 +13,7 @@ const LIMIT = { stuck: 320, cause: 320, week: 320, pickWhy: 240, proposal: 1400 
 type Part = keyof typeof LIMIT
 
 /** Stands at the end of every proposal, whoever wrote it. */
-export const HANDS_OFF =
+const HANDS_OFF =
   '가격, 크레딧, 결제, 환불, 로그인 규칙은 바꾸지 말고, 다 만든 뒤 화면을 먼저 보여 주세요.'
 
 // ── Numbers ──────────────────────────────────────────────────────────────────────────────────────────────────────

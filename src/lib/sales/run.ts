@@ -22,7 +22,8 @@ import { countPaidWithoutCredits, paidWithoutCreditsText } from './watch'
 
 /** As long as the function may live, so a run that was killed does not hold the next one up. */
 const LOCK_SECONDS = 300
-const DEADLINE_MS = 280_000
+/** Before the function is killed (`maxDuration` of the daily job). */
+export const DEADLINE_MS = 280_000
 
 /** Monday, every seventh day without a sale, or the button. The daily job thinks once a day at most. */
 export function reasonToThink(

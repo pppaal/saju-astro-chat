@@ -6,16 +6,14 @@
 import { apiSuccess, createSimpleGuard, withApiMiddleware } from '@/lib/api/middleware'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { logger } from '@/lib/logger'
-import { CARDS } from '@/lib/sales/cards'
+import { leadsToYear } from '@/lib/sales/cards'
 import { servedCards } from '@/lib/sales/store'
-import { CARD_PLACES, FIRST_CARDS, type CardChoice, type CardId } from '@/lib/sales/types'
+import { CARD_PLACES, FIRST_CARDS, type CardChoice } from '@/lib/sales/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 const KEPT = 'public, s-maxage=60, stale-while-revalidate=300'
-
-const leadsToYear = (id: CardId) => id in CARDS && CARDS[id as keyof typeof CARDS].goal === 'year'
 
 async function cardsNow(): Promise<CardChoice> {
   try {
@@ -38,7 +36,7 @@ export const GET = withApiMiddleware(
     ...apiSuccess({ cards: await cardsNow() }),
     headers: {
       'Cache-Control': KEPT,
-      // next.config.ts puts no-store on every /api answer. This one is only for Vercel's own store.
+      // vercel.json puts no-store on every /api answer. This one is only for Vercel's own store.
       'Vercel-CDN-Cache-Control': KEPT,
     },
   }),

@@ -161,7 +161,7 @@ describe('a run', () => {
     countPaidWithoutCredits.mockResolvedValue(2)
     await runSales(MONDAY)
     expect(now().plan?.stuck).toMatch(/^돈을 냈는데 크레딧을 못 받은 결제가 2건 있을 수 있어요\. /)
-    for (const nothing of [0, null]) {
+    for (const nothing of [0, undefined]) {
       countPaidWithoutCredits.mockResolvedValue(nothing)
       await runSales(MONDAY, { asked: true })
       expect(now().plan?.stuck).toBe('아직 적어서 몰라요.')

@@ -13,18 +13,27 @@ model choose between cards a person wrote. One page in the admin shows everythin
 
 ## Parts
 
-| File                               | What it does                                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `src/lib/sales/types.ts`           | The contract: products, steps, cards, kept state, limits, audit names               |
-| `src/lib/sales/report.ts`          | Counts people per product and step, the leak, the chance of a week without a sale   |
-| `src/lib/sales/cards.ts`           | The written cards, English and Korean                                               |
-| `src/lib/sales/store.ts`           | What is kept in Redis: card per place, changes, last plan, stop switch, spent money |
-| `src/lib/sales/run.ts`             | The daily run: count, decide whether to think, apply at most one pick               |
-| `src/app/api/cron/sales-ai`        | Starts the run once a day                                                           |
-| `src/app/api/next-card`            | Public: which card stands at each place                                             |
-| `src/components/site/NextCard.tsx` | The card after a free result                                                        |
-| `src/app/api/admin/sales`          | `GET` the view; `POST` `stop`, `start`, `analyze`, `undo`                           |
-| `src/app/admin/sales`              | The page "매출 AI"; every sentence of it is in `words.ts`                           |
+| File                               | What it does                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------- |
+| `src/lib/sales/types.ts`           | The contract: products, steps, cards, kept state, limits, audit names                 |
+| `src/lib/sales/names.ts`           | What products, places and steps are called, for the page and for the model            |
+| `src/lib/sales/report.ts`          | Counts people per product and step, out of the two files below                        |
+| `src/lib/sales/count.ts`           | The queries. Read only                                                                |
+| `src/lib/sales/products.ts`        | Which page, charge, event and purchase belongs to which product                       |
+| `src/lib/sales/windows.ts`         | The Eastern days                                                                      |
+| `src/lib/sales/leak.ts`            | Where a product loses people, and the chance of a week without a sale                 |
+| `src/lib/sales/cards.ts`           | The written cards, English and Korean                                                 |
+| `src/lib/sales/run.ts`             | The daily run: count, decide whether to think, apply at most one pick                 |
+| `src/lib/sales/allowed.ts`         | Which cards may be picked today                                                       |
+| `src/lib/sales/think.ts`           | One call of the model: `prompt.ts` writes the question, `answer.ts` checks the answer |
+| `src/lib/sales/spend.ts`           | The money: reserved before a call, settled after it                                   |
+| `src/lib/sales/watch.ts`           | Counts payments without credits. The plan names them first                            |
+| `src/lib/sales/store.ts`           | What is kept in Redis: card per place, changes, last plan, stop switch                |
+| `src/app/api/cron/sales-ai`        | Starts the run once a day                                                             |
+| `src/app/api/next-card`            | Public: which card stands at each place                                               |
+| `src/components/site/NextCard.tsx` | The card after a free result                                                          |
+| `src/app/api/admin/sales`          | `GET` the view; `POST` `stop`, `start`, `analyze`, `undo`                             |
+| `src/app/admin/sales`              | The page "매출 AI"; every sentence of it is in `words.ts`                             |
 
 ## Counting
 

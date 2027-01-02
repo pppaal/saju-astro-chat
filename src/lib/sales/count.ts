@@ -251,7 +251,7 @@ export function countUses(
   ) as PerWindow
 }
 
-export const EVENT_STEPS = ['got', 'pressed', 'signin', 'stopped', 'inapp', 'no_credits'] as const
+const EVENT_STEPS = ['got', 'pressed', 'signin', 'stopped', 'inapp', 'no_credits'] as const
 export type EventStep = Extract<SalesStep, (typeof EVENT_STEPS)[number]>
 
 const OWN = { ...OWN_EVENTS.got, ...OWN_EVENTS.pressed }

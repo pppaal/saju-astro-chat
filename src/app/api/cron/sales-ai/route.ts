@@ -17,9 +17,8 @@ import { timingSafeCompare } from '@/lib/security/timingSafe'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// One answer of the strong model at most, given up after 280 seconds.
+// One answer of the strong model at most. run.ts gives it up in time.
 export const maxDuration = 300
-const CALL_DEADLINE_MS = 280_000
 
 function isCron(request: Request): boolean {
   const secret = process.env.CRON_SECRET
@@ -31,7 +30,6 @@ function isCron(request: Request): boolean {
 }
 
 export async function GET(request: Request) {
-  const start = Date.now()
   const limit = await rateLimit(`cron:sales-ai:${getClientIp(request.headers)}`, {
     limit: 5,
     windowSeconds: 60,
@@ -47,7 +45,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
-    const outcome = await runSales(new Date(start), { deadlineMs: start + CALL_DEADLINE_MS })
+    const outcome = await runSales()
     return NextResponse.json({ success: true, outcome })
   } catch (error) {
     logger.error('[Cron sales-ai] failed', {

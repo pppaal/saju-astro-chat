@@ -57,7 +57,7 @@ describe('countPaidWithoutCredits', () => {
 
   it('not read is not 0, and the log has no details', async () => {
     db.stripeEventLog.findMany.mockRejectedValue(new Error('made-up inner text'))
-    expect(await count()).toBeNull()
+    expect(await count()).toBeUndefined()
     expect(JSON.stringify(warn.mock.calls)).not.toContain('inner text')
   })
 })
@@ -65,7 +65,7 @@ describe('countPaidWithoutCredits', () => {
 describe('paidWithoutCreditsText', () => {
   it('speaks only of a number above 0', () => {
     expect(paidWithoutCreditsText(0)).toBe('')
-    expect(paidWithoutCreditsText(null)).toBe('')
+    expect(paidWithoutCreditsText(undefined)).toBe('')
     expect(paidWithoutCreditsText(3)).toContain('3건')
   })
 })

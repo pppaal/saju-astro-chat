@@ -36,7 +36,7 @@ import {
 } from './types'
 
 /** SALES_AI=off stops thinking and changing. Counting and the admin page keep working. */
-export function isSalesAiOff(): boolean {
+function isSalesAiOff(): boolean {
   return ['off', 'false', '0'].includes((process.env.SALES_AI ?? '').trim().toLowerCase())
 }
 

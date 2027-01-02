@@ -6,8 +6,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import * as words from '@/app/admin/sales/words'
-import { PLACE_NAME, PRODUCT_NAME, STEP_NAME } from '@/lib/sales/prompt'
 
 const ROOT = path.resolve(__dirname, '..', '..', '..')
 const inside = (folder: string) =>
@@ -59,6 +57,7 @@ const SOME: Record<string, string[]> = {
   '@/lib/stripe/eventRefs': ['readCheckoutRefs'],
   '@/lib/metrics/trackFunnel': ['FunnelEvent'],
   '@/lib/metrics/trackFunnelEvent': ['trackFunnelEvent'],
+  '@/lib/metrics/funnelOnce': ['firstInTab'],
   '@/lib/llm/claude': ['callClaude', 'extractJsonObject', 'isClaudeAvailable'],
   '@/lib/cache/redis-cache': [
     'cacheDel',
@@ -166,13 +165,5 @@ describe('what visitors can get of it', () => {
       const source = readFileSync(path.join(ROOT, file), 'utf8')
       expect(source, file).not.toMatch(/claude-(?:haiku|sonnet|opus)|sk-ant|@gmail|@naver/i)
     }
-  })
-})
-
-describe('names', () => {
-  it('the AI calls products, places and steps what the page calls them', () => {
-    expect(PRODUCT_NAME).toEqual(words.PRODUCT_NAME)
-    expect(PLACE_NAME).toEqual(words.PLACE_NAME)
-    expect(STEP_NAME).toEqual(words.STEP_NAME)
   })
 })

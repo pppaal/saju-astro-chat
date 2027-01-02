@@ -4,8 +4,10 @@
 // The answer is checked in answer.ts. A number the facts do not hold throws the text out, so the facts are also the list
 // of numbers the AI may write.
 import { socialDayKey } from '@/lib/social/dayKey'
+import type { Allowed } from './allowed'
 import { CARDS, CARD_NAME } from './cards'
-import { daysSince, type Allowed } from './allowed'
+import { leakPeople, PLACE_NAME, PRODUCT_NAME, SITE_NAME, STEP_NAME, WINDOW_NAME } from './names'
+import { PRODUCT_OF_PLACE } from './products'
 import {
   CARD_PLACES,
   CARDS_AT,
@@ -17,88 +19,19 @@ import {
   SALES_STEPS,
   SITE_STEPS,
   type CardId,
-  type CardPlace,
   type Count,
-  type LeakPair,
   type PlanReason,
-  type SalesProduct,
   type SalesReport,
   type SalesState,
-  type SalesStep,
-  type SiteStep,
   type WindowKey,
   type WrittenCardId,
 } from './types'
+import { daysSince } from './windows'
 
-// ── Names. The same the admin page shows, so the owner finds in the table what the text talks about. ─────────────
-
-export const PRODUCT_NAME: Record<SalesProduct, string> = {
-  tarot: '타로',
-  year: '2027 리포트',
-  couple: '커플 리포트',
-  counselor: '상담사',
-  calendar: '캘린더',
-}
-export const PLACE_NAME: Record<CardPlace, string> = {
-  calendar: '캘린더 결과 아래',
-  couple: '커플 결과 아래',
-  daily: '오늘의 타로 아래',
-}
-/** Whose free result stands above the card. */
-const PRODUCT_AT: Record<CardPlace, SalesProduct> = {
-  calendar: 'calendar',
-  couple: 'couple',
-  daily: 'tarot',
-}
-export const STEP_NAME: Record<SalesStep, string> = {
-  came: '온 사람',
-  got: '무료 결과를 본 사람',
-  pressed: '유료 버튼을 누른 사람',
-  signin: '로그인 창을 본 사람',
-  stopped: '그날 로그인 안 한 사람',
-  inapp: '앱 안이라 구글 로그인이 막힌 사람',
-  no_credits: '크레딧이 모자란 사람',
-  checkout: '결제 창으로 간 사람',
-  used: '크레딧을 쓴 사람',
-  used_paid: '산 크레딧을 쓴 사람',
-  sold: '팔린 팩 (건)',
-}
-const SITE_NAME: Record<SiteStep, string> = {
-  visitors: '온 사람',
-  members: '새 회원',
-  checkout: '결제 창으로 간 사람',
-  buyers: '산 사람',
-  sales: '팔린 팩 (건)',
-  cents: '들어온 돈 (달러)',
-}
-const WINDOW_NAME: Record<WindowKey, string> = {
-  today: '오늘 (아직 안 끝남)',
-  yesterday: '어제',
-  last7: '지난 7일',
-  prev7: '그 전 7일',
-  last28: '지난 28일',
-}
 const REASON: Record<PlanReason, string> = {
   weekly: '월요일마다 하는 분석',
   dry: '7일 동안 안 팔려서 한 번 더 하는 분석',
   asked: '운영하는 사람이 직접 누른 분석',
-}
-
-/** Who stands before and after each pair of the leak rule. */
-export function leakPeople(at: LeakPair, got: Count): { from: string; to: string } {
-  switch (at) {
-    case 'got':
-      return { from: STEP_NAME.came, to: STEP_NAME.got }
-    case 'pressed':
-      return {
-        from: typeof got === 'number' ? STEP_NAME.got : STEP_NAME.came,
-        to: STEP_NAME.pressed,
-      }
-    case 'signin':
-      return { from: STEP_NAME.signin, to: '로그인한 사람' }
-    case 'checkout':
-      return { from: STEP_NAME.no_credits, to: STEP_NAME.checkout }
-  }
 }
 
 // ── How to think and write ───────────────────────────────────────────────────────────────────────────────────────
@@ -202,10 +135,14 @@ function windowLines(report: SalesReport): string[] {
 function siteLines(report: SalesReport): string[] {
   const windows: WindowKey[] = ['today', 'yesterday', 'last7', 'prev7', 'last28']
   return [
-    row(['기간', ...SITE_STEPS.map((step) => SITE_NAME[step]), '상품을 모르는 판매 (건)']),
+    row([
+      '기간',
+      ...SITE_STEPS.map((step) => SITE_NAME[step] + (step === 'cents' ? ' (달러)' : '')),
+      '상품을 모르는 판매 (건)',
+    ]),
     ...windows.map((key) =>
       row([
-        WINDOW_NAME[key],
+        WINDOW_NAME[key] + (key === 'today' ? ' (아직 안 끝남)' : ''),
         ...SITE_STEPS.map((step) => {
           const count = report.site[key][step]
           return step === 'cents' && typeof count === 'number'
@@ -253,7 +190,7 @@ function cardWords(card: CardId): string {
 
 function placeLines(report: SalesReport, state: SalesState, now: Date): string[] {
   return CARD_PLACES.flatMap((place) => {
-    const product = PRODUCT_AT[place]
+    const product = PRODUCT_OF_PLACE[place]
     const { got, came } = report.products[product].last28
     const since = state.changes.find((change) => change.place === place)
     const at = since && (since.undoneAt ?? since.at)

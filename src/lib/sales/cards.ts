@@ -155,16 +155,20 @@ export const CARDS: Record<WrittenCardId, WrittenCard> = {
   }),
 }
 
+/** While the year report is not on sale, such a card would lead to a page that is not there. */
+export const leadsToYear = (card: CardId): boolean =>
+  card in CARDS && CARDS[card as WrittenCardId].goal === 'year'
+
 /** What the admin page and the AI call a card. */
 export const CARD_NAME: Record<CardId, string> = {
-  calendar_today: '처음 것 (2027 링크 한 줄)',
+  calendar_today: '원래 카드 (2027 링크 한 줄)',
   calendar_year: '2027 미리보기 카드',
   calendar_ask: '상담 질문 카드',
-  couple_today: '처음 것 (더 깊이 알고 싶나요?)',
+  couple_today: '원래 카드 (더 깊이 알고 싶나요?)',
   couple_ask: '상담 질문 카드 (값을 적음)',
   couple_start: '질문 예를 보여 주는 카드',
   couple_year: '2027 미리보기 카드',
-  daily_today: '처음 것 (질문하기 버튼)',
+  daily_today: '원래 카드 (질문하기 버튼)',
   daily_ask: '내 질문 카드 (값을 적음)',
   daily_three: '세 장 뽑기 카드',
   daily_year: '2027 미리보기 카드',

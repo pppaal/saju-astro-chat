@@ -10,6 +10,7 @@
 // Counted with the card's id as the label: seen (half of it on the screen, once in a visit) and pressed.
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { firstInTab } from '@/lib/metrics/funnelOnce'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import type { CardGoal, CardWords, WrittenCard } from '@/lib/sales/cards'
 import {
@@ -26,21 +27,9 @@ import { SmartLink } from './SmartLink'
 import styles from './nextCard.module.css'
 import site from './site.module.css'
 
-/** The cards this visit has counted as seen. Gone when the tab is closed, and never sent anywhere. */
-const SEEN_KEY = 'dp-next-card-seen'
-const seenHere = new Set<CardId>()
-
+/** Once in a visit, like the other "seen" events. */
 function countSeen(id: CardId): void {
-  if (seenHere.has(id)) return
-  seenHere.add(id)
-  try {
-    const seen = (sessionStorage.getItem(SEEN_KEY) ?? '').split(' ').filter(Boolean)
-    if (seen.includes(id)) return
-    sessionStorage.setItem(SEEN_KEY, [...seen, id].join(' '))
-  } catch {
-    // Blocked storage: once in this page, then.
-  }
-  trackFunnelEvent('next_card_shown', { source: id })
+  if (firstInTab('next_card_shown', id)) trackFunnelEvent('next_card_shown', { source: id })
 }
 
 type Chosen = WrittenCard & { id: WrittenCardId }

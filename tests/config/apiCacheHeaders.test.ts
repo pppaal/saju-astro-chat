@@ -31,6 +31,12 @@ describe('next.config — /api Cache-Control', () => {
     expect(await cacheControlFor('/api/admin/social/toons')).toBe('no-store, max-age=0')
   })
 
+  it('무료 결과 다음 카드(/api/next-card)는 라우트의 1분 캐시가 남는다', async () => {
+    expect(await cacheControlFor('/api/next-card')).toBeUndefined()
+    expect(await cacheControlFor('/api/next-card/x')).toBe('no-store, max-age=0')
+    expect(await cacheControlFor('/api/next-cards')).toBe('no-store, max-age=0')
+  })
+
   it('다른 /api 경로는 그대로 no-store — 비슷한 이름·하위 경로·/api 자체 포함', async () => {
     for (const p of [
       '/api',

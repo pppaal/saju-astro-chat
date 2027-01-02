@@ -13,10 +13,15 @@ export function easternDayStart(day: string): Date {
   return socialDayKey(summer) === day ? summer : new Date(Date.UTC(y, m - 1, d, 5))
 }
 
+/** Eastern calendar days from `then` to `now`: yesterday gives 1, whatever the hour. */
+export function daysSince(then: Date | string, now: Date): number {
+  const number = (at: Date) => Date.parse(`${socialDayKey(at)}T00:00:00.000Z`) / DAY_MS
+  return number(now) - number(new Date(then))
+}
+
 /** Whole Eastern days that lie between the day of `then` and today. Yesterday and today give 0. */
 export function wholeDaysSince(then: Date, now: Date): number {
-  const number = (at: Date) => Date.parse(`${socialDayKey(at)}T00:00:00.000Z`) / DAY_MS
-  return Math.max(0, number(now) - number(then) - 1)
+  return Math.max(0, daysSince(then, now) - 1)
 }
 
 export function salesWindows(now: Date = new Date()): Record<WindowKey, SalesWindow> {

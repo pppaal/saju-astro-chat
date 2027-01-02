@@ -1,6 +1,6 @@
 // The page "매출 AI" in every state. All numbers are MADE UP (salesView.fixture.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import AuditClient from '@/app/admin/audit/AuditClient'
 import SalesClient from '@/app/admin/sales/SalesClient'
 import { CARD_NAME } from '@/lib/sales/cards'
@@ -123,7 +123,9 @@ describe('a normal week without a sale', () => {
     await show(view())
     const products = part('상품 다섯 개')
     expect(products.getByText('막힌 곳: 유료 버튼')).toBeInTheDocument()
-    expect(products.getByText('무료 결과를 본 사람 96명, 누른 사람 4명')).toBeInTheDocument()
+    expect(
+      products.getByText('무료 결과를 본 사람 96명, 유료 버튼을 누른 사람 4명')
+    ).toBeInTheDocument()
     expect(products.getByText('막힌 곳: 로그인 창')).toBeInTheDocument()
     expect(products.getByText('로그인 창을 본 사람 36명, 로그인한 사람 6명')).toBeInTheDocument()
     expect(products.getByText('눈에 띄게 막힌 곳은 없어요.')).toBeInTheDocument()
@@ -212,10 +214,28 @@ describe('a normal week without a sale', () => {
     ).toBeInTheDocument()
   })
 
+  it('says that the picked card was taken back', async () => {
+    const [change] = state().changes
+    const undone = { ...change, undoneAt: '2027-01-25T07:00:00.000Z' }
+    await show(view({ state: state({ changes: [undone] }) }))
+    expect(
+      part('AI의 분석').getByText('캘린더 결과 아래: ‘2027 미리보기 카드’로 바꿨다가 되돌렸어요.')
+    ).toBeInTheDocument()
+  })
+
   it('says when code wrote a part instead of the AI', async () => {
     await show(view({ state: state({ plan: { ...PLAN, fromCode: ['analysis', 'proposal'] } }) }))
-    expect(part('AI의 분석').getByText(/확인 안 되는 숫자가 있어서 뺐어요/)).toBeInTheDocument()
+    expect(part('AI의 분석').getByText(/확인을 통과하지 못해서 뺐어요/)).toBeInTheDocument()
     expect(part('더 큰 일 제안').getByText(/이 글은 프로그램이 썼어요/)).toBeInTheDocument()
+  })
+
+  it('says when the text is older than a week, because a failed Monday leaves the old one', async () => {
+    const old = { ...PLAN, at: '2027-01-15T06:10:00.000Z' }
+    await show(view({ state: state({ plan: old }) }))
+    expect(part('AI의 분석').getByText(/오래된 글이에요/)).toBeInTheDocument()
+    cleanup()
+    await show(view())
+    expect(part('AI의 분석').queryByText(/오래된 글이에요/)).not.toBeInTheDocument()
   })
 
   it('says when the daily look has not come for two days', async () => {

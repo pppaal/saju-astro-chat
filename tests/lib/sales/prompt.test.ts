@@ -48,7 +48,7 @@ describe('the facts', () => {
 
   it('a handful of people gets no share', () => {
     const at = (shown: number) =>
-      line(read({ cards: { calendar_today: { shown, pressed: 3 } } }), '  · 처음 것')
+      line(read({ cards: { calendar_today: { shown, pressed: 3 } } }), '  · 원래 카드')
     expect(at(LEAK_MIN_PEOPLE - 1)).toContain('누른 비율 사람이 적음')
     expect(at(LEAK_MIN_PEOPLE)).toContain('누른 비율 10%')
   })
