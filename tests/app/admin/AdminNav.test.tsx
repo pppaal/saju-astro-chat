@@ -33,22 +33,26 @@ describe('AdminNav', () => {
     )
   })
 
+  it('leads to the page of the sales AI from the numbers menu', () => {
+    render(<AdminNav />)
+    fireEvent.click(screen.getByRole('button', { name: /지표/ }))
+    expect(screen.getByRole('link', { name: '매출 AI' })).toHaveAttribute('href', '/admin/sales')
+  })
+
   it('right-aligns a menu that would run past the right edge of a phone screen', () => {
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
       configurable: true,
       get: () => 160,
     })
-    rectSpy = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({
-        left: 232,
-        right: 330,
-        top: 0,
-        bottom: 0,
-        width: 98,
-        height: 30,
-      } as DOMRect)
+    rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 232,
+      right: 330,
+      top: 0,
+      bottom: 0,
+      width: 98,
+      height: 30,
+    } as DOMRect)
     render(<AdminNav />)
     fireEvent.click(screen.getByRole('button', { name: /모니터링/ }))
     const menu = screen.getByRole('link', { name: '푸시 진단' }).parentElement!
@@ -62,16 +66,14 @@ describe('AdminNav', () => {
       configurable: true,
       get: () => 160,
     })
-    rectSpy = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({
-        left: 600,
-        right: 700,
-        top: 0,
-        bottom: 0,
-        width: 100,
-        height: 30,
-      } as DOMRect)
+    rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 600,
+      right: 700,
+      top: 0,
+      bottom: 0,
+      width: 100,
+      height: 30,
+    } as DOMRect)
     render(<AdminNav />)
     fireEvent.click(screen.getByRole('button', { name: /운영/ }))
     const menu = screen.getByRole('link', { name: '유저 검색' }).parentElement!

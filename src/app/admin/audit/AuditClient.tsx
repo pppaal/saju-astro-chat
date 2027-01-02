@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
 import { formatStripeAmount } from '../stripeAmount'
 import { formatKstDateTime } from '@/lib/admin/formatKst'
+import { SALES_AUDIT } from '@/lib/sales/types'
 
 interface AuditLog {
   id: string
@@ -36,6 +37,10 @@ const ACTION_LABEL: Record<string, string> = {
   grant_credits: '크레딧 지급',
   refund_credit_pack: '팩 환불',
   reconcile_purchase: '결제 복구',
+  [SALES_AUDIT.change]: '매출 AI가 카드 바꿈',
+  [SALES_AUDIT.undo]: '매출 AI 카드 되돌림',
+  [SALES_AUDIT.stop]: '매출 AI 멈춤',
+  [SALES_AUDIT.start]: '매출 AI 다시 켬',
 }
 
 const REJECTION_LABEL: Record<string, string> = {
