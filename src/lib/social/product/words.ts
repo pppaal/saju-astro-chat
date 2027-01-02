@@ -436,6 +436,11 @@ export function sayingsOf(v: ProductValues, n: number, quiet: boolean): Saying[]
     .map((s) => ({ ...s, text: all.fill(s.text) }))
 }
 
+const FILLED = new RegExp(`\\b(?:${[...MONTHS, ...WEEKDAYS].join('|')})\\b|\\d+`, 'g')
+/** The joke in the big letters without its month, day or number: two cards with the same one look like one card twice. */
+export const jokeOf = (title: string): string =>
+  title.replace(FILLED, '').replace(/^\W+/, '').trim()
+
 export const secondFace = (first: ToonFace): ToonFace => REPLY_FACE[first] ?? 'deadpan'
 
 /** The three sentences under the drawing. */

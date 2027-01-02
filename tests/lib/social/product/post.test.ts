@@ -11,9 +11,10 @@ import {
   productPostDraft,
   productProblems,
   repeatsFrom,
+  SAME_JOKE_DAYS,
 } from '@/lib/social/product/post'
 import type { ProductCard } from '@/lib/social/product/types'
-import { PRODUCT_PATHS } from '@/lib/social/product/words'
+import { jokeOf, PRODUCT_PATHS } from '@/lib/social/product/words'
 import { shiftDate } from '@/lib/social/toon/pipeline/config'
 import { solemnDay } from '@/lib/social/toon/writer/brief'
 import { postLabel, type SocialPostDraft } from '@/lib/social/types'
@@ -93,6 +94,20 @@ function checkRows(rows: readonly Row[]): void {
   })
 }
 
+/** After how many days each joke in the big letters comes back, whatever month, day or number stands in it. */
+function jokeGaps(rows: readonly Row[]): number[] {
+  const told = new Map<string, number>()
+  const gaps: number[] = []
+  rows.forEach((row, i) => {
+    if (solemnDay(row.date)) return
+    const joke = jokeOf(cardOf(row.threads).title)
+    const last = told.get(joke)
+    if (last !== undefined) gaps.push(i - last)
+    told.set(joke, i)
+  })
+  return gaps
+}
+
 const shown = (rows: readonly Row[], product: string): number =>
   rows.filter((r) => cardOf(r.threads).product === product).length
 
@@ -110,6 +125,8 @@ describe('sixty days ahead', () => {
       // the card of the day only stands in when nobody new was found
       expect(shown(before, 'year')).toBeGreaterThanOrEqual(26)
       expect(shown(after, 'calendar')).toBeGreaterThanOrEqual(28)
+      // 'May: me, me, me' and four days later 'July: me, me, me' is the same joke
+      expect(Math.min(...jokeGaps(rows))).toBeGreaterThan(SAME_JOKE_DAYS)
     },
     LONG
   )
@@ -120,6 +137,8 @@ describe('sixty days ahead', () => {
       const couples = await run('ex_couple', '2027-01-09', 60)
       checkRows(couples)
       expect(shown(couples, 'couple')).toBeGreaterThanOrEqual(56)
+      // fewer jokes fit a score, so a few come back sooner
+      expect(jokeGaps(couples).filter((gap) => gap <= SAME_JOKE_DAYS).length).toBeLessThan(8)
       const cards = await run('ex_card', '2027-01-09', 60)
       checkRows(cards)
       expect(shown(cards, 'card')).toBe(60)

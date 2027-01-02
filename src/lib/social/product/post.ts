@@ -36,6 +36,7 @@ import {
   captionsOf,
   clockName,
   linesOf,
+  jokeOf,
   sayingsOf,
   secondFace,
   monthName,
@@ -216,6 +217,8 @@ const subjectOf = (c: ProductCard): string =>
   `${c.product}|${c.lines[0].split(':')[0]}|${c.art?.kind === 'year' ? c.art.word : ''}`
 /** So many cards in a row are about different things, if anybody can be found. */
 const MIXED = 3
+/** A joke rests for so many days, whatever month or number stands in it, if anybody can be found. */
+export const SAME_JOKE_DAYS = 10
 
 /** What is wrong with an example card, in words. Empty: it may go out. Its words, and whether they fit the picture. */
 export function productProblems(draft: SocialPostDraft): string[] {
@@ -301,6 +304,9 @@ async function findCard(
   const at = new Date(`${date}T12:00:00Z`)
   const problems: string[] = []
   const subjects = new Set(product === 'card' ? [] : recent.slice(-MIXED).map(subjectOf))
+  const jokes = new Set(
+    product === 'card' ? [] : recent.slice(-SAME_JOKE_DAYS).map((r) => jokeOf(r.title))
+  )
   for (let i = 0; i < (product === 'card' ? 1 : MAX_TRIES); i++) {
     const seed = `${product}:${date}:${i}`
     const made = await MAKE[product](date, seed, at)
@@ -321,6 +327,7 @@ async function findCard(
       const card: ProductCard = { ...bare, alt: altOf(bare) }
       if (recent.some((r) => sameCard(r, card))) continue
       if (i < MAX_TRIES / 2 && subjects.has(subjectOf(card))) continue
+      if (i < MAX_TRIES - 2 && jokes.has(jokeOf(card.title))) continue
       const wrong = (['instagram', 'threads'] as const).flatMap((on) =>
         productProblems(draftOf({ date, on, product, card, people: made.people, now: input.now }))
       )

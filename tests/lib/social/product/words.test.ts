@@ -17,6 +17,7 @@ import {
   linesOf,
   mainMonth,
   PRODUCT_REPLIES,
+  jokeOf,
   sayingsOf,
   secondFace,
   type ProductValues,
@@ -158,6 +159,13 @@ describe('the tables of the example card', () => {
     const first = [0, 1, 2, 3].map((n) => sayingsOf(v, n, false)[0].text)
     expect(new Set(first).size).toBeGreaterThan(2)
     expect(sayingsOf(v, 5, false)).toEqual(sayingsOf(v, 5, false))
+  })
+
+  it('the joke is the same whatever month, day or number stands in it', () => {
+    expect(jokeOf('May: me, me, me')).toBe(jokeOf('July: me, me, me'))
+    expect(jokeOf('Sunday I bring the potato salad')).toBe('I bring the potato salad')
+    expect(jokeOf('64. We round up.')).toBe(jokeOf('61. We round up.'))
+    expect(jokeOf('May is mine')).not.toBe(jokeOf('May is about me'))
   })
 
   it('a solemn day gets the plain fact and a calm face', () => {
