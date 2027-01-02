@@ -255,6 +255,7 @@ export function planPick({ pick }: SalesPlan, changes: CardChange[]): string {
 export const FROM_CODE = {
   analysis: 'AI 글에 틀린 데가 있어서 뺐어요. 대신 숫자만 보고 쓴 짧은 글이에요.',
   proposal: 'AI 글에 틀린 데가 있어서 뺐어요. 대신 미리 준비해 둔 글이에요.',
+  order: 'AI가 고른 번호가 목록에 없어서, 목록의 첫 번째 일로 했어요.',
 } satisfies Record<SalesPlan['fromCode'][number], string>
 
 type Spent = SalesStore['spentUsd']

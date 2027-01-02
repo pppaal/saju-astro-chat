@@ -1,7 +1,14 @@
-// What the sales AI keeps in Redis: the card at each place, every change, the last plan and the stop switch.
+// What the sales AI keeps in Redis: the value at each place, every change, the last plan and the stop switch.
 //
-// The state is one value and is only written under one lock, without expiry, so the cards and the list of changes always
-// agree. While Redis does not answer, nothing is changed and the free pages show the first cards.
+// The state is one value and is only written under one lock, without expiry, so the values and the list of changes always
+// agree. While Redis does not answer, nothing is changed and everybody gets the first values.
+//
+// The rest of the site asks here and never reads the key itself:
+//   servedCards()       the free pages (src/app/api/next-card)
+//   postGoal(day)       where the posts of a day lead
+//   postExample(day)    what the example card of a day shows
+//   aiMayAct(now)       may something go out without a tap of the owner
+//   noteFixedChange()   a change of the machine that is no lever
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { logAdminAction } from '@/lib/auth/adminAudit'
@@ -12,29 +19,42 @@ import {
   cacheSetIfLocked,
   cacheSetNx,
 } from '@/lib/cache/redis-cache'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { logger } from '@/lib/logger'
-import { allowedCards } from './allowed'
+import { allowedCards, type LimitsReport } from './allowed'
+import { exampleServed, goalServed, servedOnPages, standsAt } from './levers'
 import { REDIS_MS, soon } from './soon'
 import { MICRO, spendKeys } from './spend'
 import {
   AI_ACTOR,
-  CARDS_AT,
-  CARD_PLACES,
-  FIRST_CARDS,
+  FIRST_VALUES,
+  FIXED_CHANGES,
   MAX_CHANGES,
+  MAX_ORDERS,
+  MAX_PAUSES,
+  ORDER_IDS,
+  PLACES,
   SALES_AUDIT,
   SALES_KEYS,
+  START_VALUES,
+  UNDOABLE_FIXED,
   type CardChange,
-  type CardChoice,
-  type CardId,
-  type CardPlace,
+  type ChangeVerdict,
+  type FixedChange,
+  type FixedWhat,
+  type Place,
+  type PostExample,
+  type PostGoal,
   type RunOutcome,
   type SalesActor,
   type SalesMode,
   type SalesPlan,
-  type SalesReport,
   type SalesState,
   type SalesStore,
+  type ServedCards,
+  type Span,
+  type ValueId,
+  type Values,
 } from './types'
 
 /** SALES_AI=off stops thinking and changing. Counting and the admin page keep working. */
@@ -44,21 +64,38 @@ function isSalesAiOff(): boolean {
 
 // ── Reading what is kept, piece by piece, so that one damaged part does not take the rest with it ────────────────
 
-const standsAt = (place: CardPlace, card: unknown): card is CardId =>
-  (CARDS_AT[place] as readonly unknown[]).includes(card)
-
 const isoTime = z.string().refine((value) => Number.isFinite(Date.parse(value)))
+const place = z.enum(PLACES as [Place, ...Place[]])
+const count = z.union([z.number(), z.enum(['unread', 'none', 'new'])])
+const side = z.object({ seen: count, pressed: count })
+const verdictSchema = z.object({
+  at: isoTime,
+  is: z.enum(['more', 'fewer', 'cannot_tell', 'too_few']),
+  because: z.enum(['numbers', 'overlap', 'nothing_before']),
+  before: side,
+  after: side,
+})
 const changeSchema = z
   .object({
     id: z.string().min(1),
     at: isoTime,
-    place: z.enum(CARD_PLACES as [CardPlace, ...CardPlace[]]),
+    place,
     from: z.string(),
     to: z.string(),
     why: z.string().catch(''),
+    start: z.literal(true).optional().catch(undefined),
     undoneAt: isoTime.optional(),
+    verdict: verdictSchema.optional().catch(undefined),
   })
   .refine((change) => standsAt(change.place, change.from) && standsAt(change.place, change.to))
+const fixedSchema = z.object({
+  id: z.string().min(1),
+  at: isoTime,
+  what: z.enum(FIXED_CHANGES),
+  undoneAt: isoTime.optional(),
+})
+const spanSchema = z.object({ from: isoTime, to: isoTime })
+const orderId = z.enum(ORDER_IDS)
 const planSchema = z.object({
   at: isoTime,
   reason: z.enum(['weekly', 'dry', 'asked']),
@@ -67,11 +104,12 @@ const planSchema = z.object({
   week: z.string(),
   pick: z
     .string()
-    .refine((card) => CARD_PLACES.some((place) => standsAt(place, card)))
+    .refine((value) => PLACES.some((one) => standsAt(one, value)))
     .nullable()
     .catch(null),
-  proposal: z.string(),
-  fromCode: z.array(z.enum(['analysis', 'proposal'])).catch([]),
+  order: z.object({ id: orderId, counts: z.string() }).nullable().catch(null),
+  proposal: z.string().catch(''),
+  fromCode: z.array(z.enum(['analysis', 'proposal', 'order'])).catch([]),
 })
 const lastRunSchema = z.object({
   at: isoTime,
@@ -88,26 +126,35 @@ const lastRunSchema = z.object({
   ] satisfies RunOutcome[]),
 })
 
-/** An id that no longer exists becomes the first card of its place. Nothing kept yet: the first cards, no changes. */
+/** The entries that can be read; the others are left out. */
+const readList = <T>(raw: unknown, schema: z.ZodType<unknown>): T[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((one) => {
+    const parsed = schema.safeParse(one)
+    return parsed.success ? [parsed.data as T] : []
+  })
+const readTime = (raw: unknown): string | null => isoTime.safeParse(raw).data ?? null
+
+/**
+ * A value that no longer exists becomes the first value of its place. Nothing kept yet: the first values, no changes.
+ * The state of the first version knows three places only; the other three are at their first value.
+ */
 export function readState(raw: unknown): SalesState {
   const kept = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const cards = (kept.cards && typeof kept.cards === 'object' ? kept.cards : {}) as Partial<
-    Record<CardPlace, unknown>
+    Record<Place, unknown>
   >
-  const changes = (Array.isArray(kept.changes) ? kept.changes : []).flatMap((change) => {
-    const parsed = changeSchema.safeParse(change)
-    return parsed.success ? [parsed.data as CardChange] : []
-  })
   return {
     v: 1,
     cards: Object.fromEntries(
-      CARD_PLACES.map((place) => [
-        place,
-        standsAt(place, cards[place]) ? cards[place] : FIRST_CARDS[place],
-      ])
-    ) as CardChoice,
-    changes,
+      PLACES.map((one) => [one, standsAt(one, cards[one]) ? cards[one] : FIRST_VALUES[one]])
+    ) as Values,
+    startedAt: readTime(kept.startedAt),
+    changes: readList<CardChange>(kept.changes, changeSchema),
+    fixed: readList<FixedChange>(kept.fixed, fixedSchema),
+    pauses: readList<Span>(kept.pauses, spanSchema),
     plan: (planSchema.safeParse(kept.plan).data as SalesPlan | undefined) ?? null,
+    orders: readList(kept.orders, z.object({ at: isoTime, id: orderId })),
+    ordersReadAt: readTime(kept.ordersReadAt),
     lastRun: lastRunSchema.safeParse(kept.lastRun).data ?? null,
   }
 }
@@ -140,14 +187,58 @@ export async function readSales(now: Date = new Date()): Promise<SalesStore> {
   return isSalesAiOff() ? { ...store, mode: 'off' } : store
 }
 
-/** What the free pages show now. Never throws; FIRST_CARDS whenever the AI is not 'on'. */
-export async function servedCards(): Promise<CardChoice> {
-  if (isSalesAiOff()) return FIRST_CARDS
+/** What was chosen for each place, or null whenever the AI is not 'on'. Never throws. */
+async function chosen(ms: number, now: Date = new Date()): Promise<Values | null> {
+  if (isSalesAiOff()) return null
   try {
-    const { mode, state } = await read(new Date(), SERVE_MS)
-    return mode === 'on' && state ? state.cards : FIRST_CARDS
+    const { mode, state } = await read(now, ms)
+    return mode === 'on' && state ? state.cards : null
   } catch {
-    return FIRST_CARDS
+    return null
+  }
+}
+
+/** What the free pages show now. Never throws; the first values whenever the AI is not 'on'. */
+export async function servedCards(): Promise<ServedCards> {
+  return servedOnPages((await chosen(SERVE_MS)) ?? FIRST_VALUES, isYearReportEnabled())
+}
+
+/**
+ * Where the posts of the social day 'YYYY-MM-DD' lead. Never throws; 'goal_own' whenever the AI is not 'on'.
+ * `visitorWaits`: for an address somebody has just opened.
+ */
+export async function postGoal(
+  day: string,
+  { visitorWaits = false }: { visitorWaits?: boolean } = {}
+): Promise<PostGoal> {
+  const values = (await chosen(visitorWaits ? SERVE_MS : REDIS_MS)) ?? FIRST_VALUES
+  return goalServed(values.post_goal, day, isYearReportEnabled())
+}
+
+/** What the one example card of the social day shows. Never throws; 'ex_none' whenever the AI is not 'on'. */
+export async function postExample(day: string): Promise<PostExample> {
+  const values = (await chosen(REDIS_MS)) ?? FIRST_VALUES
+  return exampleServed(values.post_example, day, isYearReportEnabled())
+}
+
+/**
+ * May something go out without a tap of the owner? Only while the AI is switched on, nobody has pressed stop and both
+ * could be read. Not known is no.
+ */
+export async function aiMayAct(now: Date = new Date()): Promise<boolean> {
+  return (await chosen(REDIS_MS, now)) !== null
+}
+
+/** The note of a fixed change. null: never noted. 'unread': not known, so do nothing that depends on it. */
+export async function fixedChange(
+  what: FixedWhat,
+  now: Date = new Date()
+): Promise<FixedChange | null | 'unread'> {
+  try {
+    const { state } = await read(now, REDIS_MS)
+    return state ? (state.fixed.find((one) => one.what === what) ?? null) : 'unread'
+  } catch {
+    return 'unread'
   }
 }
 
@@ -196,7 +287,7 @@ async function alone<T>(now: Date, work: (held: Held) => Promise<T>): Promise<T 
 async function audit(
   by: SalesActor,
   action: (typeof SALES_AUDIT)[keyof typeof SALES_AUDIT],
-  place?: CardPlace,
+  place?: Place,
   metadata?: Record<string, string>
 ): Promise<void> {
   const line = logAdminAction({
@@ -210,30 +301,51 @@ async function audit(
   if ((await soon(line, AUDIT_MS)) === null) logger.warn('[sales] no audit line', { action, place })
 }
 
+/** When it was stopped, so that a verdict knows about those days. */
+async function stoppedSince(): Promise<string | null> {
+  const found = await soon(cacheGetManyResult<unknown>([SALES_KEYS.stop]), REDIS_MS)
+  const stop = found?.hit ? (found.data?.[0] as { at?: unknown } | null | undefined) : null
+  return readTime(stop?.at)
+}
+
 /** false: Redis did not take it. */
 export async function setStopped(
   stopped: boolean,
   by: SalesActor,
   now: Date = new Date()
 ): Promise<boolean> {
-  const done = await alone(now, async ({ stopped: already, lock }) => {
+  const done = await alone(now, async ({ state, stopped: already, save, lock }) => {
     if (already === stopped) return true
+    const since = stopped ? null : await stoppedSince()
     const taken = stopped
       ? await write(SALES_KEYS.stop, { at: now.toISOString() }, lock)
       : (await soon(cacheDel(SALES_KEYS.stop), REDIS_MS)) === true
-    if (taken) await audit(by, stopped ? SALES_AUDIT.stop : SALES_AUDIT.start)
+    if (taken) {
+      // It runs again either way; without this line a verdict only knows less.
+      if (since !== null)
+        await save({
+          ...state,
+          pauses: [{ from: since, to: now.toISOString() }, ...state.pauses].slice(0, MAX_PAUSES),
+        })
+      await audit(by, stopped ? SALES_AUDIT.stop : SALES_AUDIT.start)
+    }
     return taken
   })
   return done === true
 }
 
-/** 'moved_on': the place no longer shows the card of this change, so there is nothing to take back. */
+/**
+ * Takes a change back, or a fixed change that can be taken back.
+ * 'moved_on': the place no longer has the value of this change, so there is nothing to take back.
+ */
 export async function undoChange(
   id: string,
   by: SalesActor,
   now: Date = new Date()
 ): Promise<'done' | 'moved_on' | 'not_found' | 'no_store'> {
   const done = await alone(now, async ({ state, save }) => {
+    const fixed = state.fixed.find((one) => one.id === id && UNDOABLE_FIXED.includes(one.what))
+    if (fixed) return undoFixed(fixed, state, save, by, now)
     const change = state.changes.find((one) => one.id === id)
     if (!change) return 'not_found' as const
     const newest = state.changes.find((one) => one.place === change.place && !one.undoneAt)
@@ -256,6 +368,135 @@ export async function undoChange(
   return done ?? 'no_store'
 }
 
+async function undoFixed(
+  fixed: FixedChange,
+  state: SalesState,
+  save: Held['save'],
+  by: SalesActor,
+  now: Date
+): Promise<'done' | 'moved_on' | 'no_store'> {
+  if (fixed.undoneAt) return 'moved_on'
+  const saved = await save({
+    ...state,
+    fixed: state.fixed.map((one) =>
+      one.id === fixed.id ? { ...one, undoneAt: now.toISOString() } : one
+    ),
+  })
+  if (!saved) return 'no_store'
+  await audit(by, SALES_AUDIT.undo, undefined, { changeId: fixed.id, what: fixed.what })
+  return 'done'
+}
+
+/**
+ * Notes once that the machine itself changed, so that no lever gets the credit for it. Call it every time the new
+ * behaviour is at work; only the first call writes. Works while the AI is stopped, too, because it is a fact and not a
+ * choice. false: not noted, call it again next time.
+ */
+export async function noteFixedChange(what: FixedWhat, now: Date = new Date()): Promise<boolean> {
+  const known = await fixedChange(what, now)
+  if (known === 'unread') return false
+  if (known) return true
+  const done = await alone(now, async ({ state, save }) => {
+    if (state.fixed.some((one) => one.what === what)) return true
+    const note: FixedChange = { id: randomUUID(), at: now.toISOString(), what }
+    if (!(await save({ ...state, fixed: [note, ...state.fixed] }))) return false
+    await audit(AI_ACTOR, SALES_AUDIT.fixed, undefined, { changeId: note.id, what })
+    return true
+  })
+  return done === true
+}
+
+const START_WHY = '처음에 이렇게 시작해요.'
+
+/**
+ * Writes what we start with, once. A place that somebody has changed before keeps its value. Each start value is a line
+ * in the list of changes, so it can be taken back with a tap, but it does not use up the day or the week.
+ */
+export async function writeStartValues(
+  now: Date = new Date()
+): Promise<'written' | 'already' | 'not_now' | 'no_store'> {
+  const done = await alone(now, async ({ state, stopped, save }) => {
+    if (state.startedAt !== null) return 'already' as const
+    if (stopped || isSalesAiOff()) return 'not_now' as const
+    const starts = PLACES.filter(
+      (one) =>
+        START_VALUES[one] !== FIRST_VALUES[one] &&
+        state.cards[one] === FIRST_VALUES[one] &&
+        !state.changes.some((change) => change.place === one)
+    ).map(
+      (one): CardChange => ({
+        id: randomUUID(),
+        at: now.toISOString(),
+        place: one,
+        from: FIRST_VALUES[one],
+        to: START_VALUES[one],
+        why: START_WHY,
+        start: true,
+      })
+    )
+    const saved = await save({
+      ...state,
+      startedAt: now.toISOString(),
+      cards: {
+        ...state.cards,
+        ...Object.fromEntries(starts.map((change) => [change.place, change.to])),
+      },
+      changes: [...starts, ...state.changes].slice(0, MAX_CHANGES),
+    })
+    if (!saved) return 'no_store' as const
+    for (const change of starts)
+      await audit(AI_ACTOR, SALES_AUDIT.change, change.place, {
+        changeId: change.id,
+        from: change.from,
+        to: change.to,
+        start: 'yes',
+      })
+    return 'written' as const
+  })
+  return done ?? 'no_store'
+}
+
+/**
+ * Keeps the verdict about a change. 'fewer' puts the first value back by itself, and that value is never offered again.
+ * 'moved_on': somebody judged it, took it back or stopped the AI in the meantime, so nothing is written.
+ */
+export async function saveVerdict(
+  id: string,
+  verdict: ChangeVerdict,
+  now: Date = new Date()
+): Promise<'kept' | 'put_back' | 'moved_on' | 'no_store'> {
+  const done = await alone(now, async ({ state, stopped, save }) => {
+    const change = state.changes.find((one) => one.id === id)
+    if (stopped || isSalesAiOff() || !change || change.verdict || change.undoneAt)
+      return 'moved_on' as const
+    const back =
+      verdict.is === 'fewer' && state.cards[change.place] === change.to ? backTo(change) : null
+    const saved = await save({
+      ...state,
+      cards: back === null ? state.cards : { ...state.cards, [change.place]: back },
+      changes: state.changes.map((one) =>
+        one.id === id
+          ? { ...one, verdict, ...(back === null ? {} : { undoneAt: now.toISOString() }) }
+          : one
+      ),
+    })
+    if (!saved) return 'no_store' as const
+    if (back === null) return 'kept' as const
+    await audit(AI_ACTOR, SALES_AUDIT.undo, change.place, {
+      changeId: id,
+      from: change.to,
+      to: back,
+      verdict: verdict.is,
+    })
+    return 'put_back' as const
+  })
+  return done ?? 'no_store'
+}
+
+/** The first value, and where that is the one that did worse, the value from before. */
+const backTo = (change: CardChange): ValueId =>
+  change.to === FIRST_VALUES[change.place] ? change.from : FIRST_VALUES[change.place]
+
 /** The line "last looked at", when there is no plan to keep. */
 export async function saveLastRun(outcome: RunOutcome, now: Date): Promise<boolean> {
   const done = await alone(now, ({ state, save }) =>
@@ -266,18 +507,18 @@ export async function saveLastRun(outcome: RunOutcome, now: Date): Promise<boole
 
 export interface NewPlan {
   plan: Omit<SalesPlan, 'pick'>
-  pick: { place: CardPlace; card: CardId; why: string } | null
+  pick: { place: Place; card: ValueId; why: string } | null
 }
 
 /**
- * Keeps the plan and, if the limits still allow it, takes the picked card. Both are checked against the state of this
+ * Keeps the plan and, if the limits still allow it, takes the picked value. Both are checked against the state of this
  * moment: while the AI was thinking, somebody may have stopped it, taken a change back or pressed the button again.
  */
 export async function savePlan(
   { plan, pick }: NewPlan,
   now: Date,
   yearOnSale: boolean,
-  report: Pick<SalesReport, 'cards'>
+  report: LimitsReport
 ): Promise<boolean> {
   const done = await alone(now, async ({ state, stopped, save }) => {
     const still =
@@ -285,7 +526,7 @@ export async function savePlan(
       !stopped &&
       !isSalesAiOff() &&
       allowedCards(state, now, yearOnSale, report).some(
-        ({ place, card }) => place === pick.place && card === pick.card
+        (one) => one.place === pick.place && one.card === pick.card
       )
     const change: CardChange | null = still
       ? {
@@ -298,10 +539,13 @@ export async function savePlan(
         }
       : null
     const saved = await save({
-      v: 1,
+      ...state,
       cards: change ? { ...state.cards, [change.place]: change.to } : state.cards,
       changes: change ? [change, ...state.changes].slice(0, MAX_CHANGES) : state.changes,
       plan: { ...plan, pick: change?.to ?? null },
+      orders: plan.order
+        ? [{ at: now.toISOString(), id: plan.order.id }, ...state.orders].slice(0, MAX_ORDERS)
+        : state.orders,
       lastRun: { at: now.toISOString(), outcome: 'thought' },
     })
     if (!saved) return false

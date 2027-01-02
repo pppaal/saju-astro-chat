@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { faultsOf } from '@/lib/sales/answer'
 import { allowedCards } from '@/lib/sales/allowed'
 import { salesFacts } from '@/lib/sales/prompt'
-import { FIRST_CARDS, type Count, type SalesState, type SalesStep } from '@/lib/sales/types'
+import { type Count, type SalesStep } from '@/lib/sales/types'
+import { madeUpState } from './madeUpState'
 import { madeUpReport } from './madeUpReport'
 
 const NOW = new Date('2027-02-15T12:00:00Z')
@@ -70,7 +71,7 @@ const report = madeUpReport(NOW, {
   daysWithoutSale: 9,
   noSaleChance: 49,
 })
-const state: SalesState = { v: 1, cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }
+const state = madeUpState()
 const facts = salesFacts({
   report,
   state,

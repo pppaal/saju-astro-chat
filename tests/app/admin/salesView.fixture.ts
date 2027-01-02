@@ -1,14 +1,15 @@
 // MADE-UP numbers for the page "매출 AI". None of them comes from the real site.
+import { UNREAD_PARTS } from '@/lib/sales/unread'
 import {
-  CARDS_AT,
-  FIRST_CARDS,
+  COUNTED_IDS,
+  FIRST_VALUES,
   SALES_PRODUCTS,
   SALES_STEPS,
   SALES_WINDOWS,
   SITE_STEPS,
   type CardCount,
-  type CardId,
   type Count,
+  type CountedId,
   type Leak,
   type SalesPlan,
   type SalesProduct,
@@ -63,10 +64,8 @@ export const AT = '2027-01-26T08:20:00.000Z'
 
 export function report(over: Partial<SalesReport> = {}): SalesReport {
   const cards = Object.fromEntries(
-    Object.values(CARDS_AT)
-      .flat()
-      .map((id) => [id, { shown: 0, pressed: 0 }])
-  ) as Record<CardId, CardCount>
+    COUNTED_IDS.map((id) => [id, { shown: 0, pressed: 0 }])
+  ) as Record<CountedId, CardCount>
   // The card in the calendar changed the day before.
   cards.calendar_year = { shown: 11, pressed: 1 }
   cards.calendar_today = { shown: 158, pressed: 5 }
@@ -98,6 +97,8 @@ export function report(over: Partial<SalesReport> = {}): SalesReport {
     unpricedSales: perWindow(() => 0),
     leaks: LEAKS,
     cards,
+    ...UNREAD_PARTS,
+    recentSales: [],
     daysWithoutSale: 26,
     noSaleChance: 50,
     ...over,
@@ -112,6 +113,7 @@ export const PLAN: SalesPlan = {
   cause: '무료 결과 끝에서 다음에 무엇을 할 수 있는지 잘 안 보이는 것 같아요.',
   week: '휴대폰으로 2027 미리보기를 끝까지 내려가 보고, 다음에 누를 버튼이 바로 보이는지 봐 주세요.',
   pick: 'calendar_year',
+  order: null,
   proposal:
     '2027 무료 미리보기의 맨 끝을 고쳐 주세요.\n\n휴대폰 크기로 열어 끝까지 내려가 보고, 다음에 누를 버튼이 한눈에 보이게 해 주세요. 버튼 위에는 전체 리포트에서 무엇을 더 볼 수 있는지 한 줄로 적어 주세요.\n\n고치기 전과 뒤의 화면을 나란히 보여 주면 다 된 거예요. 가격, 크레딧, 결제, 환불, 로그인 규칙은 바꾸지 말고, 다 만든 뒤 화면을 먼저 보여 주세요.',
   fromCode: [],
@@ -120,7 +122,8 @@ export const PLAN: SalesPlan = {
 export function state(over: Partial<SalesState> = {}): SalesState {
   return {
     v: 1,
-    cards: { ...FIRST_CARDS, calendar: 'calendar_year' },
+    cards: { ...FIRST_VALUES, calendar: 'calendar_year' },
+    startedAt: '2027-01-04T06:10:20.000Z',
     changes: [
       {
         id: 'c2',
@@ -140,7 +143,11 @@ export function state(over: Partial<SalesState> = {}): SalesState {
         undoneAt: '2027-01-13T02:00:00.000Z',
       },
     ],
+    fixed: [],
+    pauses: [],
     plan: PLAN,
+    orders: [],
+    ordersReadAt: null,
     lastRun: { at: '2027-01-26T06:10:20.000Z', outcome: 'looked' },
     ...over,
   }
@@ -153,6 +160,7 @@ export function view(over: Partial<SalesView> = {}): SalesView {
     state: state(),
     spentUsd: { day: 0, month: 1.18 },
     report: report(),
+    reach: null,
     ...over,
   }
 }
@@ -202,9 +210,9 @@ export function firstDay(): SalesView {
     ])
   ) as Record<SalesProduct, Leak>
   const cards = report().cards
-  for (const id of Object.keys(cards) as CardId[]) cards[id] = { shown: 'new', pressed: 'new' }
+  for (const id of Object.keys(cards) as CountedId[]) cards[id] = { shown: 'new', pressed: 'new' }
   return view({
-    state: state({ cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }),
+    state: state({ cards: FIRST_VALUES, changes: [], plan: null, lastRun: null }),
     spentUsd: { day: 0, month: 0 },
     report: report({
       at: '2027-01-03T02:00:00.000Z',

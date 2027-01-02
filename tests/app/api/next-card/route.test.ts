@@ -8,6 +8,8 @@ vi.mock('@/lib/sales/store', () => ({ servedCards: served }))
 import { GET } from '@/app/api/next-card/route'
 import { FIRST_CARDS } from '@/lib/sales/types'
 
+const FIRST = { ...FIRST_CARDS, year_top: 'year_none' }
+
 const ask = async () => {
   const res = await GET(new NextRequest('http://localhost:3000/api/next-card'))
   return { res, body: await res.json() }
@@ -18,8 +20,13 @@ afterEach(() => {
 })
 
 describe('GET /api/next-card', () => {
-  it('answers with the card of each place and nothing else', async () => {
-    const cards = { calendar: 'calendar_year', couple: 'couple_start', daily: 'daily_today' }
+  it('answers with what stands at each place of the pages and nothing else', async () => {
+    const cards = {
+      calendar: 'calendar_year',
+      couple: 'couple_start',
+      daily: 'daily_today',
+      year_top: 'year_price',
+    }
     served.mockResolvedValue(cards)
     const { res, body } = await ask()
     expect(res.status).toBe(200)
@@ -42,20 +49,22 @@ describe('GET /api/next-card', () => {
       calendar: 'calendar_year',
       couple: 'couple_ask',
       daily: 'daily_year',
+      year_top: 'year_price',
     })
     const { body } = await ask()
     expect(body.data.cards).toEqual({
       calendar: 'calendar_today',
       couple: 'couple_ask',
       daily: 'daily_today',
+      year_top: 'year_none',
     })
   })
 
   it('answers with today’s cards when the store breaks or knows only a part', async () => {
     served.mockRejectedValue(new Error('away'))
-    expect((await ask()).body.data.cards).toEqual(FIRST_CARDS)
+    expect((await ask()).body.data.cards).toEqual(FIRST)
     served.mockResolvedValue({ couple: 'couple_ask' })
-    expect((await ask()).body.data.cards).toEqual({ ...FIRST_CARDS, couple: 'couple_ask' })
+    expect((await ask()).body.data.cards).toEqual({ ...FIRST, couple: 'couple_ask' })
   })
 
   it('never hands the kept list itself to a page', async () => {

@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { allowedCards } from '@/lib/sales/allowed'
 import { checkAnswer, faultsOf, type Checked } from '@/lib/sales/answer'
 import { salesFacts } from '@/lib/sales/prompt'
-import { FIRST_CARDS, type SalesState } from '@/lib/sales/types'
+import { madeUpState } from './madeUpState'
 import { madeUpReport, type MadeUp } from './madeUpReport'
 
 const NOW = new Date('2027-02-15T11:10:00Z')
-const state: SalesState = { v: 1, cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }
+const state = madeUpState()
 const report = madeUpReport(NOW, {
   daysWithoutSale: 12,
   noSaleChance: 38,

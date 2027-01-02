@@ -307,7 +307,7 @@ export async function countEvents(
   const rows = await db.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
     WITH "known" AS (${knownSql(known)}), "events" AS (
       SELECT COALESCE(e."userId", k."userId", e."visitorId") AS "who",
-             COALESCE(e."userId", k."userId") IS NULL AS "stranger",
+             COALESCE(e."userId", k."userId") IS NULL AS "noAccount",
              ${type} AS "type",
              CASE ${Prisma.join(cases, ' ')} END AS "product",
              ${pieceSql(w, Prisma.sql`e."createdAt"`)} AS "piece",
@@ -331,8 +331,8 @@ export async function countEvents(
           PAGE_EVENTS.no_credits,
         ]}::text[])),
         ('signin', "type" = ${PAGE_EVENTS.signin}),
-        ('stopped', "type" = ${PAGE_EVENTS.signin} AND "stranger" AND NOT "lost"),
-        ('unclear', "type" = ${PAGE_EVENTS.signin} AND "stranger" AND "lost"),
+        ('stopped', "type" = ${PAGE_EVENTS.signin} AND "noAccount" AND NOT "lost"),
+        ('unclear', "type" = ${PAGE_EVENTS.signin} AND "noAccount" AND "lost"),
         ('inapp', "type" = ${PAGE_EVENTS.inapp}),
         ('no_credits', "type" = ${PAGE_EVENTS.no_credits})
       ) AS "s"("step", "is")

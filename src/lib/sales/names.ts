@@ -2,12 +2,18 @@
 // them, so the reader finds in the table what the text talks about. Pure, no server import.
 import { freeResult } from './leak'
 import type {
-  CardPlace,
   Count,
+  FixedWhat,
+  Label,
+  LabelStep,
   LeakPair,
+  PayFault,
+  Place,
   SalesProduct,
   SalesStep,
   SiteStep,
+  Verdict,
+  VerdictBecause,
   WindowKey,
 } from './types'
 
@@ -19,10 +25,68 @@ export const PRODUCT_NAME: Record<SalesProduct, string> = {
   calendar: '캘린더',
 }
 
-export const PLACE_NAME: Record<CardPlace, string> = {
+export const PLACE_NAME: Record<Place, string> = {
   calendar: '캘린더 결과 아래',
   couple: '커플 결과 아래',
   daily: '오늘의 타로 아래',
+  post_goal: '글이 데려가는 곳',
+  post_example: '하루 한 장 예시 그림',
+  year_top: '2027 무료 결과 맨 위',
+}
+
+/** Where somebody came from. */
+export const LABEL_NAME: Record<Label, string> = {
+  toon_tarot: '타로 만화',
+  toon_animals: '띠 만화',
+  toon_sky: '행성 만화',
+  product_year: '2027 예시 그림',
+  product_calendar: '캘린더 예시 그림',
+  product_couple: '커플 예시 그림',
+  product_card: '오늘의 카드 예시 그림',
+  bio: '프로필 링크',
+  search: '검색',
+  other: '다른 곳',
+  none: '어디서 왔는지 모름',
+}
+
+export const LABEL_STEP_NAME: Record<LabelStep, string> = {
+  came: '온 사람',
+  got: '무료 결과를 본 사람',
+  pressed: '유료 버튼을 누른 사람',
+  signin: '로그인 창을 본 사람',
+  checkout: '결제 창으로 간 사람',
+  sold: '같은 날 팔린 팩 (건)',
+}
+
+export const VERDICT_NAME: Record<Verdict, string> = {
+  more: '늘었어요',
+  fewer: '줄었어요',
+  cannot_tell: '아직 몰라요',
+  too_few: '사람이 너무 적어요',
+}
+
+/** Only for 'cannot_tell'. */
+export const VERDICT_WHY: Record<VerdictBecause, string> = {
+  numbers: '차이가 우연일 수 있어요.',
+  overlap: '같은 때에 다른 것도 바뀌었어요.',
+  nothing_before: '전에는 이런 게 없어서 비교할 수 없어요.',
+}
+
+/** Changes of the machine that are no lever. */
+export const FIXED_NAME: Record<FixedWhat, string> = {
+  threads_places: '스레드에 하루 다섯 자리를 써요.',
+  follow_reason: '새 만화 글 끝에 다음 만화가 있다고 적어요.',
+  look_release: 'AI가 그림을 보고 괜찮으면 만화를 올려요.',
+  text_stopped: '하루 한 번 쓰는 글을 멈췄어요. 만화보다 훨씬 적게 봤어요.',
+}
+
+export const PAY_FAULT_NAME: Record<PayFault, string> = {
+  price_missing: '가격이 없어요.',
+  currency: '돈 단위가 달라요.',
+  amount: '가격이 우리 표와 달라요.',
+  price_off: '가격이 꺼져 있어요.',
+  test_mode: '진짜 결제가 아니라 시험 상태예요.',
+  wallet_off: '애플페이나 구글페이가 꺼져 있어요.',
 }
 
 export const WINDOW_NAME: Record<WindowKey, string> = {

@@ -24,9 +24,10 @@ vi.mock('@/lib/llm/claude', async (original) => ({
 
 import { emptyRedis, kept, redis } from './fakeRedis'
 import { madeUpReport, type MadeUp } from './madeUpReport'
+import { madeUpState } from './madeUpState'
 import { reasonToThink, runSales } from '@/lib/sales/run'
 import { setStopped } from '@/lib/sales/store'
-import { FIRST_CARDS, type SalesPlan, type SalesState } from '@/lib/sales/types'
+import { FIRST_VALUES, START_VALUES, type SalesPlan, type SalesState } from '@/lib/sales/types'
 
 const MONDAY = new Date('2027-02-15T11:10:00Z')
 const TUESDAY = new Date('2027-02-16T11:10:00Z')
@@ -48,8 +49,12 @@ const now = () => JSON.parse(kept.get('sales:state') as string) as SalesState
 const report = (over: MadeUp = {}) =>
   loadSalesReport.mockImplementation(async (at: Date) => madeUpReport(at, over))
 
+/** The start values are an old story, so that a test sees only what a run changes. */
+const started = madeUpState({ startedAt: '2027-01-04T06:10:00Z' })
+
 beforeEach(() => {
   emptyRedis()
+  kept.set('sales:state', JSON.stringify(started))
   vi.stubEnv('SALES_AI', '')
   report()
   callClaude.mockReset().mockResolvedValue(say(2))
@@ -93,7 +98,7 @@ describe('a run', () => {
     expect(await runSales(TUESDAY)).toBe('looked')
     expect(callClaude).not.toHaveBeenCalled()
     expect(now()).toMatchObject({
-      cards: FIRST_CARDS,
+      cards: FIRST_VALUES,
       plan: null,
       lastRun: { at: TUESDAY.toISOString(), outcome: 'looked' },
     })
@@ -102,8 +107,13 @@ describe('a run', () => {
   it('on Monday it thinks, keeps the plan, takes the card and writes one line', async () => {
     expect(await runSales(MONDAY)).toBe('thought')
     expect(now()).toMatchObject({
-      cards: { ...FIRST_CARDS, calendar: 'calendar_ask' },
-      plan: { reason: 'weekly', pick: 'calendar_ask', fromCode: [] },
+      cards: { ...FIRST_VALUES, calendar: 'calendar_ask' },
+      plan: {
+        reason: 'weekly',
+        pick: 'calendar_ask',
+        order: { id: 'visitors', counts: '지난 7일 동안 온 사람은 0명이에요.' },
+        fromCode: [],
+      },
       changes: [{ place: 'calendar', from: 'calendar_today', to: 'calendar_ask' }],
       lastRun: { outcome: 'thought' },
     })
@@ -146,7 +156,7 @@ describe('a run', () => {
     const few = { shown: 29, pressed: 2 }
     report({ cards: { calendar_today: few, couple_today: few, daily_today: few } })
     expect(await runSales(MONDAY)).toBe('thought')
-    expect(now().cards).toEqual(FIRST_CARDS)
+    expect(now().cards).toEqual(FIRST_VALUES)
     expect(now().plan?.pick).toBeNull()
     const [{ userPrompt }] = callClaude.mock.calls[0]
     expect(userPrompt).toContain('오늘은 0만 고를 수 있어요')
@@ -163,7 +173,7 @@ describe('a run', () => {
   it('no pick, no change', async () => {
     callClaude.mockResolvedValue(say(0))
     expect(await runSales(MONDAY)).toBe('thought')
-    expect(now().cards).toEqual(FIRST_CARDS)
+    expect(now().cards).toEqual(FIRST_VALUES)
     expect(logAdminAction).not.toHaveBeenCalled()
   })
 
@@ -211,6 +221,42 @@ describe('a run', () => {
   })
 })
 
+describe('the first run', () => {
+  const places = () => now().changes.map((change) => change.place)
+
+  it('writes the start values once, whatever day it is', async () => {
+    kept.delete('sales:state')
+    expect(await runSales(TUESDAY)).toBe('looked')
+    expect(now()).toMatchObject({ cards: START_VALUES, startedAt: TUESDAY.toISOString() })
+    expect(places()).toHaveLength(4)
+    await runSales(new Date('2027-02-17T11:10:00Z'))
+    expect(places()).toHaveLength(4)
+  })
+
+  it('takes over what the first version kept and may still change another place', async () => {
+    const { v, lastRun, plan } = started
+    const change = { id: 'c1', at: '2027-02-01T11:10:00Z', place: 'calendar' }
+    kept.set(
+      'sales:state',
+      JSON.stringify({
+        v,
+        lastRun,
+        plan,
+        cards: { calendar: 'calendar_ask', couple: 'couple_today', daily: 'daily_today' },
+        changes: [{ ...change, from: 'calendar_today', to: 'calendar_ask', why: '' }],
+      })
+    )
+    callClaude.mockResolvedValue(say(3))
+    expect(await runSales(MONDAY)).toBe('thought')
+    expect(now().cards).toEqual({
+      ...START_VALUES,
+      calendar: 'calendar_ask',
+      couple: 'couple_ask',
+    })
+    expect(places()).toEqual(['couple', 'post_goal', 'post_example', 'year_top', 'calendar'])
+  })
+})
+
 describe('when it does nothing at all', () => {
   const untouched = async (outcome: string) => {
     const before = [...kept.entries()]
@@ -242,7 +288,7 @@ describe('when it does nothing at all', () => {
       return say(2)
     })
     expect(await runSales(MONDAY)).toBe('thought')
-    expect(now().cards).toEqual(FIRST_CARDS)
+    expect(now().cards).toEqual(FIRST_VALUES)
     expect(now().plan?.pick).toBeNull()
   })
 

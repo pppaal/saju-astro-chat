@@ -694,11 +694,11 @@ describe('the log of admin actions', () => {
       }),
     })
     render(<AuditClient />)
-    expect(await screen.findByText('매출 AI가 카드 바꿈')).toBeInTheDocument()
+    expect(await screen.findByText('매출 AI가 바꿈')).toBeInTheDocument()
     expect(
       screen.getByText(`${CARD_NAME.calendar_today} → ${CARD_NAME.calendar_year}`)
     ).toBeInTheDocument()
-    expect(screen.getByText('매출 AI 카드 되돌림')).toBeInTheDocument()
+    expect(screen.getByText('매출 AI가 바꾼 것 되돌림')).toBeInTheDocument()
     expect(screen.getByText('매출 AI 멈춤')).toBeInTheDocument()
     expect(screen.getByText('매출 AI 다시 켬')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/undefined|nothing known/)

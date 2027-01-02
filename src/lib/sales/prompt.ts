@@ -21,6 +21,7 @@ import {
   type PlanReason,
   type SalesReport,
   type SalesState,
+  type ValueId,
   type WindowKey,
   type WrittenCardId,
 } from './types'
@@ -186,7 +187,7 @@ function leakLines(report: SalesReport): string[] {
 
 const day = (iso: string) => socialDayKey(new Date(iso))
 
-function cardWords(card: CardId): string {
+function cardWords(card: ValueId): string {
   const written = CARDS[card as WrittenCardId]
   return written ? ` "${written.ko.title}" 버튼 "${written.ko.button}". ${written.ko.note}` : ''
 }

@@ -1,4 +1,4 @@
-// One run of the sales AI: count, think if there is a reason, take at most one card.
+// One run of the sales AI: write the start values once, count, think if there is a reason, take at most one value.
 //
 // The daily job calls it, and the button on the admin page. Somebody who reads the plan sees the numbers of that moment;
 // the page itself counts anew every time it is opened.
@@ -10,17 +10,19 @@ import { socialDayKey } from '@/lib/social/dayKey'
 import { allowedCards } from './allowed'
 import { loadSalesReport } from './report'
 import { REDIS_MS, soon } from './soon'
-import { readSales, saveLastRun, savePlan } from './store'
+import { readSales, saveLastRun, savePlan, writeStartValues } from './store'
 import { think } from './think'
 import {
   SALES_KEYS,
   SALES_PRODUCTS,
+  type PlannedOrder,
   type PlanReason,
   type RunOutcome,
   type SalesReport,
   type SalesState,
 } from './types'
 import { countPaidWithoutCredits, paidWithoutCreditsText } from './watch'
+import { possibleOrders } from './workOrders'
 
 /** As long as the function may live, so a run that was killed does not hold the next one up. */
 const LOCK_SECONDS = 300
@@ -74,7 +76,11 @@ export async function runSales(
   }
 }
 
+const orderOf = ({ id, counts }: PlannedOrder): PlannedOrder => ({ id, counts })
+
 async function runAlone(now: Date, asked: boolean, deadlineMs: number): Promise<RunOutcome> {
+  // Before the numbers, so that it does not wait for a day on which they can be read.
+  await writeStartValues(now)
   const report = await loadSalesReport(now)
   const { mode, state } = await readSales(now)
   if (!state) return 'no_store'
@@ -101,6 +107,8 @@ async function runAlone(now: Date, asked: boolean, deadlineMs: number): Promise<
         stuck: paidWithoutCreditsText(unpaid) + stuck,
         cause,
         week,
+        // The most urgent one. Which of them the AI would take is not asked yet.
+        order: orderOf(possibleOrders(report, state, now, yearOnSale)[0]),
         proposal,
         fromCode,
       },

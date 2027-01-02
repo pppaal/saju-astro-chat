@@ -14,15 +14,16 @@ vi.mock('@/lib/llm/claude', async (original) => ({
 }))
 
 import { emptyRedis, kept, redis } from './fakeRedis'
+import { madeUpState } from './madeUpState'
 import { madeUpReport } from './madeUpReport'
 import { allowedCards } from '@/lib/sales/allowed'
 import { SALES_SYSTEM } from '@/lib/sales/prompt'
 import { think } from '@/lib/sales/think'
-import { FIRST_CARDS, SALES_DAY_CAP_USD, type SalesState } from '@/lib/sales/types'
+import { SALES_DAY_CAP_USD } from '@/lib/sales/types'
 
 const NOW = new Date('2027-02-15T11:10:00Z')
 const DAY = 'sales:spend:day:2027-02-15'
-const state: SalesState = { v: 1, cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }
+const state = madeUpState()
 const report = madeUpReport(NOW, { site: { last7: { visitors: 57 } } })
 const input = {
   report,

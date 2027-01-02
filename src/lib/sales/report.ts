@@ -30,20 +30,22 @@ import { findLeak, noSaleChance } from './leak'
 import { productOfSale, type Checkout } from './products'
 import { inTime } from './soon'
 import {
-  CARD_PLACES,
-  CARDS_AT,
+  COUNTED_IDS,
+  SALE_PROTECTS_DAYS,
   SALES_PRODUCTS,
   SALES_WINDOWS,
   type CardCount,
-  type CardId,
   type Count,
+  type CountedId,
+  type RecentSale,
   type SalesProduct,
   type SalesReport,
   type SalesStep,
   type SiteStep,
   type WindowKey,
 } from './types'
-import { isInside, salesWindows, wholeDaysSince } from './windows'
+import { UNREAD_PARTS } from './unread'
+import { daysSince, isInside, salesWindows, wholeDaysSince } from './windows'
 
 const CENTS = new Map(
   Object.values(CREDIT_PACKS).map((p) => [p.credits, Math.round(p.pricing.usd * 100)])
@@ -201,7 +203,7 @@ function siteNumbers(key: WindowKey, w: Windows, read: Read): Record<SiteStep, C
 }
 
 /** A card has numbers from its first day on: seen and pressed are equally young, so they can be compared. */
-function cardNumbers(id: CardId, { births, cards }: Read): CardCount {
+function cardNumbers(id: CountedId, { births, cards }: Read): CardCount {
   if (!births || !cards) return { shown: 'unread', pressed: 'unread' }
   if (!births.cards) return { shown: 'new', pressed: 'new' }
   return cards.get(id) ?? { shown: 0, pressed: 0 }
@@ -212,6 +214,22 @@ function daysWithoutSale({ sales, olderSale }: Read, now: Date): SalesReport['da
   const last =
     sales.length > 0 ? new Date(Math.max(...sales.map((s) => s.at.getTime()))) : olderSale
   return last ? wholeDaysSince(last, now) : 'never'
+}
+
+/** The sales that still protect a place (allowed.ts). The way in and the pressed cards are not read yet. */
+function recentSales({ sales, placed }: Read, now: Date): SalesReport['recentSales'] {
+  if (!sales) return 'unread'
+  return sales
+    .filter((sale) => daysSince(sale.at, now) < SALE_PROTECTS_DAYS)
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .map(
+      (sale): RecentSale => ({
+        at: sale.at.toISOString(),
+        product: placed ? productOfSale(sale, placed) : null,
+        label: null,
+        pressed: [],
+      })
+    )
 }
 
 export async function loadSalesReport(
@@ -244,8 +262,11 @@ export async function loadSalesReport(
       SALES_PRODUCTS.map((p) => [p, findLeak(p, products[p].last28)])
     ) as SalesReport['leaks'],
     cards: Object.fromEntries(
-      CARD_PLACES.flatMap((place) => CARDS_AT[place].map((id) => [id, cardNumbers(id, read)]))
+      COUNTED_IDS.map((id) => [id, cardNumbers(id, read)])
     ) as SalesReport['cards'],
+    // Not counted yet: everything about ways in, paying and answers.
+    ...UNREAD_PARTS,
+    recentSales: recentSales(read, now),
     daysWithoutSale: daysWithoutSale(read, now),
     noSaleChance: typeof visitors === 'number' ? noSaleChance(visitors) : 'unread',
   }

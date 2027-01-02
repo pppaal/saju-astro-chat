@@ -4,16 +4,17 @@ import { allowedCards } from '@/lib/sales/allowed'
 import { faultsOf } from '@/lib/sales/answer'
 import { SALES_SYSTEM, salesFacts } from '@/lib/sales/prompt'
 import {
-  FIRST_CARDS,
+  FIRST_VALUES,
   LEAK_MIN_PEOPLE,
   type PlanReason,
   type SalesReport,
   type SalesState,
 } from '@/lib/sales/types'
+import { madeUpState } from './madeUpState'
 import { madeUpReport, type MadeUp } from './madeUpReport'
 
 const NOW = new Date('2027-02-15T11:10:00Z')
-const first: SalesState = { v: 1, cards: FIRST_CARDS, changes: [], plan: null, lastRun: null }
+const first = madeUpState()
 const read = (
   over: MadeUp = {},
   state: SalesState = first,
@@ -111,7 +112,7 @@ describe('the facts', () => {
       {},
       {
         ...first,
-        cards: { ...FIRST_CARDS, couple: 'couple_ask' },
+        cards: { ...FIRST_VALUES, couple: 'couple_ask' },
         changes: [
           {
             id: 'a',

@@ -1,15 +1,18 @@
 // A report with made-up numbers, complete, so that a test only names what it is about.
+import { UNREAD_PARTS, labelCounts } from '@/lib/sales/unread'
 import { salesWindows } from '@/lib/sales/windows'
 import {
-  CARDS_AT,
-  CARD_PLACES,
+  COUNTED_IDS,
+  LABELS,
   SALES_PRODUCTS,
   SALES_STEPS,
   SALES_WINDOWS,
   SITE_STEPS,
   type CardCount,
-  type CardId,
   type Count,
+  type CountedId,
+  type Label,
+  type LabelCounts,
   type Leak,
   type SalesProduct,
   type SalesReport,
@@ -27,7 +30,10 @@ export interface MadeUp {
   >
   site?: Partial<Record<WindowKey, Partial<Record<SiteStep, Count>>>>
   leaks?: Partial<Record<SalesProduct, Leak>>
-  cards?: Partial<Record<CardId, CardCount>>
+  cards?: Partial<Record<CountedId, CardCount>>
+  labels?: Partial<Record<Label, Partial<LabelCounts>>>
+  pay?: Partial<SalesReport['pay']>
+  recentSales?: SalesReport['recentSales']
   daysWithoutSale?: SalesReport['daysWithoutSale']
   noSaleChance?: SalesReport['noSaleChance']
 }
@@ -50,12 +56,21 @@ export function madeUpReport(now: Date, over: MadeUp = {}): SalesReport {
     unpricedSales: each(SALES_WINDOWS, () => 0),
     leaks: each(SALES_PRODUCTS, (product) => over.leaks?.[product] ?? { kind: 'ok' }),
     cards: {
-      ...each(
-        CARD_PLACES.flatMap((place) => [...CARDS_AT[place]] as CardId[]),
-        () => ({ shown: 100, pressed: 10 })
-      ),
+      ...each(COUNTED_IDS, () => ({ shown: 100, pressed: 10 })),
       ...over.cards,
     },
+    ...UNREAD_PARTS,
+    labels: each(LABELS, (label) => ({ ...labelCounts(0), ...over.labels?.[label] })),
+    openedOutside: 0,
+    pay: {
+      setup: { state: 'ok' },
+      windows: { opened: 0, paid: 0, expired: 0, refused: 0 },
+      pressed: 0,
+      paidWithoutCredits: 0,
+      ...over.pay,
+    },
+    answers: { failed: 0, missing: 0 },
+    recentSales: over.recentSales ?? [],
     daysWithoutSale: over.daysWithoutSale ?? 0,
     noSaleChance: over.noSaleChance ?? 50,
   }

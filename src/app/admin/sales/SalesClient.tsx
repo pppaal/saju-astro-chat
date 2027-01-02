@@ -12,7 +12,7 @@ import {
   SALES_STEPS,
   SITE_STEPS,
   type CardChange,
-  type CardPlace,
+  type Place,
   type Count,
   type SalesAction,
   type SalesAnswer,
@@ -98,7 +98,7 @@ export default function SalesClient() {
       // 분석만 다시 센다. 다른 단추는 숫자를 안 바꾸니 지금 숫자를 그대로 둔다.
       setView((now) => {
         const report = next.report ?? now?.report
-        return report ? { ...next, report } : now
+        return report ? { ...next, report, reach: next.reach ?? now?.reach ?? null } : now
       })
       if (next.report) setFailed(false)
       const notDone = analyzing
@@ -571,7 +571,7 @@ function Changes({
   onUndo: (id: string) => void
 }) {
   // 지금 서 있는 카드의 변경만 되돌릴 수 있다 (store.ts 의 undoChange 와 같은 규칙). 나머지는 지난 기록.
-  const standing = (place: CardPlace): CardChange | undefined => {
+  const standing = (place: Place): CardChange | undefined => {
     const change = state.changes.find((c) => c.place === place && !c.undoneAt)
     return change && state.cards[place] === change.to ? change : undefined
   }

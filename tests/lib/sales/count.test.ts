@@ -159,8 +159,8 @@ describe('events', () => {
     const { text } = await ask()
     expect(text).toContain(`OVER (PARTITION BY "who") AS "lost"`)
     expect(text).toContain(`date_trunc('day', e."createdAt") + interval '23 hours 30 minutes'`)
-    expect(text).toMatch(/\('stopped', "type" = \$\d+ AND "stranger" AND NOT "lost"\)/)
-    expect(text).toMatch(/\('unclear', "type" = \$\d+ AND "stranger" AND "lost"\)/)
+    expect(text).toMatch(/\('stopped', "type" = \$\d+ AND "noAccount" AND NOT "lost"\)/)
+    expect(text).toMatch(/\('unclear', "type" = \$\d+ AND "noAccount" AND "lost"\)/)
   })
 
   it('a moment falls into one piece of the time, or into none', () => {

@@ -38,8 +38,9 @@ const ACTION_LABEL: Record<string, string> = {
   grant_credits: '크레딧 지급',
   refund_credit_pack: '팩 환불',
   reconcile_purchase: '결제 복구',
-  [SALES_AUDIT.change]: '매출 AI가 카드 바꿈',
-  [SALES_AUDIT.undo]: '매출 AI 카드 되돌림',
+  [SALES_AUDIT.change]: '매출 AI가 바꿈',
+  [SALES_AUDIT.undo]: '매출 AI가 바꾼 것 되돌림',
+  [SALES_AUDIT.fixed]: '만화 쪽이 바뀐 것을 적음',
   [SALES_AUDIT.stop]: '매출 AI 멈춤',
   [SALES_AUDIT.start]: '매출 AI 다시 켬',
 }
