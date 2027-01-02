@@ -28,6 +28,7 @@ Parts bring their own space around them. Put them under each other and the page 
 | A button, or a link that looks like one               | `Button`, `ButtonLink`: one `main` per screen, then `second`, `quiet`  |
 | A link in a sentence                                  | `TextLink`                                                             |
 | The one thing to do after reading                     | `NextStep` (words in `nextSteps.ts`); with own words `StepSheet`       |
+| The step after a free result, chosen by the sales AI  | `useNextCard` and `NextCard` (words in `src/lib/sales/cards.ts`)       |
 | **When something is wrong or must be asked**          |                                                                        |
 | An empty list, a dead link, no connection             | `Notice` in a page, `NoticePage` for the whole screen                  |
 | `error.tsx`                                           | `RouteError`; without our styles and scripts `PlainScreen`             |

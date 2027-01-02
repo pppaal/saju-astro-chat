@@ -197,6 +197,7 @@ export type LlmFeature =
   | 'social.draft.deep'
   | 'social.judge.boost'
   | 'social.reply.boost'
+  | 'sales.plan' // src/lib/sales/think.ts 만 사용 (자기 장부 src/lib/sales/spend.ts 경유)
   | 'default'
 
 export interface LlmPolicy {
@@ -422,6 +423,17 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 16000,
     effort: 'medium',
     timeoutMs: 120000,
+  },
+  // 매출 AI — 주 1회(그리고 7일째 안 팔린 날) 숫자만 보고 짧은 JSON 하나. 드문 호출이라 깊게 생각한다.
+  // cap 12000: 답은 약 1500 토큰, 나머지는 생각. 최악 예약 1건이 하루 $2 · 한 달 $5 안에 든다.
+  // 시간은 주간 학습과 같다: 300초 함수 안, 280초에 abort.
+  'sales.plan': {
+    model: COUNSELOR_MODEL,
+    maxOutputTokens: 12000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 12000,
+    effort: 'high',
+    timeoutMs: 200000,
   },
 }
 

@@ -1,0 +1,36 @@
+/* The step after a free result: layout only, the sheet itself is .card of site.module.css. */
+
+.sheet {
+  display: grid;
+  gap: var(--site-gap-4);
+}
+
+.words {
+  margin-top: var(--site-gap-3);
+}
+
+.act {
+  max-width: 22rem;
+}
+
+.note {
+  margin-top: var(--site-gap-3);
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* At the end of a wide page: words at the left, the button at the right. */
+.wide {
+  margin-top: var(--site-gap-5);
+}
+
+@media (min-width: 768px) {
+  .wide {
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 33%, 20rem);
+    gap: var(--site-gap-7);
+    align-items: center;
+    padding: var(--site-gap-6);
+  }
+}

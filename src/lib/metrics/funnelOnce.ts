@@ -51,16 +51,21 @@ function saveStored(list: string[]): void {
   }
 }
 
-export function trackFunnelOnce(event: FunnelEvent, key: string): void {
+/** 이 탭에서 처음이면 true, 그리고 기억해 둔다. */
+export function firstInTab(event: string, key: string): boolean {
   const k = shortHash(`${event}\u0000${key}`)
-  if (memory.has(k)) return
+  if (memory.has(k)) return false
   memory.add(k)
   if (typeof window !== 'undefined') {
     const stored = loadStored()
-    if (stored.includes(k)) return
+    if (stored.includes(k)) return false
     saveStored([...stored, k])
   }
-  trackFunnel(event)
+  return true
+}
+
+export function trackFunnelOnce(event: FunnelEvent, key: string): void {
+  if (firstInTab(event, key)) trackFunnel(event)
 }
 
 /**

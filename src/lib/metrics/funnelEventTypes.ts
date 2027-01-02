@@ -1,5 +1,5 @@
 /**
- * 영구 저장되는 결제 길목(paywall) 이벤트 — 클라이언트·서버 공용 SSOT (DB/서버 의존 없음).
+ * 영구 저장되는 결제 길목(paywall) 이벤트와 무료 결과 다음 카드 — 클라이언트·서버 공용 SSOT (DB/서버 의존 없음).
  *
  * /api/track/event 가 이 목록만 받아 FunnelEvent 테이블에 쌓고, 어드민 무료 퍼널 화면이
  * 미국 동부(ET) 하루 단위로 센다. 개인정보는 싣지 않는다 — 사람은 userId(로그인) 또는
@@ -25,6 +25,10 @@ export const FUNNEL_EVENT_TYPES = [
   'checkout_started',
   /** 결제 성공 페이지(/success)에 도착. */
   'checkout_returned_success',
+  /** 무료 결과(달력 · 궁합 · 오늘의 카드) 다음에 선 카드가 반 넘게 보임 — source 는 카드 id(lib/sales/types CARDS_AT). */
+  'next_card_shown',
+  /** 그 카드의 버튼을 누름. */
+  'next_card_pressed',
 ] as const
 
 export type FunnelEventType = (typeof FUNNEL_EVENT_TYPES)[number]
@@ -54,4 +58,6 @@ export const FUNNEL_EVENT_LABEL: Record<FunnelEventType, string> = {
   starter_offer_clicked: '스타터 클릭',
   checkout_started: '결제창 이동',
   checkout_returned_success: '결제 완료 도착',
+  next_card_shown: '다음 카드 보임',
+  next_card_pressed: '다음 카드 누름',
 }

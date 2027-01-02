@@ -27,6 +27,7 @@ vi.mock('next-auth/react', () => ({
 }))
 vi.mock('@/i18n/I18nProvider', () => ({ useI18n: () => ({ locale: 'en' }) }))
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: vi.fn() }))
+vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: vi.fn() }))
 vi.mock('@/components/birth/paper/useCities', () => ({
   useCities: (typed: string) => ({
     cities: typed.trim().length > 1 ? [DENVER] : [],
@@ -35,6 +36,8 @@ vi.mock('@/components/birth/paper/useCities', () => ({
 }))
 
 import FreeCompatibilityPage from '@/app/compatibility/free/page'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 // 지어낸 두 사람의 네 기둥(년 · 월 · 일 · 시) — 결과 화면이 실제 리포트 모양으로 그려지게.
 const PILLARS: Record<string, [string, string][]> = {
@@ -58,10 +61,13 @@ const pillar = ([stem, branch]: [string, string]) => ({
 
 type Call = { url: string; body: Record<string, unknown> }
 let calls: Call[] = []
+/** What /api/next-card answers with. null: it does not answer. */
+let coupleCard: string | null = null
 const sent = (url: string) => calls.filter((c) => c.url === url).map((c) => c.body)
 
 beforeEach(() => {
   calls = []
+  coupleCard = null
   localStorage.clear()
   vi.stubGlobal(
     'fetch',
@@ -78,6 +84,7 @@ beforeEach(() => {
       if (url === '/api/compatibility/report') {
         return ok(buildCompatReport({ ...(body as unknown as CompatReportInput), lang: 'en' }))
       }
+      if (url === '/api/next-card' && coupleCard) return ok({ cards: { couple: coupleCard } })
       return { ok: false, status: 404, json: async () => ({}) }
     })
   )
@@ -85,6 +92,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 type Who = 'Person A' | 'Person B'
@@ -267,5 +275,58 @@ describe('/compatibility/free — 새 모습', () => {
     await seeMatch()
     const href = screen.getByRole('link', { name: 'Ask the counselor' }).getAttribute('href')
     expect(href).toMatch(/^\/compatibility\/counselor\?persons=/)
+  })
+})
+
+// 결과 다음의 한 걸음(components/site/NextCard.tsx) — 무엇이 설지는 다른 곳에서 정한다. 없으면 늘 있던 카드다.
+describe('/compatibility/free — 결과 다음 카드', () => {
+  const COUNSELOR = /^\/compatibility\/counselor\?persons=/
+  const show = async (card: string | null) => {
+    coupleCard = card
+    await import('@/lib/sales/cards') // the words come later in the page; here they are ready
+    vi.mocked(trackFunnel).mockClear()
+    vi.mocked(trackFunnelEvent).mockClear()
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 5000 } as DOMRect)
+    render(<FreeCompatibilityPage />)
+    twoBirthdays()
+    await seeMatch()
+    await waitFor(() => expect(sent('/api/next-card')).toHaveLength(1))
+  }
+  const pressed = () =>
+    vi.mocked(trackFunnelEvent).mock.calls.filter(([type]) => type === 'next_card_pressed')
+
+  it('대답이 없으면 늘 있던 카드이고, 누름은 두 이름으로 센다', async () => {
+    await show(null)
+    fireEvent.click(screen.getByRole('link', { name: 'Ask the counselor' }))
+    expect(trackFunnel).toHaveBeenCalledWith('compat_free.counselor_cta')
+    expect(pressed()).toEqual([['next_card_pressed', { source: 'couple_today' }]])
+  })
+
+  it.each([
+    ['couple_ask', 'Ask a question'],
+    ['couple_start', 'Ask about the two of you'],
+  ])('%s 도 두 사람을 싣고 상담사로 간다', async (card, button) => {
+    await show(card)
+    const link = await screen.findByRole('link', { name: button })
+    expect(link.getAttribute('href')).toMatch(COUNSELOR)
+    expect(screen.queryByRole('link', { name: 'Ask the counselor' })).toBeNull()
+    // 결과의 다른 조각처럼 바로 아래 자식이라야 간격과 줄이 같다.
+    expect(link.closest('section')!.parentElement).toBe(missing()!.parentElement)
+    fireEvent.click(link)
+    expect(trackFunnel).toHaveBeenCalledWith('compat_free.counselor_cta')
+    expect(pressed()).toEqual([['next_card_pressed', { source: card }]])
+  })
+
+  it('2027 카드가 서도 상담사로 가는 길은 남고, 그 길은 카드의 누름이 아니다', async () => {
+    await show('couple_year')
+    const link = await screen.findByRole('link', { name: 'See your free preview' })
+    expect(link.getAttribute('href')).toBe('/2027')
+    const counselor = screen.getByRole('link', { name: 'Ask the counselor' })
+    expect(counselor.getAttribute('href')).toMatch(COUNSELOR)
+    fireEvent.click(counselor)
+    expect(trackFunnel).toHaveBeenCalledWith('compat_free.counselor_cta')
+    expect(pressed()).toEqual([])
+    fireEvent.click(link)
+    expect(pressed()).toEqual([['next_card_pressed', { source: 'couple_year' }]])
   })
 })

@@ -29,9 +29,11 @@ import { drawnState } from '@/components/calendar/fortune/calendarView'
 import { ui } from '@/lib/calendar-engine/plain/plainWords'
 import { KEY, makeLaViewerModel, makeModel, makeMonth } from './fixture'
 import { resetFunnelOnceForTests } from '@/lib/metrics/funnelOnce'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 const trackFunnel = vi.fn()
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: (e: string) => trackFunnel(e) }))
+vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: vi.fn() }))
 
 // 하루 기준 — 새로 받기(router.refresh)와 기기 존(Intl)을 테스트가 정한다.
 const refresh = vi.fn()
@@ -2038,5 +2040,97 @@ describe('growth: 2027 cross-link and funnel events', () => {
     sampleWhy.open = true
     fireEvent(sampleWhy, new Event('toggle'))
     expect(trackFunnel).not.toHaveBeenCalledWith('calendar.why_open')
+  })
+})
+
+// The step after the free month (src/components/site/NextCard.tsx): which card stands there is chosen elsewhere.
+describe('the card after the month', () => {
+  const YEAR_HREF = '/2027?date=1992-04-08'
+  const BIRTH = {
+    birthDate: '1992-04-08',
+    birthTime: '06:10',
+    birthTimeUnknown: false,
+    gender: 'female' as const,
+  }
+  const line = () => screen.queryByRole('link', { name: ui('yearLink', 'en') })
+  const pressed = () =>
+    vi.mocked(trackFunnelEvent).mock.calls.filter(([type]) => type === 'next_card_pressed')
+
+  const stay = (e: Event) => e.preventDefault()
+  beforeEach(async () => {
+    document.addEventListener('click', stay, true)
+    await import('@/lib/sales/cards') // the words come later in the page; here they are ready
+  })
+
+  async function show(card: string, { sample = false, birth = true, year = true } = {}) {
+    vi.mocked(trackFunnelEvent).mockClear()
+    const asked = vi.fn(async (url: unknown) =>
+      String(url) === '/api/next-card'
+        ? { ok: true, json: async () => ({ data: { cards: { calendar: card } } }) }
+        : { ok: false, status: 404, json: async () => ({}) }
+    )
+    vi.stubGlobal('fetch', asked)
+    // The end of the page is below the screen.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 5000 } as DOMRect)
+    render(
+      <FortuneCalendar
+        model={sample ? makeModel({ sample: true }) : makeModel()}
+        counselorBirth={birth ? BIRTH : null}
+        yearHref={year ? YEAR_HREF : undefined}
+      />
+    )
+    await flushFrames()
+    return asked.mock.calls.filter(([url]) => String(url) === '/api/next-card').length
+  }
+  afterEach(() => {
+    document.removeEventListener('click', stay, true)
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the line to 2027 as the first card, and counts its press under both names', async () => {
+    expect(await show('calendar_today')).toBe(1)
+    expect(document.querySelector('[data-next-card]')).toBeNull()
+    fireEvent.click(line()!)
+    expect(trackFunnel).toHaveBeenCalledWith('calendar.year_click')
+    expect(pressed()).toEqual([['next_card_pressed', { source: 'calendar_today' }]])
+  })
+
+  it('puts the 2027 card in the place of the line, with the same address', async () => {
+    await show('calendar_year')
+    expect(line()).toBeNull()
+    const card = document.querySelector<HTMLElement>('[data-next-card="calendar_year"]')!
+    const button = within(card).getByRole('link', { name: 'See your free preview' })
+    expect(button.getAttribute('href')).toBe(YEAR_HREF)
+    expect(button.getAttribute('referrerpolicy')).toBe('origin')
+    fireEvent.click(button)
+    expect(trackFunnel).toHaveBeenCalledWith('calendar.year_click')
+    expect(pressed()).toEqual([['next_card_pressed', { source: 'calendar_year' }]])
+  })
+
+  it('takes the birth details along to the counselor and leaves the line to 2027 where it was', async () => {
+    await show('calendar_ask')
+    const card = document.querySelector<HTMLElement>('[data-next-card="calendar_ask"]')!
+    const button = within(card).getByRole('link', { name: 'Ask a question' })
+    expect(button.getAttribute('href')).toContain('1992-04-08')
+    fireEvent.click(line()!)
+    expect(pressed()).toEqual([])
+    fireEvent.click(button)
+    expect(trackFunnel).toHaveBeenCalledWith('calendar.counselor_cta')
+    expect(pressed()).toEqual([['next_card_pressed', { source: 'calendar_ask' }]])
+  })
+
+  it('has no lever on the sample month, nor where the birthday is not known', async () => {
+    for (const how of [{ sample: true }, { birth: false }]) {
+      expect(await show('calendar_year', how)).toBe(0)
+      fireEvent.click(line()!)
+      expect(document.querySelector('[data-next-card]')).toBeNull()
+      expect(trackFunnelEvent).not.toHaveBeenCalled()
+      cleanup()
+    }
+  })
+
+  it('never leads to 2027 when the page has no address for it', async () => {
+    await show('calendar_year', { year: false })
+    expect(document.querySelector('[data-next-card]')).toBeNull()
   })
 })

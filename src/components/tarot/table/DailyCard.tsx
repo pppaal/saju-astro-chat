@@ -3,10 +3,11 @@
 // 오늘의 무료 카드(TAROT_TABLE). 테이블과 같은 카드 · 같은 뒤집기에, 크레딧도 로그인도 없다. 카드와 글은
 // 예전 주소에서 그대로 온다(useDaily). 오늘 이미 뒤집어 본 카드면 앞면이 보이는 채로 시작한다.
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button, ButtonLink, IconLink } from '@/components/site/Button'
 import { preloadSiteFonts, siteFonts } from '@/components/site/fonts'
 import { BackMark } from '@/components/site/icons'
+import { NextCardLink, useNextCard, type NextCardState } from '@/components/site/NextCard'
 import { MAIN_ID } from '@/components/site/RootParts'
 import ground from '@/components/site/site.module.css'
 import { pickKeyMessage } from '@/components/tarot/shareCardData'
@@ -59,6 +60,8 @@ const inARow = (days: number): Pair => ({
 
 const SEAT: Seat = { id: 'today', name: TODAY, pick: TODAY }
 const NO_ORIGINS: ReadonlyMap<number, Place> = new Map()
+/** 카드를 본 다음의 한 걸음이 갈 수 있는 곳. 2027 을 팔지 않는 동안에는 서버가 그 카드를 주지 않는다. */
+const NEXT_TO = { cards: '/tarot', year: '/2027' }
 
 interface TodayProps {
   readonly daily: Daily
@@ -66,9 +69,15 @@ interface TodayProps {
   readonly lang: TableLang
   readonly size: TableSize
   readonly calm: boolean
+  readonly next: NextCardState
 }
 
-function Today({ daily, again, lang, size, calm }: TodayProps) {
+function Today({ daily, again, lang, size, calm, next }: TodayProps) {
+  const { card: nextCard, watch: watchNext, press: pressNext } = next
+  const watchButton = useCallback(
+    (step: HTMLElement | null) => watchNext(step && (step.firstElementChild as HTMLElement)),
+    [watchNext]
+  )
   const reading = daily.status === 'here' ? daily.reading : null
   const seen = daily.status === 'here' && daily.seen
   // 카드가 오기 전에 뒤집었으면, 오는 대로 넘어간다.
@@ -154,14 +163,37 @@ function Today({ daily, again, lang, size, calm }: TodayProps) {
             lang={lang}
             readerLang={lang}
             calm={calm}
-            after={<p className={styles.fine}>{say(days > 1 ? inARow(days) : TOMORROW, lang)}</p>}
+            after={
+              <>
+                <p className={styles.fine}>{say(days > 1 ? inARow(days) : TOMORROW, lang)}</p>
+                {nextCard && (
+                  <div className={styles.next} data-next-card={nextCard.id}>
+                    <h3>{nextCard.title}</h3>
+                    <p>{nextCard.text}</p>
+                    <p className={styles.cost}>{nextCard.note}</p>
+                  </div>
+                )}
+              </>
+            }
           >
             <Button kind="second" wide onClick={() => setSharing(true)}>
               {say(SHARE, lang)}
             </Button>
-            <ButtonLink href="/tarot" wide>
-              {say(ASK, lang)}
-            </ButtonLink>
+            {/* 다음 걸음의 단추. 말은 글 끝에 있고, 센 것도 이 단추다. */}
+            <div
+              key={nextCard?.id}
+              ref={watchButton}
+              className={styles.step}
+              data-long={nextCard ? '' : undefined}
+            >
+              {nextCard ? (
+                <NextCardLink card={nextCard} press={pressNext} />
+              ) : (
+                <ButtonLink href="/tarot" wide onClick={pressNext}>
+                  {say(ASK, lang)}
+                </ButtonLink>
+              )}
+            </div>
           </WordsBox>
         ) : (
           <div className={read.turn}>
@@ -205,6 +237,8 @@ export default function DailyCard() {
   const lang = enabledLocale(locale)
   const calm = useCalm()
   const { daily, again } = useDaily()
+  // 카드를 뒤집기 전에 물어 둔다. 단추가 보인 다음에는 바뀌지 않는다.
+  const next = useNextCard('daily', lang, NEXT_TO)
 
   const room = useRef<HTMLDivElement>(null)
   const size = useTableSize(room)
@@ -234,7 +268,7 @@ export default function DailyCard() {
       <main id={MAIN_ID} className={table.screen}>
         {/* 이미 본 카드인지 알기 전에는 뒷면을 내밀지 않는다. */}
         {size && daily.status !== 'asking' && (
-          <Today daily={daily} again={again} lang={lang} size={size} calm={calm} />
+          <Today daily={daily} again={again} lang={lang} size={size} calm={calm} next={next} />
         )}
       </main>
     </div>
