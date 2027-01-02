@@ -92,7 +92,7 @@ describe('/api/admin/counselor-compare', () => {
 
   it('asks nothing just because the page is open', async () => {
     const { data } = await (await get()).json()
-    expect(data.compare).toMatchObject({ done: 0, all: 24, spentUsd: 0, maxUsd: 12, more: true })
+    expect(data.compare).toMatchObject({ done: 0, all: 5, spentUsd: 0, maxUsd: 2, more: true })
     expect(round).not.toHaveBeenCalled()
   })
 
@@ -107,7 +107,11 @@ describe('/api/admin/counselor-compare', () => {
     expect((await post({ action: 'start' })).status).toBe(200)
     expect(round).toHaveBeenCalledTimes(1)
     expect(logAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'counselor.compare.start', metadata: { maxUsd: 12 } })
+      expect.objectContaining({
+        action: 'counselor.compare.start',
+        targetId: 'second',
+        metadata: { maxUsd: 2 },
+      })
     )
     // The open page asks for the next ones without a second entry in the log.
     await post({ action: 'next' })
@@ -138,13 +142,14 @@ describe('/api/admin/counselor-compare', () => {
 
   it('keeps a choice and refuses one that makes no sense', async () => {
     const talk = TALKS[0].id
-    const { data } = await (
-      await post({ action: 'choose', talk, best: '나', good: ['가', '나'] })
-    ).json()
-    expect(data.compare.talks[0].choice).toEqual({ best: '나', good: ['가', '나'] })
+    for (const good of [['가'], []]) {
+      const { data } = await (await post({ action: 'choose', talk, good })).json()
+      expect(data.compare.talks[0].choice).toEqual({ good })
+    }
     for (const wrong of [
-      { action: 'choose', talk: 'D99', best: '나', good: [] },
-      { action: 'choose', talk, best: 'a', good: [] },
+      { action: 'choose', talk: 'D99', good: [] },
+      { action: 'choose', talk, good: ['나'] },
+      { action: 'choose', talk },
       { action: 'reset' },
       null,
     ])
@@ -162,7 +167,8 @@ describe('/api/admin/counselor-compare', () => {
     const file = await get('?file=1')
     expect(file.headers.get('content-disposition')).toContain('answers.json')
     expect(await file.json()).toMatchObject({
-      maxUsd: 12,
+      round: 'second',
+      maxUsd: 2,
       spentUsd: 0.3,
       answers: { [call.id]: { text: '**Yes.**\n||FOLLOWUP||["When?"]', usd: 0.3 } },
     })

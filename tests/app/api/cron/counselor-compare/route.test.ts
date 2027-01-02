@@ -47,23 +47,23 @@ describe('/api/cron/counselor-compare', () => {
   })
 
   it('asks all questions, and nothing any more when it is called again', async () => {
-    expect(await run()).toMatchObject({ status: 200, done: 24, running: 0, all: 24 })
-    expect(service).toHaveBeenCalledTimes(24)
-    const book = store.get('counselor-compare:first:book')
-    expect(await run()).toMatchObject({ status: 200, done: 24 })
-    expect(service).toHaveBeenCalledTimes(24)
-    expect(store.get('counselor-compare:first:book')).toBe(book)
+    expect(await run()).toMatchObject({ status: 200, done: 5, running: 0, all: 5 })
+    expect(service).toHaveBeenCalledTimes(5)
+    const book = store.get('counselor-compare:second:book')
+    expect(await run()).toMatchObject({ status: 200, done: 5 })
+    expect(service).toHaveBeenCalledTimes(5)
+    expect(store.get('counselor-compare:second:book')).toBe(book)
   })
 
   it('goes on by itself after a broken answer', async () => {
     service.mockImplementationOnce(async () => answered('Only half', model, 0, false))
     expect(await run()).toMatchObject({ done: 0 })
-    expect(await run()).toMatchObject({ done: 24 })
-    expect(service).toHaveBeenCalledTimes(25)
+    expect(await run()).toMatchObject({ done: 5 })
+    expect(service).toHaveBeenCalledTimes(6)
   })
 
   it('stays under the limit and ends there, however often it is called', async () => {
-    service.mockImplementation(async () => answered('Long', model, 90_000))
+    service.mockImplementation(async () => answered('Long', model, 20_000))
     const first = await run()
     expect(first).toMatchObject({ stop: 'limit' })
     expect(first.spentUsd).toBeLessThanOrEqual(MAX_USD)

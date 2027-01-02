@@ -9,9 +9,9 @@ import {
   cacheSetNx,
   cacheSetResult,
 } from '@/lib/cache/redis-cache'
-import { CALLS, MAX_USD, TALKS, type Call, type Letter } from './questions'
+import { CALLS, MAX_USD, ROUND, type Call, type Letter } from './questions'
 
-const NAME = 'counselor-compare:first'
+const NAME = `counselor-compare:${ROUND}`
 const BOOK = `${NAME}:book`
 const LOCK = `${NAME}:lock`
 const answerKey = (id: string) => `${NAME}:answer:${id}`
@@ -22,8 +22,6 @@ const REDIS_MS = 8_000
 
 /** So often the scheduled job goes on by itself after a stop. What still fails then needs a person. */
 const ALONE_TIMES = 4
-/** So many questions at the same time. */
-const LANES = 4
 /** A server function ends after 300 seconds: a call without an end is lost by then. */
 const LOST_MS = 320_000
 
@@ -58,7 +56,6 @@ interface Attempt {
 }
 
 export interface Choice {
-  best: Letter | 'same'
   /** Which answers are worth the money; none is an answer too. */
   good: Letter[]
 }
@@ -134,16 +131,13 @@ export const spentUsd = (book: Book): number =>
     .flat()
     .reduce((sum, a) => sum + (a.usd ?? a.worst), 0)
 
-/** The call that may go now. The first one goes alone: it shows for little money whether these requests work at all. */
+/** The call that may go now. Only one at a time: the real cost of each is known before the next is booked. */
 export function nextCall(book: Book, now: number): Call | 'limit' | undefined {
   if (book.stop) return undefined
   const states = CALLS.map((call) => ({ call, state: stateOf(book.attempts[call.id], now) }))
-  const running = states.filter((s) => s.state === 'running').length
-  const lanes = states.some((s) => s.state === 'done') ? LANES : 1
-  const next = states.find((s) => s.state === 'open' || s.state === 'broken')?.call
-  if (!next || running >= lanes) return undefined
-  if (spentUsd(book) + next.worst <= MAX_USD) return next
-  return running ? undefined : 'limit'
+  if (states.some((s) => s.state === 'running')) return undefined
+  const next = states.find((s) => s.state !== 'done')?.call
+  return next && spentUsd(book) + next.worst > MAX_USD ? 'limit' : next
 }
 
 /**
@@ -214,14 +208,3 @@ export async function keep(call: Call, answer: Answer): Promise<void> {
 
 export const choose = (talk: string, choice: Choice) =>
   change((book) => void (book.choices[talk] = choice))
-
-/**
- * Which letter was which version is told only when every talk has its choice. If the limit ended it early, the talks
- * with all three answers are enough.
- */
-export function allChosen(book: Book): boolean {
-  const answered = (talk: string) =>
-    CALLS.every((c) => c.talk !== talk || book.attempts[c.id]?.at(-1)?.end === 'done')
-  const talks = book.stop === 'limit' ? TALKS.filter((t) => answered(t.id)) : TALKS
-  return talks.length > 0 && talks.every((t) => book.choices[t.id])
-}

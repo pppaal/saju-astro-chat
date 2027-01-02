@@ -66,6 +66,16 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
     expect(lasting.length).toBeLessThanOrEqual(40)
   })
 
+  it('counselor-compare: ten runs in each of three hours, six minutes apart', () => {
+    const runs = schedulesFor('/api/cron/counselor-compare').map((s) => s.split(' ').map(Number))
+    const hours = [...new Set(runs.map(([, hour]) => hour))]
+    expect(hours).toHaveLength(3)
+    for (const hour of hours) {
+      const minutes = runs.filter((r) => r[1] === hour).map(([minute]) => minute)
+      expect(minutes.sort((a, b) => a - b)).toEqual([3, 9, 15, 21, 27, 33, 39, 45, 51, 57])
+    }
+  })
+
   it('every cron path points at an existing route file', () => {
     for (const p of new Set(crons.map((c) => c.path))) {
       const file = path.join(ROOT, 'src', 'app', ...p.split('/').filter(Boolean), 'route.ts')

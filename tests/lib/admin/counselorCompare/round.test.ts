@@ -16,14 +16,46 @@ import {
   readBook,
   spentUsd,
 } from '@/lib/admin/counselorCompare/book'
-import { CALLS, LETTERS, MAX_USD, TALKS } from '@/lib/admin/counselorCompare/questions'
+import { CALLS, MAX_USD, TALKS, type Call } from '@/lib/admin/counselorCompare/questions'
 import { readFile, readTalk, readView } from '@/lib/admin/counselorCompare/view'
 import { pricingFor } from '@/lib/config/llm-policy'
 
 const model = CALLS[0].body.model
+const price = pricingFor(model)
 const service = vi.fn<typeof fetch>()
 /** Which call a request was. */
-const idOf = (init?: RequestInit) => CALLS.find((c) => JSON.stringify(c.body) === init?.body)?.id
+const callOf = (init?: RequestInit) => CALLS.find((c) => JSON.stringify(c.body) === init?.body)!
+const idOf = (init?: RequestInit) => callOf(init).id
+
+/** From now on every answer costs so much. The most that ever stood in the book comes back. */
+function costing(usd: (call: Call) => number) {
+  service.mockImplementation(async (_url, init) =>
+    answered('Yes.', model, (usd(callOf(init)) * 1e6 - 30_000 * price.input) / price.output)
+  )
+  const booked = { most: 0 }
+  const set = store.set.bind(store)
+  vi.spyOn(store, 'set').mockImplementation((k, v) => {
+    if (k.endsWith(':book')) booked.most = Math.max(booked.most, spentUsd(JSON.parse(v)))
+    return set(k, v)
+  })
+  return booked
+}
+/** What a request and its whole answer cost, when the input has so many tokens. */
+const costOf = (input: number, output: number) =>
+  (input * price.cacheWrite1h + output * price.output) / 1e6
+/** The factors were fitted on real bills: a Hangul syllable, a Chinese character, everything else. */
+function inputTokens(call: Call): number {
+  const { system, messages } = call.body as unknown as {
+    system: Array<{ text: string }>
+    messages: Array<{ content: string | Array<{ text: string }> }>
+  }
+  const text = [...system, ...messages.flatMap((m) => m.content)]
+    .map((b) => (typeof b === 'string' ? b : b.text))
+    .join('')
+  const hangul = text.match(/[\uac00-\ud7a3]/g)?.length ?? 0
+  const chinese = text.match(/[\u4e00-\u9fff]/g)?.length ?? 0
+  return hangul * 1.434 + chinese * 4.599 + (text.length - hangul - chinese) * 0.457
+}
 
 beforeEach(() => {
   store.clear()
@@ -36,92 +68,111 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
 
 describe('the prepared questions', () => {
-  it('are eight talks with three answers each, and any two of them fit under the limit', () => {
-    expect(TALKS).toHaveLength(8)
-    expect(CALLS).toHaveLength(24)
-    for (const t of TALKS) {
-      const mine = CALLS.filter((c) => c.talk === t.id)
-      expect(mine.map((c) => c.letter).sort()).toEqual([...LETTERS])
-      expect(new Set(mine.map((c) => c.version)).size).toBe(3)
+  it('are five, each put once to one version', () => {
+    expect(TALKS.map((t) => t.id)).toEqual(['D01', 'D02', 'D03', 'D17', 'D35'])
+    expect(CALLS.map((c) => c.talk).sort()).toEqual(TALKS.map((t) => t.id))
+    for (const c of CALLS) {
+      expect(c).toMatchObject({ id: `next ${c.talk}.t1`, letter: '가', version: 'next' })
     }
-    expect(Math.max(...CALLS.map((c) => c.worst)) * 2).toBeLessThan(MAX_USD)
   })
 
-  it('do not always hide the same version behind the same letter', () => {
-    const order = (talk: string) =>
-      LETTERS.map((l) => CALLS.find((c) => c.talk === talk && c.letter === l)?.version).join()
-    expect(new Set(TALKS.map((t) => order(t.id))).size).toBeGreaterThan(2)
+  it('are booked at no less than the whole request and the longest answer can cost', () => {
+    for (const c of CALLS) {
+      // The count of the letters was never more than 5 percent off.
+      expect(c.worst).toBeGreaterThan(costOf(inputTokens(c) * 1.1, c.body.max_tokens))
+      // A second model for a refused answer would have to be booked too.
+      expect(c.body).not.toHaveProperty('fallbacks')
+      expect(c.beta).not.toContain('fallback')
+    }
   })
 
-  it('go out by letter, so the order in which answers arrive gives no version away', () => {
-    for (const t of TALKS) {
-      expect(CALLS.filter((c) => c.talk === t.id).map((c) => c.letter)).toEqual([...LETTERS])
-    }
-    const first = CALLS.filter((c) => c.letter === '가').map((c) => c.version)
-    expect(new Set(first).size).toBeGreaterThan(1)
+  it('go out with the dearest first, so that the least has to be left for the last one', () => {
+    const worst = CALLS.map((c) => c.worst)
+    expect(worst).toEqual([...worst].sort((a, b) => b - a))
+  })
+})
+
+describe('the limit of two dollars', () => {
+  it.each<[string, (call: Call) => number]>([
+    ['25 cents each', () => 0.25],
+    ['30 cents each', () => 0.3],
+    ['35 cents each', () => 0.35],
+    ['5,000 tokens for every answer', (c) => costOf(inputTokens(c) * 1.05, 5000)],
+  ])('lets all five go: %s', async (_what, usd) => {
+    const booked = costing(usd)
+    await round()
+    expect(await readView()).toMatchObject({ done: 5, stop: undefined, more: false })
+    expect((await readView()).spentUsd).toBeCloseTo(
+      CALLS.reduce((sum, c) => sum + usd(c), 0),
+      4
+    )
+    expect(booked.most).toBeLessThanOrEqual(2)
+  })
+
+  it('holds when every answer costs the most it can: the rest is not asked, not even after a press', async () => {
+    const booked = costing((c) => c.worst)
+    await round()
+    const view = await readView()
+    expect(view).toMatchObject({ stop: 'limit', maxUsd: 2 })
+    expect(view.done).toBeGreaterThan(0)
+    expect(view.done).toBeLessThan(5)
+    const sent = service.mock.calls.length
+    await goOnAlone()
+    await round()
+    await goOn()
+    await round()
+    expect(service).toHaveBeenCalledTimes(sent)
+    expect(booked.most).toBeLessThanOrEqual(2)
   })
 })
 
 describe('a round', () => {
   it('asks everything once, unchanged, and writes down what it really cost', async () => {
     await round()
-    expect(service).toHaveBeenCalledTimes(24)
-    expect(new Set(service.mock.calls.map(([, init]) => idOf(init))).size).toBe(24)
+    expect(service).toHaveBeenCalledTimes(5)
+    expect(new Set(service.mock.calls.map(([, init]) => idOf(init))).size).toBe(5)
     const [url, init] = service.mock.calls[0]
     expect(url).toBe('https://api.anthropic.com/v1/messages')
     expect(new Headers(init?.headers).get('anthropic-beta')).toBe(CALLS[0].beta)
 
     const view = await readView()
-    const price = pricingFor(model)
     const one = (30_000 * price.input + 3000 * price.output) / 1e6
-    expect(view).toMatchObject({ done: 24, running: 0, all: 24, more: false })
-    expect(view.spentUsd).toBeCloseTo(24 * one, 6)
+    expect(view).toMatchObject({ done: 5, running: 0, all: 5, more: false })
+    expect(view.spentUsd).toBeCloseTo(5 * one, 6)
   })
 
-  it('sends the first question alone', async () => {
-    let free = () => {}
-    service.mockImplementationOnce(
-      (_url, init) =>
-        new Promise((done) => (free = () => done(answered(`Answer to ${idOf(init)}`, model))))
-    )
-    const going = round()
-    await vi.waitFor(() => expect(service).toHaveBeenCalledTimes(1))
-    await new Promise((done) => setTimeout(done, 50))
-    expect(service).toHaveBeenCalledTimes(1)
-    free()
-    await going
-    expect(service).toHaveBeenCalledTimes(24)
-  })
-
-  it('asks nothing twice when two pages ask at the same time', async () => {
-    await Promise.all([round(), round(), round()])
-    expect(service).toHaveBeenCalledTimes(24)
-  })
-
-  it('never goes past the limit, whatever the answers cost', async () => {
-    service.mockImplementation(async () => answered('Long', model, 90_000))
-    let highest = 0
-    const set = store.set.bind(store)
-    vi.spyOn(store, 'set').mockImplementation((k, v) => {
-      if (k.endsWith(':book')) highest = Math.max(highest, spentUsd(JSON.parse(v)))
-      return set(k, v)
+  it('asks one at a time, also when several pages ask', async () => {
+    let now = 0
+    let most = 0
+    service.mockImplementation(async (_url, init) => {
+      most = Math.max(most, ++now)
+      await new Promise((done) => setTimeout(done, 5))
+      now -= 1
+      return answered(`Answer to ${idOf(init)}`, model)
     })
-    // Every answer is dear, but not dearer than its worst case: only the sum can go past the limit.
+    await Promise.all([round(), round(), round()])
+    expect(most).toBe(1)
+    expect(service).toHaveBeenCalledTimes(5)
+  })
+
+  it('leaves the round before alone', async () => {
+    const before = [
+      ['counselor-compare:first:book', '{"attempts":{},"choices":{}}'],
+      ['counselor-compare:first:answer:next D01.t1', '{"text":"Old","complete":true}'],
+    ]
+    for (const [k, v] of before) store.set(k, v)
     await round()
-    vi.restoreAllMocks()
-    const view = await readView()
-    expect(view.stop).toBe('limit')
-    expect(view.done).toBeLessThan(24)
-    expect(highest).toBeLessThanOrEqual(MAX_USD)
-    const sent = service.mock.calls.length
     await goOn()
-    await round()
-    expect(service).toHaveBeenCalledTimes(sent)
+    for (const [k, v] of before) expect(store.get(k)).toBe(v)
+    const { round: name, answers } = await readFile()
+    expect(name).toBe('second')
+    expect(answers['next D01.t1'].text).toBe('Answer to next D01.t1')
   })
 
   it('stops at a refused request, which costs nothing, and goes on after the next press', async () => {
@@ -136,7 +187,7 @@ describe('a round', () => {
     await goOn()
     await round()
     const view = await readView()
-    expect(view.done).toBe(24)
+    expect(view.done).toBe(5)
     expect(view.stop).toBeUndefined()
   })
 
@@ -148,13 +199,14 @@ describe('a round', () => {
     expect(half).toMatchObject({ done: 0, more: false })
     expect(half.stop).toBeTruthy()
     // Its beginning told what went in; how long it would have become is not known.
-    const price = pricingFor(model)
     const most = (30_000 * price.input + CALLS[0].body.max_tokens * price.output) / 1e6
     expect(half.spentUsd).toBeCloseTo(most, 6)
     expect(half.spentUsd).toBeLessThan(CALLS[0].worst)
     // Half an answer is not shown as an answer.
     expect(await readTalk(CALLS[0].talk)).toEqual({})
 
+    // An answer is known by the millisecond it was asked in. The fake service is quicker than that.
+    await new Promise((done) => setTimeout(done, 5))
     await goOn()
     await round()
     const { answers } = await readFile()
@@ -190,16 +242,6 @@ describe('a round', () => {
     expect(service).toHaveBeenCalledTimes(6)
   })
 
-  it('does not go on by itself once the limit is reached', async () => {
-    service.mockImplementation(async () => answered('Long', model, 90_000))
-    await round()
-    const sent = service.mock.calls.length
-    await goOnAlone()
-    await round()
-    expect((await readView()).stop).toBe('limit')
-    expect(service).toHaveBeenCalledTimes(sent)
-  })
-
   it('waits and tries again when the service is busy', async () => {
     vi.useFakeTimers()
     service.mockResolvedValueOnce(
@@ -209,14 +251,14 @@ describe('a round', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await vi.runAllTimersAsync()
     await going
-    expect(service).toHaveBeenCalledTimes(25)
+    expect(service).toHaveBeenCalledTimes(6)
     expect((await readFile()).answers[CALLS[0].id].retries).toBe(1)
   })
 })
 
 describe('when Redis stumbles', () => {
-  const answerOf = (id: string) => `counselor-compare:first:answer:${id}`
-  const BOOK = 'counselor-compare:first:book'
+  const answerOf = (id: string) => `counselor-compare:second:answer:${id}`
+  const BOOK = 'counselor-compare:second:book'
 
   it.each([
     ['the answer', answerOf(CALLS[0].id)],
@@ -239,11 +281,11 @@ describe('when Redis stumbles', () => {
     const next = round()
     await vi.advanceTimersByTimeAsync(90_000)
     await next
-    expect(service).toHaveBeenCalledTimes(24)
+    expect(service).toHaveBeenCalledTimes(5)
     const { answers } = await readFile()
-    expect(Object.keys(answers)).toHaveLength(24)
+    expect(Object.keys(answers)).toHaveLength(5)
     expect(answers[CALLS[0].id].earlier).toBeUndefined()
-    expect(await readView()).toMatchObject({ done: 24, running: 0 })
+    expect(await readView()).toMatchObject({ done: 5, running: 0 })
   })
 
   it('gives up before the function ends, and does not ask the same again', async () => {
@@ -276,13 +318,13 @@ describe('when Redis stumbles', () => {
     await claim()
     const before = store.get(BOOK)
     const late = vi.spyOn(cacheFake, 'cacheGetManyResult').mockImplementationOnce(async () => {
-      store.set('counselor-compare:first:lock', JSON.stringify('somebody else'))
+      store.set('counselor-compare:second:lock', JSON.stringify('somebody else'))
       return { hit: true, data: [JSON.parse(before as string)] }
     })
-    await expect(choose('D01', { best: 'same', good: [] })).rejects.toThrow('cannot be written')
+    await expect(choose('D01', { good: [] })).rejects.toThrow('cannot be written')
     late.mockRestore()
     expect(store.get(BOOK)).toBe(before)
-    expect(store.get('counselor-compare:first:lock')).toBe(JSON.stringify('somebody else'))
+    expect(store.get('counselor-compare:second:lock')).toBe(JSON.stringify('somebody else'))
   })
 
   it('counts the time from the beginning of the function', async () => {
@@ -308,7 +350,7 @@ describe('a call whose function was cut off', () => {
     vi.useFakeTimers()
     await claim()
     store.set(
-      `counselor-compare:first:answer:${CALLS[0].id}`,
+      `counselor-compare:second:answer:${CALLS[0].id}`,
       JSON.stringify({ text: 'Here', blocks: [], retries: 0, complete: true, usd: 0.3 })
     )
     vi.setSystemTime(Date.now() + 400_000)
@@ -326,34 +368,21 @@ describe('without Redis', () => {
   })
 })
 
-describe('what the page may know', () => {
-  it('names the versions only when all eight talks have a choice', async () => {
-    await round()
-    for (const [i, t] of TALKS.entries()) {
-      expect(JSON.stringify(await readView())).not.toMatch(/"(a|e0|e1)"|versions/)
-      await choose(t.id, { best: i ? '가' : 'same', good: i ? ['가', '다'] : [] })
-    }
+describe('what the page gets', () => {
+  it('has the state of the one answer of every talk, and the choice', async () => {
+    await claim()
     const { talks } = await readView()
-    for (const t of talks) {
-      for (const l of LETTERS) {
-        const call = CALLS.find((c) => c.talk === t.id && c.letter === l)
-        expect(t.versions?.[l]).toBe(call?.version)
-      }
-    }
-    expect(talks[0].choice).toEqual({ best: 'same', good: [] })
-  })
-
-  it('names them after the talks that are complete when the limit ended it early', async () => {
-    service.mockImplementation(async () => answered('Long', model, 60_000))
-    await round()
-    const early = await readView()
-    expect(early.stop).toBe('limit')
-    const complete = early.talks.filter((t) => LETTERS.every((l) => t.answers[l] === 'done'))
-    expect(complete.length).toBeGreaterThan(0)
-    expect(complete.length).toBeLessThan(TALKS.length)
-    expect(early.talks[0].versions).toBeUndefined()
-    for (const t of complete) await choose(t.id, { best: 'same', good: [] })
-    expect((await readView()).talks[0].versions).toBeDefined()
+    expect(talks.map((t) => t.answers)).toEqual(
+      TALKS.map((t) => ({ 가: t.id === CALLS[0].talk ? 'running' : 'open' }))
+    )
+    await choose('D02', { good: ['가'] })
+    expect((await readView()).talks.map((t) => t.choice)).toEqual([
+      undefined,
+      { good: ['가'] },
+      undefined,
+      undefined,
+      undefined,
+    ])
   })
 
   it('shows the answer without the marker, and the questions offered below it', async () => {
