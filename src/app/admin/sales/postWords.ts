@@ -104,7 +104,7 @@ export function textLine(reached: ReachView['reached'] = {}): string | null {
 export function profileText(link: ProfileLink): string {
   switch (link.kind) {
     case 'path':
-      return `프로필 링크를 누르면 ${link.path} 로 가요 (${plain(link.visits)}명).`
+      return `프로필 링크로 ${plain(link.visits)}명이 왔어요. 가장 많이 간 곳은 ${link.path} 예요 (${plain(link.landed)}명).`
     case 'few':
       return `프로필 링크로 온 사람이 ${plain(link.visits)}명뿐이라 어디로 가는지 아직 몰라요.`
     case 'unread':
@@ -112,18 +112,23 @@ export function profileText(link: ProfileLink): string {
   }
 }
 
-export const WAYS_NOTE =
-  '같은 날, 같은 브라우저에서 한 것만 이어서 세요. 다른 날에 사거나 사파리로 옮겨서 사면 어느 글 덕분인지 몰라요.'
+export const WAYS_NOTE = '다른 날에 사거나 사파리로 옮겨서 사면 어느 글 덕분인지 몰라요.'
 
-/** 날마다 누가 어디서 왔나. 새 날이 먼저, 사람이 있던 날만. */
+/** 글을 본 수의 단위와 빈칸. */
+export const SEEN_NOTE =
+  '글을 본 수는 인스타그램은 사람, 쓰레드는 횟수예요. –는 우리 글이 아니거나 못 읽은 거예요.'
+
+export const DAYS_SHOWN = 7
+/** 날마다 누가 어디서 왔나. 새 날이 먼저, 사람이 있던 마지막 이레만. */
 export function dayLines(days: LabelDay[]): { day: string; text: string }[] {
-  return days.flatMap(({ day, counts }) => {
+  const lines = days.flatMap(({ day, counts }) => {
     const came = LABELS.flatMap((label) => {
       const n = counts[label]?.came
       return typeof n === 'number' && n > 0 ? [`${LABEL_NAME[label]} ${plain(n)}명`] : []
     })
     return came.length > 0 ? [{ day: dayKeyText(day), text: came.join(', ') }] : []
   })
+  return lines.slice(0, DAYS_SHOWN)
 }
 
 // ── 글을 본 사람 ──────────────────────────────────────────────────────────────
@@ -246,8 +251,7 @@ export function reachRule(reach: ReachView, network: Network, days: string[]): s
   return say('프로필을 여는 사람이 있어요. 팔로우로 이어지는지는 아직 몰라요.')
 }
 
-export const THREADS_NOTE =
-  '쓰레드는 몇 명이 봤는지 안 알려 줘서 본 횟수를 적어요. 팔로워가 거의 없을 때는 거의 다 처음 보는 사람이에요.'
+export const THREADS_NOTE = '쓰레드는 사람 수를 안 알려 줘서 본 횟수예요.'
 
 /** 접힌 줄: 어제. */
 export function reachHint(reach: ReachView | null, now: string): string {

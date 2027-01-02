@@ -115,27 +115,23 @@ function asking(): Ask {
   return (part, read) => attempt(part, read, Math.min(QUESTION_MS, end - Date.now()))
 }
 
-/** Who stands behind the visitor marks. `onPages` is missing when the pages cannot be read. */
+/** Who stands behind the visitor marks. With one half of the answer, who signed in would be counted as two people. */
 async function readKnown(ask: Ask, db: SalesDb, span: Span, admins: readonly string[]) {
   const onPages = await ask('pages, members', () => readSignedIn(db, 'PageView', span, admins))
   const onEvents = await ask('events, members', () => readSignedIn(db, 'FunnelEvent', span, admins))
-  return {
-    onPages,
-    onEvents,
-    both: onPages && onEvents ? joinKnown(onPages, onEvents) : (onPages ?? onEvents),
-  }
+  return onPages && onEvents && joinKnown(onPages, onEvents)
 }
 
 /** The counts per product, per way in and for the whole site. Everything may be missing on its own. */
 async function readAll(ask: Ask, db: SalesDb, w: Windows, admins: readonly string[]) {
-  const { onPages, onEvents, both } = await readKnown(ask, db, wholeTime(w), admins)
+  const both = await readKnown(ask, db, wholeTime(w), admins)
 
-  const came = onPages && both && (await ask('pages', () => countCame(db, w, both)))
+  const came = both && (await ask('pages', () => countCame(db, w, both)))
   const uses = await ask('uses', () => readUses(db, w, admins))
-  const births = onEvents && (await ask('events, first rows', () => readBirths(db)))
+  const births = both && (await ask('events, first rows', () => readBirths(db)))
   const ready = births && both
   const checkouts = ready && (await ask('payment windows', () => readCheckouts(db, w, both)))
-  const placed = checkouts && onPages && (await ask('products', () => fillProducts(db, checkouts)))
+  const placed = checkouts && (await ask('products', () => fillProducts(db, checkouts)))
   const later = uses && placed && laterSteps(w, uses, placed)
   const events = ready && (await ask('events', () => countEvents(db, w, both, later ?? [])))
   const cards = ready && (await ask('cards', () => countCards(db, w, both)))
@@ -145,16 +141,11 @@ async function readAll(ask: Ask, db: SalesDb, w: Windows, admins: readonly strin
     sales?.length === 0 ? await ask('last sale', () => readOlderSale(db, w, admins)) : null
   const members = await ask('members', () => countMembers(db, w, admins))
 
-  // Without the members of the pages, somebody who signed in would be two people.
   const spans = [w.last28]
-  const ways =
-    onPages && both && births && (await ask('ways in', () => readWays(db, spans, both, sales)))
+  const ways = both && births && (await ask('ways in', () => readWays(db, spans, both, sales)))
   const arrivals =
-    onPages && both && !ways
-      ? await ask('ways in, pages', () => readArrivals(db, spans, both))
-      : undefined
+    both && !ways ? await ask('ways in, pages', () => readArrivals(db, spans, both)) : undefined
   return {
-    onPages,
     both,
     came,
     uses,
@@ -208,8 +199,8 @@ function productNumbers(
     pressed: read.pressedIsWhole ? since(ownBirth, ofEvents('pressed')) : 'unread',
     signin: since(births?.table, ofEvents('signin')),
     // Who signed in is seen on the pages that follow.
-    stopped: read.onPages ? since(births?.table, ofEvents('stopped')) : 'unread',
-    unclear: read.onPages ? since(births?.table, ofEvents('unclear')) : 'unread',
+    stopped: since(births?.table, ofEvents('stopped')),
+    unclear: since(births?.table, ofEvents('unclear')),
     inapp: since(births?.table, ofEvents('inapp')),
     no_credits: since(births?.table, ofEvents('no_credits')),
     checkout: since(
@@ -265,7 +256,7 @@ function daysWithoutSale({ sales, olderSale }: Read, now: Date): SalesReport['da
 async function recentSales(
   ask: Ask,
   db: SalesDb,
-  { sales, placed, onPages, both }: Read,
+  { sales, placed, both }: Read,
   now: Date
 ): Promise<SalesReport['recentSales']> {
   if (!sales) return 'unread'
@@ -273,7 +264,7 @@ async function recentSales(
     .filter((sale) => daysSince(sale.at, now) < SALE_PROTECTS_DAYS)
     .sort((a, b) => b.at.getTime() - a.at.getTime())
   const traces =
-    recent.length > 0 && onPages && both
+    recent.length > 0 && both
       ? await ask('sales, ways in', () => readSaleTraces(db, recent, both))
       : undefined
   return recent.map(
@@ -304,7 +295,7 @@ async function readParts(
   db: SalesDb,
   { last28 }: Windows,
   admins: readonly string[],
-  { onPages, both, births }: Read,
+  { both, births }: Read,
   now: Date
 ) {
   const spans = [last28]
@@ -314,7 +305,7 @@ async function readParts(
       (both && (await ask('opened outside', () => readOpenedOutside(db, last28, both)))) ??
       ('unread' as const),
     profileLink:
-      (onPages && both && (await ask('profile link', () => readProfileLink(db, last28, both)))) ??
+      (both && (await ask('profile link', () => readProfileLink(db, last28, both)))) ??
       UNREAD_PARTS.profileLink,
     pressed:
       births && pressed !== undefined
@@ -433,9 +424,8 @@ export async function loadSides(
     from: spans.map((span) => span.from).sort()[0],
     to: spans.map((span) => span.to).sort()[spans.length - 1],
   }
-  const { onPages, onEvents, both } = await readKnown(ask, db, whole, admins)
-  // With one half of the members, some people would be counted twice.
-  if (!onPages || !onEvents || !both) return unread
+  const both = await readKnown(ask, db, whole, admins)
+  if (!both) return unread
   const sides: { before: Side; after: Side }[] = []
   for (const due of dues) {
     const side = async (of: ToCount) =>

@@ -14,6 +14,7 @@ import { changesIn, hasUnread, isLate, monthFromCode, monthSeen, verdictWords } 
 import { loadMonthCounts, loadSalesReport, loadSides } from './report'
 import { REDIS_MS, soon } from './soon'
 import {
+  noteSilence,
   readMonths,
   readSales,
   saveLastRun,
@@ -215,6 +216,7 @@ async function planWeek(
 async function runAlone(now: Date, asked: boolean, deadlineMs: number): Promise<RunOutcome> {
   // Before the numbers, so that it does not wait for a day on which they can be read.
   await writeStartValues(now)
+  await noteSilence(now)
   const report = await loadSalesReport(now)
   let { mode, state } = await readSales(now)
   if (!state) return 'no_store'

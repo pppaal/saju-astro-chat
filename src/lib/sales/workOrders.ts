@@ -414,6 +414,17 @@ export function orderText({ id, counts }: PlannedOrder | PlannedMonthOrder): str
   ].join('\n')
 }
 
+/**
+ * When the standing order was first given. The same work asked for again is no new work: who read it once has it.
+ * `given` is newest first and holds the standing one.
+ */
+export function orderSince(given: readonly { at: string; id: string }[]): string | null {
+  const [now, ...before] = given
+  if (!now) return null
+  const other = before.findIndex(({ id }) => id !== now.id)
+  return (other < 0 ? before : before.slice(0, other)).at(-1)?.at ?? now.at
+}
+
 /** When a repair session last picked the orders up, or null when that is longer ago than ORDERS_READ_DAYS or never. */
 export function ordersPickedUp(
   { ordersReadAt }: Pick<SalesState, 'ordersReadAt'>,

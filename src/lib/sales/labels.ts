@@ -312,8 +312,8 @@ export async function readProfileLink(db: SalesDb, span: Span, known: Known): Pr
   }
   const visits = [...pages.values()].reduce((a, b) => a + b, 0)
   if (visits < PROFILE_LINK_MIN) return { kind: 'few', visits }
-  const [path] = [...pages].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
-  return { kind: 'path', path, visits }
+  const [path, landed] = [...pages].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+  return { kind: 'path', path, landed, visits }
 }
 
 // ── What a sale says about its day ────────────────────────────────────────────

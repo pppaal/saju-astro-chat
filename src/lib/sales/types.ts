@@ -154,9 +154,12 @@ export interface LabelDay {
   counts: Partial<Record<Label, LabelCounts>>
 }
 
-/** Where people land who open the link of our profile. From PROFILE_LINK_MIN visits on, otherwise 'few'. */
+/**
+ * Where people land who open the link of our profile: `path` is the page most of them saw first, and `landed` how many
+ * of all `visits`. From PROFILE_LINK_MIN visits on, otherwise 'few'.
+ */
 export type ProfileLink =
-  | { kind: 'path'; path: string; visits: number }
+  | { kind: 'path'; path: string; landed: number; visits: number }
   | { kind: 'few'; visits: number }
   | { kind: 'unread' }
 export const PROFILE_LINK_MIN = 5
@@ -592,7 +595,7 @@ export interface SalesState {
   changes: CardChange[]
   /** Newest first, one per kind. */
   fixed: FixedChange[]
-  /** When it was stopped and started again, newest first, at most MAX_PAUSES. */
+  /** When it was stopped, or switched off for days, and ran again. Newest first, at most MAX_PAUSES. */
   pauses: Span[]
   plan: SalesPlan | null
   /** The orders that were given, newest first, at most MAX_ORDERS. */
@@ -632,6 +635,8 @@ export interface SalesView extends SalesStore {
   reach: ReachView | null
   /** Newest first. */
   months: MonthRow[] | 'unread'
+  /** The report on 2027 can be bought. While it cannot, nothing leads to its page, whatever was picked. */
+  yearOnSale: boolean
 }
 
 /** The answer to a POST. Only 'analyze' counts again; the other buttons change no number and answer at once. */
@@ -639,6 +644,7 @@ export interface SalesAnswer extends SalesStore {
   report?: SalesReport
   reach?: ReachView | null
   months?: MonthRow[] | 'unread'
+  yearOnSale?: boolean
 }
 
 export type SalesAction =

@@ -103,7 +103,7 @@ export const MODE: Record<SalesMode, { label: string; title?: string; lines: str
     title: '사이트 설정에서 꺼져 있어요.',
     lines: [
       '분석도 안 하고 아무것도 안 바꿔요. 새 만화와 글은 눌러 줘야 올라가요. 숫자는 계속 세고 있어요.',
-      '이 화면에서는 켤 수 없어요. Claude에게 「매출 AI를 켜 줘」라고 말하세요.',
+      '누가 설정에서 일부러 끈 거예요. 다시 켜고 싶을 때만 Claude에게 「매출 AI를 켜 줘」라고 말하세요.',
     ],
   },
   no_store: {
@@ -353,7 +353,7 @@ export function leakWords(
       const { from } = leakPeople(leak.at, product, counts)
       const n = plain(leak.from)
       if (leak.fineBefore) {
-        return { text: `앞 단계는 괜찮아 보여요. ${from}은 ${n}명뿐이라 그다음은 아직 몰라요.` }
+        return { text: `${from}이 ${n}명뿐이라 그다음은 아직 몰라요. 그 앞은 괜찮아 보여요.` }
       }
       return {
         text: `아직 몰라요. ${leak.from > 0 ? `${from}이 ${n}명이라 적어요.` : `${from}이 없었어요.`}`,
@@ -395,11 +395,11 @@ export function tableNotes(report: SalesReport): string[] {
   const cells = SALES_PRODUCTS.flatMap((product) =>
     COLUMNS.map(({ step }) => report.products[product].last28[step])
   )
-  const notes = ['칸끼리 빼거나 더하지 마세요. 사람 수는 대략이에요.']
+  const notes = ['칸마다 따로 센 숫자라서 서로 빼면 안 맞아요. 사람 수는 대략이에요.']
   if (SALES_PRODUCTS.some((product) => report.leaks[product].kind === 'few')) {
     notes.push(`${LEAK_MIN_PEOPLE}명보다 적으면 아직 모른다고 써요.`)
   }
-  if (cells.includes('none')) notes.push('–는 그 상품에 없는 칸이에요.')
+  if (cells.includes('none')) notes.push('–는 그 상품에는 없는 단계라는 뜻이에요.')
   if (cells.includes('new')) notes.push('‘아직’은 세기 시작한 지 얼마 안 됐다는 뜻이에요.')
   const unknown = report.unknownSales.last28
   if (unknown === 'unread') notes.push('어느 상품인지 모르는 판매는 읽지 못했어요.')

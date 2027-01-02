@@ -28,8 +28,9 @@ export function Changes({
   state,
   mode,
   report,
+  yearOnSale,
   ...undo
-}: { state: SalesState; mode: SalesMode; report: SalesReport } & Undo) {
+}: { state: SalesState; mode: SalesMode; report: SalesReport; yearOnSale: boolean } & Undo) {
   const [opened, setOpened] = useState(false)
   const standing = new Set(PLACES.map((place) => words.standingChange(state, place)))
   const past = state.changes.filter((change) => !standing.has(change))
@@ -47,7 +48,14 @@ export function Changes({
       {state.changes.length > 0 && (
         <div className="mt-2 divide-y divide-stone-100">
           {PLACES.map((place) => (
-            <PlaceRow key={place} place={place} state={state} report={report} {...undo} />
+            <PlaceRow
+              key={place}
+              place={place}
+              state={state}
+              report={report}
+              yearOnSale={yearOnSale}
+              {...undo}
+            />
           ))}
         </div>
       )}
@@ -94,11 +102,12 @@ function PlaceRow({
   place,
   state,
   report,
+  yearOnSale,
   ...undo
-}: { place: Place; state: SalesState; report: SalesReport } & Undo) {
+}: { place: Place; state: SalesState; report: SalesReport; yearOnSale: boolean } & Undo) {
   const change = words.standingChange(state, place)
   const shown = words.shownText(report, state, place)
-  const instead = words.servedInstead(state, place, report.at)
+  const instead = words.servedInstead(state, place, report.at, yearOnSale)
   return (
     <div className="py-3">
       <div className="flex items-center justify-between gap-3">
@@ -113,7 +122,7 @@ function PlaceRow({
       {instead && <p className="text-[13px] text-amber-800">{instead}</p>}
       {change && (
         <p className="mt-0.5 text-sm text-stone-700">
-          {dayText(change.at)}에 바꿨어요. {change.why}
+          {dayText(change.at)}에{change.start && ' AI가 시작하면서'} 바꿨어요. {change.why}
         </p>
       )}
       {shown && <p className="text-[13px] text-stone-600">{shown}</p>}
@@ -149,7 +158,7 @@ function Fixed({ state, ...undo }: { state: SalesState } & Undo) {
           </li>
         ))}
         {state.pauses.length > 0 && (
-          <li>AI를 멈췄던 때: {state.pauses.map(words.pauseText).join(', ')}</li>
+          <li>AI가 쉬었던 때: {state.pauses.map(words.pauseText).join(', ')}</li>
         )}
       </ul>
     </div>

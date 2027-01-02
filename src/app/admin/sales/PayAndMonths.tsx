@@ -74,7 +74,7 @@ export function Months({ months, now }: { months: MonthRow[] | 'unread'; now: st
   )
 }
 
-/** 마지막 달을 보고 적은 말. */
+/** 마지막 달을 보고 적은 말. 정해 주실 것은 첫 화면에만 쓴다. */
 function Review({ row, now }: { row: MonthRow; now: string }) {
   return (
     <div className="mt-4 border-t border-stone-200 pt-3">
@@ -84,7 +84,6 @@ function Review({ row, now }: { row: MonthRow; now: string }) {
       <dl className="mt-2 space-y-3 text-sm leading-relaxed text-stone-800">
         {(
           [
-            ['정해 주실 것', row.proposal],
             ['이 방향인 까닭', row.why],
             ['도움이 된 것', row.helped],
             ['도움이 안 된 것', row.failed],

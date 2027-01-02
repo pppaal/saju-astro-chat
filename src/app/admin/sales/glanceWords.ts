@@ -25,7 +25,7 @@ const STORE_AWAY = '저장해 둔 기록을 못 읽었어요.'
 export function payTrouble({ setup, paidWithoutCredits }: SalesReport['pay']): string[] {
   const lines = setup.state === 'fault' ? setup.faults.map((fault) => PAY_FAULT_NAME[fault]) : []
   if (typeof paidWithoutCredits === 'number' && paidWithoutCredits > 0) {
-    lines.push(`돈은 냈는데 크레딧을 못 받은 사람이 ${countText(paidWithoutCredits, '명')} 있어요.`)
+    lines.push(`돈은 냈는데 크레딧이 안 간 결제가 ${countText(paidWithoutCredits, '건')} 있어요.`)
   }
   return lines
 }
@@ -66,17 +66,19 @@ const DIRECTION: Record<PostGoal, string> = {
   goal_calendar: '모든 글을 캘린더로 보내요.',
 }
 
-export function monthText({ mode, state, months }: SalesView, now: string): string {
+export function monthText({ mode, state, months, yearOnSale }: SalesView, now: string): string {
   const kept = mode === 'on' && state ? state.cards.post_goal : FIRST_VALUES.post_goal
-  const goal = DIRECTION[goalServed(kept, socialDayKey(new Date(now)), true)]
+  const goal = DIRECTION[goalServed(kept, socialDayKey(new Date(now)), yearOnSale)]
   if (mode !== 'on' || months === 'unread') return goal
   const day = dayKeyText(nextReviewDay(new Date(now), months))
   return `${goal} ${months.length === 0 ? '첫 달 점검은' : '다음 달 점검은'} ${day}이에요.`
 }
 
-/** 값이나 상품을 바꾸자는 제안. AI 는 혼자 못 바꾸니 첫 화면에 둔다. */
-export const waitsForAYes = ({ months }: SalesView): boolean =>
-  months !== 'unread' && !!months[0]?.proposal
+/** 값이나 상품을 바꾸자는 제안. AI 는 혼자 못 바꾸니 첫 화면에 그대로 둔다. */
+export function waitsForAYes({ months }: SalesView): string | null {
+  const proposal = months === 'unread' ? '' : months[0]?.proposal
+  return proposal ? `${proposal} Claude에게 좋아요 또는 싫어요라고 말해 주세요.` : null
+}
 
 // ── 고장 난 곳 ────────────────────────────────────────────────────────────────
 
@@ -103,12 +105,14 @@ export function brokenText({ mode, state, report, reach }: SalesView): Broken {
   const unread = [
     pay.setup.state === 'unread' && '결제 설정',
     pay.paidWithoutCredits === 'unread' && '돈을 낸 사람의 크레딧',
+    pay.windows.opened === 'unread' && '결제 창 수',
+    answers.failed === 'unread' && '답이 안 나온 일',
     answers.missing === 'unread' && '못 받은 답',
     site.last7.sales === 'unread' && '판매 수',
   ].filter((name): name is string => !!name)
-  const rest = unread.length > 0 ? `${unread.join(', ')}: 못 읽었어요.` : ''
+  const rest = unread.length > 0 ? `지금 확인 못 한 것: ${unread.join(', ')}.` : ''
   if (bad.length > 0) return { bad: true, text: [...bad, rest].filter(Boolean).join(' ') }
-  return { bad: false, text: rest ? `보이는 고장은 없어요. ${rest}` : '없어요.' }
+  return { bad: false, text: rest ? `${rest} 나머지는 괜찮아요.` : '없어요.' }
 }
 
 // ── 까닭과 증거 ───────────────────────────────────────────────────────────────
@@ -116,6 +120,6 @@ export function brokenText({ mode, state, report, reach }: SalesView): Broken {
 export function reasonsNotProof({ site }: SalesReport): string | null {
   const came = site.last7.visitors
   return typeof came === 'number' && came < PROOF_VISITORS
-    ? `한 주에 온 사람이 ${PROOF_VISITORS}명보다 적어요. 그래서 AI는 증거가 아니라 까닭을 보고 골라요.`
+    ? '아직 온 사람이 적어서, AI가 짐작으로 골라요.'
     : null
 }

@@ -102,7 +102,7 @@ export const WAYS_IN: typeof UNREAD_PARTS = {
   ],
   inApp: { app: way(74, 29, 2, 9), browser: way(442, 219, 11, 35, 4) },
   openedOutside: 3,
-  profileLink: { kind: 'path', path: '/free', visits: 31 },
+  profileLink: { kind: 'path', path: '/free', landed: 12, visits: 31 },
   pay: {
     setup: { state: 'ok' },
     windows: { opened: 4, paid: 0, expired: 3, refused: 0 },
@@ -296,6 +296,7 @@ export function view(over: Partial<SalesView> = {}): SalesView {
     report: report(),
     reach: REACH,
     months: [],
+    yearOnSale: true,
     ...over,
   }
 }
@@ -375,7 +376,7 @@ export function firstDay(): SalesView {
       },
       inApp: { app: way(5, 2), browser: way(69, 31, 0, 3) },
       openedOutside: 0,
-      profileLink: { kind: 'path', path: '/free', visits: 3 },
+      profileLink: { kind: 'path', path: '/free', landed: 2, visits: 3 },
       pay: {
         setup: { state: 'ok' },
         windows: { opened: 0, paid: 0, expired: 0, refused: 0 },

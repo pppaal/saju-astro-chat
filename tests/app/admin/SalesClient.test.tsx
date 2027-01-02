@@ -214,7 +214,7 @@ describe('a normal week without a sale', () => {
     await show(view())
     expect(
       part('상품 다섯 개').getByText(
-        '앞 단계는 괜찮아 보여요. 크레딧이 모자란 사람은 6명뿐이라 그다음은 아직 몰라요.'
+        '크레딧이 모자란 사람이 6명뿐이라 그다음은 아직 몰라요. 그 앞은 괜찮아 보여요.'
       )
     ).toBeInTheDocument()
   })
@@ -266,7 +266,7 @@ describe('a normal week without a sale', () => {
     cleanup()
     // The good news of the first steps is not lost in one line for all.
     await show(all({ kind: 'few', at: 'checkout', from: 6, fineBefore: true }))
-    expect(words().getAllByText(/앞 단계는 괜찮아 보여요/)).toHaveLength(5)
+    expect(words().getAllByText(/그 앞은 괜찮아 보여요/)).toHaveLength(5)
   })
 
   it('a card that is not counted yet has words instead of 0', async () => {
@@ -308,7 +308,7 @@ describe('a normal week without a sale', () => {
     expect(within(counselor).getAllByRole('cell')[1]).toHaveTextContent('–')
     const tarot = products.getAllByRole('row', { name: /^타로/ })[0]
     expect(within(tarot).getAllByRole('cell')[1]).toHaveTextContent('아직')
-    expect(products.getByText(/–는 그 상품에 없는 칸이에요/)).toBeInTheDocument()
+    expect(products.getByText(/–는 그 상품에는 없는 단계라는 뜻이에요/)).toBeInTheDocument()
   })
 
   it('shows all steps of one product in the fold', async () => {
@@ -666,7 +666,7 @@ describe('paying: on top only when something is wrong', () => {
     expect(alert).toHaveTextContent('결제에 문제가 있어요.')
     expect(alert).toHaveTextContent('돈 단위가 달라요.')
     expect(alert).toHaveTextContent('애플페이나 구글페이가 꺼져 있어요.')
-    expect(alert).toHaveTextContent('돈은 냈는데 크레딧을 못 받은 사람이 1명 있어요.')
+    expect(alert).toHaveTextContent('돈은 냈는데 크레딧이 안 간 결제가 1건 있어요.')
     expect(within(alert).getByRole('link')).toHaveAttribute('href', '/admin/revenue')
     expect(
       alert.compareDocumentPosition(screen.getByRole('region', { name: '판매와 방문자' })) &
@@ -695,7 +695,7 @@ describe('paying: on top only when something is wrong', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(
       part('한눈에').getByText(
-        '보이는 고장은 없어요. 결제 설정, 돈을 낸 사람의 크레딧, 못 받은 답: 못 읽었어요.'
+        '지금 확인 못 한 것: 결제 설정, 돈을 낸 사람의 크레딧, 결제 창 수, 답이 안 나온 일, 못 받은 답. 나머지는 괜찮아요.'
       )
     ).toBeInTheDocument()
     const fold = screen.getByRole('region', { name: '결제와 답' })
@@ -728,6 +728,22 @@ describe('at a glance', () => {
     expect(rows.queryByText('정해 주실 것')).not.toBeInTheDocument()
   })
 
+  it('the report is not on sale: no sentence says that posts or pages lead to it', async () => {
+    await show(view({ yearOnSale: false }))
+    expect(part('한눈에').getByText(/^모든 글을 캘린더로 보내요\./)).toBeInTheDocument()
+    expect(screen.queryByText(/2027 페이지로 보내요/)).not.toBeInTheDocument()
+    expect(
+      part('AI가 바꾼 것').getAllByText(/^2027 리포트를 지금 안 팔아서 지금은 ‘/)
+    ).toHaveLength(4)
+  })
+
+  it('says how much it may change, and that taking back what did worse comes on top', async () => {
+    await show(view())
+    expect(
+      part('AI가 바꾼 것').getByText(/한 주에 둘까지만 바꿔요\. 나빠져서 되돌리는 것은 빼고요\./)
+    ).toBeInTheDocument()
+  })
+
   it('counts what the machine did besides: a brake and what it took back by itself', async () => {
     const [change, older, ...rest] = state().changes
     const undone = {
@@ -757,7 +773,7 @@ describe('at a glance', () => {
   })
 
   it('few visitors: reasons, not proof. Enough visitors: no such sentence', async () => {
-    const words = /증거가 아니라 까닭을 보고 골라요/
+    const words = '아직 온 사람이 적어서, AI가 짐작으로 골라요.'
     await show(view())
     expect(part('숫자 풀이').getByText(words)).toBeInTheDocument()
     cleanup()
@@ -774,7 +790,7 @@ describe('what the AI changed', () => {
     const changes = part('AI가 바꾼 것')
     expect(
       changes.getByText(
-        '아직 몰라요. 차이가 우연일 수 있어요. 전: 본 사람 92명, 누른 사람 3명. 뒤: 본 사람 104명, 누른 사람 6명. 까닭만 있고 증거는 없어요.'
+        '아직 몰라요. 차이가 우연일 수 있어요. 전: 본 사람 92명, 누른 사람 3명. 뒤: 본 사람 104명, 누른 사람 6명.'
       )
     ).toBeInTheDocument()
     expect(changes.getAllByText('결과는 아직 세는 중이에요.')).toHaveLength(3)
@@ -800,7 +816,7 @@ describe('what the AI changed', () => {
   it('names the days it was stopped', async () => {
     const pauses = [{ from: '2027-01-08T01:00:00.000Z', to: '2027-01-10T01:00:00.000Z' }]
     await show(view({ state: state({ pauses }) }))
-    expect(part('AI가 바꾼 것').getByText('AI를 멈췄던 때: 1월 8일~1월 10일')).toBeInTheDocument()
+    expect(part('AI가 바꾼 것').getByText('AI가 쉬었던 때: 1월 8일~1월 10일')).toBeInTheDocument()
   })
 
   describe('comics, read only once the fold is open', () => {
@@ -891,13 +907,39 @@ describe('the work for Claude', () => {
     expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['before this work was given', '2027-01-24T01:00:00.000Z'],
-    ['more than eight days ago', '2027-01-10T01:00:00.000Z'],
-  ])('read %s does not count as picked up', async (_name, ordersReadAt) => {
-    await show(view({ state: state({ ordersReadAt }) }))
+  it('read more than eight days ago: nobody picks work up any more', async () => {
+    await show(view({ state: state({ ordersReadAt: '2027-01-10T01:00:00.000Z' }) }))
     expect(work().getByText(/^아직 아무도 안 가져갔어요/)).toBeInTheDocument()
+    expect(work().getByText(/클로드에게 시키면 만들고/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: COPY })).toBeInTheDocument()
+  })
+
+  it('somebody reads the work, and this one is new: it is fetched next time, nothing to copy', async () => {
+    await show(view({ state: state({ ordersReadAt: '2027-01-24T01:00:00.000Z' }) }))
+    expect(
+      work().getByText('클로드가 1월 24일에 마지막으로 봤어요. 다음에 볼 때 가져가요.')
+    ).toBeInTheDocument()
+    expect(work().queryByText(/아직 아무도 안 가져갔어요/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
+  })
+
+  it('the same work asked for again after it was read stays picked up', async () => {
+    const given = (at: string, id: 'card' | 'pages' = 'card') => ({ at, id })
+    const orders = [given(PLAN.at), given('2027-01-18T06:10:00Z'), given('2027-01-11T06:10:00Z')]
+    const read = { ordersReadAt: '2027-01-20T01:00:00.000Z' }
+    await show(view({ state: state({ ...read, orders }) }))
+    expect(work().getByText('1월 20일에 클로드가 읽어 갔어요.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: COPY })).not.toBeInTheDocument()
+    cleanup()
+    // Other work in between: the later one is new again.
+    const broken = [given(PLAN.at), given('2027-01-22T06:10:00Z', 'pages'), orders[2]]
+    await show(view({ state: state({ ...read, orders: broken }) }))
+    expect(work().getByText(/다음에 볼 때 가져가요/)).toBeInTheDocument()
+  })
+
+  it('says whom the long text is for', async () => {
+    await show(view())
+    expect(work().getByText('아래는 클로드가 읽는 글이에요.')).toBeInTheDocument()
   })
 
   it('nothing to build: says so, without a button', async () => {
@@ -928,7 +970,21 @@ describe('where people came from', () => {
     expect(
       ways.getByText(/링크가 없는 글은 몇 번 봤는지만 알아요: 2027 짧은 글 96번/)
     ).toBeInTheDocument()
-    expect(ways.getByText('프로필 링크를 누르면 /free 로 가요 (31명).')).toBeInTheDocument()
+    expect(
+      ways.getByText('프로필 링크로 31명이 왔어요. 가장 많이 간 곳은 /free 예요 (12명).')
+    ).toBeInTheDocument()
+    expect(ways.getByText(/인스타그램은 사람, 쓰레드는 횟수/)).toBeInTheDocument()
+  })
+
+  it('day by day: the last seven days somebody came, not four weeks of lines', async () => {
+    const labelDays = Array.from({ length: 28 }, (_, i) => ({
+      day: `2027-01-${String(28 - i).padStart(2, '0')}`,
+      counts: { bio: labelCounts(3) },
+    }))
+    await show(view({ report: report({ labelDays }) }))
+    const ways = part('어디서 왔나')
+    expect(ways.getByText('1월 22일')).toBeInTheDocument()
+    expect(ways.queryByText('1월 21일')).not.toBeInTheDocument()
   })
 
   it('not read is never 0 people', async () => {
@@ -1016,7 +1072,20 @@ describe('month by month', () => {
     const months = halfYear().months as MonthRow[]
     await show(halfYear({ months: [{ ...months[0], proposal }, ...months.slice(1)] }))
     expect(part('한눈에').getByText('정해 주실 것')).toBeInTheDocument()
-    expect(part('달마다').getByText(proposal)).toBeInTheDocument()
+    expect(
+      part('한눈에').getByText(`${proposal} Claude에게 좋아요 또는 싫어요라고 말해 주세요.`)
+    ).toBeInTheDocument()
+    expect(part('달마다').queryByText(proposal)).not.toBeInTheDocument()
+  })
+
+  it('the same proposal among the work for Claude is named as the same', async () => {
+    const months = halfYear().months as MonthRow[]
+    const order = { id: 'month_offer' as const, counts: '' }
+    const row = { ...months[0], order, proposal: '가장 싼 팩을 나누는 게 어떨까요?' }
+    await show(halfYear({ months: [row, ...months.slice(1)] }))
+    expect(
+      part('클로드가 고칠 일').getByText(/맨 위 ‘정해 주실 것’과 같은 일이에요/)
+    ).toBeInTheDocument()
   })
 })
 

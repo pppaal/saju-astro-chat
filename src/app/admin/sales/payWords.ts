@@ -21,7 +21,7 @@ export function payRows({ pay, answers }: Part): [string, string][] {
     ['돈을 낸 횟수', times(pay.windows.paid)],
     ['안 내고 닫힌 횟수', times(pay.windows.expired)],
     ['카드가 거절된 횟수', times(pay.windows.refused)],
-    ['돈은 냈는데 크레딧을 못 받은 사람', countText(pay.paidWithoutCredits, '명')],
+    ['돈은 냈는데 크레딧이 안 간 결제', countText(pay.paidWithoutCredits, '건')],
     ['답이 안 나와서 크레딧을 돌려준 일', countText(answers.failed, '건')],
     ['크레딧을 냈는데 답을 못 받은 일', countText(answers.missing, '건')],
   ]

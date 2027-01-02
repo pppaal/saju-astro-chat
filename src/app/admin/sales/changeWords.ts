@@ -2,7 +2,7 @@
 
 import { CARD_NAME } from '@/lib/sales/cards'
 import { servedValue } from '@/lib/sales/levers'
-import { VERDICT_NAME, VERDICT_WHY } from '@/lib/sales/names'
+import { PLACE_NAME, VERDICT_NAME, VERDICT_WHY } from '@/lib/sales/names'
 import {
   CARD_PLACES,
   COUNTED_IDS,
@@ -20,7 +20,7 @@ import { socialDayKey } from '@/lib/social/dayKey'
 import { cardCountText, countText, dayText } from './words'
 
 export const WHAT_IT_MAY =
-  'AI는 미리 써 둔 것 가운데서만 골라요. 값, 상품, 결제, 크레딧은 못 바꿔요. 하루에 하나, 한 주에 둘까지만 바꿔요.'
+  'AI는 미리 써 둔 것 가운데서만 골라요. 값, 상품, 결제, 크레딧은 못 바꿔요. 하루에 하나, 한 주에 둘까지만 바꿔요. 나빠져서 되돌리는 것은 빼고요.'
 
 /** 여섯 자리 가운데 지금 값이 바뀐 것인 자리와 그 변경. store.ts 의 undoChange 와 같은 규칙. */
 export function standingChange(state: SalesState, place: Place): CardChange | undefined {
@@ -29,16 +29,26 @@ export function standingChange(state: SalesState, place: Place): CardChange | un
 }
 
 export function changesHint(state: SalesState): string {
-  const standing = PLACES.filter((place) => standingChange(state, place)).length
-  if (standing > 0) return `여섯 자리 가운데 ${standing}곳이 바뀌어 있어요.`
+  const standing = PLACES.filter((place) => standingChange(state, place))
+  if (standing.length > 2) return `사이트와 글에서 ${standing.length}곳을 바꿔 뒀어요.`
+  if (standing.length > 0) {
+    return `바꿔 둔 곳: ${standing.map((place) => PLACE_NAME[place]).join(', ')}.`
+  }
   return state.changes.length > 0 ? '지금은 모두 처음 그대로예요.' : '아직 바꾼 게 없어요.'
 }
 
-/** 날짜 때문에 골라 둔 것과 다르게 나갈 때만. */
-export function servedInstead(state: SalesState, place: Place, now: string): string | null {
+/** 날짜 때문에, 또는 2027 리포트를 안 팔아서 골라 둔 것과 다르게 나갈 때만. */
+export function servedInstead(
+  state: SalesState,
+  place: Place,
+  now: string,
+  yearOnSale: boolean
+): string | null {
   const kept = state.cards[place]
-  const served = servedValue(place, kept, socialDayKey(new Date(now)), true)
-  return served === kept ? null : `2027 글의 때가 지나서 지금은 ‘${CARD_NAME[served]}’로 나가요.`
+  const served = servedValue(place, kept, socialDayKey(new Date(now)), yearOnSale)
+  if (served === kept) return null
+  const why = yearOnSale ? '2027 글의 때가 지나서' : '2027 리포트를 지금 안 팔아서'
+  return `${why} 지금은 ‘${CARD_NAME[served]}’로 나가요.`
 }
 
 const isCounted = (id: string): id is CountedId => (COUNTED_IDS as string[]).includes(id)
@@ -67,7 +77,7 @@ export function verdictText({ verdict, place }: CardChange): string {
   if (head) return `${head} ${numbers}`
   const why = is === 'cannot_tell' ? ` ${VERDICT_WHY[because]}` : ''
   const sides = because === 'numbers' ? ` ${numbers}` : ''
-  return `${VERDICT_NAME[is]}.${why}${sides} 까닭만 있고 증거는 없어요.`
+  return `${VERDICT_NAME[is]}.${why}${sides}`
 }
 
 /** 지난 기록 끝에 붙는 말. */

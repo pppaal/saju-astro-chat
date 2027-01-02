@@ -100,7 +100,12 @@ for (const key of SALES_WINDOWS) {
 report.site.last7.visitors = 499
 report.inApp = { app: labelCounts(MANY), browser: labelCounts(MANY) }
 report.openedOutside = MANY
-report.profileLink = { kind: 'path', path: '/a-path-that-is-rather-long/for-a-page', visits: MANY }
+report.profileLink = {
+  kind: 'path',
+  path: '/a-path-that-is-rather-long/for-a-page',
+  landed: MANY,
+  visits: MANY,
+}
 report.answers = { failed: MANY, missing: MANY }
 
 /** Every value of every place at once, which the rules never allow. */

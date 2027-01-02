@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.mocked(getServerSession).mockResolvedValue(ADMIN as never)
   vi.mocked(isAdminUser).mockResolvedValue(true)
   vi.mocked(csrfGuard).mockReturnValue(null)
-  const { report: counted, reach, months, ...store } = view()
+  const { report: counted, reach, months, yearOnSale: _onSale, ...store } = view()
   vi.mocked(loadSalesReport).mockResolvedValue(counted)
   vi.mocked(readReach).mockResolvedValue(reach)
   vi.mocked(readSales).mockResolvedValue(store)
@@ -105,6 +105,13 @@ describe('GET', () => {
     expect(vi.mocked(loadSalesReport).mock.calls[0]).toEqual(vi.mocked(readSales).mock.calls[0])
   })
 
+  it('says whether the report on 2027 can be bought', async () => {
+    expect((await (await get()).json()).data.yearOnSale).toBe(true)
+    vi.stubEnv('YEAR_REPORT_2027', 'off')
+    expect((await (await get()).json()).data.yearOnSale).toBe(false)
+    vi.unstubAllEnvs()
+  })
+
   it('the months that were looked at come along, also when they cannot be read', async () => {
     for (const months of [[madeUpMonth()], 'unread'] as const) {
       vi.mocked(readMonths).mockResolvedValue(months as MonthRow[] | 'unread')
@@ -135,7 +142,7 @@ describe('POST', () => {
   ])('%s carries who pressed and answers without counting again', async (action, stopped) => {
     const res = await post({ action })
     expect(res.status).toBe(200)
-    const { report: _counted, reach: _seen, months: _looked, ...store } = view()
+    const { report: _counted, reach: _seen, months: _looked, yearOnSale: _, ...store } = view()
     expect((await res.json()).data).toEqual(JSON.parse(JSON.stringify(store)))
     expect(loadSalesReport).not.toHaveBeenCalled()
     expect(readReach).not.toHaveBeenCalled()

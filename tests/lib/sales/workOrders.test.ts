@@ -17,6 +17,7 @@ import {
   WORK_ORDERS,
   emptyMonths,
   orderText,
+  orderSince,
   ordersPickedUp,
   possibleMonthOrders,
   possibleOrders,
@@ -258,4 +259,12 @@ describe('the bigger work of a month', () => {
       expect(emptyMonths(months)).toEqual({ people: 800 })
     })
   })
+})
+
+it('the same order given again is as old as the first time in a row', () => {
+  const given = (at: string, id: string) => ({ at, id })
+  expect(orderSince([])).toBeNull()
+  expect(orderSince([given('3', 'card')])).toBe('3')
+  expect(orderSince([given('3', 'card'), given('3', 'card'), given('2', 'card')])).toBe('2')
+  expect(orderSince([given('3', 'card'), given('2', 'pages'), given('1', 'card')])).toBe('3')
 })

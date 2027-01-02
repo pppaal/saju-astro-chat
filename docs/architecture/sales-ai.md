@@ -111,16 +111,19 @@ report, not in the question to the model, not in a verdict. `guard.test.ts` refu
 On the first Monday of a month, US Eastern, the same run reviews the last full month instead of thinking about the week.
 A review that was missed is made up by the next run. It may pick `post_goal`, names one bigger job, and says what helped,
 what did not and what nobody can tell. One small row per month (`MonthRow`) is written once and kept without an end, also
-after the raw rows are cleaned up. A month that was not counted from its first day is marked and not compared. After two
-full months without a sale although enough people came (`EMPTY_MONTHS`) the review has to propose another product or
-price. The machine never changes a price, a pack or credits.
+after the raw rows are cleaned up. A month that was not counted from its first day is marked and not compared. A month in
+which no run worked at all is never made up: only the month before is reviewed. After two full months without a sale
+although enough people came (`EMPTY_MONTHS`) the review has to propose another product or price. January 2027 was not
+counted from its first day, so that cannot come before the review in April. The machine never changes a price, a pack or
+credits.
 
 ## Jobs for a repair session
 
 What no place can change is written down as a job (`workOrders.ts`). Code decides which jobs fit, the model names one by its
 number, and the counts beside it come from the report. **The order stands on the page, and nothing starts by itself.** The
 store has a field for the time a session last read the orders (`ordersReadAt`). While it is empty or older than
-`ORDERS_READ_DAYS`, the page says that nobody has picked the order up and offers to copy it. Only while somebody does read
+`ORDERS_READ_DAYS`, the page says that nobody has picked the order up and offers to copy it. After that it says when a
+session read this order, or that it will find it next time; the same job asked for again is no new one. Only while somebody does read
 them does the AI stop offering small changes after 14 days without a sale.
 
 ## What the model writes

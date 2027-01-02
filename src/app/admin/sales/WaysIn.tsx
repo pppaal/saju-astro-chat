@@ -44,7 +44,7 @@ export function WaysIn({ report, reach }: { report: SalesReport; reach: ReachVie
                 어디서
               </th>
               <th scope="col" className={`w-[17%] ${HEAD}`}>
-                글을 <br />본 사람
+                글을 <br />본 수
               </th>
               <Columns />
             </tr>
@@ -67,6 +67,7 @@ export function WaysIn({ report, reach }: { report: SalesReport; reach: ReachVie
       </div>
       <ul className="space-y-1 border-t border-stone-200 pt-3 text-[13px] text-stone-600">
         {nobody.length > 0 && <li>아무도 안 온 곳: {nobody.join(', ')}.</li>}
+        <li>{words.SEEN_NOTE}</li>
         {texts && <li>{texts}</li>}
         <li>{words.profileText(report.profileLink)}</li>
         <li>{words.WAYS_NOTE}</li>

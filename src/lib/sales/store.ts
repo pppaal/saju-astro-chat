@@ -593,6 +593,23 @@ function backTo(
   return (bad || first === to) && served !== to ? served : first
 }
 
+/** It looks once a day. Longer than this without a look, and the switch was off or the store away. */
+const SILENT_MS = 30 * 3_600_000
+
+/**
+ * In the days without a run visitors saw the first values, so no verdict may count them for a change. The stop button
+ * notes its own days (setStopped).
+ */
+export async function noteSilence(now: Date): Promise<void> {
+  await alone(now, async ({ state, save }) => {
+    const last = state.lastRun?.at
+    if (!last || now.getTime() - Date.parse(last) <= SILENT_MS) return
+    if (state.pauses.some(({ to }) => Date.parse(to) > Date.parse(last))) return
+    const pauses = [{ from: last, to: now.toISOString() }, ...state.pauses].slice(0, MAX_PAUSES)
+    await save({ ...state, pauses })
+  })
+}
+
 /** The line "last looked at", when there is no plan to keep. */
 export async function saveLastRun(outcome: RunOutcome, now: Date): Promise<boolean> {
   const done = await alone(now, ({ state, save }) =>

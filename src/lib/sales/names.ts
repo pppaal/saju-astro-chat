@@ -104,7 +104,7 @@ export const STEP_NAME: Record<SalesStep, string> = {
   signin: '로그인 창을 본 사람',
   stopped: '그날 로그인 안 한 사람',
   unclear: '로그인했는지 모르는 사람',
-  inapp: '인스타그램 같은 앱 안이라 로그인이 막힌 사람',
+  inapp: '앱 안이라 로그인이 막혔거나 브라우저로 연 사람',
   no_credits: '크레딧이 모자란 사람',
   checkout: '결제 창으로 간 사람',
   used: '크레딧을 쓴 사람',

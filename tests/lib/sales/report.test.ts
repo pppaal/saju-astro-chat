@@ -311,7 +311,7 @@ describe('the ways in, paying and answers', () => {
   it('has all single numbers', async () => {
     const r = await load(grown)
     expect(r.openedOutside).toBe(3)
-    expect(r.profileLink).toEqual({ kind: 'path', path: '/2027', visits: 8 })
+    expect(r.profileLink).toEqual({ kind: 'path', path: '/2027', landed: 6, visits: 8 })
     expect(r.pay).toEqual({
       setup: { state: 'ok' },
       windows: { opened: 7, paid: 2, expired: 4, refused: 1 },
@@ -334,6 +334,7 @@ describe('the ways in, paying and answers', () => {
     expect((await load({ profile: keys })).profileLink).toEqual({
       kind: 'path',
       path: '/r',
+      landed: 9,
       visits: 9,
     })
   })
@@ -409,7 +410,7 @@ describe('each of them alone is not known, and never 0', () => {
     expect(r.labels.toon_tarot).toEqual(labelCounts(U))
     expect([r.labelDays, r.profileLink]).toEqual([[], { kind: 'unread' }])
     expect(r.recentSales).toMatchObject([{ label: null, pressed: [] }])
-    expect(r.openedOutside).toBe(3)
+    expect(r.openedOutside).toBe(U)
   })
 
   it('the sales: the packs of a way in', async () => {
@@ -502,7 +503,20 @@ describe('a whole month', () => {
 describe('what cannot be read', () => {
   it.each<[Part, (r: Awaited<ReturnType<typeof load>>) => unknown[], string]>([
     ['pages', (r) => [r.site.last7.visitors, r.products.tarot.last7.came, r.noSaleChance], 'pages'],
-    ['pageMembers', (r) => [r.site.last7.visitors, r.products.tarot.last7.stopped], 'members'],
+    // With one half of who signed in, a member would be counted as two people.
+    ...(['pageMembers', 'eventMembers'] as const).map(
+      (part): [Part, (r: Awaited<ReturnType<typeof load>>) => unknown[], string] => [
+        part,
+        (r) => [
+          r.site.last7.visitors,
+          r.site.last7.checkout,
+          r.products.tarot.last7.signin,
+          r.products.tarot.last7.stopped,
+          r.cards.daily_ask.shown,
+        ],
+        'members',
+      ]
+    ),
     ['uses', (r) => [r.products.tarot.last7.used, r.products.tarot.last7.pressed], 'uses'],
     ['births', (r) => [r.products.tarot.last7.got, r.site.last7.checkout], 'births'],
     ['events', (r) => [r.products.calendar.yesterday.got, r.products.tarot.last7.signin], 'events'],

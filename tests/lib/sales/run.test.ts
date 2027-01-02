@@ -111,6 +111,30 @@ describe('a run', () => {
     })
   })
 
+  it('days without a run are noted: visitors saw the first values, and no verdict counts them', async () => {
+    const last = (at: string, over: Partial<SalesState> = {}) =>
+      kept.set(
+        'sales:state',
+        JSON.stringify({ ...started, lastRun: { at, outcome: 'looked' }, ...over })
+      )
+    last('2027-02-13T11:10:00.000Z')
+    await runSales(TUESDAY)
+    const gap = { from: '2027-02-13T11:10:00.000Z', to: TUESDAY.toISOString() }
+    expect(now().pauses).toEqual([gap])
+    // once, not again on the next day
+    const next = new Date(TUESDAY.getTime() + 86_400_000)
+    await runSales(next)
+    expect(now().pauses).toEqual([gap])
+    // one day after another is no gap, and the stop button has noted its own days
+    last('2027-02-15T11:10:00.000Z')
+    await runSales(TUESDAY)
+    expect(now().pauses).toEqual([])
+    const stopped = [{ from: '2027-02-12T20:00:00.000Z', to: '2027-02-16T09:00:00.000Z' }]
+    last('2027-02-12T11:10:00.000Z', { pauses: stopped })
+    await runSales(TUESDAY)
+    expect(now().pauses).toEqual(stopped)
+  })
+
   it('on Monday it thinks, keeps the plan, takes the card and writes one line', async () => {
     expect(await runSales(MONDAY)).toBe('thought')
     expect(now()).toMatchObject({

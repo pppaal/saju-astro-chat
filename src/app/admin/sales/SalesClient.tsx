@@ -95,7 +95,8 @@ export default function SalesClient() {
         const report = next.report ?? now?.report
         if (!report) return now
         const { reach = now?.reach ?? null, months = now?.months ?? 'unread' } = next
-        return { ...next, report, reach, months }
+        const yearOnSale = next.yearOnSale ?? now?.yearOnSale ?? false
+        return { ...next, report, reach, months, yearOnSale }
       })
       if (next.report) setFailed(false)
       const notDone = analyzing
@@ -167,6 +168,7 @@ export default function SalesClient() {
                   state={view.state}
                   mode={view.mode}
                   report={view.report}
+                  yearOnSale={view.yearOnSale}
                   busy={busy}
                   said={said}
                   onUndo={(id) => void act({ action: 'undo', id }, `되돌렸어요. ${words.MINUTES}`)}
@@ -323,12 +325,9 @@ function Glance({ view }: { view: SalesView }) {
       tone: broken.bad ? 'text-rose-700 font-semibold' : '',
     },
   ]
-  if (glance.waitsForAYes(view)) {
-    rows.push({
-      name: '정해 주실 것',
-      text: '값이나 상품을 바꾸자는 제안이 있어요. 아래 ‘달마다’에 있어요.',
-      tone: 'text-rose-700 font-semibold',
-    })
+  const proposal = glance.waitsForAYes(view)
+  if (proposal) {
+    rows.push({ name: '정해 주실 것', text: proposal, tone: 'text-rose-700 font-semibold' })
   }
   return (
     <section aria-label="한눈에">
