@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       - name: Verify API audit report (non-blocking)
         # 자동생성 인벤토리 리포트라 동시 머지 시 항상 뒷북으로 어긋남 → 과거엔
@@ -149,7 +149,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       # 실제 천체력 테스트(tests/golden · *.real.node · destiny release gate)는 native
       # swisseph 가 필요하다. npm ci 가 node-gyp 로 빌드하지만, 로드되지 않으면 여기서
@@ -199,7 +199,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       # 실제 천체력 테스트(tests/golden · *.real.node · destiny release gate)는 native
       # swisseph 가 필요하다. npm ci 가 node-gyp 로 빌드하지만, 로드되지 않으면 여기서
@@ -229,14 +229,14 @@ jobs:
         run: npm run build
         env:
           NODE_ENV: production
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
 
       - name: SSR placeholder regression gate
         env:
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-test-secret-32-characters-long-test-secret' }}
+          NEXTAUTH_SECRET: ci-test-secret-32-characters-long-test-secret
           NEXTAUTH_URL: http://localhost:3000
           # The main screen asks who is signed in, and the sign-in part refuses to start without a key.
-          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          TOKEN_ENCRYPTION_KEY: k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
         run: |
           nohup npm run start -- -p 3000 > .next-start.log 2>&1 &
@@ -349,7 +349,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       # 실제 천체력 테스트(tests/golden · *.real.node · destiny release gate)는 native
       # swisseph 가 필요하다. npm ci 가 node-gyp 로 빌드하지만, 로드되지 않으면 여기서
@@ -385,7 +385,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       - name: Run security audit
         run: npm audit --audit-level=moderate
@@ -445,7 +445,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/placeholder' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       # 실제 천체력 테스트(tests/golden · *.real.node · destiny release gate)는 native
       # swisseph 가 필요하다. npm ci 가 node-gyp 로 빌드하지만, 로드되지 않으면 여기서
