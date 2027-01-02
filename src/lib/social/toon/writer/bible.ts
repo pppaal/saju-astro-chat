@@ -394,7 +394,7 @@ export const SERIES_FRAMES: Record<ToonSeries, SeriesFrame> = {
           'A card does one day. This page does your month: {page}',
           'Which day is good for what, by your birthday: {page}',
           'The deck needs a rest. Your month is over here: {page}',
-          'Thirty days instead of one card: {page}',
+          'A whole month instead of one card: {page}',
         ],
       })[pageOf(date, goal, 'destinypal.com/tarot/daily')] ?? [],
   },

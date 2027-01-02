@@ -40,7 +40,7 @@ import {
   takeFromShelf,
 } from './shelf'
 import { spokenLines } from './readAloud'
-import { WRITABLE } from './writable'
+import { BACKWARDS_PROP, WRITABLE } from './writable'
 import { lastCovers, wornIn, wornOut } from './worn'
 
 const L = TOON_LIMITS
@@ -88,6 +88,7 @@ const NEVER = [
   'NEVER, IN NO TEXT',
   '- stars or the universe as a feeling or a voice ("written in the stars", "the universe wants"), "vibes", "energy", "journey", "cosmic", "destiny", "fate", "aligned", puns on the word "sign".',
   '- any promise, warning or advice about the future, love, money, health or law of the reader. Nobody is told what will happen to them.',
+  '- a price or a sum of money, "guaranteed", "soulmate", asking for a like or a share.',
   '- bodies, weight, age as a fault, illness, therapy, sex, religion, politics, nations, poverty or debt, alcohol, drugs, smoking, weapons in use, violence, death of anybody. Death the character closes files and accounts, never people.',
   '- real people, brands, apps, shows, songs. Say "the app", "the show", "a text".',
   '- two animals as lovers or as a good or bad couple. They are roommates and may annoy each other.',
@@ -120,7 +121,7 @@ const FORMATS = [
   `W: ${list([...TOON_ANIMALS, ...TOON_CARDFOLK, ...TOON_PLANETS, 'jess', 'max'])}`,
   `F: ${list(TOON_FACES)}`,
   `R: ${list(TOON_ARMS)}`,
-  `T: ${list(TOON_PROPS)}`,
+  `T: ${list(TOON_PROPS.filter((p) => p !== BACKWARDS_PROP))}`,
   `G: ${list(TOON_GROUNDS)}. Change it from panel to panel. night or black for the night, red for the one loudest panel, yellow and blue for the day.`,
   `P: ${list(TOON_PLACES)} (optional)`,
   'We put a name tag under everybody the first time they are seen ("DEATH XIII", "SATURN", "TIGER 1986 1998"), so nobody has to introduce themselves.',

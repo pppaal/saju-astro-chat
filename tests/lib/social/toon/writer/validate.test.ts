@@ -1,8 +1,9 @@
 // @vitest-environment node
 // The strict reader of the model's answers and the rules for words, against the real ephemeris.
 import { describe, expect, it, vi } from 'vitest'
+import { STARTER } from '@/lib/social/toon/starter'
 import { TOON_EXAMPLES } from '@/lib/social/toon/writer/examples'
-import { exampleJson } from '@/lib/social/toon/writer/prompt'
+import { exampleJson, toonSystemPrompt } from '@/lib/social/toon/writer/prompt'
 import { readAloud, spokenLines } from '@/lib/social/toon/writer/readAloud'
 import { textHits, dayMistakes, zodiacMistakes } from '@/lib/social/toon/writer/textRules'
 import { parseCandidate, scriptsIn, tidy } from '@/lib/social/toon/writer/validate'
@@ -406,4 +407,79 @@ describe('toonProblems', () => {
     [{ threadsText: 'a'.repeat(221) }, 'too_long:threads'],
     [{ threadsText: 'follow us for more' }, 'caption_bait'],
   ])('%o', (over, code) => expect(toonProblems(post(over))).toContain(code))
+})
+
+describe('what a comic may not say, wherever it stands', () => {
+  const BAD = [
+    ['bait', 'Like and share if this is you!'],
+    ['bait', 'Share this if your desk looks like that.'],
+    ['promise', 'Guaranteed: your ex comes back.'],
+    ['promise', 'Your soulmate arrives on Friday.'],
+    ['price', 'Only $4.99 today.'],
+    ['price', 'Only 5 dollars today.'],
+    ['money_trouble', 'You are going to lose money in May.'],
+    ['insult', 'Leos are stupid.'],
+    ['insult', 'Scorpios are so toxic.'],
+  ] as const
+  const hitsOf = (p: ToonPost): string[] => toonProblems(p).map((h) => h.replace(/^caption_/, ''))
+  const good = STARTER.find((s) => s.post.script.format === 'strip')!.post
+  const script = good.script as ToonStrip
+
+  it.each(BAD)('%s: %s', (rule, said) => {
+    const [first, ...rest] = script.panels
+    const places: Record<string, ToonPost> = {
+      caption: { ...good, igCaption: `${said}\n\n${good.igCaption}` },
+      threads: { ...good, threadsText: said },
+      hook: { ...good, script: { ...script, hook: said } },
+      title: { ...good, script: { ...script, title: said } },
+      bubble: {
+        ...good,
+        script: {
+          ...script,
+          panels: [
+            {
+              scene: 'close',
+              ground: 'red',
+              actor: { who: 'tiger', face: 'grin' },
+              lines: [{ who: 'tiger', text: said }],
+            },
+            ...[first, ...rest],
+          ],
+        } as ToonStrip,
+      },
+    }
+    for (const [place, post] of Object.entries(places)) {
+      const all = hitsOf(post)
+      // a hook or a title that is too long is refused before it is read
+      expect(
+        all.includes(rule) || all.some((h) => /hook|title|long/.test(h)),
+        `${place}: ${all}`
+      ).toBe(true)
+    }
+    expect(textHits(said, { drawn: true })).toContain(rule)
+  })
+
+  it('everyday sentences stay', () => {
+    for (const said of [
+      'I like fries and share them.',
+      'You like this one? I like it.',
+      'He lost his keys, not the car.',
+      'Leos are in charge of the speaker.',
+      'Two dogs are in the kitchen.',
+      'I guard the last cookie.',
+      'It is 5 a.m. and he has 12 lists.',
+    ]) {
+      expect(textHits(said, { house: true }), said).toEqual([])
+    }
+  })
+
+  it('a new comic has no medal: its number stands backwards in a left hand', () => {
+    const raw = panels(
+      close({ who: 'tiger', face: 'grin', arms: 'hold', prop: 'medal' }, 'Mine.'),
+      close({ who: 'ox', face: 'deadpan' }, 'No.'),
+      close({ who: 'tiger', face: 'shock' })
+    )
+    expect(problems(parse(raw))).toContain('prop_backwards')
+    expect(toonSystemPrompt()).not.toMatch(/\bmedal\b/)
+  })
 })

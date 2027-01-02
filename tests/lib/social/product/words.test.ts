@@ -23,6 +23,7 @@ import {
   type ProductValues,
 } from '@/lib/social/product/words'
 import { bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
+import { textWidth } from '@/lib/social/toon/stage/text'
 import { tarotDeck } from '@/lib/tarot/data'
 
 const KINDS: readonly KindId[] = [
@@ -151,6 +152,34 @@ describe('the tables of the example card', () => {
     for (const v of VALUES) {
       const n = sayingsOf(v, 0, false).length
       expect(n, JSON.stringify(v)).toBeGreaterThanOrEqual(v.product === 'card' ? 1 : 3)
+    }
+  })
+
+  it('in May nobody asks: no title starts with "May I", and there is still enough to say', () => {
+    for (const area of AREAS) {
+      const v: ProductValues = {
+        product: 'year',
+        values: { from: '2027-05-06', to: '2027-05-30', area },
+      }
+      const titles = [0, 1, 2, 3, 4, 5].map((n) => sayingsOf(v, n, false)[0].text)
+      for (const t of titles) expect(t).toMatch(/^May(?! I\b)/)
+      expect(new Set(titles).size, area).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('speak like somebody would', () => {
+    for (const { card } of ALL) {
+      expect(card.lines.join(' ')).not.toMatch(/makes (?:an)?other|is another draw|The topic in/i)
+      expect(card.lines.join(' ')).not.toMatch(/\bMost: |\bLeast: /)
+    }
+  })
+
+  it('the second and the third sentence stand in one row each, so the drawing keeps its room', () => {
+    for (const { v, card } of ALL) {
+      // the keywords of a tarot card are not ours, two cards have long ones
+      for (const line of card.lines.slice(v.product === 'card' ? 2 : 1)) {
+        expect(textWidth('talk', line, 32), line).toBeLessThanOrEqual(710)
+      }
     }
   })
 

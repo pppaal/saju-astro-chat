@@ -10,6 +10,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { productPage, productPictureJpeg } from '@/lib/social/product/picture'
 import type { ProductCard } from '@/lib/social/product/types'
+import { RED } from '@/lib/social/toon/art/kit'
 
 const CARDS: ProductCard[] = [
   {
@@ -106,6 +107,38 @@ describe('the picture of an example card', () => {
       expect(page.said).toEqual([card.title, ...card.lines, 'EXAMPLE', card.who])
     }
   )
+
+  it('a word on weeks that fill only a part of the month stays readable on both halves', () => {
+    const card: ProductCard = {
+      product: 'year',
+      who: 'Born October 3, 1998, in Boston',
+      title: 'March: so many people',
+      lines: ['One.', 'Two.', 'Three.'],
+      alt: '',
+      art: {
+        kind: 'year',
+        first: 1,
+        word: 'people',
+        weeks: [
+          { from: 1.4, to: 2, lit: true },
+          { from: 4, to: 4.6, lit: false },
+        ],
+      },
+      actors: [{ who: 'tiger', face: 'smug' }],
+    }
+    const page = productPage(card)
+    expect(page.problems).toEqual([])
+    // cream letters stand half on cream: what keeps them readable is the red line around them (here in units of the
+    // letters, 1000 to the size; 5 pixels at size 44 are 227)
+    const widths = (color: string) =>
+      [
+        ...page.letters.matchAll(
+          new RegExp(`<g fill="${color}" stroke="${color}" stroke-width="([\\d.]+)"`, 'g')
+        ),
+      ].map((m) => Number(m[1]))
+    expect(widths(RED).filter((w) => w > 226)).toHaveLength(1)
+    expect(widths('#6f665a').filter((w) => w > 226)).toHaveLength(1)
+  })
 
   it('the same card is the same drawing', () => {
     for (const card of CARDS) expect(productPage(card)).toEqual(productPage(card))

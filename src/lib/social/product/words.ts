@@ -158,7 +158,7 @@ const DAY_SAYINGS: Record<KindId, readonly Saying[]> = {
 const MONTH_ENDS = [
   'Another birthday, another month.',
   'Born another day? Other dates.',
-  'Your birthday makes another month.',
+  'A different birthday gives a different month.',
 ] as const
 
 export interface CalendarValues {
@@ -189,7 +189,10 @@ const AREA_TOPIC: Record<Area, string> = {
   making: 'ideas',
 }
 
-/** {M} is the month of the first key weeks. */
+/**
+ * {M} is the month of the first key weeks. Three of every area have to do without '{M} I …': in May that reads as the
+ * question "May I …" (sayingsOf leaves them out).
+ */
 const MONTH_SAYINGS: Record<Area, readonly Saying[]> = {
   you: [
     ...say('smug', '{M} is about me', '{M}: me, me, me', '{M} is mine'),
@@ -198,7 +201,7 @@ const MONTH_SAYINGS: Record<Area, readonly Saying[]> = {
   people: [
     ...say('worried', '{M} is about people. Oh no.'),
     ...say('suspicious', '{M}: so many people', '{M} I meet the neighbors'),
-    ...say('happy', '{M} I am almost social'),
+    ...say('happy', '{M}: I am almost social'),
   ],
   work: [
     ...say('dead_inside', '{M} is about work. Great.'),
@@ -208,19 +211,19 @@ const MONTH_SAYINGS: Record<Area, readonly Saying[]> = {
   home: [
     ...say('happy', '{M} is about home. Finally.', '{M} I stay in'),
     ...say('sleepy', '{M}: me and the couch'),
-    ...say('smug', '{M} I hang the picture'),
+    ...say('smug', '{M} I hang the picture', '{M}: shoes off, door shut'),
   ],
   making: [
     ...say('grin', '{M} is for ideas. Hide.', '{M} I have an idea'),
     ...say('smug', '{M} I make something'),
-    ...say('deadpan', '{M}: glue on the table'),
+    ...say('deadpan', '{M}: new idea, no plan', '{M}: ideas in the shower'),
   ],
 }
 
 const YEAR_ENDS = [
   'Another birthday, other weeks.',
   'Born another day? Other weeks.',
-  'Your birthday makes other weeks.',
+  'A different birthday gives different weeks.',
 ] as const
 
 export interface YearValues {
@@ -287,8 +290,8 @@ const REPLY_FACE: Partial<Record<ToonFace, ToonFace>> = {
 
 const COUPLE_ENDS = [
   'Two other birthdays, another number.',
-  'Every two birthdays have their own number.',
-  'Your two birthdays make another number.',
+  'Every pair of birthdays has its own number.',
+  'Two different birthdays give a different number.',
 ] as const
 
 export interface CoupleValues {
@@ -367,9 +370,9 @@ export const CARD_SAYINGS: ReadonlyArray<{ id: number; reversed: boolean; saying
 ).map(([id, reversed, face, text]) => ({ id, reversed: reversed === 1, saying: { face, text } }))
 
 const CARD_ENDS = [
-  'One card a day, for every visitor another draw.',
+  'One card a day, and everybody draws their own.',
   'Another visitor, another card.',
-  'Your card of today is another draw.',
+  'Your card for today is a different draw.',
 ] as const
 
 export interface CardValues {
@@ -409,7 +412,9 @@ export function sayingsOf(v: ProductValues, n: number, quiet: boolean): Saying[]
       case 'year': {
         const M = monthName(mainMonth(v.values.from, v.values.to))
         return {
-          list: MONTH_SAYINGS[v.values.area],
+          list: MONTH_SAYINGS[v.values.area].filter(
+            (s) => M !== 'May' || !s.text.startsWith('{M} I ')
+          ),
           fill: (t) => t.replace('{M}', M),
           plain: `${M}: ${AREA_WORD[v.values.area]}`,
         }
@@ -443,7 +448,7 @@ export const jokeOf = (title: string): string =>
 
 export const secondFace = (first: ToonFace): ToonFace => REPLY_FACE[first] ?? 'deadpan'
 
-/** The three sentences under the drawing. */
+/** The three sentences under the drawing, each short enough for one row: a fourth row takes the room of the drawing. */
 export function linesOf(v: ProductValues, n: number): string[] {
   switch (v.product) {
     case 'calendar': {
@@ -458,7 +463,7 @@ export function linesOf(v: ProductValues, n: number): string[] {
       const { from, to, area } = v.values
       return [
         `First key weeks of 2027: ${dayName(from)} to ${dayName(to)}.`,
-        `The topic in saju and birth chart: ${AREA_TOPIC[area]}.`,
+        `Korean saju and birth chart say: ${AREA_TOPIC[area]}.`,
         turn(YEAR_ENDS, n),
       ]
     }
@@ -466,7 +471,7 @@ export function linesOf(v: ProductValues, n: number): string[] {
       const { score, grade, best, low } = v.values
       return [
         `Match score: ${score} of 100. ${grade}.`,
-        `Most: ${lower(best.label)}, ${best.score}. Least: ${lower(low.label)}, ${low.score}.`,
+        `Strongest: ${lower(best.label)}, ${best.score}. Weakest: ${lower(low.label)}, ${low.score}.`,
         turn(COUPLE_ENDS, n),
       ]
     }

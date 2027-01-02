@@ -27,7 +27,7 @@
 
 import { cacheGetManyResult, cacheSet, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
-import { postGoal } from '@/lib/sales/store'
+import { aiMayAct, postGoal } from '@/lib/sales/store'
 import type { PostGoal } from '@/lib/sales/types'
 import { isPaused } from './pause'
 import {
@@ -103,15 +103,15 @@ export const SELF_LINK_TEMPLATES: Record<SocialCategory, readonly [string, strin
 
 /**
  * 시리즈 첫 글(series.ts)의 링크 앞 문장 — 질문·요청·예측 없음.
- * - y2027 → /2027 무료 미리보기: 생년월일로 내 사주 새해(입춘)가 내 시간대로 언제인지와 첫 구간.
- *   그래서 문장은 그것만 약속한다(돈 · 건강 · "you will" 없음, 가격 없음).
+ * - y2027 → /2027 무료 미리보기: 생년월일로 내 첫 구간과 사주 새해(입춘). 나머지 구간은 잠겨 있다.
+ *   그래서 문장은 '첫 모습'만 약속한다("whole" 없음, 돈 · 건강 · "you will" 없음, 가격 없음).
  * - week12 → /fortune/<slug> 는 *하루* 띠 운세 페이지다(주간 페이지가 아니다) — 문장은 페이지가 실제로
  *   주는 것("free daily reading")만 약속한다. "Today's" 도 쓰지 않는다 — /fortune 은 KST 날짜라 미 동부
  *   오전 10시부터는 다음 날 운세를 보여 준다.
  */
 export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, string]> = {
   y2027: [
-    'When your own 2027 starts, from your birth date, free:',
+    'Your 2027 in Korean saju, from your birth date, a free first look:',
     'A free preview of your 2027, from your birth date:',
   ],
   week12: [
@@ -168,7 +168,7 @@ export const TOON_GOAL_TEMPLATES: Record<
 > = {
   tarot: {
     year: [
-      'One card does one day. Your whole 2027 in one free look, from your birth date:',
+      'One card does one day. A free first look at your 2027, from your birth date:',
       'Put the deck down for a minute. A free first look at your 2027:',
     ],
     month: [
@@ -449,7 +449,8 @@ function replyFor(post: FirstThreadsPost, date: string, goal: PostGoal): Chosen 
 }
 
 /**
- * 오늘(date) 우리 Threads 글 하나에 셀프 링크 답글 1개 — 하루 최대 SELF_LINKS_PER_DAY 번, 글당 1번.
+ * 오늘(date) 우리 Threads 글 하나에 셀프 링크 답글 1개 — 하루 최대 SELF_LINKS_PER_DAY 번(매출 AI가 꺼졌거나
+ * 멈췄으면 1번), 글당 1번.
  * 절대 throw 하지 않는다. getDrafts 는 호출자가 넘긴다(발행 크론이 방금 쓴 초안을 다시 읽도록 함수로).
  */
 export async function runSelfLinkReply(input: {
@@ -497,7 +498,8 @@ export async function runSelfLinkReply(input: {
     }
 
     let slot: string | null = null
-    for (let n = 1; n <= SELF_LINKS_PER_DAY && slot === null; n++) {
+    const most = (await aiMayAct(now)) ? SELF_LINKS_PER_DAY : 1
+    for (let n = 1; n <= most && slot === null; n++) {
       const key = selfLinkSlotKey(input.date, n)
       const mine = await cacheSetNx(key, 'pending', SELF_LINK_DAY_LOCK_TTL_SECONDS)
       if (mine === null) return { status: 'lock_unavailable' }

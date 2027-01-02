@@ -50,6 +50,18 @@ const RULES: ReadonlyArray<{ name: string; re: RegExp }> = [
     re: /\btag (?:a|your|someone|somebody|the)\b|\bcomment (?:below|down|if|with|your|yours|a|an|the|and|to)\b|\bfollow (?:us|me|for|along)\b|\blink in bio\b|\bdouble tap\b|\bshare this\b|\bswipe up\b/i,
   },
   {
+    name: 'bait',
+    re: /\b(?:like|save|share|follow|comment)(?:,| and| &| \+| or) (?:like|save|share|follow|comment|subscribe)\b(?! (?:the|a|my|his|her|their|our|some|one|it|them)\b)|\b(?:like|share|save|comment|repost) (?:this |it )?if (?:this|you|your)\b/i,
+  },
+  {
+    name: 'promise',
+    re: /\bguarante\w*\b|\bsoul ?-?mates?\b|\byour ex (?:comes|is coming|will|texts|calls|returns)\b/i,
+  },
+  {
+    name: 'price',
+    re: /[$€£]\s?\d|\b\d+(?:\.\d+)? ?(?:dollars?|bucks|cents|usd)\b/i,
+  },
+  {
     name: 'swearing',
     re: /\b(?:f+u+c+k\w*|shit\w*|bitch\w*|ass(?:hole)?|damn\w*|goddamn|crap\w*|wtf|bastard|piss\w*|hell)\b/i,
   },
@@ -95,7 +107,11 @@ const RULES: ReadonlyArray<{ name: string; re: RegExp }> = [
   },
   {
     name: 'money_trouble',
-    re: /\b(?:i['’]?m|you['’]?re|so|we['’]?re|dead|flat) broke\b|\b(?:in debt|debts?|bankrupt\w*|evict\w*|overdraft|foreclos\w*|unpaid bills?|can['’]?t (?:afford|pay)|laid off|layoffs?|homeless|poor people)\b/i,
+    re: /\b(?:i['’]?m|you['’]?re|so|we['’]?re|dead|flat) broke\b|\b(?:in debt|debts?|bankrupt\w*|evict\w*|overdraft|foreclos\w*|unpaid bills?|can['’]?t (?:afford|pay)|laid off|layoffs?|homeless|poor people)\b|\b(?:lose|loses|losing|lost) (?:all )?(?:(?:your|my|his|her|their|our|some|a lot of) )?(?:money|savings|house|job)\b/i,
+  },
+  {
+    name: 'insult',
+    re: /\b(?:aries|taurus(?:es)?|geminis?|cancers?|leos?|virgos?|libras?|scorpios?|sagittarius(?:es)?|capricorns?|aquarius(?:es)?|aquarians?|pisces|rats|oxen|tigers|rabbits|dragons|snakes|horses|goats|monkeys|roosters|dogs|pigs) (?:people )?(?:are|is) (?:(?:so|all|just|always|really|such) )?(?:stupid|dumb|ugly|crazy|insane|evil|toxic|boring|cheap|fake|selfish|liars?|cheaters?|trash|the worst)\b/i,
   },
   {
     name: 'brand',

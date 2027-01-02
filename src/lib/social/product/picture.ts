@@ -243,7 +243,7 @@ function yearSheet(a: Year, b: Box, hand: Side): Ink {
       // weeks that start in the middle of the month colour half the box: the edge keeps the word readable on both halves
       text += letters(t, box.x + box.w / 2, box.y + (box.h - t.h) / 2, {
         fill: PAPER,
-        edge: { color: say === '?' ? '#6f665a' : RED, width: 0.3 },
+        edge: { color: say === '?' ? '#6f665a' : RED, width: 6 },
       })
     }
     text += letters(

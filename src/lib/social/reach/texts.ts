@@ -53,7 +53,7 @@ function yearText(date: string): ReachText | null {
     text: [
       `Born in ${born}, you are ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}.`,
       line(date === begins ? 'starts today' : `starts ${monthDay(begins)}`),
-      '(January or early February birthday: one animal back.)',
+      'Born in January or early February: maybe the animal before.',
     ].join('\n'),
   }
 }

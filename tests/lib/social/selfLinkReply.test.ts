@@ -23,8 +23,9 @@ vi.mock('@/lib/cache/redis-cache', async () => {
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
-const goal = vi.hoisted(() => ({ value: 'goal_own' as string, asked: 0 }))
+const goal = vi.hoisted(() => ({ value: 'goal_own' as string, asked: 0, mayAct: true }))
 vi.mock('@/lib/sales/store', () => ({
+  aiMayAct: vi.fn(async () => goal.mayAct),
   postGoal: vi.fn(async () => {
     goal.asked++
     return goal.value
@@ -51,8 +52,10 @@ import {
   selfLinkText,
   selfLinkTextProblems,
   selfLinkUrl,
+  TOON_GOAL_TEMPLATES,
   type SelfLinkRecord,
 } from '@/lib/social/selfLinkReply'
+import { PRODUCT_REPLIES } from '@/lib/social/product/words'
 import { pauseKey } from '@/lib/social/pause'
 import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { getThreadsAccessToken } from '@/lib/social/threadsToken'
@@ -124,6 +127,7 @@ beforeEach(() => {
   delete process.env.NEXT_PUBLIC_BASE_URL
   goal.value = 'goal_own'
   goal.asked = 0
+  goal.mayAct = true
   fetchMock.mockReset()
   let seq = 0
   fetchMock.mockImplementation(async (url: string) =>
@@ -273,6 +277,20 @@ describe('series first post (series.ts) — y2027 ⇒ /2027, week12 ⇒ /fortune
           expect(selfLinkTextProblems(text, selfLinkUrl('zodiac', target)), text).toEqual([])
         }
       }
+    }
+  })
+
+  it('no sentence before /2027 promises more than the free look there shows', () => {
+    const all = [
+      ...SERIES_SELF_LINK_TEMPLATES.y2027,
+      ...TOON_GOAL_TEMPLATES.tarot.year,
+      ...TOON_GOAL_TEMPLATES.sky.year,
+      ...PRODUCT_REPLIES.year,
+    ]
+    for (const text of all) {
+      // most key weeks are locked, and the Korean new year is the same moment for everybody
+      expect(text).not.toMatch(/\b(whole|all|every|full|entire|starts?)\b/i)
+      expect(text).toMatch(/free/i)
     }
   })
 
@@ -557,6 +575,19 @@ describe('a day with comics: up to three replies, each with its own label and se
     for (const t of texts) expect(t).toContain('https://destinypal.com/2027?')
     // the record of the day is the first reply
     expect((R().store.get(selfLinkRecordKey(DAY)) as SelfLinkRecord).postId).toBe('T_card')
+  })
+
+  it('the sales AI is off or stopped: one a day, as before; stopped in the middle of the day: no further one', async () => {
+    goal.mayAct = false
+    expect((await go(at('13:10'))).postId).toBe('T_card')
+    for (const t of [at('15:10'), at('17:10'), at('19:10')]) {
+      expect((await go(t)).status).toBe('already_done')
+    }
+    expect(said()).toHaveLength(1)
+    goal.mayAct = true
+    expect((await go(at('19:10'))).status).toBe('posted')
+    goal.mayAct = false
+    expect((await go(at('19:20'))).status).toBe('already_done')
   })
 
   it('one reply a run, also when three posts wait', async () => {
