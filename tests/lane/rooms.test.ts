@@ -16,11 +16,14 @@ import {
   DAY,
   HOUR,
   isOpenHour,
+  KINDS,
   markOf,
   MINUTE,
+  PAGES,
   readKinds,
   readLaneCommit,
   readPages,
+  repairWords,
   say,
   untilOpenHour,
 } from '../../scripts/lane/rules.mjs'
@@ -302,10 +305,18 @@ describe('room 3: the release', () => {
       {
         method: 'POST',
         path: '/actions/workflows/after-release.yml/dispatches',
-        body: { ref: 'main', inputs: { commit: box.main } },
+        body: { ref: 'main', inputs: { commit: box.main, repair: '달력:잘린 글' } },
       },
     ])
     expect(box.commits.get(box.main)!.parents).toEqual([base])
+  })
+
+  it('hands over every place and every fault in words the look after the release can read', () => {
+    for (const page of PAGES.keys())
+      for (const kind of Object.keys(KINDS).keys()) {
+        const words = repairWords({ pages: [page], kinds: [kind] })
+        expect(words).toMatch(/^[\p{L}\p{N} ]{1,20}:[\p{L}\p{N} ]{1,30}$/u)
+      }
   })
 
   it('dry says what it would do and touches nothing', async () => {

@@ -21,6 +21,7 @@ import {
   PAGES,
   readKinds,
   readPages,
+  repairWords,
   say,
   untilOpenHour,
 } from './rules.mjs'
@@ -111,9 +112,10 @@ export async function release({
   }
   if (!isCommit(commit)) return { word: 'unwatched' }
 
+  const inputs = { commit, ...(oldState ? {} : { repair: repairWords({ pages, kinds }) }) }
   let watched = false
   for (let at = 1; at <= 3 && !watched; at++) {
-    watched = !(await hub.ask('POST', AFTER_RELEASE, { ref: 'main', inputs: { commit } })).failed
+    watched = !(await hub.ask('POST', AFTER_RELEASE, { ref: 'main', inputs })).failed
     if (!watched && at < 3) await wait(10_000)
   }
   if (!watched) return { word: 'unwatched', commit }

@@ -228,6 +228,17 @@ export const KINDS = {
   script: 'a script error',
 }
 const KIND_NAMES = Object.keys(KINDS)
+/** The same for the one sentence the owner reads. Each ends in a consonant, the sentence goes on with it. */
+const KINDS_KO = {
+  button: '안 눌리는 버튼',
+  cut: '잘린 글',
+  covered: '가려진 부분',
+  outside: '화면 밖으로 나간 부분',
+  link: '안 열리는 연결',
+  script: '멈추는 고장',
+}
+/** "place:fault" for the look after the release. */
+export const repairWords = ({ pages, kinds }) => `${PAGES[pages[0]].ko}:${KINDS_KO[kinds[0]]}`
 
 /** Numbers of pages from the proof, or null. They come from a machine that ran the branch. */
 export function readPages(text) {
