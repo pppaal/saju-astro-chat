@@ -264,7 +264,9 @@ function part(w: { from: number; to: number }, month: number, box: Box, color: s
 
 type Couple = Extract<ProductArt, { kind: 'couple' }>
 
-const COUPLE_HIGH = 196
+const COUPLE_HIGH = 210
+/** Room above the first row for the two hands that hold the sheet. */
+const HANDS_HIGH = 52
 
 /** The score is the big word above; the sheet shows what is behind it. */
 function coupleSheet(a: Couple, b: Box): Ink {
@@ -273,9 +275,9 @@ function coupleSheet(a: Couple, b: Box): Ink {
   const names = 176
   const x = b.x + 24 + names
   const w = right(b) - 84 - x
-  const row = (b.h - 52) / a.bars.length
+  const row = (b.h - HANDS_HIGH - 12) / a.bars.length
   a.bars.forEach((bar, i) => {
-    const y = b.y + 40 + row * i
+    const y = b.y + HANDS_HIGH + row * i
     const high = row - 16
     const rough = bar.score < 60
     ink +=
@@ -408,7 +410,7 @@ export function productPage(card: ProductCard): ProductPage {
       looks = figures.map((_, i) => [i ? -0.7 : 0.7, 0.15] as const)
       paper = draw(b)
       front = figures
-        .map((f, i) => grip(f, i ? right(b) - 50 : b.x + 50, b.y - 6, 0, i ? -1 : 1))
+        .map((f, i) => grip(f, i ? right(b) - 50 : b.x + 50, b.y - 12, 0, i ? -1 : 1))
         .join('')
     } else {
       const high = Math.min(room.h - 30, art?.kind === 'month' ? monthHigh(art) : 540)
