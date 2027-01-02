@@ -485,7 +485,13 @@ export async function noteFixedChange(what: FixedWhat, now: Date = new Date()): 
   return done === true
 }
 
-const START_WHY = '처음에 이렇게 시작해요.'
+/** Why it starts with these values. The page shows it after the day on which the AI began. */
+const START_WHY: Partial<Record<Place, string>> = {
+  calendar: '캘린더를 보는 사람에게 2027도 보여 주려고요.',
+  post_goal: '글이 세 곳으로 흩어져 있어서요.',
+  post_example: '우리가 파는 것을 보여 주는 글이 없어서요.',
+  year_top: '값이 아래에 숨어 있어서요.',
+}
 
 /**
  * Writes what we start with, once. A place that somebody has changed before keeps its value. Each start value is a line
@@ -509,7 +515,7 @@ export async function writeStartValues(
         place: one,
         from: FIRST_VALUES[one],
         to: START_VALUES[one],
-        why: START_WHY,
+        why: START_WHY[one] ?? '',
         start: true,
       })
     )

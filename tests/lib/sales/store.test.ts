@@ -467,6 +467,10 @@ describe('what the social code reads', () => {
 describe('start values', () => {
   it('are written once, each as a line that can be taken back', async () => {
     expect(await writeStartValues(NOW)).toBe('written')
+    // The page gives a reason for each of them.
+    for (const { start, why } of now().changes)
+      expect([start, why]).toEqual([true, expect.stringMatching(/요\.$/)])
+    expect(new Set(now().changes.map(({ why }) => why)).size).toBe(now().changes.length)
     expect(now().cards).toEqual(START_VALUES)
     expect(now().startedAt).toBe(NOW.toISOString())
     expect(
