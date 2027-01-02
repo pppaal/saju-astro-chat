@@ -6,10 +6,15 @@ status: living
 
 # Release guard
 
-Every push to `main` becomes a new version of the live site. The release guard looks at each of them like a
-visitor does. With its switch on it also keeps a dead version away from visitors, or takes it back.
+Every push to `main` becomes a new version of the live site. Two things stand around that step, each with a switch
+of its own:
 
-Files: [`after-release.yml`](../../.github/workflows/after-release.yml),
+- **The watch** looks at every new version like a visitor does. With its switch on it also keeps a dead version away
+  from visitors, or takes it back. Most of this page is about it.
+- **The lane** lets a small repair of something visible go live without being asked for. It is off. See
+  [Lane](#lane).
+
+Files of the watch: [`after-release.yml`](../../.github/workflows/after-release.yml),
 [`scripts/release-watch/`](../../scripts/release-watch/), [`tests/release-watch/`](../../tests/release-watch/).
 
 ## The switch
@@ -21,6 +26,8 @@ One repository variable, `RELEASE_GUARD` (GitHub: Settings, Secrets and variable
 | missing, `look`, or a mistype | Looks at the live site after every release, writes a mark and, if needed, a message. No key.  |
 | `dry`                         | The other jobs run too, say what they would do (`would-promote`, `would-hold`, ...), and stop |
 | `on`                          | They do it, if the GitHub environment `site-heal` has its key. Without a key: `no-key`, end   |
+
+A run reads the variable once, at its start, and keeps that answer to its end.
 
 ## What one look is
 
@@ -54,10 +61,10 @@ node scripts/release-watch/look.mjs pages http://localhost:3000
 | `arrive`                             | yes    | Waits until the host has the new version. It did not come: one message                |
 | `own`                                | –      | Looks at the version's own address before visitors get it                             |
 | `switch`                             | –      | Healthy: goes live. Dead, and dead again ten minutes later: held. Not seen: goes live |
-| `live`                               | yes    | Looks at the live site                                                                |
+| `live`                               | yes    | Looks at the live site, also after a held version that changed the database           |
 | `older`, `back`, `live-back`         | –      | Live site dead: may it go back, is the older version healthy, go back, look again     |
 | `again`, `forward`, `live-again` ... | –      | Was the newer version really dead? If not, it comes again                             |
-| `old-state`                          | –      | After a held or taken back version `main` gets the files back that visitors have      |
+| `old-state`                          | –      | After a held or taken back version: may `main` get the files back that visitors have? |
 | `end`                                | yes    | Writes the mark and at most one sentence                                              |
 
 Releases are looked at one at a time and in order. Nothing is cut off in the middle, and the jobs of an older
@@ -67,14 +74,22 @@ change once, and after an unclear answer read again instead of asking again.
 **Going back** needs all of this (`BACK_RULES` in `decide.mjs`), otherwise nothing changes and the owner is called:
 the live look was dead twice, the version is live for less than two hours and still the newest, nobody went back in
 the last 24 hours, the older version was healthy and is not dead now, and no closed place changed between the two.
+The two hours count from the moment the run put the version live, or else from the moment the host finished it.
 
 **Closed places** are in one file, [`lists.json`](../../scripts/release-watch/lists.json): `neverBack` (a machine may
 not take the live version back over such a change) and `neverAlone` (such a change never goes live without a
-person). A database step that only adds something, and a new job time in `vercel.json`, do not count.
+person; everything in `neverBack` counts there too). A database step that only adds something, and a new job time in `vercel.json`, do not count.
 
 **The old state on `main`** is one new commit with exactly the files of the live version. The held work stays in the
-history: `git revert` that commit, repair, and release again. It is not written when `main` has moved on or when a
-file below `prisma/` or `.github/` changed.
+history: `git revert` that commit, repair, and release again. It is written only when the held version is the one
+change between the live version and `main`, and never when a file below `prisma/` or `.github/` changed. When it is
+not written, the message says that a repair comes before the next release.
+
+**A version that changed the database** is special, because the build changes the database before anybody looks. When
+it is held or did not arrive, the version visitors have is looked at, and "all is well" is said only after that.
+
+**The same commit built again** (Redeploy at the host, for example after a changed setting) starts no run. While new
+versions wait for `switch`, such a build waits too: start the workflow by hand, or promote the build at the host.
 
 ## Marks and messages
 
@@ -89,12 +104,14 @@ Each release carries one commit status `release-watch` with one word:
 | `false-alarm` | Looked dead once, was healthy after all, is live                    |
 | no mark       | Nobody has said that it is healthy; the run is red                  |
 
+`not-checked` never replaces `healthy` or `false-alarm`, so an old run that is started again spoils nothing.
+
 A message is one fixed sentence (`SENTENCES` in `say.mjs`) below the merged pull request, or below the commit when
 there is none. It names the owner once, so the phone rings. From 11 in the evening to 8 in the morning (Korea) the
 name is left out, except when the site is dead. A healthy release says nothing.
 
-The run is red, with the word `other-door`, when a commit reached `main` without a pull request or when a repair
-branch was merged by hand instead of through its lane.
+When a commit reached `main` without a pull request, or a repair branch in another way than through its lane, the run
+is red with the word `other-door`, and the message asks to look who released it.
 
 Logs of this repository are public. Every step prints words from the list in `words.mjs` and nothing else.
 
@@ -117,7 +134,8 @@ by itself. It ends with `hold-on` or `hold-off`: that is what is true now.
 In this order:
 
 1. Run task `setup-off`. New versions go live by themselves again, and the pass is gone. Word: `hold-off`.
-2. Set `RELEASE_GUARD` to `look`, or delete it.
+2. Set `RELEASE_GUARD` to `look`, or delete it. Done before step 1, new versions wait and nobody lets them go: every
+   run is then red and its message names `setup-off`.
 3. To stop the looking too: Actions, `after-release`, Disable workflow.
 4. Delete the key at the host and the environment `site-heal`.
 
@@ -139,6 +157,8 @@ Actions, `after-release`, Run workflow, or the dispatch of another workflow:
 | `repair` | `place:fault` in two short Korean words, for a release of the repair lane: a healthy release is then told once |
 
 Running it twice for the same commit is safe: it reads what is live first, and a sentence is never written twice.
+Use "Run workflow", not "Re-run failed jobs": that one keeps the answers of the first time, so the jobs that move the
+live site or `main` leave everything as it is.
 
 ## Changing it
 
@@ -183,10 +203,11 @@ cancel the run. `LANE` is read when a room starts.
 `again` gives a check that failed once a second run and starts the lane again.
 
 **Room 1** (`judge.mjs`, `check.mjs`) reads the files through GitHub and never checks the branch out. The places that
-are open, and how big a repair may be, are in [`open.json`](../../scripts/lane/open.json). What is in `neverAlone` of
-[`lists.json`](../../scripts/release-watch/lists.json) is closed in any case; a test fails when the two lists touch.
-The branch must stand on the newest `main`, and the newest release must carry the mark `healthy`. A branch that brings
-back exactly the files of the last healthy version needs neither the size nor the hour rules.
+are open, and how big a repair may be, are in [`open.json`](../../scripts/lane/open.json). Everything in
+[`lists.json`](../../scripts/release-watch/lists.json) is closed in any case; a test fails when an open place is on it.
+Closed inside an open folder are all hooks, every file that knows who is signed in, who has credits or who is under
+age, and every file with a way to ask, sign in or pay that is there only sometimes. The branch must stand on the newest
+`main`. After a version that was held or taken back nothing goes through: the watch puts that right, or a person.
 
 **Room 2** (`prove.mjs`) runs each side as a user of its own with an empty environment, so neither can change the
 other one or the program that compares them. It ends at the first step that is not clear:
@@ -202,11 +223,11 @@ other one or the program that compares them. It ends at the first step that is n
    step as before.
 
 **Room 3** (`merge.mjs`) waits for 06:00 to 08:20 or 10:45 to 12:00 UTC, asks the door (`/api/release-door`), the
-marks and the counters again, and merges exactly the commit that was judged, or nothing. Then it starts
+mark of the newest release (it must be `healthy`) and the counters again, and merges exactly the commit that was judged, or nothing. Then it starts
 `after-release` for it, because a merge by a job starts no other workflow.
 
-**Counters**, all read from the history of `main` and its marks: one release of the lane in 24 hours, no file twice
-in 14 days, one visible change per page in 28 days. After two releases of the lane that were held or taken back
+**Counters**, all read from the history of `main` and its marks: one release of the lane in 24 hours, the same file
+at most twice in 14 days, one visible change per page in 28 days. After two releases of the lane that were held or taken back
 within 30 days it says `owner-first`, until the date `since` in `open.json` is moved.
 
 ### The words
@@ -222,8 +243,8 @@ node scripts/lane/ways.mjs before.json after.json      # two walks saved with --
 ```
 
 The walk never signs in, pays, asks the AI or writes. It reads a page only when nothing is on its way and nothing
-changes any more, and chance gives the same numbers every time, so two walks over the same build see the same. `--only=` takes pages from `open.json`, `--shots=` a folder for
-pictures. It ends with 0 (nothing broken), 1 (something broken) or 2 (could not look).
+changes any more, and chance gives the same numbers every time, so two walks over the same build see the same.
+`--only=` takes pages from `open.json`, `--shots=` a folder for pictures. It ends with 0 (nothing broken), 1 (something broken) or 2 (could not look).
 
 ### Changing it
 
