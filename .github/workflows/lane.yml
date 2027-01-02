@@ -1,0 +1,189 @@
+name: lane
+
+# The way for small repairs of something visible: a button that does not react, text that is cut off, a
+# broken link. Three rooms. The first one judges and may only read. The second one proves and has no rights
+# at all. The third one releases and never touches the code of the branch. What each word means, and how to
+# switch it: docs/architecture/release-guard.md, chapter "Lane"
+#
+#   LANE missing or "off"   nothing starts.
+#   LANE "dry"              rooms one and two work, room three says what it would do.
+#   LANE "on"               a repair that gets through all three goes live, one in 24 hours at most.
+#
+# This file and every program in it come from main, whatever the branch says. The log of this repository is
+# public: every step of our own prints fixed words only. Nothing a pull request can write (title, branch,
+# file names, texts) is ever handed to a step.
+
+on:
+  workflow_run:
+    workflows: ['PR Checks']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: 'Number of the pull request'
+        required: true
+
+permissions: {}
+
+jobs:
+  judge:
+    if: >-
+      github.ref == 'refs/heads/main' && (vars.LANE == 'dry' || vars.LANE == 'on') &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'claude/repair-')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    # A newer start for the same commit takes over.
+    concurrency:
+      group: lane-judge-${{ github.event.workflow_run.head_sha || inputs.pull }}
+      cancel-in-progress: true
+    outputs:
+      word: ${{ steps.judge.outputs.word }}
+      pull: ${{ steps.judge.outputs.pull }}
+      sha: ${{ steps.judge.outputs.sha }}
+      base: ${{ steps.judge.outputs.base }}
+      runs: ${{ steps.judge.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - id: judge
+        run: node scripts/lane/judge.mjs
+        env:
+          LANE: ${{ vars.LANE }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          PULL: ${{ inputs.pull }}
+
+  # A check that failed once gets one more run, then the lane starts again from the top.
+  again:
+    needs: judge
+    if: vars.LANE == 'on' && needs.judge.outputs.word == 'again'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/lane/again.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PULL: ${{ needs.judge.outputs.pull }}
+          RUNS: ${{ needs.judge.outputs.runs }}
+
+  prove:
+    needs: judge
+    if: needs.judge.outputs.word == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    permissions: {}
+    outputs:
+      word: ${{ steps.prove.outputs.word }}
+      pages: ${{ steps.prove.outputs.pages }}
+      kinds: ${{ steps.prove.outputs.kinds }}
+    steps:
+      - name: Main as it was judged, fetched like any visitor would
+        run: |
+          git init --quiet .
+          git fetch --quiet --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$BASE"
+          git checkout --quiet --detach FETCH_HEAD
+        env:
+          BASE: ${{ needs.judge.outputs.base }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      - run: npx playwright install --with-deps chromium
+      - id: prove
+        run: node scripts/lane/prove.mjs
+        env:
+          BASE: ${{ needs.judge.outputs.base }}
+          SHA: ${{ needs.judge.outputs.sha }}
+          LANE_ROOM: /tmp/lane
+
+  # Waits for the hour, asks the door and everything else once more, and stops before the release.
+  would-release:
+    needs: [judge, prove]
+    if: >-
+      ${{ !cancelled() && vars.LANE == 'dry' && (needs.judge.outputs.word == 'old-state' ||
+      (needs.judge.outputs.word == 'yes' && needs.prove.outputs.word == 'yes')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/lane/merge.mjs
+        env:
+          LANE: dry
+          GITHUB_TOKEN: ${{ github.token }}
+          JUDGED: ${{ needs.judge.outputs.word }}
+          PULL: ${{ needs.judge.outputs.pull }}
+          SHA: ${{ needs.judge.outputs.sha }}
+          BASE: ${{ needs.judge.outputs.base }}
+          PAGES: ${{ needs.prove.outputs.pages }}
+          KINDS: ${{ needs.prove.outputs.kinds }}
+
+  release:
+    needs: [judge, prove]
+    if: >-
+      ${{ !cancelled() && vars.LANE == 'on' && (needs.judge.outputs.word == 'old-state' ||
+      (needs.judge.outputs.word == 'yes' && needs.prove.outputs.word == 'yes')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: write
+      statuses: read
+    # One at a time. Once it has released, main has moved on and the next one in the queue is a no.
+    concurrency:
+      group: lane-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/lane/merge.mjs
+        env:
+          LANE: 'on'
+          GITHUB_TOKEN: ${{ github.token }}
+          JUDGED: ${{ needs.judge.outputs.word }}
+          PULL: ${{ needs.judge.outputs.pull }}
+          SHA: ${{ needs.judge.outputs.sha }}
+          BASE: ${{ needs.judge.outputs.base }}
+          PAGES: ${{ needs.prove.outputs.pages }}
+          KINDS: ${{ needs.prove.outputs.kinds }}
