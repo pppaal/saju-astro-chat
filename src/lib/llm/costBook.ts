@@ -19,6 +19,8 @@ export const TEAM_OF_LABEL = {
   'tarot-daily': 'customers',
   'year.report': 'customers',
   'year.report.retry': 'customers',
+  'year.ai': 'customers',
+  'year.ai.again': 'customers',
   'sales-plan': 'head',
   'social-draft': 'posts',
   'social-judge': 'posts',
@@ -30,6 +32,7 @@ export const TEAM_OF_LABEL = {
   'social-visual': 'posts',
   'social-toon-write': 'posts',
   'social-toon-read': 'posts',
+  'social-toon-look': 'posts',
   'social-agent': 'assistant',
   'social-agent-comments': 'assistant',
   'social-agent-outreach': 'assistant',
@@ -62,7 +65,8 @@ const callsKey = (label: CostLabel, span: string) => `ai:calls:${label}:${span}`
 /**
  * Books a cost without anybody waiting for it: the customer's answer is neither later nor different when
  * the store hangs or fails. after() only keeps the server awake for it. It gets a promise that has
- * already started, so the cost of an answer whose reader left is booked as well.
+ * already started, so a route that goes on writing after its reader left books that answer as well.
+ * A stream that is stopped or breaks off midway never gets here: claude.ts only books what ended.
  */
 export function bookCost(label: string, usdMicro: number): void {
   const noted = noteCost(label, usdMicro)
@@ -82,11 +86,15 @@ export async function noteCost(
   if (!Number.isFinite(usdMicro) || usdMicro < 0) return
   const name = costLabelOf(label)
   const day = kstDayKey(now)
+  // A number that equals what was just added is new. Only then it needs a lifetime.
+  const add = async (key: string, by: number) => {
+    if ((await cacheIncrBy(key, by, 0)) === by) await cacheIncrBy(key, 0, KEEP_SECONDS)
+  }
   const write = async () => {
     await Promise.all(
       [day, day.slice(0, 7)].flatMap((span) => [
-        cacheIncrBy(costKey(name, span), usdMicro, KEEP_SECONDS),
-        cacheIncrBy(callsKey(name, span), 1, KEEP_SECONDS),
+        add(costKey(name, span), Math.round(usdMicro)),
+        add(callsKey(name, span), 1),
       ])
     )
   }

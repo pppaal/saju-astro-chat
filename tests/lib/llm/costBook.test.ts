@@ -27,7 +27,7 @@ vi.mock('@/lib/cache/redis-cache', () => ({
     if (!redis.up) return Promise.resolve(null)
     const next = (redis.numbers.get(key) ?? 0) + by
     redis.numbers.set(key, next)
-    redis.ttl.set(key, ttl)
+    if (ttl > 0) redis.ttl.set(key, ttl)
     return Promise.resolve(next)
   }),
   cacheMGetNumbersStrict: vi.fn((keys: string[]) => {
@@ -68,7 +68,16 @@ describe('noteCost', () => {
       'ai:cost:counselor.realtime:2027-02': 2_000,
       'ai:calls:counselor.realtime:2027-02': 2,
     })
+    expect([...redis.ttl]).toHaveLength(4)
     expect(new Set(redis.ttl.values())).toEqual(new Set([400 * 24 * 60 * 60]))
+  })
+
+  it('sets the lifetime once, when the number is new, not with every answer', async () => {
+    const at = kst('2027-01-04T12:00:00')
+    await noteCost('tarot-daily', 10, at)
+    vi.mocked(cacheIncrBy).mockClear()
+    await noteCost('tarot-daily', 10, at)
+    expect(vi.mocked(cacheIncrBy).mock.calls.map(([, , ttl]) => ttl)).toEqual([0, 0, 0, 0])
   })
 
   it('puts the continuation of an answer under the same name', () => {
@@ -167,6 +176,13 @@ describe('the names', () => {
     }
     expect(named.size).toBeGreaterThan(12)
     expect([...named].filter((label) => !(label in TEAM_OF_LABEL))).toEqual([])
+  })
+
+  it('knows the AIs that are still being built, so they do not land in "other" on their first day', () => {
+    const teams = ['social-toon-look', 'year.ai', 'year.ai.again:cont1'].map(
+      (label) => TEAM_OF_LABEL[costLabelOf(label)]
+    )
+    expect(teams).toEqual(['posts', 'customers', 'customers'])
   })
 
   it('has a team for every kind of social call, which is named after its kind', () => {
