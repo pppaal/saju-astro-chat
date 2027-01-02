@@ -10,6 +10,7 @@ import { kindTitle } from '@/lib/calendar-engine/plain/dayKinds'
 import { productPage } from '@/lib/social/product/picture'
 import type { ProductArt, ProductCard } from '@/lib/social/product/types'
 import {
+  CARD_PEOPLE,
   CARD_SAYINGS,
   captionsOf,
   clockName,
@@ -223,6 +224,18 @@ describe('the captions', () => {
         expect(c.instagram).toMatch(/destinypal\.com\/[a-z0-9/]+$/)
         expect(c.tags).toHaveLength(4)
         expect(c.tags.every((t) => /^[a-z0-9]+$/.test(t))).toBe(true)
+      }
+    }
+  })
+
+  it('the couple card says what its big number is, and no caption says who it is twice', () => {
+    for (const v of VALUES.filter((v) => v.product === 'couple')) {
+      expect(linesOf(v, 0)[0]).toBe(`Match score: ${v.values.score} of 100. ${v.values.grade}.`)
+    }
+    for (const v of VALUES.filter((v) => v.product === 'card')) {
+      for (let n = 0; n < 3; n++) {
+        const { threads } = captionsOf('card', { lines: linesOf(v, n) }, CARD_PEOPLE, n)
+        expect(threads.match(/made-up visitor/g)).toHaveLength(1)
       }
     }
   })

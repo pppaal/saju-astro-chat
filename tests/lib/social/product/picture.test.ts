@@ -47,7 +47,7 @@ const CARDS: ProductCard[] = [
     product: 'couple',
     who: 'Born October 1986 and May 2001',
     title: '73. I had less in math.',
-    lines: ['Our page calls it: a solid match.', 'Most: affection, 96.', 'Another number.'],
+    lines: ['Match score: 73 of 100. A solid match.', 'Most: affection, 96.', 'Another number.'],
     alt: '',
     art: {
       kind: 'couple',

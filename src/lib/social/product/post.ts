@@ -31,6 +31,7 @@ import type { ProductActor, ProductArt, ProductCard } from './types'
 import {
   AREA_WORD,
   birthName,
+  CARD_PEOPLE,
   CARD_SAYINGS,
   captionsOf,
   clockName,
@@ -189,7 +190,7 @@ function makeCard(date: string, seed: string): Made | null {
     return {
       values: { product: 'card', values: facts },
       who: 'A made-up visitor',
-      people: 'The card of a made-up visitor.',
+      people: CARD_PEOPLE,
       art: { kind: 'card', card: facts.id, reversed: facts.reversed },
       actors: (face) => [{ who: p.animal, face }],
     }

@@ -458,9 +458,9 @@ export function linesOf(v: ProductValues, n: number): string[] {
       ]
     }
     case 'couple': {
-      const { grade, best, low } = v.values
+      const { score, grade, best, low } = v.values
       return [
-        `Our page calls it: ${lower(grade)}.`,
+        `Match score: ${score} of 100. ${grade}.`,
         `Most: ${lower(best.label)}, ${best.score}. Least: ${lower(low.label)}, ${low.score}.`,
         turn(COUPLE_ENDS, n),
       ]
@@ -539,7 +539,7 @@ const CAPTIONS: Record<Product, Caption> = {
   },
   card: {
     subjects: [
-      'An example from our tarot page: the card of a made-up visitor.',
+      'An example from our tarot page.',
       'What a card of the day looks like. An example.',
       'Example: one visitor, one card, one day.',
     ],
@@ -553,6 +553,9 @@ const CAPTIONS: Record<Product, Caption> = {
     turns: ['tarotcards', 'dailytarot', 'tarotreading', 'tarotcommunity', 'majorarcana'],
   },
 }
+
+/** Who the tarot card is for. The other cards name a birthday and a town instead. */
+export const CARD_PEOPLE = 'The card of a made-up visitor.'
 
 const SITE_NAME = 'destinypal.com'
 
