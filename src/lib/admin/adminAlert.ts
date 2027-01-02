@@ -4,14 +4,15 @@
 //
 //   - 문구는 alertTexts.ts 의 문장이 전부다. 내용은 관리자 화면에서 본다.
 //   - 알리는 길은 둘이다.
-//       낮에 알리는 일(raiseAdminAlert): 같은 종류는 한국 날짜로 하루 한 번(Redis SET NX). 확인하지
-//       못하면 보내지 않는다. 한국시간 23:00~08:00 에는 울리지 않고, 미뤄 두었다가 낮에 도는 작업
-//       (deliverHeldAdminAlerts: 15:00 크레딧 점검)이 보낸다. 하루가 지나면 버린다. 보낸 알림도
-//       23:00 이 지나면 기기에 늦게 도착하지 않도록 유효 시간을 그때까지로 둔다.
-//       돈 알림(ringMoneyAlerts): 찾은 즉시, 밤에도. 같은 일은 한 번만 — 이미 알린
-//       일은 감사로그에서 읽고, 읽지 못하면 울린다. 못 듣는 것보다 두 번 듣는 편이 낫다.
+//       낮에 알리는 일(raiseAdminAlert): 같은 종류는 한국 날짜로 하루 한 번(Redis SET NX). Redis 가
+//       답하지 않으면 감사로그에서 오늘 알렸는지 본다. 한국시간 23:00~08:00 에는 울리지 않고, 미뤄
+//       두었다가 낮에 도는 작업(deliverHeldAdminAlerts: 15:00 크레딧 점검)이 보낸다. 하루가 지나면
+//       버린다. 보낸 알림도 23:00 이 지나면 기기에 늦게 도착하지 않도록 유효 시간을 그때까지로 둔다.
+//       돈 알림(ringMoneyAlerts): 찾은 즉시, 밤에도. 이미 알린 일은 감사로그에서 읽는다.
+//     어느 쪽이든 이미 알렸는지 끝내 알 수 없으면 울린다. 못 듣는 것보다 두 번 듣는 편이 낫다.
 //   - 보냈든 못 보냈든 감사로그(/admin/audit)에 한 줄이 남는다(action 'admin_alert'). 그래서 알림을
 //     켠 기기가 없어도 찾은 일은 거기서 보인다.
+//   - Redis·표·푸시 서비스가 멈춰도 여기서 오래 기다리지 않는다. 부르는 일은 1분 안에 끝나야 한다.
 //   - 어떤 실패도 throw 하지 않는다. 로그는 warn 에 문자열만 — Error 를 넘기거나 error 로 찍으면
 //     오류 기록(Sentry)에 새 오류가 된다.
 
@@ -21,13 +22,20 @@ import {
   ALERT_AUDIT,
   DAY_ALERT_KINDS,
   alertOf,
+  casesOfNote,
   type AdminAlertKind,
   type DayAlertKind,
 } from '@/lib/admin/alertTexts'
 import { DAY_MS, KST_OFFSET_MS, kstDayKey } from '@/lib/admin/businessDay'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
-import { MONEY_KINDS, type MoneyFinding, type MoneyKind } from '@/lib/money/kinds'
+import {
+  MONEY_KINDS,
+  MONEY_KIND_LIST,
+  type MoneyFinding,
+  type MoneyKind,
+  type Told,
+} from '@/lib/money/kinds'
 import { adminPushTargets } from '@/lib/push/adminTargets'
 import type { PushPayload, PushSendSummary, PushTarget } from '@/lib/push/sender'
 import { inTime, soon } from '@/lib/sales/soon'
@@ -40,8 +48,8 @@ export type AdminAlertOutcome =
   | 'held'
   | 'no_device'
   | 'not_configured'
-  /** 하루 한 번인지 확인할 수 없어 보내지 않았다. */
-  | 'lock_unavailable'
+  /** 밤에 찾았는데 아침까지 기억해 둘 수 없었다. */
+  | 'not_kept'
   | 'failed'
 
 const HOUR_SECONDS = 3600
@@ -53,6 +61,21 @@ const HELD_TTL_SECONDS = DAY_SECONDS
 
 const sentKey = (kind: DayAlertKind, now: Date) => `admin:alert:sent:${kind}:${kstDayKey(now)}`
 const heldKey = (kind: DayAlertKind) => `admin:alert:held:${kind}`
+
+const STORE_MS = 1_000
+const READ_MS = 2_500
+const SEND_MS = 5_000
+const NOTE_MS = 2_000
+
+/** 멈춘 Redis 는 답이 없는 Redis 다. */
+const store = {
+  get: (key: string) => soon(cacheGet<string>(key), STORE_MS),
+  set: async (key: string, value: string, seconds: number) =>
+    (await soon(cacheSet(key, value, seconds), STORE_MS)) === true,
+  setNx: (key: string, value: string, seconds: number) =>
+    soon(cacheSetNx(key, value, seconds), STORE_MS),
+  del: (key: string) => soon(cacheDel(key), STORE_MS),
+}
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : 'unknown')
 
@@ -67,23 +90,23 @@ export function inQuietHours(now: Date): boolean {
   return hour >= QUIET_FROM_HOUR || hour < QUIET_UNTIL_HOUR
 }
 
-export function adminAlertPayload(kind: AdminAlertKind, firstCase?: string): PushPayload {
-  return {
-    title: 'DestinyPal 관리자',
-    ...(alertOf(kind, firstCase) ?? ADMIN_ALERTS[kind]),
-    tag: `admin-${kind}`,
-  }
+/** 같은 tag 의 알림은 앞의 것을 소리 없이 바꾼다. 그래서 울릴 때마다 tag 가 다르다. */
+export function adminAlertPayload(
+  kind: AdminAlertKind,
+  now: Date,
+  cases: readonly string[] = []
+): PushPayload {
+  const { body, url } = alertOf(kind, cases) ?? ADMIN_ALERTS[kind]
+  return { title: 'DestinyPal 관리자', body, url, tag: `admin-${kind}-${now.getTime()}` }
 }
 
 // ── 감사로그에 남기는 한 줄 ───────────────────────────────────────────────────
 
-const NOTE_MS = 2_000
-
 /** 감사로그 화면이 그대로 보여 준다. 오류 원문이 아니라 정해 둔 문장이다. */
 const NOT_SENT: Partial<Record<AdminAlertOutcome, string>> = {
-  no_device: '알림을 받을 기기가 없어요. 푸시 진단 화면에서 켜 주세요.',
+  no_device: '알림을 받을 기기가 없어요. ‘푸시 진단’ 화면에서 켜 주세요.',
   not_configured: '폰 알림이 아직 설정되지 않았어요.',
-  lock_unavailable: '이미 보냈는지 확인할 수 없어 보내지 않았어요.',
+  not_kept: '밤에 찾았는데 아침까지 기억해 둘 수 없어서 보내지 못했어요.',
   failed: '폰으로 못 갔을 수 있어요.',
 }
 
@@ -114,31 +137,66 @@ async function keepNote(
   }
 }
 
+const TOLD_BACK_MS = 180 * DAY_MS
+const MAX_TOLD = 1_000
+
+interface ToldLine extends Told {
+  kind: string | null
+  sent: boolean
+}
+
+/** 그동안 알린 일. null: 읽지 못했다. */
+async function readTold(now: Date): Promise<ToldLine[] | null> {
+  const rows = await soon(
+    prisma.adminAuditLog.findMany({
+      where: {
+        action: ALERT_AUDIT.action,
+        createdAt: { gte: new Date(now.getTime() - TOLD_BACK_MS) },
+      },
+      select: { targetId: true, metadata: true, createdAt: true, success: true },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_TOLD,
+    }),
+    READ_MS
+  )
+  return (
+    rows?.map((row) => ({
+      kind: row.targetId,
+      cases: casesOfNote(row.metadata),
+      at: row.createdAt.getTime(),
+      sent: row.success,
+    })) ?? null
+  )
+}
+
 // ── 낮에 알리는 일 ────────────────────────────────────────────────────────────
 
 /** 다음 낮 실행이 보내도록 표시한다. */
 async function hold(kind: DayAlertKind, now: Date): Promise<boolean> {
-  return cacheSet(heldKey(kind), now.toISOString(), HELD_TTL_SECONDS)
+  return store.set(heldKey(kind), now.toISOString(), HELD_TTL_SECONDS)
+}
+
+/** Redis 없이: 오늘(한국 날짜) 이미 알렸나. 감사로그도 못 읽으면 아니라고 본다. */
+async function toldToday(kind: DayAlertKind, now: Date): Promise<boolean> {
+  const today = kstDayKey(now)
+  const told = (await readTold(now)) ?? []
+  return told.some((one) => one.kind === kind && one.sent && kstDayKey(new Date(one.at)) === today)
 }
 
 async function deliverOnce(kind: DayAlertKind, now: Date): Promise<AdminAlertOutcome> {
   const lockKey = sentKey(kind, now)
-  const lock = await cacheSetNx(lockKey, now.toISOString(), SENT_TTL_SECONDS)
-  if (lock === null) {
-    logger.warn('[admin/alert] once-a-day check unavailable, not sent', { kind })
-    return 'lock_unavailable'
-  }
-  const dropHeld = () => cacheDel(heldKey(kind))
-  if (lock === false) {
+  const lock = await store.setNx(lockKey, now.toISOString(), SENT_TTL_SECONDS)
+  const dropHeld = () => store.del(heldKey(kind))
+  if (lock === false || (lock === null && (await toldToday(kind, now)))) {
     await dropHeld()
     return 'already_sent'
   }
   // 보내지 않은 것이 확실할 때만 오늘 몫을 돌려놓는다 — 다음 실행이 다시 보낼 수 있게.
-  const giveBack = () => cacheDel(lockKey)
+  const giveBack = () => store.del(lockKey)
 
   let targets: PushTarget[]
   try {
-    targets = await adminPushTargets()
+    targets = await inTime(adminPushTargets(), READ_MS)
   } catch (error) {
     await giveBack()
     await hold(kind, now)
@@ -158,14 +216,17 @@ async function deliverOnce(kind: DayAlertKind, now: Date): Promise<AdminAlertOut
   let summary: PushSendSummary
   try {
     const { sendPushToTargets } = await import('@/lib/push/sender')
-    const payload = adminAlertPayload(kind)
+    const payload = adminAlertPayload(kind, now)
     const untilQuiet = QUIET_FROM_HOUR * HOUR_SECONDS - kstSecondOfDay(now)
-    summary = await sendPushToTargets(targets, () => payload, {
-      ttlSeconds: Math.max(60, untilQuiet),
-      label: `admin-${kind}`,
-    })
+    summary = await inTime(
+      sendPushToTargets(targets, () => payload, {
+        ttlSeconds: Math.max(60, untilQuiet),
+        label: `admin-${kind}`,
+      }),
+      SEND_MS
+    )
   } catch (error) {
-    // 보낸 뒤 구독 표를 고치다 실패했을 수 있다 — 하루 한 번이 먼저이므로 다시 보내지 않는다.
+    // 이미 갔는데 그 뒤에 실패했거나 늦은 것일 수 있다 — 하루 한 번이 먼저이므로 다시 보내지 않는다.
     await dropHeld()
     logger.warn('[admin/alert] result unknown, not sent again today', {
       kind,
@@ -211,8 +272,8 @@ export async function raiseAdminAlert(
   if (!inQuietHours(now)) return deliver(kind, now)
   if (await hold(kind, now)) return 'held'
   logger.warn('[admin/alert] found at night and could not be kept for the morning', { kind })
-  await keepNote(kind, [kstDayKey(now)], 'lock_unavailable')
-  return 'lock_unavailable'
+  await keepNote(kind, [kstDayKey(now)], 'not_kept')
+  return 'not_kept'
 }
 
 /** 밤에 미뤄 둔(또는 실패한) 알림을 보낸다. 낮에 도는 작업이 부른다. throw 하지 않는다. */
@@ -222,18 +283,13 @@ export async function deliverHeldAdminAlerts(
   const out: Partial<Record<AdminAlertKind, AdminAlertOutcome>> = {}
   if (inQuietHours(now)) return out
   for (const kind of DAY_ALERT_KINDS) {
-    if (await cacheGet<string>(heldKey(kind))) out[kind] = await deliver(kind, now)
+    if (await store.get(heldKey(kind))) out[kind] = await deliver(kind, now)
   }
   return out
 }
 
 // ── 돈 알림 ───────────────────────────────────────────────────────────────────
 
-const TOLD_BACK_MS = 180 * DAY_MS
-const MAX_TOLD = 1_000
-const READ_MS = 2_500
-const LOCK_MS = 1_000
-const SEND_MS = 5_000
 /** 두 점검이 같은 때에 돌 때만 막는다. 기억은 감사로그가 한다. */
 const LOCK_SECONDS = 120
 /** 보내지 못한 같은 일은 하루에 한 줄만 적는다. */
@@ -244,61 +300,72 @@ export function moneyAlertsOff(env: Record<string, string | undefined> = process
   return ['off', '0', 'false'].includes((env.MONEY_ALERTS ?? '').trim().toLowerCase())
 }
 
-interface Told {
-  kind: string | null
-  cases: string[]
-  at: number
-  sent: boolean
-}
-
-/** 그동안 알린 일. null: 읽지 못했다. */
-async function readTold(now: Date): Promise<Told[] | null> {
-  const rows = await soon(
-    prisma.adminAuditLog.findMany({
-      where: {
-        action: ALERT_AUDIT.action,
-        createdAt: { gte: new Date(now.getTime() - TOLD_BACK_MS) },
-      },
-      select: { targetId: true, metadata: true, createdAt: true, success: true },
-      orderBy: { createdAt: 'desc' },
-      take: MAX_TOLD,
-    }),
-    READ_MS
-  )
-  if (!rows) return null
-  return rows.map((row) => {
-    const cases = (row.metadata as { cases?: unknown } | null)?.cases
-    return {
-      kind: row.targetId,
-      cases: Array.isArray(cases) ? cases.filter((id) => typeof id === 'string') : [],
-      at: row.createdAt.getTime(),
-      sent: row.success,
-    }
-  })
-}
-
 type Sender = Pick<typeof import('@/lib/push/sender'), 'sendPushToTargets'>
 
-async function sendNow(
-  kind: MoneyKind,
-  cases: string[],
-  targets: PushTarget[] | null,
-  sender: Sender | null
+/** 한 종류와, 그 가운데 이번에 알릴 일. */
+interface Due {
+  kind: MoneyKind
+  cases: string[]
+  /** 못 보냈다는 같은 줄이 오늘 이미 있다. */
+  noted: boolean
+}
+
+/** 아직 알리지 않았거나, 알린 지 오래인데 그대로인 일. */
+function freshCases({ kind, cases, toldAs }: MoneyFinding, own: ToldLine[], now: Date): string[] {
+  const { againAfterMs } = MONEY_KINDS[kind]
+  const counts = (line: ToldLine) =>
+    line.sent && (againAfterMs === null || now.getTime() - line.at < againAfterMs)
+  return cases.filter(
+    (id) => !own.some((line) => counts(line) && (line.cases.includes(id) || toldAs?.(id, line)))
+  )
+}
+
+async function sendOne(
+  { kind, cases }: Due,
+  target: PushTarget,
+  sender: Sender,
+  now: Date,
+  ms: number
 ): Promise<AdminAlertOutcome> {
-  if (!targets || !sender) return 'failed'
-  if (targets.length === 0) return 'no_device'
-  const payload = adminAlertPayload(kind, cases[0])
+  if (ms <= 0) return 'failed'
+  const payload = adminAlertPayload(kind, now, cases)
   const summary = await soon(
-    sender.sendPushToTargets(targets, () => payload, {
+    sender.sendPushToTargets([target], () => payload, {
       ttlSeconds: DAY_SECONDS,
       label: `admin-${kind}`,
     }),
-    SEND_MS
+    ms
   )
   // 답이 없으면 갔는지 모른다. 다음 점검이 다시 보낸다.
-  if (!summary) return 'failed'
-  if (summary.notConfigured) return 'not_configured'
-  return summary.sent > 0 ? 'sent' : 'failed'
+  if (summary?.notConfigured) return 'not_configured'
+  return summary && summary.sent > 0 ? 'sent' : 'failed'
+}
+
+/**
+ * 기기마다 급한 것부터 하나씩 보낸다. 한 번 실패한 기기에는 이번 점검에서 더 보내지 않는다: 실패는
+ * 기기에 쌓이고 다섯이면 죽은 기기로 친다. 푸시 서비스의 잠깐 고장 하나가 그 다섯이 되면 안 된다.
+ */
+async function sendInTurn(
+  due: Due[],
+  targets: PushTarget[] | null,
+  sender: Sender | null,
+  now: Date
+): Promise<Map<MoneyKind, AdminAlertOutcome>> {
+  const noOne: AdminAlertOutcome = targets?.length === 0 ? 'no_device' : 'failed'
+  const outcomes = new Map<MoneyKind, AdminAlertOutcome>(due.map(({ kind }) => [kind, noOne]))
+  if (!targets || !sender) return outcomes
+  const end = Date.now() + SEND_MS
+  await Promise.all(
+    targets.map(async (target) => {
+      for (const one of due) {
+        const outcome = await sendOne(one, target, sender, now, end - Date.now())
+        // 한 기기라도 받았으면 알린 것이다.
+        if (outcomes.get(one.kind) !== 'sent') outcomes.set(one.kind, outcome)
+        if (outcome === 'failed') return
+      }
+    })
+  )
+  return outcomes
 }
 
 /**
@@ -316,39 +383,33 @@ export async function ringMoneyAlerts(
     import('@/lib/push/sender').catch(() => null),
   ])
 
-  const ring = async ({ kind, cases }: MoneyFinding): Promise<AdminAlertOutcome> => {
-    const own = (told ?? []).filter((one) => one.kind === kind)
-    const { againAfterMs } = MONEY_KINDS[kind]
-    const fresh = cases.filter(
-      (id) =>
-        !own.some(
-          (one) =>
-            one.sent &&
-            one.cases.includes(id) &&
-            (againAfterMs === null || now.getTime() - one.at < againAfterMs)
-        )
-    )
-    if (fresh.length === 0) return 'already_sent'
-    const lock = await soon(
-      cacheSetNx(`admin:alert:now:${kind}`, now.toISOString(), LOCK_SECONDS),
-      LOCK_MS
-    )
-    if (lock === false) return 'already_sent'
-
-    const outcome = await sendNow(kind, fresh, targets, sender)
+  const dueOf = async (finding: MoneyFinding): Promise<Due | null> => {
+    const { kind } = finding
+    const own = (told ?? []).filter((line) => line.kind === kind)
+    const cases = freshCases(finding, own, now)
+    if (cases.length === 0) return null
+    const lock = await store.setNx(`admin:alert:now:${kind}`, now.toISOString(), LOCK_SECONDS)
+    if (lock === false) return null
     const noted = own.some(
-      (one) =>
-        !one.sent &&
-        now.getTime() - one.at < NOTE_AGAIN_MS &&
-        fresh.every((id) => one.cases.includes(id))
+      (line) =>
+        !line.sent &&
+        now.getTime() - line.at < NOTE_AGAIN_MS &&
+        cases.every((id) => line.cases.includes(id))
     )
-    if (outcome === 'sent' || !noted) await keepNote(kind, fresh, outcome)
-    logger.warn('[admin/alert] money', { kind, outcome })
-    return outcome
+    return { kind, cases, noted }
   }
+  const byUrgency = MONEY_KIND_LIST.flatMap((kind) => findings.filter((one) => one.kind === kind))
+  const due = (await Promise.all(byUrgency.map(dueOf))).filter((one) => one !== null)
 
-  const outcomes = await Promise.all(
-    findings.map(async (finding) => [finding.kind, await ring(finding)] as const)
+  const outcomes = await sendInTurn(due, targets, sender, now)
+  await Promise.all(
+    due.map(async ({ kind, cases, noted }) => {
+      const outcome = outcomes.get(kind) ?? 'failed'
+      logger.warn('[admin/alert] money', { kind, outcome })
+      if (outcome === 'sent' || !noted) await keepNote(kind, cases, outcome)
+    })
   )
-  return Object.fromEntries(outcomes)
+  return Object.fromEntries(
+    findings.map(({ kind }) => [kind, outcomes.get(kind) ?? ('already_sent' as const)])
+  )
 }

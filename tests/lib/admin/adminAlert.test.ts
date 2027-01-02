@@ -1,12 +1,13 @@
 /**
  * 관리자 폰 알림 규칙 — 낮에 알리는 일은 종류별 하루 한 번(한국 날짜), 23:00~08:00 무음 뒤 낮에
- * 배달, 받을 기기가 없을 때, 실패했을 때. 돈 알림은 즉시, 같은 일은 한 번, 기억을 못 읽으면 울린다.
+ * 배달, 받을 기기가 없을 때, 실패했을 때. 돈 알림은 즉시, 같은 일은 한 번. 어느 쪽이든 이미 알렸는지
+ * 알 수 없으면 울리고, 멈춘 Redis·표·푸시 서비스를 오래 기다리지 않는다.
  * 그리고 실제로 나가는 글자에 회원 정보가 없는지.
  * Redis 와 감사로그는 메모리로, 푸시 발송은 가짜로 바꾼다.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const cache = vi.hoisted(() => ({ store: new Map<string, unknown>(), up: true }))
+const cache = vi.hoisted(() => ({ store: new Map<string, unknown>(), up: true, hangs: false }))
 const push = vi.hoisted(() => ({ targets: vi.fn(), send: vi.fn() }))
 const audit = vi.hoisted(() => ({
   rows: [] as {
@@ -26,19 +27,25 @@ const audit = vi.hoisted(() => ({
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }))
 
 vi.mock('@/lib/logger', () => ({ logger: log }))
+const never = () => new Promise<never>(() => {})
 vi.mock('@/lib/cache/redis-cache', () => ({
-  cacheGet: vi.fn(async (k: string) => (cache.up ? (cache.store.get(k) ?? null) : null)),
+  cacheGet: vi.fn(async (k: string) => {
+    if (cache.hangs) return never()
+    return cache.up ? (cache.store.get(k) ?? null) : null
+  }),
   cacheSet: vi.fn(async (k: string, v: unknown) => {
+    if (cache.hangs) return never()
     if (cache.up) cache.store.set(k, v)
     return cache.up
   }),
   cacheSetNx: vi.fn(async (k: string, v: unknown) => {
+    if (cache.hangs) return never()
     if (!cache.up) return null
     if (cache.store.has(k)) return false
     cache.store.set(k, v)
     return true
   }),
-  cacheDel: vi.fn(async (k: string) => cache.up && cache.store.delete(k)),
+  cacheDel: vi.fn(async (k: string) => (cache.hangs ? never() : cache.up && cache.store.delete(k))),
 }))
 vi.mock('@/lib/db/prisma', () => ({
   prisma: { adminAuditLog: { findMany: audit.findMany, create: audit.create } },
@@ -65,6 +72,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   cache.store.clear()
   cache.up = true
+  cache.hangs = false
   push.targets.mockResolvedValue([PHONE])
   push.send.mockResolvedValue(sentTo(1))
   audit.rows = []
@@ -98,10 +106,28 @@ describe('once per kind per Korean day', () => {
     expect(await raiseAdminAlert('free_credits', kst('2026-12-24T08:30:00'))).toBe('sent')
   })
 
-  it('does not send when it cannot check whether today was already used', async () => {
+  it('without the store the log page is the memory: once a day all the same', async () => {
     cache.up = false
-    expect(await raiseAdminAlert('credit_use', kst('2026-12-23T09:00:00'))).toBe('lock_unavailable')
-    expect(push.send).not.toHaveBeenCalled()
+    audit.now = kst('2026-12-23T09:00:00')
+    expect(await raiseAdminAlert('credit_use', audit.now)).toBe('sent')
+    expect(await raiseAdminAlert('credit_use', kst('2026-12-23T22:00:00'))).toBe('already_sent')
+    expect(await raiseAdminAlert('free_credits', kst('2026-12-23T22:00:00'))).toBe('sent')
+    expect(await raiseAdminAlert('credit_use', kst('2026-12-24T08:30:00'))).toBe('sent')
+    expect(push.send).toHaveBeenCalledTimes(3)
+  })
+
+  it('rings when neither the store nor the log says whether it was told', async () => {
+    cache.up = false
+    audit.findMany.mockRejectedValue(new Error('db'))
+    expect(await raiseAdminAlert('credit_use', kst('2026-12-23T09:00:00'))).toBe('sent')
+  })
+
+  it('a line that says "not sent" does not use up the day', async () => {
+    cache.up = false
+    audit.now = kst('2026-12-23T09:00:00')
+    push.targets.mockResolvedValueOnce([])
+    expect(await raiseAdminAlert('credit_use', audit.now)).toBe('no_device')
+    expect(await raiseAdminAlert('credit_use', kst('2026-12-23T10:00:00'))).toBe('sent')
   })
 })
 
@@ -129,6 +155,13 @@ describe('silent from 23:00 to 08:00 Korean time', () => {
     })
     expect(await deliverHeldAdminAlerts(kst('2026-12-24T15:00:00'))).toEqual({})
     expect(push.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so in the log page when a night finding could not be kept', async () => {
+    cache.up = false
+    expect(await raiseAdminAlert('credit_use', kst('2026-12-24T03:00:00'))).toBe('not_kept')
+    expect(push.send).not.toHaveBeenCalled()
+    expect(audit.rows).toMatchObject([{ targetId: 'credit_use', success: false }])
   })
 
   it('does not ring again in the morning when the day was already used', async () => {
@@ -209,7 +242,7 @@ describe('what the phone shows', () => {
     expect(push.send.mock.calls).toHaveLength(DAY_ALERT_KINDS.length)
     push.send.mock.calls.forEach(([, build], i) => {
       const payload = build(PHONE)
-      expect(payload).toEqual(adminAlertPayload(DAY_ALERT_KINDS[i]))
+      expect(payload).toEqual(adminAlertPayload(DAY_ALERT_KINDS[i], kst('2026-12-23T10:00:00')))
       expect(`${payload.title}${payload.body}`).not.toMatch(/[@\d$₩]/)
       expect(payload.body).toMatch(/요\.$/)
       expect(payload.url).toMatch(/^\/admin\/[a-z-]+(\?days=1)?$/)
@@ -240,7 +273,10 @@ describe('money alerts', () => {
 
   it('rings at once, also at night', async () => {
     expect(await ring([missing], night)).toEqual({ paid_no_credit: 'sent' })
-    expect(push.send.mock.calls[0][1](PHONE)).toEqual(adminAlertPayload('paid_no_credit', 'pi_1'))
+    expect(push.send.mock.calls[0][1](PHONE)).toEqual(
+      adminAlertPayload('paid_no_credit', night, ['pi_1'])
+    )
+    expect(push.send.mock.calls[0][1](PHONE).url).toBe('/admin/reconcile?q=pi_1')
   })
 
   it('rings with the store away, and with the log unreadable as well', async () => {
@@ -262,10 +298,84 @@ describe('money alerts', () => {
   })
 
   it('tells each case once: a new one rings, the old one with it does not', async () => {
-    await ring([missing])
-    await ring([{ kind: 'paid_no_credit', cases: ['pi_1', 'pi_2'] }], kst('2026-12-24T15:00:00'))
+    await ring([{ kind: 'dispute', cases: ['dp_1'] }])
+    await ring([{ kind: 'dispute', cases: ['dp_1', 'dp_2'] }], kst('2026-12-24T15:00:00'))
     expect(push.send).toHaveBeenCalledTimes(2)
-    expect(audit.rows[1].metadata.cases).toEqual(['pi_2'])
+    expect(audit.rows[1].metadata.cases).toEqual(['dp_2'])
+  })
+
+  it('several payments without credits: one ring that says so, and the ones left ring again', async () => {
+    const three: MoneyFinding = { kind: 'paid_no_credit', cases: ['pi_1', 'pi_2', 'pi_3'] }
+    await ring([three])
+    expect(push.send).toHaveBeenCalledTimes(1)
+    expect(push.send.mock.calls[0][1](PHONE)).toMatchObject({
+      body: expect.stringContaining('여러 건'),
+      url: '/admin/audit',
+    })
+    // 하나만 고쳤다. 나머지 둘은 다음 날 다시 알린다.
+    await ring([{ ...three, cases: ['pi_2', 'pi_3'] }], kst('2026-12-24T14:30:00'))
+    expect(push.send).toHaveBeenCalledTimes(2)
+    expect(audit.rows[1].metadata.cases).toEqual(['pi_2', 'pi_3'])
+    // 같은 날 두 번째 점검은 조용하다.
+    await ring([{ ...three, cases: ['pi_2', 'pi_3'] }], kst('2026-12-24T23:00:00'))
+    expect(push.send).toHaveBeenCalledTimes(2)
+  })
+
+  it('every ring has a tag of its own, so none replaces another on the phone in silence', async () => {
+    await ring([missing])
+    await ring([{ ...missing, cases: ['pi_2'] }], kst('2026-12-23T22:30:00'))
+    const tags = push.send.mock.calls.map(([, build]) => build(PHONE).tag)
+    expect(new Set(tags).size).toBe(2)
+  })
+
+  it('a case told under another number stays silent', async () => {
+    await ring([{ kind: 'dispute', cases: ['evt_1'] }])
+    const other: MoneyFinding = { kind: 'dispute', cases: ['dp_1'] }
+    const toldAs: MoneyFinding['toldAs'] = (id, line) =>
+      id === 'dp_1' && line.cases.includes('evt_1') && line.at === day.getTime()
+    expect(await ring([{ ...other, toldAs }], night)).toEqual({ dispute: 'already_sent' })
+    expect(await ring([other], night)).toEqual({ dispute: 'sent' })
+  })
+
+  it('the most urgent goes first', async () => {
+    await ring([...MONEY_KIND_LIST].reverse().map((kind) => ({ kind, cases: ['a'] })))
+    const kinds = push.send.mock.calls.map(([, build]) => build(PHONE).tag.split('-')[1])
+    expect(kinds).toEqual(MONEY_KIND_LIST)
+    expect(kinds.slice(0, 2)).toEqual(['cannot_pay', 'paid_no_credit'])
+  })
+
+  it('one outage of the phone service is one failure for a device, not one per kind', async () => {
+    push.send.mockResolvedValue({ ...sentTo(0), failed: 1 })
+    const findings = MONEY_KIND_LIST.map((kind) => ({ kind, cases: ['a'] }))
+    expect(new Set(Object.values(await ring(findings)))).toEqual(new Set(['failed']))
+    expect(push.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('one dead device does not keep the other from hearing everything', async () => {
+    const TABLET = { ...PHONE, id: 'sub-2' }
+    push.targets.mockResolvedValue([PHONE, TABLET])
+    push.send.mockImplementation(async ([target]) =>
+      target.id === PHONE.id ? { ...sentTo(0), failed: 1 } : sentTo(1)
+    )
+    const findings = MONEY_KIND_LIST.map((kind) => ({ kind, cases: ['a'] }))
+    expect(new Set(Object.values(await ring(findings)))).toEqual(new Set(['sent']))
+  })
+
+  it.each([
+    ['money', () => ringMoneyAlerts([missing], day), { paid_no_credit: 'sent' }],
+    ['a day alert', () => raiseAdminAlert('credit_use', day), 'sent'],
+  ])('%s rings within seconds while the store hangs', async (_name, start, outcome) => {
+    vi.useFakeTimers({ now: day })
+    cache.hangs = true
+    let rangAt = Infinity
+    push.send.mockImplementation(async () => {
+      rangAt = Date.now() - day.getTime()
+      return sentTo(1)
+    })
+    const ringing = start()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await ringing).toEqual(outcome)
+    expect(rangAt).toBeLessThanOrEqual(1_500)
   })
 
   it('rings once per kind, whatever the number of cases: fifteen findings, one look', async () => {

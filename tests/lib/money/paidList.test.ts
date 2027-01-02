@@ -122,6 +122,30 @@ describe('what somebody already settled', () => {
     expect((await look()).missing).toEqual(['pi_a'])
   })
 
+  it('one gift by hand settles one payment, the oldest', async () => {
+    const pack = CREDIT_PACKS.mini.credits
+    const gift = (minutes: number, amount = pack) => ({
+      action: 'grant_credits',
+      targetId: 'anna',
+      metadata: { amount },
+      createdAt: new Date(NOW.getTime() - minutes * 60_000),
+    })
+    list.mockResolvedValue(
+      answer([
+        payment({ id: 'late', minutes: 120, userId: 'anna' }),
+        payment({ id: 'early', minutes: 300, userId: 'anna' }),
+      ])
+    )
+    db.adminAuditLog.findMany.mockResolvedValue([gift(30)])
+    expect((await look()).missing).toEqual(['pi_late'])
+    db.adminAuditLog.findMany.mockResolvedValue([gift(200), gift(30)])
+    expect((await look()).missing).toEqual([])
+    // 이미 크레딧이 있는 결제는 선물을 쓰지 않는다.
+    db.bonusCreditPurchase.findMany.mockResolvedValue([{ stripePaymentId: 'pi_early' }])
+    db.adminAuditLog.findMany.mockResolvedValue([gift(30)])
+    expect((await look()).missing).toEqual([])
+  })
+
   it('a payment that was given back', async () => {
     list.mockResolvedValue(answer([payment({ refunded: true })]))
     expect((await look()).missing).toEqual([])
@@ -172,8 +196,12 @@ describe('reading honestly', () => {
     list.mockResolvedValue(answer([payment()]))
     db.bonusCreditPurchase.findMany.mockRejectedValue(new Error('away'))
     expect(await look()).toEqual({ missing: [], read: false })
-    db.bonusCreditPurchase.findMany.mockResolvedValue([])
+  })
+
+  it('still names a payment when only the log of repairs could not be read', async () => {
+    list.mockResolvedValue(answer([payment({ id: 'a' }), payment({ id: 'b' })]))
+    db.bonusCreditPurchase.findMany.mockResolvedValue([{ stripePaymentId: 'pi_b' }])
     db.adminAuditLog.findMany.mockRejectedValue(new Error('away'))
-    expect(await look()).toEqual({ missing: [], read: false })
+    expect(await look()).toEqual({ missing: ['pi_a'], read: false })
   })
 })

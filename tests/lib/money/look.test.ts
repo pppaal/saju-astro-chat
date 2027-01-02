@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const redis = vi.hoisted(() => ({
   store: new Map<string, unknown>(),
-  cacheGetResult: vi.fn(),
+  cacheGetManyResult: vi.fn(),
   cacheSet: vi.fn(),
   cacheSetNx: vi.fn(),
 }))
 const db = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
-  user: { count: vi.fn() },
+  user: { findMany: vi.fn() },
   bonusCreditPurchase: { findMany: vi.fn() },
   creditTransaction: { findMany: vi.fn() },
   adminAuditLog: { findMany: vi.fn(), create: vi.fn() },
@@ -35,7 +35,10 @@ vi.mock('@/lib/logger', () => ({ logger: log }))
 vi.mock('@/lib/cache/redis-cache', () => ({ ...redis, cacheGet: vi.fn(), cacheDel: vi.fn() }))
 vi.mock('@/lib/db/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/stripe/client', () => ({ getStripeOrNull: () => mocks.stripe }))
-vi.mock('@/lib/admin/paymentsConfigCheck', () => ({ runPaymentsConfigCheck: mocks.check }))
+vi.mock('@/lib/admin/paymentsConfigCheck', async (actual) => ({
+  ...(await actual<typeof import('@/lib/admin/paymentsConfigCheck')>()),
+  runPaymentsConfigCheck: mocks.check,
+}))
 vi.mock('@/lib/admin/packRefunds', () => ({ findPackRefunds: mocks.refunds }))
 vi.mock('@/lib/llm/costBook', async (actual) => ({
   ...(await actual<typeof import('@/lib/llm/costBook')>()),
@@ -45,7 +48,7 @@ vi.mock('@/lib/push/adminTargets', () => ({ adminPushTargets: mocks.targets }))
 vi.mock('@/lib/push/sender', () => ({ sendPushToTargets: mocks.send }))
 
 import { CREDIT_PACKS } from '@/lib/config/pricing'
-import { AI_ACCOUNT_KEY, MONEY_LOOK_KEY, lookAtMoney } from '@/lib/money/look'
+import { AI_ACCOUNT_KEY, MONEY_LOOK_KEY, lookAtMoney, readLastLook } from '@/lib/money/look'
 import { realUserWhere } from '@/lib/admin/realUser'
 
 const NOW = new Date('2027-01-04T06:00:00.000Z') // 한국 15:00
@@ -67,6 +70,8 @@ interface Sale {
   createdAt: Date
   userId: string
   amount: number
+  expired: boolean
+  expiresAt: Date
 }
 let sales: Sale[]
 const sale = (made: Partial<Sale> = {}): Sale => ({
@@ -74,8 +79,15 @@ const sale = (made: Partial<Sale> = {}): Sale => ({
   createdAt: before(2 * HOUR),
   userId: 'anna',
   amount: CREDIT_PACKS.plus.credits,
+  expired: false,
+  expiresAt: before(-90 * DAY),
   ...made,
 })
+
+/** 이만큼 전에 가입한 새 회원들. */
+const joined = (...hoursAgo: number[]) =>
+  db.user.findMany.mockResolvedValue(hoursAgo.map((h) => ({ createdAt: before(h * HOUR) })))
+const people = (n: number, hoursAgo = 2) => Array.from({ length: n }, () => hoursAgo)
 
 /** 표가 하듯 조건을 지킨다: 관리자 빼기, 기간, 결제 번호. */
 function findSales({ where }: { where: Record<string, any> }) {
@@ -89,20 +101,29 @@ function findSales({ where }: { where: Record<string, any> }) {
 }
 
 let audit: Record<string, any>[]
+let clock: Date
 const look = (now = NOW) => {
   redis.store.forEach((_, key) => key.startsWith('admin:alert:now') && redis.store.delete(key))
   return lookAtMoney(now)
 }
-const rung = () => mocks.send.mock.calls.map(([, build]) => build({}).tag.replace('admin-', ''))
+const rung = () =>
+  mocks.send.mock.calls.map(([, build]) => /^admin-(\w+)-/.exec(build({}).tag)?.[1])
+/** 하루가 지난 뒤 다시 본다. 감사로그의 줄도 그 시각에 적힌다. */
+const lookLater = (days: number) => {
+  clock = new Date(NOW.getTime() + days * DAY)
+  return look(clock)
+}
 
 beforeEach(() => {
   vi.resetAllMocks()
   sales = []
   audit = []
+  clock = NOW
   redis.store.clear()
-  redis.cacheGetResult.mockImplementation(async (key: string) =>
-    redis.store.has(key) ? { hit: true, data: redis.store.get(key) } : { hit: false, data: null }
-  )
+  redis.cacheGetManyResult.mockImplementation(async (keys: string[]) => ({
+    hit: true,
+    data: keys.map((key) => redis.store.get(key) ?? null),
+  }))
   redis.cacheSet.mockImplementation(async (key: string, value: unknown) => {
     redis.store.set(key, value)
     return true
@@ -113,7 +134,7 @@ beforeEach(() => {
     return true
   })
   db.$queryRaw.mockResolvedValue([{ id: 'boss' }])
-  db.user.count.mockResolvedValue(0)
+  joined()
   db.bonusCreditPurchase.findMany.mockImplementation(async (args) => findSales(args))
   db.creditTransaction.findMany.mockResolvedValue([])
   db.stripeEventLog.findMany.mockResolvedValue([])
@@ -125,7 +146,7 @@ beforeEach(() => {
     )
   )
   db.adminAuditLog.create.mockImplementation(async ({ data }) => {
-    audit.push({ ...data, createdAt: NOW })
+    audit.push({ ...data, createdAt: clock })
   })
   stripe.checkout.sessions.list.mockResolvedValue({ data: [], has_more: false })
   stripe.disputes.list.mockResolvedValue({ data: [], has_more: false })
@@ -155,6 +176,7 @@ describe('a quiet day', () => {
       kinds: [],
       readPaidList: true,
       unread: [],
+      unreadSince: {},
     })
     expect(mocks.send).not.toHaveBeenCalled()
     expect(redis.store.get(MONEY_LOOK_KEY)).toMatchObject({ kinds: [], readPaidList: true })
@@ -183,6 +205,19 @@ describe('nobody can pay', () => {
       packs: [{ pack: 'starter', issues: ['missing_env'] }],
     })
     expect((await look()).kinds).toEqual([])
+  })
+
+  it('rings when Stripe refuses the key, and not when it only does not answer', async () => {
+    const answers = (code: string) =>
+      mocks.check.mockImplementation(async ({ onLookupError }) => {
+        onLookupError('mini', code)
+        return { ...healthy, packs: [{ pack: 'mini', issues: ['lookup_failed'] }] }
+      })
+    answers('bad_key')
+    expect((await look()).kinds).toEqual(['cannot_pay'])
+    expect(audit[0].metadata.cases).toEqual(['bad_key'])
+    answers('rate_limit')
+    expect(await look()).toMatchObject({ kinds: [], unread: ['setup'] })
   })
 
   it('a price that could not be looked up is not read, not broken', async () => {
@@ -238,14 +273,70 @@ describe('disputes', () => {
     expect((await look()).kinds).toEqual([])
   })
 
+  const down = () => stripe.disputes.list.mockRejectedValue(new Error('down'))
+  const up = (...data: object[]) =>
+    stripe.disputes.list.mockResolvedValue({ data, has_more: false })
+  const messages = (...rows: [id: string, what: string, hoursAgo: number][]) =>
+    db.stripeEventLog.findMany.mockResolvedValue(
+      rows.map(([eventId, what, hoursAgo]) => ({
+        eventId,
+        type: `charge.dispute.${what}`,
+        processedAt: before(hoursAgo * HOUR),
+      }))
+    )
+
   it('looks into our own log of messages when Stripe does not answer', async () => {
-    stripe.disputes.list.mockRejectedValue(new Error('down'))
-    db.stripeEventLog.findMany.mockResolvedValue([
-      { eventId: 'evt_1', type: 'charge.dispute.created' },
-      { eventId: 'evt_2', type: 'charge.dispute.closed' },
-    ])
+    down()
+    messages(['evt_1', 'created', 5])
     expect(await look()).toMatchObject({ kinds: ['dispute'], unread: ['disputes'] })
     expect(audit[0].metadata.cases).toEqual(['evt_1'])
+    expect(db.stripeEventLog.findMany.mock.calls[0][0].where.type).toEqual({
+      in: ['charge.dispute.created', 'charge.dispute.closed'],
+    })
+  })
+
+  it('says nothing about one that a later message closed, or that came days ago', async () => {
+    down()
+    messages(['evt_1', 'created', 5], ['evt_2', 'closed', 2])
+    expect((await look()).kinds).toEqual([])
+    messages(['evt_1', 'created', 80])
+    expect((await look()).kinds).toEqual([])
+    messages(['evt_1', 'created', 9], ['evt_2', 'created', 5], ['evt_3', 'closed', 2])
+    expect((await look()).kinds).toEqual(['dispute'])
+    expect(audit[0].metadata.cases).toEqual(['evt_2'])
+  })
+
+  it('one dispute rings once, whichever list names it', async () => {
+    const same = { id: 'dp_9', created: unix(before(5 * HOUR)), status: 'needs_response' }
+    messages(['evt_9', 'created', 5])
+    down()
+    await look()
+    up(dispute(same))
+    await lookLater(1)
+    down()
+    await lookLater(2)
+    expect(rung()).toEqual(['dispute'])
+
+    mocks.send.mockClear()
+    audit = []
+    up(dispute(same))
+    await look()
+    down()
+    await lookLater(1)
+    expect(rung()).toEqual(['dispute'])
+  })
+
+  it('a second dispute still rings after the first was told from the messages', async () => {
+    down()
+    messages(['evt_1', 'created', 5])
+    await look()
+    up(
+      dispute({ id: 'dp_1', created: unix(before(5 * HOUR)) }),
+      dispute({ id: 'dp_2', created: unix(before(-3 * HOUR)) })
+    )
+    await lookLater(1)
+    expect(rung()).toEqual(['dispute', 'dispute'])
+    expect(audit[1].metadata.cases).toEqual(['dp_2'])
   })
 })
 
@@ -265,24 +356,49 @@ describe('the first sale', () => {
     mocks.refunds.mockResolvedValue(new Map([['pi_back', {}]]))
     expect((await look()).kinds).toEqual([])
   })
+
+  it('a pack taken back is none, also when the account and its refund lines are gone', async () => {
+    sales.push(sale({ createdAt: before(DAY), expired: true, expiresAt: before(3 * HOUR) }))
+    expect((await look()).kinds).toEqual([])
+    // 석 달을 채우고 끝난 팩은 진짜 첫 결제였다 — 그 뒤의 결제는 첫 결제가 아니다.
+    sales = [
+      sale({ createdAt: before(120 * DAY), expired: true, expiresAt: before(30 * DAY) }),
+      sale(),
+    ]
+    expect((await look()).kinds).toEqual([])
+  })
 })
 
 describe('gifts and costs', () => {
   it('stays silent at 20 new members and rings at 21, without admins and empty accounts', async () => {
-    db.user.count.mockResolvedValue(20)
+    joined(...people(20))
     expect((await look()).kinds).toEqual([])
-    db.user.count.mockResolvedValue(21)
+    joined(...people(21))
     expect((await look()).kinds).toEqual(['gift_rush'])
-    expect(db.user.count.mock.calls[0][0].where.AND).toEqual([
+    expect(db.user.findMany.mock.calls[0][0].where.AND).toEqual([
       realUserWhere,
-      { createdAt: { gte: before(DAY) } },
+      { createdAt: { gte: before(2 * DAY) } },
       { id: { notIn: ['boss'] } },
     ])
   })
 
+  it('sees a rush that lies on both sides of the last look, but not two calm days', async () => {
+    joined(...people(15, 23), ...people(15, 25))
+    expect((await look()).kinds).toEqual(['gift_rush'])
+    joined(...people(15, 2), ...people(15, 30))
+    expect((await look()).kinds).toEqual([])
+  })
+
+  it('tells one rush once', async () => {
+    joined(...people(30, 1))
+    await look()
+    await lookLater(1)
+    expect(rung()).toEqual(['gift_rush'])
+  })
+
   it('rings when the AI cost more than ten dollars and no money came in', async () => {
     mocks.readCost.mockImplementation(async (day: Date) => cost(day < NOW ? 0 : 10.01))
-    expect((await look()).kinds).toEqual(['gift_rush'])
+    expect((await look()).kinds).toEqual(['ai_cost_rush'])
   })
 
   it('stays silent when more money came in than the AI cost', async () => {
@@ -295,7 +411,7 @@ describe('gifts and costs', () => {
   it('does not count the money of an admin', async () => {
     mocks.readCost.mockImplementation(async (day: Date) => cost(day < NOW ? 0 : 10.01))
     sales.push(sale({ userId: 'boss' }))
-    expect((await look()).kinds).toEqual(['gift_rush'])
+    expect((await look()).kinds).toEqual(['ai_cost_rush'])
   })
 
   it('leaves out what our own posts and our own plan cost', async () => {
@@ -311,8 +427,8 @@ describe('gifts and costs', () => {
       cost(day.toISOString().startsWith('2027-01-04') ? 12 : 0)
     )
     await look()
-    await look(new Date(NOW.getTime() + DAY))
-    expect(rung()).toEqual(['gift_rush'])
+    await lookLater(1)
+    expect(rung()).toEqual(['ai_cost_rush'])
   })
 })
 
@@ -337,6 +453,23 @@ describe('broken answers', () => {
     ])
     expect((await look()).kinds).toEqual([])
   })
+
+  it('does not tell the same answers again when the next look starts a little earlier', async () => {
+    db.creditTransaction.findMany.mockResolvedValue([back(30), back(20)])
+    await look()
+    await lookLater(0.98)
+    expect(rung()).toEqual(['broken_answers'])
+    db.creditTransaction.findMany.mockResolvedValue([back(20), back(-60)])
+    await lookLater(0.99)
+    expect(rung()).toEqual(['broken_answers', 'broken_answers'])
+  })
+
+  it('leaves out what the admins tried themselves', async () => {
+    await look()
+    expect(db.creditTransaction.findMany.mock.calls[0][0].where.userId).toEqual({
+      notIn: ['boss'],
+    })
+  })
 })
 
 describe('the AI account', () => {
@@ -345,6 +478,60 @@ describe('the AI account', () => {
     expect((await look()).kinds).toEqual(['ai_account'])
     redis.store.set(AI_ACCOUNT_KEY, { at: before(3 * DAY).toISOString(), state: 'empty' })
     expect((await look()).kinds).toEqual([])
+  })
+
+  it('is not read, not fine, when there is no store', async () => {
+    redis.cacheGetManyResult.mockResolvedValue({ hit: false, data: null })
+    expect(await look()).toMatchObject({ kinds: [], unread: ['ai_account'] })
+  })
+})
+
+describe('payments that nobody could read for days', () => {
+  const noList = () => stripe.checkout.sessions.list.mockRejectedValue(new Error('403'))
+
+  it('rings at the third look in a row, and not again the day after', async () => {
+    noList()
+    expect((await look()).kinds).toEqual([])
+    expect((await lookLater(1)).kinds).toEqual([])
+    const third = await lookLater(2)
+    expect(third).toMatchObject({
+      kinds: ['payments_unread'],
+      unreadSince: { paid_list: NOW.toISOString() },
+    })
+    await lookLater(3)
+    expect(rung()).toEqual(['payments_unread'])
+    expect(audit[0].metadata.cases).toEqual(['paid_list'])
+  })
+
+  it('starts to count again after a look that could read', async () => {
+    noList()
+    await look()
+    stripe.checkout.sessions.list.mockResolvedValue({ data: [], has_more: false })
+    await lookLater(1)
+    noList()
+    await lookLater(2)
+    expect((await lookLater(3)).kinds).toEqual([])
+  })
+
+  it('says nothing about the members or the cost, and nothing beside a key that is refused', async () => {
+    mocks.readCost.mockResolvedValue('unread')
+    for (const day of [0, 1, 2]) expect((await lookLater(day)).kinds).toEqual([])
+    redis.store.clear()
+    noList()
+    mocks.check.mockResolvedValue({ ...healthy, mode: 'test' })
+    for (const day of [0, 1, 2]) expect((await lookLater(day)).kinds).toEqual(['cannot_pay'])
+  })
+})
+
+describe('what the next one reads of a look', () => {
+  it('gives the last look, and says so when there is none or the store is away', async () => {
+    expect(await readLastLook()).toBe('none')
+    const seen = await look()
+    expect(await readLastLook()).toEqual(seen)
+    redis.store.set(MONEY_LOOK_KEY, { at: 'yesterday' })
+    expect(await readLastLook()).toBe('unread')
+    redis.cacheGetManyResult.mockResolvedValue({ hit: false, data: null })
+    expect(await readLastLook()).toBe('unread')
   })
 })
 
@@ -386,7 +573,7 @@ describe('the first run on a site that is already open', () => {
 
   it('rings once per kind for everything that is really open, and is silent on the next run', async () => {
     sales.push(sale())
-    db.user.count.mockResolvedValue(300)
+    joined(...people(200))
     mocks.readCost.mockResolvedValue(cost(500))
     mocks.check.mockResolvedValue({
       ...healthy,
@@ -407,7 +594,7 @@ describe('the first run on a site that is already open', () => {
     await look()
     const first = rung()
     expect([...first].sort()).toEqual(
-      ['cannot_pay', 'dispute', 'first_sale', 'gift_rush', 'paid_no_credit'].sort()
+      ['ai_cost_rush', 'cannot_pay', 'dispute', 'first_sale', 'gift_rush', 'paid_no_credit'].sort()
     )
     await look()
     expect(rung()).toEqual(first)
@@ -450,12 +637,12 @@ describe('reading honestly and in time', () => {
       stripe.disputes.list,
       mocks.check,
       db.$queryRaw,
-      db.user.count,
+      db.user.findMany,
       db.creditTransaction.findMany,
       db.adminAuditLog.findMany,
       db.stripeEventLog.findMany,
       mocks.readCost,
-      redis.cacheGetResult,
+      redis.cacheGetManyResult,
       redis.cacheSet,
     ]) {
       mock.mockImplementation(hang)
@@ -469,7 +656,7 @@ describe('reading honestly and in time', () => {
 
   it('still rings when one part hangs', async () => {
     vi.useFakeTimers({ now: NOW })
-    db.user.count.mockImplementation(() => new Promise(() => {}))
+    db.user.findMany.mockImplementation(() => new Promise(() => {}))
     stripe.disputes.list.mockResolvedValue({
       data: [{ id: 'dp_1', status: 'needs_response', evidence_details: null }],
       has_more: false,
@@ -482,7 +669,7 @@ describe('reading honestly and in time', () => {
 
   it('MONEY_ALERTS=off: looks and keeps what it saw, rings nothing', async () => {
     vi.stubEnv('MONEY_ALERTS', 'off')
-    db.user.count.mockResolvedValue(21)
+    joined(...people(21))
     expect((await look()).kinds).toEqual(['gift_rush'])
     expect(mocks.send).not.toHaveBeenCalled()
     expect(redis.store.get(MONEY_LOOK_KEY)).toMatchObject({ kinds: ['gift_rush'] })
@@ -490,7 +677,7 @@ describe('reading honestly and in time', () => {
 
   it('writes no amount, no person and no text of an error into the log', async () => {
     sales.push(sale())
-    db.user.count.mockRejectedValue(new Error('anna@example.test paid 24.99'))
+    db.user.findMany.mockRejectedValue(new Error('anna@example.test paid 24.99'))
     stripe.disputes.list.mockRejectedValue(new Error('No such key sk_live_secret'))
     await look()
     const written = JSON.stringify([log.warn.mock.calls, log.info.mock.calls])

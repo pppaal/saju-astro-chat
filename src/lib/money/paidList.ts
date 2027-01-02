@@ -2,8 +2,9 @@
 // held against our table, so a payment whose message never reached us is found as well. Reads only.
 //
 // Settled is: credits in the table, a repair from 결제 점검·복구, credits given by hand to the same
-// member after the payment, or money given back. The webhook and the repair page write these lines; the
-// repair page has the same rules in one piece with its writing, so they cannot be shared from there.
+// member after the payment (one gift for one payment), or money given back. The webhook and the repair page
+// write these lines; the repair page has the same rules in one piece with its writing, so they cannot be
+// shared from there.
 import type Stripe from 'stripe'
 import { PAID_NO_CREDIT_AFTER_MS } from '@/lib/admin/stripeEvents'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
@@ -88,36 +89,59 @@ async function readPayments(stripe: PaidListStripe, now: Date, end: number) {
 const field = (meta: unknown, key: string): unknown =>
   meta && typeof meta === 'object' ? (meta as Record<string, unknown>)[key] : undefined
 
-async function withoutCredits(payments: Payment[], now: Date): Promise<string[]> {
-  const rows = await prisma.bonusCreditPurchase.findMany({
-    where: { stripePaymentId: { in: payments.map((p) => p.id) } },
-    select: { stripePaymentId: true },
-  })
-  const lines = await prisma.adminAuditLog.findMany({
-    where: {
-      action: { in: ['reconcile_purchase', 'grant_credits'] },
-      success: true,
-      createdAt: { gte: new Date(now.getTime() - LOOK_BACK_MS) },
-    },
-    select: { action: true, targetId: true, metadata: true, createdAt: true },
-  })
+/** What an admin did about payments in these days. null: the log could not be read. */
+async function readRepairs(now: Date, ms: number) {
+  return soon(
+    prisma.adminAuditLog.findMany({
+      where: {
+        action: { in: ['reconcile_purchase', 'grant_credits'] },
+        success: true,
+        createdAt: { gte: new Date(now.getTime() - LOOK_BACK_MS) },
+      },
+      select: { action: true, targetId: true, metadata: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    ms
+  )
+}
+
+/**
+ * The payments nothing settled. Without the log of the admins a repaired one can be among them: then it is
+ * named twice rather than never, and `read` says that the log was missing.
+ */
+async function withoutCredits(payments: Payment[], now: Date, end: number): Promise<PaidList> {
+  const left = () => Math.max(1, end - Date.now())
+  const rows = await inTime(
+    prisma.bonusCreditPurchase.findMany({
+      where: { stripePaymentId: { in: payments.map((p) => p.id) } },
+      select: { stripePaymentId: true },
+    }),
+    left()
+  )
+  const lines = await readRepairs(now, left())
   const settled = new Set<unknown>(rows.map((r) => r.stripePaymentId))
-  for (const line of lines) {
+  for (const line of lines ?? []) {
     if (line.action !== 'reconcile_purchase') continue
     settled.add(line.targetId)
     settled.add(field(line.metadata, 'sessionId'))
   }
-  const byHand = (p: Payment) =>
-    lines.some(
-      (line) =>
-        line.action === 'grant_credits' &&
-        line.targetId === p.userId &&
-        line.createdAt.getTime() >= p.paidAt &&
-        Number(field(line.metadata, 'amount')) >= p.credits
+  const gifts = (lines ?? []).filter((line) => line.action === 'grant_credits')
+  /** Takes the gift out of the list, so that it cannot settle a second payment of the same member. */
+  const byHand = (p: Payment) => {
+    const i = gifts.findIndex(
+      (gift) =>
+        gift.targetId === p.userId &&
+        gift.createdAt.getTime() >= p.paidAt &&
+        Number(field(gift.metadata, 'amount')) >= p.credits
     )
-  return payments
-    .filter((p) => !settled.has(p.id) && !settled.has(p.sessionId) && !byHand(p))
+    return i >= 0 && gifts.splice(i, 1).length > 0
+  }
+  const missing = payments
+    .filter((p) => !settled.has(p.id) && !settled.has(p.sessionId))
+    .sort((a, b) => a.paidAt - b.paidAt)
+    .filter((p) => !byHand(p))
     .map((p) => p.id)
+  return { missing, read: lines !== null }
 }
 
 /** Never throws. `ms`: for Stripe's pages and our table together. */
@@ -135,7 +159,8 @@ export async function readPaidList(
       .filter((p) => p !== null)
       .filter((p) => !p.refunded && now.getTime() - p.paidAt > PAID_NO_CREDIT_AFTER_MS)
     if (due.length === 0) return { missing: [], read }
-    return { missing: await inTime(withoutCredits(due, now), Math.max(1, end - Date.now())), read }
+    const found = await withoutCredits(due, now, end)
+    return { missing: found.missing, read: read && found.read }
   } catch {
     return { missing: [], read: false }
   }
