@@ -10,6 +10,7 @@ import {
   type SalesReport,
   type SalesState,
 } from '@/lib/sales/types'
+import { possibleOrders } from '@/lib/sales/workOrders'
 import { madeUpState } from './madeUpState'
 import { madeUpReport, type MadeUp } from './madeUpReport'
 
@@ -23,7 +24,8 @@ const read = (
   const report = madeUpReport(NOW, over)
   edit?.(report)
   const allowed = allowedCards(state, NOW, true, report)
-  return salesFacts({ report, state, allowed, reason, now: NOW })
+  const orders = possibleOrders(report, state, NOW, true)
+  return salesFacts({ report, state, allowed, orders, yearOnSale: true, reason, now: NOW })
 }
 const line = (facts: string, start: string) =>
   facts.split('\n').find((one) => one.startsWith(start)) ?? ''
@@ -156,7 +158,10 @@ describe('the facts', () => {
         changes: [made('a', '2027-02-14T11:10:00Z'), made('b', '2027-02-11T11:10:00Z')],
       }
     )
-    const list = facts.slice(facts.indexOf('## 고를 수 있는 번호'))
+    const list = facts.slice(
+      facts.indexOf('## 고를 수 있는 번호'),
+      facts.indexOf('## 클로드가 고칠 일')
+    )
     expect(list).toContain('오늘은 0만')
     expect(list).not.toMatch(/^[1-9]\. /m)
   })
@@ -167,7 +172,9 @@ describe('the rules it is given', () => {
     ['few people say nothing', `${LEAK_MIN_PEOPLE}명보다 적으면`],
     ['a dry week can be chance', '판매가 0건인 것도 우연일 수 있어요'],
     ['one cause', '원인은 하나만'],
-    ['one step', '할 일도 하나만'],
+    ['one thing to watch', '지켜볼 것도 하나만'],
+    ['few visitors: reasons, no proof', '500명보다 적으면'],
+    ['the verdicts are not its own', '다시 판정하지 마세요'],
     ['a cause is a guess', '짐작이라고'],
     ['no promise', '약속하지 않아요'],
     ['hands off money', '값, 크레딧 수, 팩, 결제, 환불'],

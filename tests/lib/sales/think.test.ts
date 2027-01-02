@@ -20,6 +20,7 @@ import { allowedCards } from '@/lib/sales/allowed'
 import { SALES_SYSTEM } from '@/lib/sales/prompt'
 import { think } from '@/lib/sales/think'
 import { SALES_DAY_CAP_USD } from '@/lib/sales/types'
+import { possibleOrders } from '@/lib/sales/workOrders'
 
 const NOW = new Date('2027-02-15T11:10:00Z')
 const DAY = 'sales:spend:day:2027-02-15'
@@ -29,6 +30,8 @@ const input = {
   report,
   state,
   allowed: allowedCards(state, NOW, true, report),
+  orders: possibleOrders(report, state, NOW, true),
+  yearOnSale: true,
   reason: 'weekly' as const,
   now: NOW,
 }
@@ -41,7 +44,7 @@ const answer = (over: object = {}, body: object = {}) => ({
     week: '그대로 두고 한 주 더 세어 보세요.',
     pick: 2,
     pickWhy: '질문 카드를 시험해 봐요.',
-    proposal: '캘린더 화면을 휴대폰 크기로 열어 봐 주세요.',
+    order: 1,
     ...body,
   }),
   usd: 0.21,

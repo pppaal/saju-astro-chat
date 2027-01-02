@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const loadSalesReport = vi.hoisted(() => vi.fn())
+const loadSides = vi.hoisted(() => vi.fn())
+const loadMonthCounts = vi.hoisted(() => vi.fn())
 const callClaude = vi.hoisted(() => vi.fn())
 const logAdminAction = vi.hoisted(() => vi.fn(async (_line: unknown) => {}))
 vi.mock('@/lib/cache/redis-cache', async () => (await import('./fakeRedis')).cacheFake)
 vi.mock('@/lib/auth/adminAudit', () => ({ logAdminAction }))
-vi.mock('@/lib/sales/report', () => ({ loadSalesReport }))
+vi.mock('@/lib/sales/report', () => ({ loadSalesReport, loadSides, loadMonthCounts }))
 vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -18,28 +20,31 @@ vi.mock('@/lib/llm/claude', async (original) => ({
 }))
 
 import { emptyRedis, kept, redis } from './fakeRedis'
+import { madeUpMonth } from './madeUpMonth'
 import { madeUpReport, type MadeUp } from './madeUpReport'
 import { madeUpState } from './madeUpState'
 import { reasonToThink, runSales } from '@/lib/sales/run'
 import { setStopped } from '@/lib/sales/store'
 import { FIRST_VALUES, START_VALUES, type SalesPlan, type SalesState } from '@/lib/sales/types'
+import { WORK_ORDERS } from '@/lib/sales/workOrders'
 
 const MONDAY = new Date('2027-02-15T11:10:00Z')
 const TUESDAY = new Date('2027-02-16T11:10:00Z')
 const BY = { email: 'admin@example.com' }
-const say = (pick: number, stuck = '아직 적어서 몰라요.') => ({
+const say = (pick: number, stuck = '아직 적어서 몰라요.', order = 1) => ({
   text: JSON.stringify({
     stuck,
     cause: '아마 사이트를 아는 사람이 적은 것일 수 있어요.',
     week: '그대로 두고 한 주 더 세어 보세요.',
     pick,
     pickWhy: '질문 카드를 시험해 봐요.',
-    proposal: '캘린더 화면을 휴대폰 크기로 열어 봐 주세요.',
+    order,
   }),
   usd: 0.2,
   model: 'made-up-model',
   stopReason: 'end_turn',
 })
+const UNREAD = { seen: 'unread', pressed: 'unread' } as const
 const now = () => JSON.parse(kept.get('sales:state') as string) as SalesState
 const report = (over: MadeUp = {}) =>
   loadSalesReport.mockImplementation(async (at: Date) => madeUpReport(at, over))
@@ -50,8 +55,16 @@ const started = madeUpState({ startedAt: '2027-01-04T06:10:00Z' })
 beforeEach(() => {
   emptyRedis()
   kept.set('sales:state', JSON.stringify(started))
+  // January was looked at on 1 February, so these days belong to the week.
+  kept.set('sales:months', JSON.stringify([madeUpMonth()]))
   vi.stubEnv('SALES_AI', '')
   report()
+  loadSides
+    .mockReset()
+    .mockImplementation(async (dues: unknown[]) =>
+      dues.map(() => ({ before: UNREAD, after: UNREAD }))
+    )
+  loadMonthCounts.mockReset()
   callClaude.mockReset().mockResolvedValue(say(2))
   logAdminAction.mockClear()
 })
@@ -212,6 +225,106 @@ describe('a run', () => {
       await runSales(MONDAY, { asked: true })
       expect(now().plan?.stuck).toBe('아직 적어서 몰라요.')
     }
+  })
+})
+
+describe('the work order of the week', () => {
+  const many = {
+    site: { last7: { visitors: 20 } },
+    products: { tarot: { last28: { came: 60, got: 40, signin: 30, stopped: 30 } } },
+  } as const
+
+  it('is the one the AI picked by its number, and is written down', async () => {
+    report(many)
+    callClaude.mockResolvedValue(say(0, '', 2))
+    await runSales(MONDAY)
+    const [{ userPrompt }] = callClaude.mock.calls[0]
+    const list = (userPrompt as string).split('## 클로드가 고칠 일')[1]
+    const { order, fromCode } = now().plan!
+    expect(list).toContain(`2. ${WORK_ORDERS[order!.id].title}.`)
+    expect(list).not.toContain(`1. ${WORK_ORDERS[order!.id].title}.`)
+    expect(fromCode).not.toContain('order')
+    expect(now().orders).toEqual([{ at: MONDAY.toISOString(), id: order!.id }])
+  })
+
+  it('a wrong number takes the most urgent one', async () => {
+    report(many)
+    callClaude.mockResolvedValue(say(0, '', 9))
+    await runSales(MONDAY)
+    expect(now().plan!.fromCode).toContain('order')
+    expect(now().orders).toHaveLength(1)
+  })
+
+  it('broken payment leaves no other choice', async () => {
+    report({ ...many, pay: { setup: { state: 'fault', faults: ['amount'] } } })
+    await runSales(MONDAY)
+    expect(now().plan!.order?.id).toBe('pay_broken')
+    const [{ userPrompt }] = callClaude.mock.calls[0]
+    expect((userPrompt as string).split('## 클로드가 고칠 일')[1]).not.toMatch(/^2\. /m)
+  })
+})
+
+describe('the changes whose time is over', () => {
+  const change = {
+    id: 'c1',
+    at: '2027-02-08T11:10:00Z',
+    place: 'couple',
+    from: 'couple_today',
+    to: 'couple_ask',
+    why: '',
+  } as const
+  const withChange = (over: object = {}) =>
+    kept.set(
+      'sales:state',
+      JSON.stringify({
+        ...started,
+        cards: { ...FIRST_VALUES, couple: 'couple_ask' },
+        changes: [{ ...change, ...over }],
+      })
+    )
+  const sides = (before: object, after: object) =>
+    loadSides.mockImplementation(async (dues: unknown[]) => dues.map(() => ({ before, after })))
+
+  it('fewer pressed: put back before anything is chosen, and the AI reads the verdict', async () => {
+    withChange()
+    sides({ seen: 100, pressed: 30 }, { seen: 100, pressed: 5 })
+    callClaude.mockResolvedValue(say(0))
+    expect(await runSales(MONDAY)).toBe('thought')
+    expect(now().cards.couple).toBe('couple_today')
+    expect(now().changes[0]).toMatchObject({
+      undoneAt: MONDAY.toISOString(),
+      verdict: { is: 'fewer', because: 'numbers' },
+    })
+    const [{ userPrompt }] = callClaude.mock.calls[0]
+    expect(userPrompt).toContain('판정: 줄었어요')
+    // It rests again, and the value that was put back is never offered a second time.
+    expect((userPrompt as string).split('## 고를 수 있는 번호')[1]).not.toContain('커플 결과 아래')
+  })
+
+  it('more pressed: it stays, on a quiet day too', async () => {
+    withChange({ at: '2027-02-09T11:10:00Z' })
+    sides({ seen: 100, pressed: 5 }, { seen: 100, pressed: 30 })
+    expect(await runSales(TUESDAY)).toBe('looked')
+    expect(now().cards.couple).toBe('couple_ask')
+    expect(now().changes[0].verdict?.is).toBe('more')
+    await runSales(new Date('2027-02-17T11:10:00Z'))
+    expect(loadSides).toHaveBeenLastCalledWith([])
+  })
+
+  it('what could not be counted waits for tomorrow', async () => {
+    withChange()
+    expect(await runSales(TUESDAY)).toBe('looked')
+    expect(now().changes[0].verdict).toBeUndefined()
+    sides({ seen: 100, pressed: 5 }, { seen: 100, pressed: 6 })
+    await runSales(new Date('2027-02-17T11:10:00Z'))
+    expect(now().changes[0].verdict?.is).toBe('cannot_tell')
+  })
+
+  it('the numbers could not be read at all: nothing is judged', async () => {
+    withChange()
+    report({ site: { last28: { visitors: 'unread' } } })
+    expect(await runSales(MONDAY)).toBe('unread')
+    expect(loadSides).not.toHaveBeenCalled()
   })
 })
 

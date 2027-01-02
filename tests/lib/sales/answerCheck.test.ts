@@ -6,6 +6,7 @@ import { faultsOf } from '@/lib/sales/answer'
 import { allowedCards } from '@/lib/sales/allowed'
 import { salesFacts } from '@/lib/sales/prompt'
 import { type Count, type SalesStep } from '@/lib/sales/types'
+import { possibleOrders } from '@/lib/sales/workOrders'
 import { madeUpState } from './madeUpState'
 import { madeUpReport } from './madeUpReport'
 
@@ -76,6 +77,8 @@ const facts = salesFacts({
   report,
   state,
   allowed: allowedCards(state, NOW, true, report),
+  orders: possibleOrders(report, state, NOW, true),
+  yearOnSale: true,
   reason: 'weekly',
   now: NOW,
 })

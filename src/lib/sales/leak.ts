@@ -10,6 +10,12 @@ import {
   type SalesStep,
 } from './types'
 
+/**
+ * With fewer visitors in a week no number can show whether a change helped, so the AI decides by reasons and its page
+ * says so: to see the free result go from 20 to 28 of 100 takes several hundred people on each side.
+ */
+export const PROOF_VISITORS = 500
+
 /** One-sided 95 percent. */
 const Z = 1.645
 

@@ -14,6 +14,7 @@ vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
 
 import { madeUpReport } from './madeUpReport'
 import { madeUpState } from './madeUpState'
+import { possibleOrders } from '@/lib/sales/workOrders'
 import { salesFacts } from '@/lib/sales/prompt'
 import type { ReachNetworkDay, ReachView } from '@/lib/social/reach/types'
 
@@ -166,7 +167,9 @@ describe('the files of the sales AI', () => {
         .map(({ from }) => path.join(path.dirname(file), from))
     ).filter((target) => !/^src\/(?:lib\/sales|app\/admin\/sales)\//.test(target))
     for (const target of outside)
-      expect(target).toMatch(/^src\/(?:components\/site|app\/admin)\/[\w.-]+$/)
+      expect(target).toMatch(
+        /^src\/(?:(?:components\/site|app\/admin)\/[\w.-]+|app\/admin\/social\/toonLook)$/
+      )
   })
 })
 
@@ -263,8 +266,10 @@ describe('likes, followers and strangers', () => {
       topicRefused: null,
       reached: { toon_tarot: 777_777 },
     }
-    const given = { state: madeUpState(), allowed: [], reason: 'weekly', now } as const
     const report = madeUpReport(now)
+    const state = madeUpState()
+    const orders = possibleOrders(report, state, now, true)
+    const given = { state, allowed: [], orders, yearOnSale: true, reason: 'weekly', now } as const
     const facts = salesFacts({ ...given, report })
     expect(salesFacts({ ...given, report: { ...report, reach } as typeof report })).toBe(facts)
     expect(facts).not.toMatch(VANITY)

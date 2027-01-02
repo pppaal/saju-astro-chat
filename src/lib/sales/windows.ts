@@ -56,7 +56,7 @@ const reviewed = (month: string, rows: readonly Pick<MonthRow, 'month'>[]) =>
   rows.some((row) => row.month === month)
 
 /** The review of this month: on its first Monday, or never before FIRST_REVIEW_DAY. */
-const reviewDay = (month: string): string => {
+export const reviewDay = (month: string): string => {
   const monday = firstMonday(month)
   return monday < FIRST_REVIEW_DAY ? FIRST_REVIEW_DAY : monday
 }
