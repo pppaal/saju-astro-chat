@@ -92,6 +92,13 @@ jobs:
           PUBLIC_METRICS_TOKEN: ci-metrics-token
           NEXT_PUBLIC_PUBLIC_METRICS_TOKEN: ci-metrics-token
 
+      # The same look every release gets on the live site: eight pages, and the menu button on four of them.
+      # Here it runs on the finished build before anybody can merge it.
+      - name: Look at the build like a visitor
+        if: matrix.browser == 'chromium'
+        run: node scripts/release-watch/look.mjs pages http://localhost:3000
+        timeout-minutes: 5
+
       - name: Upload Playwright Report
         uses: actions/upload-artifact@v4
         if: always()

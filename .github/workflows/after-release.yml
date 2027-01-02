@@ -1,0 +1,446 @@
+name: after-release
+
+# Looks at every new version of the site: eight pages like a visitor, and the menu button on four of them
+# in a real browser. With the variable RELEASE_GUARD it also keeps a dead version away from visitors, or
+# takes it back. What each word means, and how to switch it: docs/architecture/release-guard.md
+#
+#   RELEASE_GUARD missing or "look"   looks, writes a mark and a message. Needs no key.
+#   RELEASE_GUARD "dry"               the other jobs say what they would do and change nothing.
+#   RELEASE_GUARD "on"                they do it, if the environment site-heal has its key.
+#
+# The log of this repository is public. Every step here prints fixed words only.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit on main to look at (empty = the newest)'
+        required: false
+        default: ''
+      task:
+        description: 'look, or one of the set-up runs that change the two settings of the host'
+        type: choice
+        options: [look, setup-way-in, setup-on, setup-off]
+        default: look
+      repair:
+        description: 'For the repair lane: place:fault in plain words'
+        required: false
+        default: ''
+
+# One release at a time and in order. Nothing is ever cut off in the middle, and a release that comes while
+# another is looked at waits for its turn.
+concurrency:
+  group: release-watch
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+  deployments: read
+  pull-requests: read
+  statuses: read
+
+env:
+  RELEASE_GUARD: ${{ vars.RELEASE_GUARD }}
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  # Only by hand, never by itself.
+  setup:
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.task, 'setup-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: site-heal
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pass for our own addresses
+        if: inputs.task == 'setup-way-in'
+        run: node scripts/release-watch/setup.mjs way-in
+        env:
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+      - name: New versions wait for the look
+        if: inputs.task == 'setup-on'
+        run: node scripts/release-watch/setup.mjs on
+        env:
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+      - name: New versions go live by themselves again
+        if: inputs.task == 'setup-off'
+        run: node scripts/release-watch/setup.mjs off
+        env:
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+
+  arrive:
+    if: github.event.repository.fork == false && !startsWith(inputs.task, 'setup-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      word: ${{ steps.wait.outputs.word }}
+      mode: ${{ steps.wait.outputs.mode }}
+      commit: ${{ steps.wait.outputs.commit }}
+      at: ${{ steps.wait.outputs.at }}
+      database: ${{ steps.wait.outputs.database }}
+      old: ${{ steps.wait.outputs.old }}
+      door: ${{ steps.wait.outputs.door }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: wait
+        run: node scripts/release-watch/wait.mjs
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+
+  # Hold: a look at the version's own address, before visitors get it. The key is in the first step only.
+  own:
+    needs: arrive
+    if: needs.arrive.outputs.word == 'arrived' && needs.arrive.outputs.mode != 'look'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment: site-heal
+    outputs:
+      word: ${{ steps.look.outputs.word || steps.way.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: way
+        run: node scripts/release-watch/vercel.mjs way-in
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+      - id: look
+        if: steps.way.outputs.word == 'accepted'
+        run: node scripts/release-watch/look.mjs own
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+
+  # A fresh machine that takes one word from the look. A look that broke says nothing, and nothing holds.
+  switch:
+    needs: [arrive, own]
+    if: ${{ !cancelled() && needs.arrive.outputs.word == 'arrived' && needs.arrive.outputs.mode != 'look' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: site-heal
+    outputs:
+      word: ${{ steps.switch.outputs.word }}
+      live: ${{ steps.switch.outputs.live }}
+      look: ${{ steps.switch.outputs.look }}
+      at: ${{ steps.switch.outputs.at }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: switch
+        run: node scripts/release-watch/vercel.mjs switch
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          OWN: ${{ needs.own.outputs.word }}
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+
+  # The look every release gets. When the release did not arrive but changed the database, the site is looked
+  # at all the same.
+  live:
+    needs: [arrive, own, switch]
+    if: >-
+      ${{ !cancelled() && needs.switch.outputs.look != 'no' && (needs.arrive.outputs.word == 'arrived' ||
+      (needs.arrive.outputs.word == 'missing' && needs.arrive.outputs.database == 'yes')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    outputs:
+      word: ${{ steps.look.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: look
+        run: node scripts/release-watch/look.mjs live
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          ARRIVED: ${{ needs.arrive.outputs.word }}
+
+  # Go back, part 1: may it, to which version, and is that one healthy right now?
+  older:
+    needs: [arrive, switch, live]
+    if: >-
+      ${{ !cancelled() && needs.live.outputs.word == 'dead' && needs.arrive.outputs.word == 'arrived' &&
+      needs.arrive.outputs.mode != 'look' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: site-heal
+    outputs:
+      may: ${{ steps.may.outputs.word }}
+      older: ${{ steps.may.outputs.older }}
+      word: ${{ steps.look.outputs.word || steps.way.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: may
+        run: node scripts/release-watch/closed.mjs
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          LIVE: ${{ needs.live.outputs.word }}
+          SINCE: ${{ needs.switch.outputs.at || needs.arrive.outputs.at }}
+      - id: way
+        if: steps.may.outputs.word == 'may-go-back'
+        run: node scripts/release-watch/vercel.mjs way-in
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+      - id: look
+        if: steps.way.outputs.word == 'accepted'
+        run: node scripts/release-watch/look.mjs older
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          OLDER: ${{ steps.may.outputs.older }}
+
+  back:
+    needs: [arrive, older]
+    if: ${{ !cancelled() && needs.older.outputs.may == 'may-go-back' && needs.older.outputs.word != 'no-key' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: site-heal
+    permissions:
+      contents: read
+      deployments: read
+      statuses: write
+    outputs:
+      word: ${{ steps.back.outputs.word }}
+      at: ${{ steps.back.outputs.at }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: back
+        run: node scripts/release-watch/vercel.mjs back
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          OLDER: ${{ needs.older.outputs.older }}
+          OLDER_NOW: ${{ needs.older.outputs.word }}
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+
+  live-back:
+    needs: [arrive, older, back]
+    if: ${{ !cancelled() && needs.back.outputs.word == 'went-back' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      word: ${{ steps.look.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: look
+        run: node scripts/release-watch/look.mjs back
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          OLDER: ${{ needs.older.outputs.older }}
+          OLDER_NOW: ${{ needs.older.outputs.word }}
+
+  # The older version helped. Was the newer one really dead, or was it a bad moment?
+  again:
+    needs: [arrive, live-back]
+    if: ${{ !cancelled() && needs.live-back.outputs.word == 'healthy' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: site-heal
+    outputs:
+      word: ${{ steps.look.outputs.word || steps.way.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: way
+        run: node scripts/release-watch/vercel.mjs way-in
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+      - id: look
+        if: steps.way.outputs.word == 'accepted'
+        run: node scripts/release-watch/look.mjs again
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+
+  # The newer version comes again in two cases: it is healthy after all, or going back did not help.
+  forward:
+    needs: [arrive, older, back, live-back, again]
+    if: >-
+      ${{ !cancelled() && needs.back.outputs.word == 'went-back' && (needs.again.outputs.word == 'healthy' ||
+      (needs.live-back.outputs.word != 'healthy' &&
+      !(needs.live-back.outputs.word == 'could-not-look' && needs.older.outputs.word == 'healthy'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: site-heal
+    outputs:
+      word: ${{ steps.forward.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: forward
+        run: node scripts/release-watch/vercel.mjs forward
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+
+  # A fault can show on the live address only. Then the own address said "healthy" and was wrong.
+  live-again:
+    needs: [arrive, again, forward]
+    if: ${{ !cancelled() && needs.again.outputs.word == 'healthy' && needs.forward.outputs.word == 'promoted' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      word: ${{ steps.look.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: look
+        run: node scripts/release-watch/look.mjs after
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+
+  back-again:
+    needs: [arrive, older, live-again]
+    if: ${{ !cancelled() && needs.live-again.outputs.word == 'dead' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: site-heal
+    permissions:
+      contents: read
+      deployments: read
+      statuses: write
+    outputs:
+      word: ${{ steps.back.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: back
+        run: node scripts/release-watch/vercel.mjs back
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          OLDER: ${{ needs.older.outputs.older }}
+          OLDER_NOW: ${{ needs.older.outputs.word }}
+          VERCEL_ROLLBACK_KEY: ${{ secrets.VERCEL_ROLLBACK_KEY }}
+
+  # After a held or taken back version main gets the files back that visitors have. The only job that may
+  # write to the repository, and it never sees the key of the host.
+  old-state:
+    needs: [arrive, switch, older, back, live-back, again, back-again]
+    if: >-
+      ${{ !cancelled() && (needs.switch.outputs.word == 'held' ||
+      (needs.switch.outputs.word == 'would-hold' && needs.switch.outputs.live != '') ||
+      needs.back.outputs.word == 'would-go-back' || (needs.live-back.outputs.word == 'healthy' &&
+      (needs.again.outputs.word == 'dead' || needs.back-again.outputs.word == 'went-back'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      word: ${{ steps.old.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: old
+        run: node scripts/release-watch/old-state.mjs
+        env:
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          LIVE: ${{ needs.older.outputs.older || needs.switch.outputs.live }}
+
+  # Writes the mark and, when there is something to say, one sentence below the pull request.
+  end:
+    needs:
+      - arrive
+      - own
+      - switch
+      - live
+      - older
+      - back
+      - live-back
+      - again
+      - forward
+      - live-again
+      - back-again
+      - old-state
+    if: ${{ always() && needs.arrive.outputs.commit != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/release-watch/say.mjs
+        env:
+          OWNER: ${{ github.repository_owner }}
+          COMMIT: ${{ needs.arrive.outputs.commit }}
+          REPAIR: ${{ inputs.repair }}
+          ARRIVE: ${{ needs.arrive.outputs.word }}
+          DATABASE: ${{ needs.arrive.outputs.database }}
+          OLD: ${{ needs.arrive.outputs.old }}
+          DOOR: ${{ needs.arrive.outputs.door }}
+          OWN: ${{ needs.own.outputs.word }}
+          SWITCH: ${{ needs.switch.outputs.word }}
+          LIVE: ${{ needs.live.outputs.word }}
+          LIVE_AT: ${{ needs.switch.outputs.at || needs.arrive.outputs.at }}
+          OLDER_NOW: ${{ needs.older.outputs.word }}
+          BACK: ${{ needs.back.outputs.word }}
+          BACK_AT: ${{ needs.back.outputs.at }}
+          LIVE_BACK: ${{ needs.live-back.outputs.word }}
+          AGAIN: ${{ needs.again.outputs.word }}
+          FORWARD: ${{ needs.forward.outputs.word }}
+          LIVE_AGAIN: ${{ needs.live-again.outputs.word }}
+          BACK_AGAIN: ${{ needs.back-again.outputs.word }}
